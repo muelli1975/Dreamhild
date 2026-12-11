@@ -47,10 +47,8 @@ def viewport(reference, canvas, actual, center, zoom=1.0):
 
 
 class Comparison(tk.Canvas):
-    def __init__(self, parent, fit, icon_path):
+    def __init__(self, parent, fit):
         super().__init__(parent, bg='#000000', highlightthickness=0, takefocus=True, width=300, height=240)
-        with Image.open(icon_path) as source:
-            self.identity = ImageTk.PhotoImage(source.convert('RGBA').resize((88,88), Image.Resampling.LANCZOS))
         self.left = self.right = None
         self.handle = ImageTk.PhotoImage(slider_handle(),master=self)
         self.zoom = 1.0
@@ -94,12 +92,6 @@ class Comparison(tk.Canvas):
         if self.left is None:
             self.view = None
             self.delete('all')
-            x, y = self.winfo_width() // 2, self.winfo_height() // 2
-            if self.winfo_height() > 165:
-                self.create_image(x, y-15, image=self.identity)
-                y += 46
-            self.create_text(x, y, text='Prompt eingeben und „Generieren“ wählen.', fill='#b8b8b8',
-                             width=max(100,self.winfo_width()-24),justify='center',font=('Segoe UI', 10))
             return
         reference = (self.right if self.right is not None else self.left).size
         canvas = max(1, self.winfo_width()), max(1, self.winfo_height())

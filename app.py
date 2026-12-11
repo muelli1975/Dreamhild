@@ -1,8 +1,8 @@
-"""Dreamhild 0.3.0 – portable Windows front end."""
+"""Dreamhild 0.4.0 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
-import secrets
+from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, seed_from_metadata, variation_seeds
 import shutil
 import sys
 import threading
@@ -10,7 +10,9 @@ import tkinter as tk
 from tkinter import font, ttk, filedialog, messagebox, simpledialog
 import traceback
 import uuid
-import webbrowser
+from time import monotonic
+from preload_models import ModelDownloads, LABELS
+from controls_help import controls_dialog
 from PIL import Image
 from preview import Comparison
 from results import read_base
@@ -19,9 +21,9 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
 
-VERSION = '0.3.0'
+VERSION = '0.4.0'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
-                   GOLD, GOLD_LIGHT, apply_theme, attach_tooltip, checkbox, set_control_state)
+                   GOLD, GOLD_LIGHT, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
 # Presets store just the pixel dimensions. Ratios belong to the display label.
@@ -32,13 +34,6 @@ def size_label(width, height):
 
 SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES)}
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA',**MODELS,'dmd':'SDXL Turbo · DMD2',**UPSCALERS}
-URLS = {'pony':'https://huggingface.co/cyberdelia/CyberRealisticPony',
-        'semi11':'https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real',
-
-        'ultra':'https://huggingface.co/Kim2091/UltraSharp','vosr':'https://huggingface.co/CSWRY/VOSR',
-        'seedvr':'https://huggingface.co/Comfy-Org/SeedVR2','runtime':'https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.44.0'}
-URLS.update({key: CAT[key][0]['url'].split('/resolve/')[0] for key in (*MODELS, 'dmd')})
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
 
@@ -51,10 +46,17 @@ class App:
         self.cancel=threading.Event()
         self.busy=False
         self.closing=False
+        self.job_keys=()
+        self.preloader=ModelDownloads(self)
+        self.controls_help=None
+        self.started_at=None
         self.base=None
         self.variant=None
         self.last_seed=None
-        self.variants = []
+        self.results = []
+        self.stop_after=threading.Event()
+        self.variant_count=1
+        self.count=tk.StringVar(win,value='1')
         self.base_image = self.variant_image = None
         self.after_work = None
         self.play_on_finish = False
@@ -124,8 +126,10 @@ class App:
         footer.columnconfigure(1, weight=1)
         button(footer, 'F1 · Bedienhilfe', self.help, lock=False).grid(row=0, column=0, padx=(0,8))
         ttk.Label(footer, textvariable=self.status, width=1).grid(row=0, column=1, sticky='ew')
+        self.elapsed=tk.StringVar()
+        ttk.Label(footer,textvariable=self.elapsed,foreground=MUTED).grid(row=0,column=2,sticky='e')
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
-        self.progress.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(3,0))
+        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(3,0))
 
         body = tk.Frame(win, bg=BG, padx=14)
         body.pack(fill='both', expand=True)
@@ -175,7 +179,8 @@ class App:
         head = ttk.Frame(form)
         head.grid(row=0,column=0,sticky='ew',pady=(0,4))
         label(head,'Modell',True).pack(side='left')
-        button(head,'Modelle vorab laden …',self.downloads).pack(side='right')
+        self.preload_button=button(head,'Modelle vorab laden …',self.downloads,lock=False)
+        self.preload_button.pack(side='right')
         self.modelbox = choices(form,self.model,list(MODELS.values()),37)
         self.modelbox.grid(row=1,column=0,sticky='ew')
         prompt_head = ttk.Frame(form)
@@ -205,20 +210,38 @@ class App:
 
         base_fields = ttk.Frame(form)
         base_fields.grid(row=4,column=0,sticky='ew',pady=(7,0))
-        base_fields.columnconfigure(1,weight=1)
+        base_fields.columnconfigure(0,weight=1)
         label(base_fields,'Grundgröße').grid(row=0,column=0,sticky='w')
-        label(base_fields,'Seed · leer für Zufall').grid(row=0,column=1,columnspan=2,sticky='w')
         labels = tuple(SIZE_LABELS.values())
         size_width = ceil(max(field_font.measure(label) for label in labels) / field_font.measure('0')) + 1
-        self.formatbox = choices(base_fields, None, labels, size_width)
-        self.formatbox.bind('<<ComboboxSelected>>', self.select_size)
-        self.formatbox.grid(row=1,column=0,sticky='ew',padx=(0,6))
-        entry = ttk.Entry(base_fields,textvariable=self.seed,width=16,style='Seed.TEntry')
-        entry.grid(row=1,column=1,sticky='ew')
+        self.formatbox = choices(base_fields,None,labels,size_width)
+        self.formatbox.bind('<<ComboboxSelected>>',self.select_size)
+        self.formatbox.grid(row=1,column=0,sticky='w',padx=(0,6))
+        counts=ttk.Frame(base_fields)
+        counts.grid(row=2,column=0,sticky='w',pady=(5,0))
+        label(counts,'Varianten pro Bild').pack(side='left')
+        validate=win.register(lambda text:not text or text in VARIANT_COUNTS)
+        self.countbox=ttk.Spinbox(counts,from_=1,to=MAX_VARIANTS,textvariable=self.count,width=4,
+                                  validate='key',validatecommand=(validate,'%P'))
+        self.countbox.pack(side='left',padx=(8,0))
+        label(counts,'1–100').pack(side='left',padx=(6,0))
+        self.controls.append((self.countbox,'normal'))
+        self.countbox.bind('<FocusOut>',self.finish_count)
+        self.countbox.bind('<Return>',self.finish_count)
+        seed_fields=ttk.Frame(base_fields)
+        seed_fields.grid(row=3,column=0,sticky='ew',pady=(4,0))
+        label(seed_fields,'Seed').pack(side='left')
+        entry=ttk.Entry(seed_fields,textvariable=self.seed,width=1,style='Seed.TEntry')
+        entry.pack(side='left',fill='x',expand=True,padx=(8,4))
+        attach_tooltip(entry,lambda:'Leer lassen für Zufalls-Seed.')
         self.controls.append((entry,'normal'))
-        self.seed_button = button(base_fields,'Übernehmen',self.reuse_seed)
-        self.seed_button.grid(row=1,column=2,padx=(4,0))
-        attach_tooltip(self.seed_button, lambda: 'Seed des letzten Grundbildes übernehmen')
+        self.clear_seed=button(seed_fields,'Leeren',lambda:self.seed.set(''))
+        self.clear_seed.pack(side='right')
+        seed_actions=ttk.Frame(base_fields)
+        seed_actions.grid(row=4,column=0,sticky='w',pady=(4,0))
+        self.seed_button=button(seed_actions,'Letzten übernehmen',self.reuse_seed)
+        self.seed_button.pack(side='left')
+        button(seed_actions,'Aus PNG übernehmen …',self.import_seed).pack(side='left',padx=(6,0))
 
         ttk.Separator(form).grid(row=5,column=0,sticky='ew',pady=(11,6))
         label(form,'Ausgabe',True).grid(row=6,column=0,sticky='w',pady=(0,3))
@@ -238,11 +261,11 @@ class App:
         actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
         actions.columnconfigure(0,weight=1)
         ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
-        self.start = button(actions,'Generieren',lambda:self.submit(False),primary=True,lock=False)
+        self.start = button(actions,'Generieren',self.start_clicked,primary=True,lock=False)
         self.start.grid(row=1,column=0,sticky='ew')
-        self.abort = button(actions,'Stoppen',self.cancel.set,lock=False)
-        self.abort.grid(row=1,column=1,padx=(5,0),sticky='ns')
-        self.abort.state(['disabled'])
+        self.soft_stop=button(actions,'Nach Bild stoppen',self.stop_after_current,lock=False)
+        self.soft_stop.grid(row=1,column=1,padx=(5,0))
+        self.soft_stop.state(['disabled'])
         right = tk.Frame(body,bg=PANEL,padx=9,pady=8)
         right.grid(row=0,column=1,sticky='nsew')
         right.columnconfigure(0,weight=1)
@@ -254,7 +277,7 @@ class App:
         self.compare_title = label(view_head,'')
         button(view_head,'Grundbild öffnen …',self.open_base).pack(side='right')
         self.compare_title.pack(side='right',padx=8)
-        self.canvas = Comparison(right,self.fit_view,RES/'assets/dreamhild.ico')
+        self.canvas = Comparison(right,self.fit_view)
         self.canvas.grid(row=1,column=0,sticky='nsew')
         self.navigation = nav = ttk.Frame(right)
         nav.grid(row=2,column=0,sticky='ew',pady=(6,0))
@@ -281,9 +304,11 @@ class App:
         self.apply.pack(side='left')
         attach_tooltip(self.apply,lambda:'Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
+        self.seed.trace_add('write',lambda *_:self.update_seed_controls())
+        self.count.trace_add('write',lambda *_:self.update_seed_controls())
         self.restore(self.settings.get('last',{}))
         self.refresh()
-        self.editors = (self.prompt,self.negative,entry)
+        self.editors = (self.prompt,self.negative,entry,self.countbox)
         def leave_editor(event):
             focused = win.focus_get()
             if focused in self.editors and event.widget is not focused:
@@ -366,7 +391,7 @@ class App:
 
     def state(self):
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),
-                    height=self.height.get(),up=self.up.get(),seed=self.seed.get(),prompt=self.prompt.get('1.0','end-1c'),
+                    height=self.height.get(),up=self.up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
     def restore(self, d):
@@ -377,6 +402,7 @@ class App:
         self.sync_model()
         self.put_text(self.negative,d.get('negative',NEGATIVE[self.prompt_model]))
         self.seed.set(d.get('seed',''))
+        self.count.set(str(VARIANT_COUNTS.get(str(d.get('variants')),1)))
         self.put_text(self.prompt,d.get('prompt',POSITIVE[self.prompt_model]))
 
     def persist(self):
@@ -404,21 +430,15 @@ class App:
                           'height':'2160 px Höhe','up':UPSCALERS['ultra']})
         self.refresh()
 
-    def select_models(self, parent=None):
-        if self.busy:return
-        directory=filedialog.askdirectory(parent=parent or self.win,initialdir=self.folder or ROOT,title='Modellordner wählen (z. B. ComfyUI/models)')
-        if directory:self.folder=directory;self.persist()
-
     def fit_view(self):
         self.canvas.set_zoom(False)
 
     def help(self):
-        messagebox.showinfo('Dreamhild · Bedienhilfe',
-            'Prompt eingeben und Generieren wählen. Mit Nur Grundbild erhältst du ein Bild ohne Hires.\n\n'
-            'Beide Promptfelder bleiben während der Berechnung für den nächsten Auftrag editierbar. Alle Modell-Tags stehen als editierbarer Text in den Promptfeldern. „Modellvorgabe“ stellt die Originaltexte wieder her. Ein Klick außerhalb verlässt die Eingabe. Z-Image Turbo verwendet nur den positiven Prompt.\n\n'
-            'Für einen Vergleich „Hochskalieren“ oder „Hochskalieren und verfeinern“ wählen. Variante berechnen verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
-            'Mausrad: am Mauszeiger zoomen. Mittlere Maustaste: Ausschnitt verschieben. Linke Maustaste: Trennlinie ziehen. Bei fokussierter Vorschau verschieben die Pfeiltasten die Linie.\n\nStrg+1: 100 %. Strg+0, Esc oder Doppelklick: Ansicht einpassen. Bild auf/ab: Ergebnis wechseln.\n\n'
-            'Strg+O öffnet ein gespeichertes Dreamhild-Grundbild mit seinen Parametern.', parent=self.win)
+        if self.controls_help is not None and self.controls_help.winfo_exists():
+            self.controls_help.destroy()
+        else:
+            self.controls_help=controls_dialog(self.win)
+        return 'break'
 
     def select_output(self):
         if self.busy:return
@@ -457,31 +477,37 @@ class App:
         self.base = result
         self.last_seed = result[1]['seed']
         self.base_image = image
-        self.variants.clear()
+        n=result[1].get('variation',1)
+        total=result[1].get('variation_count',1)
+        if n==1:
+            self.results.clear()
+            self.history.configure(values=())
         self.variant = self.variant_image = None
-        self.history.configure(values=['Grundbild'], state='disabled')
-        self.history.current(0)
+        self.add_result(result,None,f'Grundbild {n}/{total} · Seed {self.last_seed}' if total>1 else 'Grundbild')
         self.canvas.set_images(image, reset=True)
         self.show_caption()
         self.refresh()
 
+    def add_result(self,base,variant,label):
+        self.results.append((base,variant))
+        self.history.configure(values=[*self.history['values'],label],state='disabled' if self.busy else 'readonly')
+        self.history.current(len(self.results)-1)
+
     def accept_variant(self, result, image):
-        self.variants.append(result)
         self.variant, self.variant_image = result, image
         recipe = result[1]
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
         label = f"{up} · verfeinert" if recipe["method"] == PROCEDURES[2] else (f'{up} · SDXL Turbo' if recipe['method']==TURBO else f'{up} · latent' if recipe['method']==LATENT else up)
-        self.history.configure(values=[*self.history['values'],
-            f'{len(self.variants)} · {label} · {image.width} × {image.height} · {result[2]:.1f} s'])
-        self.history.current(len(self.variants))
+        prefix=f"Bild {recipe.get('variation',1)} · " if recipe.get('variation_count',1)>1 else ''
+        self.add_result(self.base,result,f'{prefix}{label} · {image.width} × {image.height} · {result[2]:.1f} s')
         self.canvas.set_images(self.base_image, image)
         self.show_caption()
 
     def browse(self, event, delta):
-        if self.busy or not self.variants or isinstance(event.widget,(tk.Text,ttk.Entry,ttk.Combobox)):
+        if self.busy or len(self.results)<2 or isinstance(event.widget,(tk.Text,ttk.Entry,ttk.Combobox)):
             return
         index = self.history.current() + delta
-        if 0 <= index <= len(self.variants):
+        if 0 <= index < len(self.results):
             self.history.current(index)
             self.select_variant()
         return 'break'
@@ -490,69 +516,62 @@ class App:
         if self.busy:
             return
         index = self.history.current()
-        result = self.variants[index - 1] if index > 0 else None
-        image = None
-        if result:
-            try:
-                with Image.open(result[0]) as source:
-                    image = source.convert('RGB')
-            except OSError as exc:
-                self.history.current(self.variants.index(self.variant) + 1 if self.variant else 0)
-                messagebox.showerror('Variante öffnen', str(exc))
-                return
-        self.variant, self.variant_image = result, image
+        base,result=self.results[index]
+        image=None
+        try:
+            if base!=self.base:
+                with Image.open(base[0]) as source:base_image=source.convert('RGB')
+            else:
+                base_image=self.base_image
+            if result:
+                with Image.open(result[0]) as source:image=source.convert('RGB')
+        except OSError as exc:
+            self.history.current(self.results.index((self.base,self.variant)))
+            messagebox.showerror('Ergebnis öffnen',str(exc),parent=self.win)
+            return
+        self.base,self.base_image=base,base_image
+        self.variant,self.variant_image=result,image
         self.canvas.set_images(self.base_image, image)
         self.show_caption()
+
+    def finish_count(self,_=None):
+        if not self.count.get():self.count.set(str(self.variant_count))
+
+    def update_seed_controls(self):
+        self.variant_count=VARIANT_COUNTS.get(self.count.get(),self.variant_count)
+        self.clear_seed.configure(state='normal' if self.seed.get() and not self.busy else 'disabled')
+        if not self.busy:
+            self.soft_stop.configure(text='Nach Variante stoppen' if self.variant_count>1 else 'Nach Bild stoppen',state='disabled')
+
+    def stop_after_current(self):
+        self.stop_after.set()
+        self.soft_stop.configure(text='Stopp vorgemerkt',state='disabled')
+
+    def import_seed(self):
+        path=filedialog.askopenfilename(parent=self.win,title='Aus PNG übernehmen …',filetypes=[('PNG','*.png')])
+        if not path:return
+        try:
+            with Image.open(path) as image:
+                if image.format!='PNG':raise ValueError('Bitte eine PNG-Datei wählen.')
+                seed=seed_from_metadata(image.info)
+                if seed is None:raise ValueError('In dieser PNG-Datei wurde kein eindeutiger Seed gefunden.')
+        except (OSError,ValueError,SyntaxError) as exc:
+            messagebox.showinfo('Aus PNG übernehmen …',str(exc),parent=self.win)
+        else:self.seed.set(str(seed))
 
     def reuse_seed(self):
         if not self.busy and self.last_seed is not None:self.seed.set(str(self.last_seed))
 
-    def downloads(self, selected=()):
-        if self.busy:return
-        dlg=tk.Toplevel(self.win);dlg.title('Modelle herunterladen');dlg.transient(self.win);dlg.grab_set()
-        frame=ttk.Frame(dlg,padding=14);frame.pack(fill='both',expand=True)
-        folder_line = ttk.Frame(frame)
-        folder_line.grid(row=0,column=0,columnspan=4,sticky='ew',pady=(0,8))
-        folder_line.columnconfigure(0,weight=1)
-        folder_text = tk.StringVar(value=self.folder or str(ROOT/'models'))
-        ttk.Entry(folder_line,textvariable=folder_text,state='readonly',style='Path.TEntry').grid(row=0,column=0,sticky='ew')
-        def choose_folder():
-            self.select_models(dlg)
-            selected = [k for k,v in checks.items() if v.get()]
-            dlg.destroy()
-            self.downloads(selected)
-        ttk.Button(folder_line,text='Modellordner wählen …',command=choose_folder).grid(row=0,column=1,padx=(5,0))
-        checks={}
-        for i,(k,label) in enumerate(LABELS.items(),start=1):
-            ready=(runtime_ready() if k=='runtime' else all(available_path(s,self.folder,self.overrides) for s in CAT[k]))
-            var=tk.BooleanVar(value=k in selected);checks[k]=var
-            checkbox(frame,label,var).grid(row=i,column=0,sticky='w',pady=3)
-            mb=sum(s.get('size',0) for s in CAT[k])/1e6
-            ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'Größe unbekannt')).grid(row=i,column=1,padx=10)
-            ttk.Button(frame,text='Quelle',command=lambda key=k:webbrowser.open(URLS[key])).grid(row=i,column=2)
-            if k in (*MODELS,'ultra','dmd') and len(CAT[k])==1:
-                def assign(key=k):
-                    fn=filedialog.askopenfilename(parent=dlg,initialdir=self.settings.get('weights_folder',self.folder or str(ROOT/'models')),title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
-                    if fn:
-                        checked = [k for k, v in checks.items() if v.get()]
-                        spec = CAT[key][0]
-                        def verify(store):
-                            if not store.verify(Path(fn), spec):
-                                raise ValueError(f'{Path(fn).name} passt nicht zu {LABELS[key]}.')
-                        def finish():
-                            self.settings['weights_folder'] = str(Path(fn).parent)
-                            self.overrides[spec['sha256']] = fn
-                            self.persist()
-                            self.downloads(checked)
-                        dlg.destroy()
-                        self.run(verify, after_work=finish)
-                ttk.Button(frame,text='Datei zuordnen …',command=assign).grid(row=i,column=3,padx=3)
-        def preload():
-            keys=[k for k,v in checks.items() if v.get()]
-            if keys:
-                dlg.destroy()
-                self.run(lambda store: self.prepare(store,keys))
-        ttk.Button(frame,text='Auswahl herunterladen',command=preload).grid(row=len(checks)+1,column=0,sticky='w',pady=(10,0))
+    def downloads(self):
+        self.preloader.open()
+
+    def start_clicked(self):
+        if self.busy:
+            self.cancel.set()
+            self.start.state(['disabled'])
+            self.status.set('Abbruch läuft …')
+        else:
+            self.submit(False)
 
     def prepare(self,store,keys):
         files={}
@@ -611,11 +630,11 @@ class App:
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
         for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base else 'disabled')
-        self.history.configure(state='readonly' if self.variants and not self.busy else 'disabled')
+        self.history.configure(state='readonly' if len(self.results)>1 and not self.busy else 'disabled')
         self.apply.configure(state='normal' if self.base and not self.busy and target and self.method.get() in methods_for(self.base[1]['model']) else 'disabled')
 
     def submit(self,reuse):
-        if self.busy or (reuse and not self.base):return
+        if self.busy or self.closing or (reuse and not self.base):return
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
         else:
@@ -623,15 +642,16 @@ class App:
             if not subject.strip():
                 self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set();self.status.set('Bitte einen positiven Prompt eingeben.');return
             key=identity(MODELS,self.model.get())
-            try:
-                seed=int(self.seed.get().strip()) if self.seed.get().strip() else secrets.randbits(53)
-                if not 0<=seed<=2**63-1:raise ValueError
-            except ValueError:
-                messagebox.showerror('Seed','Bitte eine ganze Zahl zwischen 0 und 9223372036854775807 eingeben.');return
+            value=self.seed.get().strip()
+            seed=parse_seed(value)
+            if value and seed is None:
+                messagebox.showerror('Seed',f'Der Seed muss eine ganze Zahl von 0 bis {MAX_SEED} sein.',parent=self.win)
+                return
             w,h=map(int,self.format.get().split(' × '))
             neg='' if key=='z' else self.negative.get('1.0','end-1c')
             recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=subject,negative=neg)
             base_path=None
+        seeds=[recipe['seed']] if reuse else variation_seeds(seed,self.variant_count)
         height=self.output_height()
         method=self.method.get()
         if method not in methods_for(recipe['model']):return
@@ -642,43 +662,58 @@ class App:
         if not reuse or refine:keys.append(recipe['model'])
         if method==TURBO:keys.append('dmd')
         if height>recipe['height']:keys.append(up)
-        missing=[LABELS[k] for k in keys if (not runtime_ready() if k=='runtime' else
-                 any(not available_path(s,self.folder,self.overrides) for s in CAT[k]))]
-        if missing and not messagebox.askyesno('Fehlende Downloads','Jetzt vorbereiten?\n\n'+'\n'.join(missing)):
+        missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
+                 any(not available_path(spec,self.folder,self.overrides) for spec in CAT[k]))]
+        if self.preloader.active and set(missing).intersection(self.preloader.keys):
+            messagebox.showinfo('Modelldownloads','Dateien für dieses Verfahren werden bereits vorab geladen.',parent=self.win)
             return
+        if missing and not messagebox.askyesno('Fehlende Downloads','Jetzt vorbereiten?\n\n'+'\n'.join(LABELS[k] for k in missing),parent=self.win):
+            return
+        self.job_keys=tuple(keys)
         self.persist()
         def process(store):
             files=self.prepare(store,keys)
             self.engine.start(files,store.status,self.cancel)
             names={key:p.name for key,p in files.items()}
-            base=base_path
             def preview(im):self.events.put(('preview',im))
-            if base is None:
-                store.status('Grundbild wird generiert …')
-                graph=base_graph(recipe,names)
-                base,elapsed=self.engine.render(graph,recipe,self.output,'Grundbild',store.status,preview,self.cancel)
-                self.events.put(('base',(base,recipe,elapsed)))
-            if height:
+            for n,current_seed in enumerate(seeds,1):
                 check(self.cancel)
-                inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
-                shutil.copyfile(base,inputfile)
-                try:
-                    store.status('Variante wird berechnet …')
-                    graph=output_graph(recipe,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
-                    scaler = up if height > recipe['height'] else 'Lanczos'
-                    filename = f'{scaler}_{height}px' + ('_verfeinert' if refine else '')
-                    variant=dict(recipe,source=base.name,method=method,upscaler=up if height>recipe['height'] else None,height_output=height)
-                    result,elapsed=self.engine.render(graph,variant,self.output,filename,store.status,preview,self.cancel)
-                    self.events.put(('variant',(result,variant,elapsed)))
-                finally:
-                    inputfile.unlink(missing_ok=True)
+                if n>1 and self.stop_after.is_set():break
+                current=dict(recipe,seed=current_seed)
+                if not reuse:current.update(variation=n,variation_count=len(seeds))
+                prefix=f'Variante {n}/{len(seeds)} · ' if len(seeds)>1 else ''
+                def report(msg):store.status(prefix+msg)
+                base=base_path
+                if base is None:
+                    report('Grundbild wird generiert …')
+                    graph=base_graph(current,names)
+                    base,elapsed=self.engine.render(graph,current,self.output,'Grundbild',report,preview,self.cancel)
+                    self.events.put(('base',(base,current,elapsed)))
+                if height:
+                    check(self.cancel)
+                    inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
+                    shutil.copyfile(base,inputfile)
+                    try:
+                        report('Variante wird berechnet …')
+                        graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
+                        scaler = up if height > current['height'] else 'Lanczos'
+                        filename = f'{scaler}_{height}px' + ('_verfeinert' if refine else '')
+                        variant=dict(current,source=base.name,method=method,upscaler=up if height>current['height'] else None,height_output=height)
+                        result,elapsed=self.engine.render(graph,variant,self.output,filename,report,preview,self.cancel)
+                        self.events.put(('variant',(result,variant,elapsed)))
+                    finally:
+                        inputfile.unlink(missing_ok=True)
         self.run(process, play_sound=True)
 
     def run(self,work, *, after_work=None, play_sound=False):
         self.after_work = after_work
         self.play_on_finish = play_sound
         self.history.configure(state='disabled')
-        self.busy=True;self.cancel.clear();self.start.state(['disabled']);self.abort.state(['!disabled'])
+        self.busy=True;self.cancel.clear()
+        self.stop_after.clear()
+        self.soft_stop.configure(state='normal')
+        self.started_at=monotonic()
+        self.start.configure(text='Abbrechen')
         for widget,_ in self.controls:set_control_state(widget,'disabled')
         self.apply.configure(state='disabled')
         self.status.set('Vorbereitung …')
@@ -686,7 +721,7 @@ class App:
         def worker():
             try:
                 work(Store(lambda msg:self.events.put(('status',msg)),self.cancel,lambda value:self.events.put(('progress',value))))
-                self.events.put(('done','Fertig'))
+                self.events.put(('done','Gestoppt' if self.stop_after.is_set() else 'Fertig'))
             except Cancelled:self.events.put(('done','Gestoppt'))
             except Exception as exc:
                 log=ROOT/'work/error.log';log.parent.mkdir(parents=True,exist_ok=True)
@@ -695,6 +730,10 @@ class App:
         threading.Thread(target=worker,daemon=True).start()
 
     def drain(self):
+        self.preloader.tick()
+        if self.busy and self.started_at is not None:
+            seconds=int(monotonic()-self.started_at)
+            self.elapsed.set(f'{seconds//60:02d}:{seconds%60:02d}')
         last_preview=None
         while not self.events.empty():
             kind,value=self.events.get_nowait()
@@ -719,12 +758,12 @@ class App:
             elif kind in ('done','error'):
                 last_preview=None;self.busy=False
                 for widget,state in self.controls:set_control_state(widget,state)
-                self.start.state(['!disabled']);self.abort.state(['disabled']);self.refresh()
+                self.start.configure(text='Generieren',state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
                 self.status.set(value)
                 self.progress.set(100 if value == 'Fertig' else 0)
                 self.canvas.set_images(self.base_image, self.variant_image)
                 if self.closing:
-                    self.close();return
+                    continue
                 if kind=='error':messagebox.showerror('Dreamhild',value)
                 elif value=='Fertig' and self.after_work:
                     self.after_work()
@@ -732,6 +771,9 @@ class App:
                     self.play_ready_sound()
         if last_preview is not None:
             self.canvas.set_images(last_preview)
+        if self.closing and not self.busy and not self.preloader.active:
+            self.finish_close()
+            return
         self.win.after(70,self.drain)
 
     def play_ready_sound(self):
@@ -752,9 +794,21 @@ class App:
         self.caption.set(' · '.join(parts))
 
     def close(self):
-        if self.busy:
-            self.closing=True;self.cancel.set();self.status.set('Wird beendet …');return
-        self.persist();self.engine.stop();self.win.destroy()
+        if self.closing:return
+        if self.busy or self.preloader.active:
+            if not messagebox.askyesno('Dreamhild','Laufende Aufträge beenden und das Fenster schließen?',parent=self.win):
+                return
+            self.closing=True
+            self.cancel.set()
+            self.preloader.abort()
+            self.status.set('Wird beendet …')
+            return
+        self.finish_close()
+
+    def finish_close(self):
+        self.persist()
+        self.engine.stop()
+        self.win.destroy()
 
 def main():
     win=tk.Tk()

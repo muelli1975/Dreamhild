@@ -1,5 +1,6 @@
 """Read the base recipe from a Dreamhild PNG, including version 0.1.0."""
 import json
+from seeds import parse_seed
 from PIL import Image
 from dreamhild_workflows import sizes_for, MODELS
 
@@ -16,7 +17,7 @@ def read_base(path):
             raise ValueError('Bitte das ursprüngliche Grundbild wählen. Diese PNG ist eine Ausgabevariante.')
         if (not isinstance(recipe.get('model'),str) or recipe['model'] not in MODELS or image.size not in sizes_for(recipe['model']) or
                 image.size != (recipe.get('width'), recipe.get('height')) or
-                type(recipe.get('seed')) is not int or not 0 <= recipe['seed'] < 2**63 or
+                type(recipe.get('seed')) is not int or parse_seed(recipe['seed']) is None or
                 not all(isinstance(recipe.get(key), str) for key in ('positive', 'negative', 'subject'))):
             raise ValueError('Die Bildgröße oder die gespeicherten Generierungsparameter sind ungültig.')
         return recipe, image.convert('RGB')

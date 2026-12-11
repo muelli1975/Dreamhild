@@ -8,6 +8,8 @@ import shutil
 import ssl
 import subprocess
 import sys
+from contextlib import contextmanager
+from threading import Lock
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
@@ -64,6 +66,23 @@ def available_path(spec, folder, overrides):
 def runtime_ready():
     return PYTHON.is_file() and MAIN.is_file() and (COMFY / '.dreamhild-v1').is_file()
 
+# Independent model and runtime jobs may share files, including the receipt cache.
+_receipts_lock = Lock()
+_transfer_locks = {}
+_locks_guard = Lock()
+
+@contextmanager
+def exclusive(name, event):
+    with _locks_guard:
+        lock = _transfer_locks.setdefault(name, Lock())
+    while not lock.acquire(timeout=.1):
+        check(event)
+    try:
+        check(event)
+        yield
+    finally:
+        lock.release()
+
 class Store:
     def __init__(self, status, event, progress=None):
         self.progress = progress or (lambda value: None)
@@ -71,6 +90,14 @@ class Store:
         self.event = event
         self.receipts = ROOT / 'work/verified.json'
         self.verified = load_json(self.receipts, {})
+
+    def record(self, key, receipt, previous=None):
+        with _receipts_lock:
+            self.verified=load_json(self.receipts,{})
+            if previous:
+                self.verified.pop(previous,None)
+            self.verified[key]=receipt
+            write_json(self.receipts,self.verified)
 
     def verify(self, path, spec):
         stat = path.stat()
@@ -96,8 +123,7 @@ class Store:
                 digest.update(block)
         if digest.hexdigest() != spec['sha256']:
             return False
-        self.verified[key] = receipt
-        write_json(self.receipts, self.verified)
+        self.record(key,receipt)
         return True
 
     def download(self, spec):
@@ -108,7 +134,7 @@ class Store:
         if offset and spec.get('size') == offset and self.verify(part, spec):
             part.replace(path)
             return path
-        headers = {'User-Agent':'Dreamhild/0.3.0', 'Accept-Encoding':'identity'}
+        headers = {'User-Agent':'Dreamhild/0.4.0', 'Accept-Encoding':'identity'}
         if offset:
             headers['Range'] = f'bytes={offset}-'
         context = ssl.create_default_context()
@@ -149,23 +175,23 @@ class Store:
             raise OSError('Die heruntergeladene Datei hat eine andere SHA-256-Prüfsumme: ' + path.name)
         part.replace(path)
         key = str(part.resolve())
-        self.verified[str(path.resolve())] = self.verified.pop(key)
-        write_json(self.receipts, self.verified)
+        self.record(str(path.resolve()),self.verified[key],previous=key)
         return path
 
     def ensure(self, key, folder='', overrides=None):
         paths = []
         for spec in CAT[key]:
             check(self.event)
-            existing = available_path(spec, folder, overrides or {})
-            if existing and self.verify(existing, spec):
-                paths.append(existing)
-            elif existing:
-                raise ValueError(f'{existing.name} passt nicht zur gewählten Modellversion. '
-                                 'Bitte Dateizuordnung oder Modellordner prüfen.')
-            else:
-                self.status('Lade ' + Path(spec['path']).name + ' …')
-                paths.append(self.download(spec))
+            with exclusive(spec['sha256'],self.event):
+                existing = available_path(spec, folder, overrides or {})
+                if existing and self.verify(existing, spec):
+                    paths.append(existing)
+                elif existing:
+                    raise ValueError(f'{existing.name} passt nicht zur gewählten Modellversion. '
+                                     'Bitte Dateizuordnung oder Modellordner prüfen.')
+                else:
+                    self.status('Lade ' + Path(spec['path']).name + ' …')
+                    paths.append(self.download(spec))
         return paths
 
     def command(self, args):
@@ -185,6 +211,10 @@ class Store:
                 raise RuntimeError('Die Einrichtung ist fehlgeschlagen. Details in work/setup.log.')
 
     def runtime(self):
+        with exclusive('runtime-setup',self.event):
+            self.install_runtime()
+
+    def install_runtime(self):
         if runtime_ready():
             return
         archive, extractor = self.ensure('runtime')

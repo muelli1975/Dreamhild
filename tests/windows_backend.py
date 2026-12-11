@@ -10,6 +10,69 @@ import storage
 from engine import Engine
 from dreamhild_workflows import base_graph, output_graph
 
+def generate_during_download():
+    import hashlib
+    from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+    from functools import partial
+    from unittest.mock import patch
+    import tkinter as tk
+    from app import App,SIZE_LABELS
+    from dreamhild_workflows import MODELS,SD15_SIZES
+    release=threading.Event()
+    started=threading.Event()
+    block=bytes(1024*1024)
+    class Transfer(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Length',str(16*len(block)))
+            self.end_headers()
+            for index in range(16):
+                self.wfile.write(block)
+                self.wfile.flush()
+                if index==1:started.set()
+                if index>0:release.wait(30)
+        def log_message(self,*_):pass
+    def pump(until,seconds):
+        deadline=time.monotonic()+seconds
+        while not until() and time.monotonic()<deadline:
+            root.update()
+            time.sleep(.025)
+        assert until(),app.status.get()
+    root=tk.Tk()
+    app=App(root)
+    app.engine.start=partial(app.engine.start,cpu=True)
+    app.output=storage.ROOT/'work/qa'
+    with ThreadingHTTPServer(('127.0.0.1',0),Transfer) as server:
+        Thread=threading.Thread
+        Thread(target=server.serve_forever,daemon=True).start()
+        spec=dict(path='work/test-transfer.bin',size=len(block)*16,sha256=hashlib.sha256(block*16).hexdigest(),
+                  url=f'http://127.0.0.1:{server.server_port}/transfer')
+        try:
+            SD15_SIZES.append((192,128))
+            with patch.dict(SIZE_LABELS,{'192 × 128':'192 × 128 (3:2)'}),patch.dict(storage.CAT,photon=[spec]):
+                app.restore(dict(model=MODELS['dream'],size='192 × 128',seed='12',prompt='a red apple'))
+                app.preloader.begin(('photon',))
+                pump(started.is_set,15)
+                app.preloader.dismiss()
+                assert app.preloader.active and not app.busy
+                app.start.invoke()
+                assert app.busy and app.preloader.active
+                pump(lambda:not app.busy,360)
+                assert app.preloader.active and app.base and app.base[1]['seed']==12
+                assert app.base_image.size==(192,128) and app.base_image.convert('L').getextrema()[0]<app.base_image.convert('L').getextrema()[1]
+                release.set()
+                pump(lambda:not app.preloader.active,60)
+                assert (storage.ROOT/spec['path']).read_bytes()==block*16
+                print(f'DreamShaper 8 generated while an independent HTTP download was active in the hidden download window ({app.base[2]:.1f}s).')
+        finally:
+            release.set()
+            app.preloader.abort()
+            app.engine.stop()
+            server.shutdown()
+            root.destroy()
+            SD15_SIZES.remove((192,128))
+
+
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -39,16 +102,7 @@ def main():
         print(f'Actual 4x-UltraSharp CPU inference, resize to 128x128 and PNG metadata OK ({elapsed:.1f}s).')
     finally:
         engine.stop()
-    checkpoint, = store.ensure('dream')
-    recipe=dict(model='dream',width=192,height=128,seed=12,subject='a red apple',positive='a red apple',negative='')
-    try:
-        engine.start({'checkpoint':checkpoint},report,event,cpu=True)
-        graph=base_graph(recipe,{'checkpoint':checkpoint.name})
-        file,elapsed=engine.render(graph,recipe,storage.ROOT/'work/qa','DreamShaper',report,lambda im:None,event)
-        with Image.open(file) as out:
-            assert out.size==(192,128) and 'dreamhild' in out.info and out.convert('L').getextrema()[0]<out.convert('L').getextrema()[1]
-        print(f'DreamShaper 8 CPU generation and original checkpoint SHA-256 verified ({elapsed:.1f}s).')
-    finally:
-        engine.stop()
+    store.ensure('dream')
+    generate_during_download()
 
 if __name__=='__main__':main()

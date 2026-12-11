@@ -97,10 +97,26 @@ def main():
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
     from app import LABELS
-    assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)
+    assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)-1
     tag_box=next(w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox))
     assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
+    win.update()
+    deadline=time.monotonic()+8
+    while len(dialog.plans)<len(LABELS) and time.monotonic()<deadline:
+        win.update();time.sleep(.02)
+    assert len(dialog.plans)==len(LABELS),dialog.errors
+    assert 'runtime' not in dialog.values
+    dialog.select_all(True)
+    assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.total.get()
+    dialog.select_all(False)
+    assert dialog.submit.instate(['disabled'])
+    dialog.values['dream'].set(True);dialog.changed('dream')
+    win.update()
+    snapshot(dialog,folder/'Dreamhild-Modelldownload.png')
+    assert not app.canvas.find_all()
     dialog.destroy()
+    app.help();win.update();assert app.controls_help.winfo_exists()
+    app.help();assert not app.controls_help.winfo_exists()
     def finish_job():
         deadline=time.monotonic()+3
         while app.busy and time.monotonic()<deadline:
@@ -183,12 +199,15 @@ def main():
                             (app.engine,'render',render),(app,'persist',lambda:None),(app,'play_ready_sound',lambda:None)]:
             stack.enter_context(patch.object(obj,attr,fn))
         stack.enter_context(patch('app.messagebox.askyesno',return_value=True))
+        app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
         app.put_text(app.prompt,'next positive');app.put_text(app.negative,'next negative')
         release.set()
         finish_job()
-        assert rendered==[(saved['prompt'],'',saved['prompt'],'')]
+        assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3
+        assert [base[1]['seed'] for base,_ in app.results]==[2**64-1,0,1]
+        assert app.last_seed==1 and not app.busy
         assert app.state()['prompt']=='next positive' and app.state()['negative']=='next negative'
     app.restore(saved)
     assert app.state()==saved
