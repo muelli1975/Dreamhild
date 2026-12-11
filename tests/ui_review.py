@@ -114,6 +114,8 @@ def main():
     win.update()
     snapshot(dialog,folder/'Dreamhild-Modelldownload.png')
     assert not app.canvas.find_all()
+    from tkinter import ttk
+    assert ttk.Style(win).lookup('TSpinbox','fieldbackground')=='#181818'
     dialog.destroy()
     app.help();win.update();assert app.controls_help.winfo_exists()
     app.help();assert not app.controls_help.winfo_exists()

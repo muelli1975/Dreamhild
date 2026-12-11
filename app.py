@@ -308,6 +308,13 @@ class App:
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         self.restore(self.settings.get('last',{}))
         self.refresh()
+        self.preset_update=None
+        for variable in (self.model,self.method,self.format,self.up,self.height,self.seed,self.count):
+            variable.trace_add('write',self.schedule_preset_update)
+        for field in (self.prompt,self.negative):
+            field.edit_modified(False)
+            field.bind('<<Modified>>',self.prompt_modified)
+        self.schedule_preset_update()
         self.editors = (self.prompt,self.negative,entry,self.countbox)
         def leave_editor(event):
             focused = win.focus_get()
@@ -405,6 +412,33 @@ class App:
         self.count.set(str(VARIANT_COUNTS.get(str(d.get('variants')),1)))
         self.put_text(self.prompt,d.get('prompt',POSITIVE[self.prompt_model]))
 
+    def model_defaults(self):
+        key=identity(MODELS,self.model.get())
+        w,h=(896,1152) if key in ('ill','jug') else sizes_for(key)[0]
+        return dict(model=self.model.get(),size=f'{w} × {h}',method=PROCEDURES[0],
+                    height='2160 px Höhe',up=UPSCALERS['ultra'],seed='',variants=1,
+                    prompt=POSITIVE[key],negative=NEGATIVE[key])
+
+    def schedule_preset_update(self,*_):
+        if self.preset_update is None:
+            self.preset_update=self.win.after_idle(self.match_preset)
+
+    def prompt_modified(self,event):
+        if event.widget.edit_modified():
+            event.widget.edit_modified(False)
+            self.schedule_preset_update()
+
+    def match_preset(self):
+        self.preset_update=None
+        current=self.state()
+        saved=self.profile.get()
+        options={'Modellvorgabe':self.model_defaults(),**self.presets}
+        for name in dict.fromkeys((saved,*options)):
+            if name in options and ({'variants':1,**options[name]} == current):
+                self.profile.set(name)
+                return
+        self.profile.set('Eigene Einstellungen')
+
     def persist(self):
         self.settings.pop('sound',None)
         self.settings.update(last=self.state(),model_folder=self.folder,files=self.overrides,
@@ -414,7 +448,7 @@ class App:
     def save_profile(self):
         if self.busy:return
         name=simpledialog.askstring('Preset speichern','Name des Presets:',parent=self.win)
-        if not name or not name.strip() or name.strip()=='Modellvorgabe':return
+        if not name or not name.strip() or name.strip() in ('Modellvorgabe','Eigene Einstellungen'):return
         name=name.strip()
         if name in self.presets and not messagebox.askyesno('Preset','Vorhandenes Preset ersetzen?'):return
         self.presets[name]=self.state()
@@ -423,11 +457,7 @@ class App:
 
     def apply_profile(self):
         if self.profile.get() in self.presets:self.restore(self.presets[self.profile.get()])
-        else:
-            key=identity(MODELS,self.model.get())
-            w,h=(896,1152) if key in ('ill','jug') else sizes_for(key)[0]
-            self.restore({'model':self.model.get(),'size':f'{w} × {h}','method':PROCEDURES[0],
-                          'height':'2160 px Höhe','up':UPSCALERS['ultra']})
+        else:self.restore(self.model_defaults())
         self.refresh()
 
     def fit_view(self):

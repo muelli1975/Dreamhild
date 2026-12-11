@@ -99,6 +99,10 @@ def apply_theme(window):
     # Clam leaves the four corner pixels open and uses the widget background there.
     style.configure('Path.TEntry', background=PANEL_BG)
     style.map('Path.TEntry', background=[('readonly', PANEL_BG), ('disabled', PANEL_BG)])
+    style.configure('TSpinbox', fieldbackground=SECONDARY_BG, background=HOVER_BG,
+                    foreground=TEXT, insertcolor=TEXT, arrowcolor=GOLD_LIGHT)
+    style.map('TSpinbox', fieldbackground=[('disabled', SECONDARY_BG)],
+              foreground=[('disabled', DISABLED)], arrowcolor=[('disabled', DISABLED)])
     style.configure('TCombobox', fieldbackground=PANEL_BG, background=HOVER_BG, arrowcolor=GOLD_LIGHT)
     style.map('TCombobox', fieldbackground=[('disabled', PANEL_BG), ('readonly', PANEL_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)], arrowcolor=[('disabled', DISABLED)],
