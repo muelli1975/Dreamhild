@@ -15,7 +15,7 @@ import webbrowser
 from PIL import Image, ImageTk
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
-from workflow import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, prompts
+from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, prompts
 
 VERSION = '0.1.0'
 BG, PANEL, TEXT, MUTED, GOLD = '#202226','#292c31','#eeeae2','#bdb9b2','#ebc275'

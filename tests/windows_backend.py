@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import storage
 from engine import Engine
-from workflow import output_graph
+from dreamhild_workflows import output_graph
 
 def main():
     event=threading.Event()

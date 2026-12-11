@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import storage
-from workflow import base_graph, output_graph, target_size
+from dreamhild_workflows import base_graph, output_graph, target_size
 
 RECIPE = dict(model='pony', seed=0, positive='watchmaker', negative='watermark', width=1216, height=832)
 FILES = dict(checkpoint='Pony.safetensors',ultra='4x-UltraSharp.pth',seed_model='seed.safetensors',seed_vae='vae.safetensors')
