@@ -2,12 +2,12 @@
 from math import ceil
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
-          'semi3': 'CyberIllustrious Semi-Realistic · V3.0'}
+          'semi11': 'CyberIllustrious Semi-Realistic · V1.1'}
 UPSCALERS = {'ultra': '4× UltraSharp', 'vosr': 'VOSR 2.0', 'seedvr': 'SeedVR2 3B INT8'}
-PROCEDURES = ('Direkt generieren', 'Hochskalieren und verfeinern')
+PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'SDXL-Test')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
          (1344, 768), (768, 1344)]
-HEIGHTS = {'Grundgröße': 0, '1080 px Höhe': 1080, '2160 px Höhe': 2160}
+HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160}
 
 def target_size(width, height, output_height):
     return (round(width * output_height / height), output_height) if output_height else (width, height)
@@ -29,7 +29,8 @@ def sample(recipe, latent, *, refine=False):
     return node('KSampler', model=['1', 0], positive=['3', 0], negative=['4', 0],
                 latent_image=latent, seed=recipe['seed'], steps=15 if refine else 30,
                 cfg=5.0, sampler_name='dpmpp_2m_sde' if refine else 'dpmpp_sde',
-                scheduler='karras', denoise=0.30 if refine else 1.0)
+                scheduler='beta' if recipe['model'] == 'semi11' and not refine else 'karras',
+                denoise=0.30 if refine else 1.0)
 
 def save(image, prefix):
     return node('SaveImage', images=image, filename_prefix=prefix)

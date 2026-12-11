@@ -107,12 +107,12 @@
       "source_path": "vae/seedvr2_ema_vae_fp16.safetensors"
     }
   ],
-  "semi3": [
+  "semi11": [
     {
-      "path": "models/checkpoints/CyberIllustrious_Semi-Real_V3.0.safetensors",
-      "size": 6938040074,
-      "sha256": "4dc1a9e3f0d792217dc0b38bf5a458b09095dc09b0761678bf7979777b3e88ea",
-      "url": "https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real/resolve/dbb7747573077e3235ad60c900ed9500daf9bce2/CyberIllustrious_Semi-Real_V3.0.safetensors?download=true"
+      "path": "models/checkpoints/CyberIllustrious_Semi-Real_V1.1.safetensors",
+      "size": 7105347814,
+      "sha256": "850275de7d8f7e2916377c1519d1fb26eb869bfdde6c3c1975b23dd02f7cbdb2",
+      "url": "https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real/resolve/dbb7747573077e3235ad60c900ed9500daf9bce2/CyberIllustrious_Semi-Real_V1.1.safetensors?download=true"
     }
   ]
 }

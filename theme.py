@@ -99,3 +99,13 @@ def apply_theme(window):
     style.configure('TCheckbutton', background=PANEL_BG, foreground=TEXT, indicatorbackground=SECONDARY_BG)
     style.map('TCheckbutton', background=[('active', PANEL_BG)], indicatorbackground=[
         ('disabled', DISABLED), ('selected', GOLD), ('!selected', SECONDARY_BG)])
+
+    style.layout('Mode.TRadiobutton', [('Radiobutton.border', {'sticky':'nswe','children':[
+        ('Radiobutton.padding', {'sticky':'nswe','children':[('Radiobutton.label', {'sticky':''})]})]})])
+    style.configure('Mode.TRadiobutton', background=SECONDARY_BG, foreground=MUTED,
+                    padding=(4,5), relief='flat', borderwidth=1)
+    style.map('Mode.TRadiobutton', background=[('active',HOVER_BG),('selected',HOVER_BG)],
+              foreground=[('disabled',DISABLED),('selected',GOLD_LIGHT)],
+              bordercolor=[('disabled',BORDER),('selected',GOLD)],
+              lightcolor=[('disabled',BORDER),('selected',GOLD)],
+              darkcolor=[('disabled',BORDER),('selected',GOLD)])

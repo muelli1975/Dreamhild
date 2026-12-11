@@ -38,7 +38,7 @@ def main():
         print(f'Actual 4x-UltraSharp CPU inference, resize to 128x128 and PNG metadata OK ({elapsed:.1f}s).')
     finally:
         engine.stop()
-    checkpoint, = store.ensure('semi3')
+    checkpoint, = store.ensure('semi11')
     print(f'Anonymous author download verified: {checkpoint.name} ({checkpoint.stat().st_size} bytes, SHA-256 OK).')
 
 if __name__=='__main__':main()

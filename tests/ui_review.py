@@ -63,12 +63,28 @@ def main():
         win.update()
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
         assert not win.cget('menu')
-        assert app.start.winfo_ismapped() and app.apply.winfo_ismapped()
-        for widget in (app.start, app.apply, app.result_button, app.progress, app.profilebox):
+        assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped() and not app.navigation.winfo_ismapped()
+        for widget in (app.start, app.mode_buttons[2], app.progress, app.profilebox):
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
         snapshot(win,folder/(name+'.png'))
+    # Show the same base with two selectable processing results.
+    recipe = dict(width=1216,height=832,seed=12,model='semi11')
+    fixture = Image.new('RGB',(1216,832),'steelblue')
+    app.accept_base((Path('base.png'),recipe,2.1),fixture)
+    app.mode_buttons[2].invoke()
+    win.update()
+    assert app.scaling.winfo_ismapped() and app.apply.winfo_ismapped() and app.output_height()==2160
+    app.accept_variant((Path('variant.png'),dict(recipe,method='SDXL-Test',upscaler='ultra'),3.1),fixture)
+    app.refresh()
+    assert app.history.current()==1 and str(app.history['state'])=='readonly'
+    app.history.current(0)
+    app.select_variant()
+    assert app.variant is None and app.canvas.left is fixture
+    app.mode_buttons[0].invoke()
+    win.update()
+    assert not app.apply.winfo_ismapped() and app.output_height()==0
     win.destroy()
 
 if __name__ == '__main__':
