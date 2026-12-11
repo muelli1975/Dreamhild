@@ -51,13 +51,18 @@ def attach_tooltip(widget, text):
     def show():
         nonlocal pending, window
         pending = None
+        message = text()
+        if not message:
+            return
         window = tk.Toplevel(widget)
         window.withdraw()
         window.overrideredirect(True)
-        tk.Label(window, text=text(), bg=PANEL_BG, fg=TEXT, padx=10, pady=8).pack()
+        tk.Label(window, text=message, justify='left', bg=PANEL_BG, fg=TEXT, padx=10, pady=8).pack()
         window.update_idletasks()
         x = min(widget.winfo_rootx(), widget.winfo_screenwidth() - window.winfo_reqwidth())
         y = widget.winfo_rooty() + widget.winfo_height() + 6
+        if y + window.winfo_reqheight() > widget.winfo_screenheight():
+            y = widget.winfo_rooty() - window.winfo_reqheight() - 6
         window.geometry(f'+{max(0, x)}+{max(0, y)}')
         window.deiconify()
 

@@ -180,6 +180,20 @@ def main():
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import MODELS, methods_for, sizes_for
+    from dreamhild_workflows import LATENT
+    for method,expected in [(LATENT,'1824 × 1248'),(PROCEDURES[2],'SDXL Test')]:
+        app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
+        win.update()
+        app.methodbox.event_generate('<Enter>')
+        deadline=time.monotonic()+3
+        while not app.methodbox.winfo_children() and time.monotonic()<deadline:
+            win.update();time.sleep(.02)
+        popup,=app.methodbox.winfo_children()
+        tip,=popup.winfo_children()
+        assert expected in tip.cget('text') and '3157 × 2160 px' in tip.cget('text')
+        app.methodbox.event_generate('<Leave>')
+        win.update()
+        assert not app.methodbox.winfo_children()
     for key,label in MODELS.items():
         app.model.set(label)
         app.change_model()

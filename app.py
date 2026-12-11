@@ -249,6 +249,7 @@ class App:
         label(form,'Ausgabe',True).grid(row=6,column=0,sticky='w',pady=(0,3))
         self.methodbox = choices(form,self.method,methods_for('pony'),34)
         self.methodbox.grid(row=7,column=0,sticky='ew')
+        attach_tooltip(self.methodbox, self.method_hint)
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,weight=1)
@@ -627,6 +628,19 @@ class App:
             elif k=='seedvr':
                 for p in paths:files['seed_vae' if 'vae' in p.name else 'seed_model']=p
         return files
+
+    def method_hint(self):
+        method = self.method.get()
+        if method not in (LATENT, PROCEDURES[2]):
+            return ''
+        width, height = map(int, self.format.get().split(' × '))
+        target_w, target_h = target_size(width, height, self.output_height())
+        target = f'{target_w} × {target_h} px'
+        if method == LATENT:
+            return (f'SDXL HiRes · Zuerst auf {width * 3 // 2} × {height * 3 // 2} px vergrößern (1,5×).\n'
+                    f'Auf dieser Zwischengröße verfeinern, dann auf {target} skalieren.')
+        return (f'SDXL Test · Zuerst das Grundbild auf {target} skalieren.\n'
+                'Auf dieser Zielgröße die Details verfeinern.')
 
     def select_size(self, _event):
         w, h = sizes_for(identity(MODELS,self.model.get()))[self.formatbox.current()]

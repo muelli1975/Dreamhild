@@ -34,7 +34,6 @@ class Engine:
                 self.process.wait()
         self.process = None
         self.signature = None
-
         self.node_names.clear()
 
     def node_titles(self, graph):
@@ -162,10 +161,13 @@ class Engine:
                                 status(titles[active_node], None)
                         elif kind == 'progress':
                             node_id = data.get('node')
-                            title = titles.get(node_id) or titles.get(active_node)
+                            if node_id not in titles:
+                                node_id = active_node
+                            title = titles.get(node_id)
                             value, total = data.get('value'), data.get('max')
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
-                                status(f'{title} · {value:g}/{total:g}', 100 * value / total)
+                                unit = ' Kacheln' if graph[node_id]['class_type'] == 'VOSR2Upscale' else ''
+                                status(f'{title} · {value:g}/{total:g}{unit}', 100 * value / total)
                         elif kind == 'execution_error':
                             raise RuntimeError(str(data.get('exception_message','Fehler bei der Berechnung')))
                         finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)
