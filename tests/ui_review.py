@@ -141,6 +141,12 @@ def main():
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
         app.run(lambda _:gate.wait(2),play_sound=True)
+        app.events.put(('node_status',('KSampler #6 · 3/8',37.5)))
+        win.wait_variable(app.status)
+        assert app.status.get()=='KSampler #6 · 3/8' and app.progress.value==37.5
+        app.events.put(('node_status',('VAE Decode #7',None)))
+        win.wait_variable(app.status)
+        assert app.status.get()=='VAE Decode #7' and app.progress.value is None
         for name,field in [('Positiv',app.prompt),('Negativ',app.negative)]:
             app.prompt_tabs[name].invoke()
             win.update()

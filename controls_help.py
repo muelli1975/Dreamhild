@@ -8,6 +8,7 @@ GUIDE_COLUMNS = (
         ('Grundbild', 'Ohne Hires generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
         ('Modellvorgabe', 'Lädt die bearbeitbaren Positiv- und Negativprompts des Modells.'),
         ('Generieren', 'Übernimmt den aktuellen Text. Während der Berechnung kannst du den nächsten Prompt schreiben.'),
+        ('Statuszeile', 'Zeigt den aktiven ComfyUI-Knoten mit seiner Nummer. Zähler und Balken folgen dem Fortschritt dieses Knotens.'),
         ('Variante berechnen', 'Verwendet das angezeigte Grundbild und dessen gespeicherte Prompts und Seed.'),
         ('Varianten pro Bild', '1 bis 100 Bilder. Ein fester Seed zählt weiter, ein leeres Feld ergibt verschiedene Zufalls-Seeds.'),
         ('Nach Variante stoppen', 'Die laufende Variante einschließlich Hires beenden und die übrigen auslassen.'),

@@ -134,7 +134,7 @@ class Store:
         if offset and spec.get('size') == offset and self.verify(part, spec):
             part.replace(path)
             return path
-        headers = {'User-Agent':'Dreamhild/0.4.1', 'Accept-Encoding':'identity'}
+        headers = {'User-Agent':'Dreamhild/0.4.2', 'Accept-Encoding':'identity'}
         if offset:
             headers['Range'] = f'bytes={offset}-'
         context = ssl.create_default_context()

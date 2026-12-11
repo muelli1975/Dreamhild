@@ -19,6 +19,7 @@ class Engine:
     def __init__(self):
         self.process = None
         self.signature = None
+        self.node_names = {}
         self.http = request.build_opener(request.ProxyHandler({}))
         self.input = ROOT/'work/input'
         self.tempout = ROOT/'work/render'
@@ -33,6 +34,19 @@ class Engine:
                 self.process.wait()
         self.process = None
         self.signature = None
+
+        self.node_names.clear()
+
+    def node_titles(self, graph):
+        titles = {}
+        for node_id, node in graph.items():
+            kind = node['class_type']
+            if kind not in self.node_names:
+                info = self.api('/object_info/' + kind).get(kind, {})
+                self.node_names[kind] = info.get('display_name') or kind
+            title = node.get('_meta', {}).get('title') or self.node_names[kind]
+            titles[node_id] = f'{title} #{node_id}'
+        return titles
 
     def api(self, path, body=None, timeout=12):
         data = json.dumps(body).encode() if body is not None else None
@@ -110,6 +124,8 @@ class Engine:
             raise
 
     def render(self, graph, recipe, outdir, name, status, preview, event):
+        titles = self.node_titles(graph)
+        active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
                                          suppress_origin=True,http_no_proxy=['127.0.0.1'])
@@ -129,6 +145,7 @@ class Engine:
                     msg = ws.recv()
                 except websocket.WebSocketTimeoutException:
                     msg = None
+                finished = False
                 if isinstance(msg,bytes) and len(msg)>8 and struct.unpack('>I',msg[:4])[0]==1:
                     try:
                         with Image.open(io.BytesIO(msg[8:])) as im: preview(im.convert('RGB'))
@@ -137,11 +154,22 @@ class Engine:
                 elif isinstance(msg,str) and msg:
                     notice=json.loads(msg)
                     data=notice.get('data',{})
-                    if data.get('prompt_id',task)==task and notice.get('type')=='progress':
-                        status(f'{name} · Schritt {data["value"]}/{data["max"]}')
-                    elif data.get('prompt_id')==task and notice.get('type')=='execution_error':
-                        raise RuntimeError(str(data.get('exception_message','Fehler bei der Berechnung')))
-                if time.monotonic()-last_poll>=1:
+                    kind = notice.get('type')
+                    if data.get('prompt_id') == task:
+                        if kind == 'executing':
+                            active_node = data.get('display_node') or data.get('node')
+                            if active_node in titles:
+                                status(titles[active_node], None)
+                        elif kind == 'progress':
+                            node_id = data.get('node')
+                            title = titles.get(node_id) or titles.get(active_node)
+                            value, total = data.get('value'), data.get('max')
+                            if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
+                                status(f'{title} · {value:g}/{total:g}', 100 * value / total)
+                        elif kind == 'execution_error':
+                            raise RuntimeError(str(data.get('exception_message','Fehler bei der Berechnung')))
+                        finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)
+                if finished or (msg is None and time.monotonic()-last_poll>=1):
                     last_poll=time.monotonic()
                     result=self.api('/history/'+task).get(task)
             if result['status']['status_str']!='success':

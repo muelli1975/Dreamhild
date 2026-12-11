@@ -42,6 +42,8 @@ def generate_during_download():
     app=App(root)
     app.engine.start=partial(app.engine.start,cpu=True)
     app.output=storage.ROOT/'work/qa'
+    sampler_updates=[]
+    app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if 'KSampler #6' in app.status.get() else None)
     with ThreadingHTTPServer(('127.0.0.1',0),Transfer) as server:
         Thread=threading.Thread
         Thread(target=server.serve_forever,daemon=True).start()
@@ -58,6 +60,7 @@ def generate_during_download():
                 app.start.invoke()
                 assert app.busy and app.preloader.active
                 pump(lambda:not app.busy,360)
+                assert 'KSampler #6 · 1/30' in sampler_updates and 'KSampler #6 · 30/30' in sampler_updates,sampler_updates
                 assert app.preloader.active and app.base and app.base[1]['seed']==12
                 assert app.base_image.size==(192,128) and app.base_image.convert('L').getextrema()[0]<app.base_image.convert('L').getextrema()[1]
                 release.set()
@@ -93,7 +96,15 @@ def check_classic_hires(store,event,report):
             graph['41']['inputs']['height']=64
             graph['10']['inputs']['steps']=2
             graph['47']['inputs'].update(steps=2,tile_width=96,tile_height=96,tile_padding=8)
-            result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,report,lambda im:None,event)
+            nodes=[]
+            def node_status(text,percent):
+                nodes.append((text,percent))
+            result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,node_status,lambda im:None,event)
+            assert ('KSampler #10 · 1/2',50) in nodes,nodes
+            assert any('#47' in title for title,_ in nodes),nodes
+            assert any('#49' in title and percent is not None for title,percent in nodes),nodes
+            assert any('#99' in title and percent is None for title,percent in nodes),nodes
+            print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')
             with Image.open(result) as image:
                 assert image.size==(output_width,2160) and image.convert('L').getextrema()[0]<image.convert('L').getextrema()[1]
             print(f'{key}: all three real upscalers and UltimateSDUpscale executed; reduced intermediate test, final {output_width}x2160 ({duration:.1f}s).')
@@ -122,7 +133,7 @@ def main():
         img.save(engine.input/'test.png')
         recipe=dict(width=64,height=64,seed=1)
         graph=output_graph(recipe,'test.png',{'ultra':ultra.name},'ultra',128,False)
-        file,elapsed=engine.render(graph,recipe,storage.ROOT/'work/qa','UltraSharp',report,lambda im:None,event)
+        file,elapsed=engine.render(graph,recipe,storage.ROOT/'work/qa','UltraSharp',lambda msg,percent:report(msg),lambda im:None,event)
         with Image.open(file) as out:
             assert out.size==(128,128) and 'dreamhild' in out.info and len(out.getcolors(128*128))>3
         print(f'Actual 4x-UltraSharp CPU inference, resize to 128x128 and PNG metadata OK ({elapsed:.1f}s).')

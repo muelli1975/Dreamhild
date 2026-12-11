@@ -1,4 +1,4 @@
-"""Dreamhild 0.4.1 – portable Windows front end."""
+"""Dreamhild 0.4.2 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -21,7 +21,7 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
 
-VERSION = '0.4.1'
+VERSION = '0.4.2'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -723,11 +723,12 @@ class App:
                 if not reuse:current.update(variation=n,variation_count=len(seeds))
                 prefix=f'Variante {n}/{len(seeds)} · ' if len(seeds)>1 else ''
                 def report(msg):store.status(prefix+msg)
+                def node_status(msg,percent):self.events.put(('node_status',(prefix+msg,percent)))
                 base=base_path
                 if base is None:
                     report('Grundbild wird generiert …')
                     graph=base_graph(current,names)
-                    base,elapsed=self.engine.render(graph,current,self.output,'Grundbild',report,preview,self.cancel)
+                    base,elapsed=self.engine.render(graph,current,self.output,'Grundbild',node_status,preview,self.cancel)
                     self.events.put(('base',(base,current,elapsed)))
                 if height:
                     check(self.cancel)
@@ -742,7 +743,7 @@ class App:
                         variant=dict(current,source=base.name,method=method,upscaler=up if method!=CLASSIC and height>current['height'] else None,height_output=height)
                         if method==CLASSIC:
                             variant['upscalers']=[names[k] for k in ('classic_first','siax','ultra')]
-                        result,elapsed=self.engine.render(graph,variant,self.output,filename,report,preview,self.cancel)
+                        result,elapsed=self.engine.render(graph,variant,self.output,filename,node_status,preview,self.cancel)
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:
                         inputfile.unlink(missing_ok=True)
@@ -783,6 +784,10 @@ class App:
             if kind=='status':
                 self.status.set(value)
                 self.progress.set(None)
+            elif kind=='node_status':
+                message,percent=value
+                self.status.set(message)
+                self.progress.set(percent)
             elif kind=='progress':
                 self.progress.set(value)
             elif kind=='preview':last_preview=value
