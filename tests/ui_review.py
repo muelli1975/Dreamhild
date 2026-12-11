@@ -58,9 +58,10 @@ def main():
     app = App(win)
     folder = Path('work/ui')
     folder.mkdir(parents=True,exist_ok=True)
-    for width,height,name in [(1180,800,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
+    for width,height,name in [(980,670,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
         win.geometry(f'{width}x{height}+0+0')
         win.update()
+        assert (win.winfo_width(),win.winfo_height()) == (width,height)
         assert not win.cget('menu')
         assert app.start.winfo_ismapped() and app.apply.winfo_ismapped()
         for widget in (app.start, app.apply, app.result_button, app.progress, app.profilebox):

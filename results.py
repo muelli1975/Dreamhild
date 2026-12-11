@@ -14,7 +14,7 @@ def read_base(path):
             raise ValueError('Diese Datei enthält kein Dreamhild-Grundbild.')
         if 'source' in recipe or 'height_output' in recipe:
             raise ValueError('Bitte das ursprüngliche Grundbild wählen. Diese PNG ist eine Ausgabevariante.')
-        if (recipe.get('model') not in MODELS or image.size not in SIZES or
+        if (not isinstance(recipe.get('model'),str) or recipe['model'] not in MODELS or image.size not in SIZES or
                 image.size != (recipe.get('width'), recipe.get('height')) or
                 type(recipe.get('seed')) is not int or not 0 <= recipe['seed'] < 2**63 or
                 not all(isinstance(recipe.get(key), str) for key in ('positive', 'negative', 'subject'))):

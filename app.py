@@ -8,7 +8,7 @@ import shutil
 import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox, simpledialog
+from tkinter import font, ttk, filedialog, messagebox, simpledialog
 import traceback
 import uuid
 import webbrowser
@@ -27,7 +27,7 @@ from progress_track import ProgressTrack
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA',**MODELS,**UPSCALERS}
 URLS = {'pony':'https://huggingface.co/cyberdelia/CyberRealisticPony',
         'semi3':'https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real',
-        'semi':'https://cyberdelia.nl/models/cyberillustrious-semi-realistic',
+
         'ultra':'https://huggingface.co/Kim2091/UltraSharp','vosr':'https://huggingface.co/CSWRY/VOSR',
         'seedvr':'https://huggingface.co/Comfy-Org/SeedVR2','runtime':'https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.44.0'}
 def identity(labels, value):
@@ -50,8 +50,8 @@ class App:
         self.after_work = None
         self.play_on_finish = False
         self.win.title('Dreamhild '+VERSION)
-        width = min(1180, win.winfo_screenwidth() - 40)
-        height = min(800, win.winfo_screenheight() - 95)
+        width = min(1280, win.winfo_screenwidth() - 40)
+        height = min(860, win.winfo_screenheight() - 95)
         self.win.geometry(f'{width}x{height}')
         self.win.minsize(min(760, width), min(480, height))
         self.win.configure(bg=BG)
@@ -122,7 +122,8 @@ class App:
         bar = ttk.Scrollbar(sidebar, orient='vertical', command=scroll.yview)
         scroll.configure(yscrollcommand=bar.set)
         form = tk.Frame(scroll,bg=PANEL)
-        form.columnconfigure(0,weight=1)
+        field_font = font.Font(root=win, font=ttk.Style(win).lookup('TCombobox','font'))
+        form.columnconfigure(0,weight=1,minsize=max(350, max(field_font.measure(v) for v in MODELS.values()) + 32))
         form.rowconfigure(3,weight=1)
         window = scroll.create_window(0,0,window=form,anchor='nw')
 
@@ -160,7 +161,7 @@ class App:
         self.modelbox = choices(form,self.model,list(MODELS.values()),37)
         self.modelbox.grid(row=1,column=0,sticky='ew')
         label(form,'Prompt',True).grid(row=2,column=0,sticky='ew',pady=(10,3))
-        self.prompt = tk.Text(form,height=3,width=32,wrap='word',undo=True,bg=SECONDARY_BG,
+        self.prompt = tk.Text(form,height=2,width=32,wrap='word',undo=True,bg=SECONDARY_BG,
                               fg=TEXT,insertbackground=TEXT,relief='flat',highlightthickness=1,
                               highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
         self.prompt.grid(row=3,column=0,sticky='nsew')
@@ -173,7 +174,7 @@ class App:
         label(base_fields,'Seed · leer für Zufall').grid(row=0,column=1,columnspan=2,sticky='w')
         self.formatbox = choices(base_fields,self.format,[f'{w} × {h}' for w,h in SIZES],12)
         self.formatbox.grid(row=1,column=0,sticky='ew',padx=(0,6))
-        entry = ttk.Entry(base_fields,textvariable=self.seed,width=8,style='Seed.TEntry')
+        entry = ttk.Entry(base_fields,textvariable=self.seed,width=16,style='Seed.TEntry')
         entry.grid(row=1,column=1,sticky='ew')
         self.controls.append((entry,'normal'))
         self.seed_button = button(base_fields,'Übernehmen',self.reuse_seed)
@@ -397,11 +398,11 @@ class App:
         for i,(k,label) in enumerate(LABELS.items(),start=1):
             ready=(runtime_ready() if k=='runtime' else all(available_path(s,self.folder,self.overrides) for s in CAT[k]))
             var=tk.BooleanVar(value=k in selected);checks[k]=var
-            ttk.Checkbutton(frame,text=label,variable=var,state='disabled' if k=='semi' else 'normal').grid(row=i,column=0,sticky='w',pady=3)
+            ttk.Checkbutton(frame,text=label,variable=var,state='normal').grid(row=i,column=0,sticky='w',pady=3)
             mb=sum(s.get('size',0) for s in CAT[k])/1e6
-            ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'Eigene Datei')).grid(row=i,column=1,padx=10)
+            ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'Größe unbekannt')).grid(row=i,column=1,padx=10)
             ttk.Button(frame,text='Quelle',command=lambda key=k:webbrowser.open(URLS[key])).grid(row=i,column=2)
-            if k in ('pony','semi','semi3','ultra'):
+            if k in ('pony','semi3','ultra'):
                 def assign(key=k):
                     fn=filedialog.askopenfilename(parent=dlg,title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
                     if fn:
@@ -493,11 +494,6 @@ class App:
         if height>recipe['height']:keys.append(up)
         missing=[LABELS[k] for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(s,self.folder,self.overrides) for s in CAT[k]))]
-        if 'semi' in keys and LABELS['semi'] in missing:
-            messagebox.showinfo('Semi-Realistic Play V4',
-                'Play V4 kannst du als eigene Datei zuordnen. Semi-Realistic V3.0 lädt Dreamhild direkt von Hugging Face.')
-            self.downloads()
-            return
         if missing and not messagebox.askyesno('Fehlende Downloads','Jetzt vorbereiten?\n\n'+'\n'.join(missing)):
             return
         self.persist()

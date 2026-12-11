@@ -2,8 +2,7 @@
 from math import ceil
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
-          'semi3': 'CyberIllustrious Semi-Realistic · V3.0',
-          'semi': 'CyberIllustrious Semi-Realistic · Play V4'}
+          'semi3': 'CyberIllustrious Semi-Realistic · V3.0'}
 UPSCALERS = {'ultra': '4× UltraSharp', 'vosr': 'VOSR 2.0', 'seedvr': 'SeedVR2 3B INT8'}
 PROCEDURES = ('Direkt generieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),

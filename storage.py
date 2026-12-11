@@ -101,8 +101,6 @@ class Store:
         return True
 
     def download(self, spec):
-        if not spec.get('url'):
-            raise ValueError('Play V4 benötigt eine vorhandene Modelldatei. Für den direkten Download wähle CyberIllustrious Semi-Realistic V3.0.')
         path = ROOT / spec['path']
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + '.part')

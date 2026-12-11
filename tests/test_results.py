@@ -19,7 +19,7 @@ class PreviewTests(unittest.TestCase):
     def test_reopen_old_base_and_reject_variant(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/'base.png'
-            recipe = dict(width=1216,height=832,seed=0,model='semi',subject='Porträt',positive='p',negative='n')
+            recipe = dict(width=1216,height=832,seed=0,model='pony',subject='Porträt',positive='p',negative='n')
             image = Image.new('RGB',(1216,832))
             info = PngImagePlugin.PngInfo()
             info.add_text('dreamhild',json.dumps(recipe))

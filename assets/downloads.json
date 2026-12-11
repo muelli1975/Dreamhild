@@ -24,16 +24,6 @@
       ]
     }
   ],
-  "semi": [
-    {
-      "path": "models/checkpoints/CyberIllustrious_Semi-Real_V4.safetensors",
-      "sha256": "0f88b875edc833acdceae90c1e632e676b8f0ec2e83c818908beaddb0002bd40",
-      "size": 0,
-      "aliases": [
-        "cyberillustriousSemi_playV4.safetensors"
-      ]
-    }
-  ],
   "ultra": [
     {
       "path": "models/upscale_models/4x-UltraSharp.pth",

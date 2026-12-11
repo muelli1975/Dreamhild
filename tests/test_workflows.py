@@ -22,7 +22,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(set(g),visited)
 
     def test_base_model_presets(self):
-        for model in ('pony','semi','semi3'):
+        for model in ('pony','semi3'):
             g=base_graph(dict(RECIPE,model=model),FILES['checkpoint'])
             self.assert_connected(g)
             self.assertEqual(g['6']['inputs']['seed'],0)
@@ -60,14 +60,11 @@ class Workflows(unittest.TestCase):
                 with self.assertRaises(ValueError):store.ensure('test',model.parents[1])
 
     def test_manifests(self):
-        for key in ('runtime','ultra','vosr','seedvr','pony','semi','semi3'):
+        for key in ('runtime','ultra','vosr','seedvr','pony','semi3'):
             for s in storage.CAT[key]:
                 self.assertEqual(len(bytes.fromhex(s['sha256'])),32)
-                if key == 'semi':
-                    self.assertNotIn('url',s)
-                else:
-                    self.assertTrue(s['url'].startswith('https://'))
-                    self.assertNotIn('civitai',s['url'])
+                self.assertTrue(s['url'].startswith('https://'))
+                self.assertNotIn('civitai',s['url'])
         self.assertEqual(len(storage.CAT['vosr']),5)
         self.assertEqual(len(storage.CAT['seedvr']),2)
 
