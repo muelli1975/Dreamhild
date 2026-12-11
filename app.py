@@ -14,9 +14,10 @@ import webbrowser
 from PIL import Image
 from preview import Comparison
 from results import read_base
+from prompting import EXAMPLES, NEGATIVE, PREFIX, positive
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, prompts
+from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
 
 VERSION = '0.2.0'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
@@ -72,6 +73,9 @@ class App:
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         self.presets=self.settings.get('presets',{})
         self.sound=tk.BooleanVar(value=self.settings.get('sound',True))
+        self.auto_tags = tk.BooleanVar(value=True)
+        self.prompt_tab = tk.StringVar(value='Positiv')
+        self.prompt_model = 'pony'
         self.controls = []
         self.destination = tk.StringVar(value=str(self.output))
         win.bind('<Control-o>', lambda _: self.open_base())
@@ -159,12 +163,35 @@ class App:
         button(head,'Modelle vorab laden …',self.downloads).pack(side='right')
         self.modelbox = choices(form,self.model,list(MODELS.values()),37)
         self.modelbox.grid(row=1,column=0,sticky='ew')
-        label(form,'Prompt',True).grid(row=2,column=0,sticky='ew',pady=(10,3))
-        self.prompt = tk.Text(form,height=2,width=32,wrap='word',undo=True,bg=SECONDARY_BG,
-                              fg=TEXT,insertbackground=TEXT,relief='flat',highlightthickness=1,
-                              highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
-        self.prompt.grid(row=3,column=0,sticky='nsew')
-        self.controls.append((self.prompt,'normal'))
+        prompt_head = ttk.Frame(form)
+        prompt_head.grid(row=2,column=0,sticky='ew',pady=(9,3))
+        label(prompt_head,'Prompt',True).pack(side='left',padx=(0,8))
+        for tab in ('Positiv','Negativ'):
+            ttk.Radiobutton(prompt_head,text=tab,variable=self.prompt_tab,value=tab,
+                            style='Mode.TRadiobutton',command=self.switch_prompt).pack(side='left',padx=(0,2))
+        button(prompt_head,'Beispiele …',self.examples).pack(side='right')
+        editor = ttk.Frame(form)
+        editor.grid(row=3,column=0,sticky='nsew')
+        editor.rowconfigure(0,weight=1)
+        editor.columnconfigure(0,weight=1)
+        def prompt_box():
+            field = tk.Text(editor,height=2,width=32,wrap='word',undo=True,bg=SECONDARY_BG,
+                            fg=TEXT,insertbackground=TEXT,relief='flat',highlightthickness=1,
+                            highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
+            field.grid(row=0,column=0,sticky='nsew')
+            self.controls.append((field,'normal'))
+            return field
+        self.prompt = prompt_box()
+        self.negative = prompt_box()
+        self.negative.insert('1.0',NEGATIVE['pony'])
+        self.switch_prompt()
+        tags_row = ttk.Frame(editor)
+        tags_row.grid(row=1,column=0,sticky='ew',pady=(3,0))
+        tags = ttk.Checkbutton(tags_row,text='Modell-Tags ergänzen',variable=self.auto_tags)
+        tags.pack(side='left')
+        self.controls.append((tags,'normal'))
+        button(tags_row,'Wirksame Prompts …',self.effective_prompts,lock=False).pack(side='right')
+        self.modelbox.bind('<<ComboboxSelected>>',lambda _:self.change_model())
 
         base_fields = ttk.Frame(form)
         base_fields.grid(row=4,column=0,sticky='ew',pady=(7,0))
@@ -257,14 +284,83 @@ class App:
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
 
+    def switch_prompt(self):
+        field = self.negative if self.prompt_tab.get() == 'Negativ' else self.prompt
+        field.tkraise()
+
+    @staticmethod
+    def put_text(field, value):
+        field.delete('1.0','end')
+        field.insert('1.0',value)
+
+    def change_model(self):
+        model = identity(MODELS,self.model.get())
+        if self.negative.get('1.0','end-1c') == NEGATIVE[self.prompt_model]:
+            self.put_text(self.negative,NEGATIVE[model])
+        self.prompt_model = model
+
+    def effective_prompts(self):
+        model = identity(MODELS,self.model.get())
+        dialog = tk.Toplevel(self.win)
+        dialog.title('Wirksame Prompts')
+        dialog.transient(self.win)
+        dialog.configure(bg=PANEL,padx=12,pady=10)
+        values = [('Positiv',positive(model,self.prompt.get('1.0','end-1c'),self.auto_tags.get())),
+                  ('Negativ',self.negative.get('1.0','end-1c'))]
+        for name,value in values:
+            ttk.Label(dialog,text=name).pack(anchor='w')
+            field=tk.Text(dialog,width=61,height=4,wrap='word',background=SECONDARY_BG,foreground=TEXT,
+                          relief='flat',padx=6,pady=5,font=('Segoe UI',10))
+            field.pack(fill='both',expand=True,pady=(2,6))
+            field.insert('1.0',value)
+            field.configure(state='disabled')
+        ttk.Button(dialog,text='Schließen',command=dialog.destroy).pack(anchor='e')
+        dialog.grab_set()
+
+    def examples(self):
+        if self.busy:
+            return
+        model=identity(MODELS,self.model.get())
+        dialog=tk.Toplevel(self.win)
+        dialog.title('Autorenbeispiele · '+MODELS[model])
+        dialog.transient(self.win)
+        body=ttk.Frame(dialog,padding=12)
+        body.pack(fill='both',expand=True)
+        ttk.Label(body,text='Promptpaare von Cyberdelia',font=('Segoe UI',11,'bold')).pack(anchor='w')
+        ttk.Label(body,text='Übernimmt Positiv- und Negativprompt. Größe, Seed und Verfahren bleiben bei deiner Auswahl.').pack(anchor='w',pady=(2,5))
+        for entry in EXAMPLES[model]:
+            name,pos,neg,image_id,shortened=entry
+            row=ttk.Frame(body)
+            row.pack(fill='x',pady=(4,0))
+            ttk.Label(row,text=name).pack(side='left')
+            if shortened:
+                ttk.Label(row,text='· Positivprompt gekürzt',foreground=MUTED).pack(side='left',padx=4)
+            def use(p=pos,n=neg):
+                self.put_text(self.prompt,p)
+                self.put_text(self.negative,n)
+                self.auto_tags.set(False)
+                self.prompt_tab.set('Positiv')
+                self.switch_prompt()
+                dialog.destroy()
+            ttk.Button(row,text='Übernehmen',command=use,style='Input.TButton').pack(side='right')
+            attach_tooltip(row,lambda i=image_id: f'Cyberdelia · Beispielbild {i}')
+        if model == 'pony':
+            ttk.Label(body,text='Die CoreShift-Beispiele des Autors wurden in Forge Neo mit FP32 erstellt.',foreground=MUTED).pack(anchor='w',pady=(8,0))
+        ttk.Button(body,text='Schließen',command=dialog.destroy,style='Input.TButton').pack(anchor='e',pady=(8,0))
+        dialog.grab_set()
+
     def state(self):
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),
-                    height=self.height.get(),up=self.up.get(),seed=self.seed.get(),prompt=self.prompt.get('1.0','end-1c'))
+                    height=self.height.get(),up=self.up.get(),seed=self.seed.get(),prompt=self.prompt.get('1.0','end-1c'),
+                    negative=self.negative.get('1.0','end-1c'),auto_tags=self.auto_tags.get())
 
     def restore(self, d):
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,self.formatbox['values']),
                                 ('method',self.method,PROCEDURES),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
+        self.prompt_model=identity(MODELS,self.model.get())
+        self.put_text(self.negative,d.get('negative',NEGATIVE[self.prompt_model]))
+        self.auto_tags.set(d.get('auto_tags',True))
         self.seed.set(d.get('seed',''))
         self.prompt.delete('1.0','end');self.prompt.insert('1.0',d.get('prompt',''))
 
@@ -336,6 +432,14 @@ class App:
         self.seed.set(str(recipe['seed']))
         self.prompt.delete('1.0', 'end')
         self.prompt.insert('1.0', recipe['subject'])
+        self.prompt_model = recipe['model']
+        automatic = recipe['positive'] == positive(self.prompt_model,recipe['subject'])
+        self.auto_tags.set(automatic)
+        if not automatic:
+            self.put_text(self.prompt,recipe['positive'])
+        self.put_text(self.negative,recipe['negative'])
+        self.prompt_tab.set('Positiv')
+        self.switch_prompt()
         self.profile.set('Modellvorgabe')
         self.status.set('Grundbild geöffnet · ' + path.name)
         self.refresh()
@@ -464,7 +568,10 @@ class App:
             else:
                 tools.grid_remove()
         a,b=target_size(w,h,target)
-        self.summary.set(f'Ausgabe  {a} × {b} px')
+        summary = f'Ausgabe  {a} × {b} px'
+        if self.method.get() == PROCEDURES[2]:
+            summary += ' · 15 Schritte · Denoise 0,30'
+        self.summary.set(summary)
         if self.base and target:
             bw,bh=target_size(self.base[1]['width'],self.base[1]['height'],target)
             self.apply.configure(text=f'Variante berechnen · {bw} × {bh}')
@@ -486,7 +593,7 @@ class App:
         else:
             subject=self.prompt.get('1.0','end-1c').strip()
             if not subject:
-                self.prompt.focus_set();self.status.set('Bitte einen Prompt eingeben.');return
+                self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set();self.status.set('Bitte einen positiven Prompt eingeben.');return
             key=identity(MODELS,self.model.get())
             try:
                 seed=int(self.seed.get().strip()) if self.seed.get().strip() else secrets.randbits(53)
@@ -494,7 +601,8 @@ class App:
             except ValueError:
                 messagebox.showerror('Seed','Bitte eine ganze Zahl zwischen 0 und 9223372036854775807 eingeben.');return
             w,h=map(int,self.format.get().split(' × '))
-            pos,neg=prompts(key,subject)
+            pos=positive(key,subject,self.auto_tags.get())
+            neg=self.negative.get('1.0','end-1c').strip()
             recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=pos,negative=neg)
             base_path=None
         height=self.output_height()

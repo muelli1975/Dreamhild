@@ -70,6 +70,20 @@ def main():
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
         snapshot(win,folder/(name+'.png'))
+    app.restore({'model':app.modelbox['values'][1], 'prompt':'old camera', 'negative':'', 'auto_tags':False})
+    app.prompt_tab.set('Negativ')
+    app.switch_prompt()
+    assert app.state()['negative']=='' and not app.state()['auto_tags']
+    app.examples()
+    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
+    def widgets(root):
+        for child in root.winfo_children():
+            yield child
+            yield from widgets(child)
+    next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
+    assert app.state()['negative'] and not app.state()['auto_tags'] and app.prompt_tab.get()=='Positiv'
+    app.effective_prompts()
+    next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel)).destroy()
     # Show the same base with two selectable processing results.
     recipe = dict(width=1216,height=832,seed=12,model='semi11')
     fixture = Image.new('RGB',(1216,832),'steelblue')

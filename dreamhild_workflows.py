@@ -91,8 +91,3 @@ def output_graph(recipe, filename, files, upscaler, height, refine):
         image = ['54', 0]
     graph['99'] = save(image, 'variant')
     return graph
-
-def prompts(model, subject):
-    if model == 'pony':
-        return 'score_9, score_8_up, score_7_up, ' + subject, 'lowres, bad anatomy, bad hands, watermark, signature'
-    return 'masterpiece, best quality, ' + subject, 'low quality, lowres, watermark, signature'
