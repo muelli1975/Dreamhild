@@ -92,14 +92,14 @@ def main():
         for item in root.winfo_children():
             yield item
             yield from descendants(item)
-    tag_box, = [w for w in descendants(win) if isinstance(w,ctk.CTkCheckBox)]
-    assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
     assert not any(w.winfo_class() == 'TCheckbutton' for w in descendants(win))
     assert not hasattr(app,'open_output')
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
     from app import LABELS
     assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)
+    tag_box=next(w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox))
+    assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
     dialog.destroy()
     def finish_job():
         deadline=time.monotonic()+3
@@ -110,7 +110,6 @@ def main():
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
         app.run(lambda _:gate.wait(2),play_sound=True)
-        assert tag_box.cget('state')=='disabled' and tag_box.cget('fg_color')=='#727272'
         for name,field in [('Positiv',app.prompt),('Negativ',app.negative)]:
             app.prompt_tabs[name].invoke()
             win.update()
@@ -124,17 +123,16 @@ def main():
             assert win.focus_get() is win
         gate.set()
         finish_job()
-        assert tag_box.cget('state')=='normal' and tag_box.cget('fg_color')=='#9c7c38'
         sound.assert_called_once()
         app.run(lambda _:None)
         finish_job()
         app.run(lambda store: (app.cancel.set(), __import__('storage').check(app.cancel)), play_sound=True)
         finish_job()
         sound.assert_called_once()
-    app.restore({'model':app.modelbox['values'][1], 'prompt':'old camera', 'negative':'', 'auto_tags':False})
+    app.restore({'model':app.modelbox['values'][1], 'prompt':'old camera', 'negative':''})
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
-    assert app.state()['negative']=='' and not app.state()['auto_tags']
+    assert app.state()['negative']==''
     app.examples()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
     def widgets(root):
@@ -142,7 +140,7 @@ def main():
             yield child
             yield from widgets(child)
     next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
-    assert app.state()['negative'] and not app.state()['auto_tags'] and app.prompt_tab.get()=='Positiv'
+    assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import MODELS, methods_for, sizes_for
     for key,label in MODELS.items():
@@ -151,8 +149,49 @@ def main():
         win.update()
         assert tuple(app.methodbox['values'])==methods_for(key)
         assert len(app.formatbox['values'])==len(sizes_for(key))
-        assert app.tags_row.winfo_ismapped()==(key in ('pony','semi11'))
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key!='z')
+    app.model.set(MODELS['pony'])
+    app.change_model()
+    app.profile.set('Modellvorgabe')
+    app.apply_profile()
+    from prompting import POSITIVE, NEGATIVE
+    assert app.state()['prompt']==POSITIVE['pony'] and app.state()['negative']==NEGATIVE['pony']
+    app.put_text(app.prompt,'(score_8_up:0.7), sea cliffs')
+    app.put_text(app.negative,'')
+    saved=app.state()
+    app.model.set(MODELS['real']);app.change_model()
+    assert 'score_' not in app.state()['prompt']
+    app.model.set(MODELS['pony']);app.change_model()
+    assert app.state()['prompt']==saved['prompt'] and app.state()['negative']==''
+    # Exercise the normal submit path, holding the worker until both editors have changed.
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+    entered=threading.Event()
+    release=threading.Event()
+    rendered=[]
+    fixture_path=folder.parent/'prompt-pair.png'
+    Image.new('RGB',(1216,832)).save(fixture_path)
+    def prepare(*args):
+        entered.set()
+        assert release.wait(5)
+        return {'checkpoint':Path('fixture.safetensors')}
+    def render(graph,recipe,*args):
+        rendered.append((graph['3']['inputs']['text'],graph['4']['inputs']['text'],recipe['positive'],recipe['negative']))
+        return fixture_path,0.1
+    with ExitStack() as stack:
+        for obj,attr,fn in [(app,'prepare',prepare),(app.engine,'start',lambda *args:None),
+                            (app.engine,'render',render),(app,'persist',lambda:None),(app,'play_ready_sound',lambda:None)]:
+            stack.enter_context(patch.object(obj,attr,fn))
+        stack.enter_context(patch('app.messagebox.askyesno',return_value=True))
+        app.submit(False)
+        assert app.busy and entered.wait(2)
+        app.put_text(app.prompt,'next positive');app.put_text(app.negative,'next negative')
+        release.set()
+        finish_job()
+        assert rendered==[(saved['prompt'],'',saved['prompt'],'')]
+        assert app.state()['prompt']=='next positive' and app.state()['negative']=='next negative'
+    app.restore(saved)
+    assert app.state()==saved
     app.restore({'model':MODELS['semi11']})
     # Show the same base with two selectable processing results.
     recipe = dict(width=1216,height=832,seed=12,model='semi11')

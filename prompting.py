@@ -1,9 +1,11 @@
 """Model-specific prompt defaults and offline examples from Cyberdelia's release galleries."""
 import re
 
-PREFIX = {
-    'pony': ('score_9', 'score_8_up', 'score_7_up'),
-    'semi11': ('masterpiece', 'best quality', 'high quality', 'ultra-detailed'),
+POSITIVE = {
+    'pony': 'score_9, score_8_up, score_7_up',
+    'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
+    'ill': '(masterpiece, best quality), ultra-detailed',
+    'real': '', 'jug': '', 'dream': '', 'photon': '', 'z': '',
 }
 NEGATIVE = {
     'real': 'bad hands, bad anatomy, ugly, deformed',
@@ -84,11 +86,12 @@ EXAMPLE_SOURCES = {
 }
 
 
-def positive(model, subject, automatic=True):
-    subject = subject.strip()
-    if not subject or not automatic:
-        return subject
-    # Match complete tags, including a user's manually weighted form.
-    existing = {re.sub(r'^\(([^():]+):[+\-\d.]+\)$', r'\1', tag.strip().lower())
-                for tag in subject.split(',')}
-    return ', '.join([*(tag for tag in PREFIX.get(model,()) if tag not in existing), subject])
+def expose_saved_tags(state, model):
+    """Expand a previously saved automatic prefix once, into the editable field."""
+    automatic=state.pop('auto_tags',False)
+    if not automatic or model not in ('pony','semi11'):
+        return
+    subject=state.get('prompt','')
+    existing={re.sub(r'^\(([^():]+):[+\-\d.]+\)$',r'\1',tag.strip().lower()) for tag in subject.split(',')}
+    tags=[tag for tag in POSITIVE[model].split(', ') if tag not in existing]
+    state['prompt']=', '.join([*tags,*([subject] if subject else [])])

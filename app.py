@@ -14,7 +14,7 @@ import webbrowser
 from PIL import Image
 from preview import Comparison
 from results import read_base
-from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, PREFIX, positive
+from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
@@ -81,7 +81,11 @@ class App:
         self.overrides=self.settings.get('files',{})
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         self.presets=self.settings.get('presets',{})
-        self.auto_tags = tk.BooleanVar(value=True)
+        self.prompt_drafts = {}
+        for state in [self.settings.get('last',{}), *self.presets.values()]:
+            label=state.get('model',MODELS['pony'])
+            if label in MODELS.values():
+                expose_saved_tags(state,identity(MODELS,label))
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.prompt_model = 'pony'
         self.controls = []
@@ -197,12 +201,6 @@ class App:
         self.negative = prompt_box()
         self.negative.insert('1.0',NEGATIVE['pony'])
         self.switch_prompt()
-        self.tags_row = tags_row = ttk.Frame(editor)
-        tags_row.grid(row=1,column=0,sticky='ew',pady=(3,0))
-        self.tags = tags = checkbox(tags_row,'Pony-Qualitätstags automatisch voranstellen',self.auto_tags)
-        tags.pack(side='left')
-        self.controls.append((tags,'normal'))
-        attach_tooltip(tags,lambda: ', '.join(PREFIX.get(self.prompt_model,())))
         self.modelbox.bind('<<ComboboxSelected>>',lambda _:self.change_model())
 
         base_fields = ttk.Frame(form)
@@ -305,8 +303,13 @@ class App:
 
     def change_model(self):
         model = identity(MODELS,self.model.get())
-        if self.negative.get('1.0','end-1c') == NEGATIVE[self.prompt_model]:
-            self.put_text(self.negative,NEGATIVE[model])
+        if model==self.prompt_model:
+            return
+        self.prompt_drafts[self.prompt_model]=(self.prompt.get('1.0','end-1c'),self.negative.get('1.0','end-1c'))
+        pos,neg=self.prompt_drafts.get(model,(POSITIVE[model],NEGATIVE[model]))
+        self.put_text(self.prompt,pos)
+        self.put_text(self.negative,neg)
+        self.profile.set('Modellvorgabe')
         self.prompt_model = model
         self.sync_model()
         self.refresh()
@@ -322,11 +325,6 @@ class App:
         self.methodbox.configure(values=methods)
         if self.method.get() not in methods:
             self.method.set(methods[0])
-        if PREFIX.get(key):
-            self.tags.configure(text='Pony-Qualitätstags automatisch voranstellen' if key=='pony' else 'Qualitätstags automatisch voranstellen')
-            self.tags_row.grid()
-        else:
-            self.tags_row.grid_remove()
         if key=='z':
             self.prompt_tabs['Negativ'].pack_forget()
             self.prompt_tab.set('Positiv')
@@ -355,7 +353,6 @@ class App:
             def use(p=pos,n=neg):
                 self.put_text(self.prompt,p)
                 self.put_text(self.negative,n)
-                self.auto_tags.set(False)
                 self.prompt_tab.set('Positiv')
                 self.switch_prompt()
                 dialog.destroy()
@@ -370,7 +367,7 @@ class App:
     def state(self):
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),
                     height=self.height.get(),up=self.up.get(),seed=self.seed.get(),prompt=self.prompt.get('1.0','end-1c'),
-                    negative=self.negative.get('1.0','end-1c'),auto_tags=self.auto_tags.get())
+                    negative=self.negative.get('1.0','end-1c'))
 
     def restore(self, d):
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
@@ -379,9 +376,8 @@ class App:
         self.prompt_model=identity(MODELS,self.model.get())
         self.sync_model()
         self.put_text(self.negative,d.get('negative',NEGATIVE[self.prompt_model]))
-        self.auto_tags.set(d.get('auto_tags',True))
         self.seed.set(d.get('seed',''))
-        self.prompt.delete('1.0','end');self.prompt.insert('1.0',d.get('prompt',''))
+        self.put_text(self.prompt,d.get('prompt',POSITIVE[self.prompt_model]))
 
     def persist(self):
         self.settings.pop('sound',None)
@@ -401,8 +397,11 @@ class App:
 
     def apply_profile(self):
         if self.profile.get() in self.presets:self.restore(self.presets[self.profile.get()])
-        else:self.restore({'model':self.model.get(),'size':'1216 × 832','method':PROCEDURES[0],
-                           'height':'2160 px Höhe','up':UPSCALERS['ultra'],'prompt':self.prompt.get('1.0','end-1c')})
+        else:
+            key=identity(MODELS,self.model.get())
+            w,h=(896,1152) if key in ('ill','jug') else sizes_for(key)[0]
+            self.restore({'model':self.model.get(),'size':f'{w} × {h}','method':PROCEDURES[0],
+                          'height':'2160 px Höhe','up':UPSCALERS['ultra']})
         self.refresh()
 
     def select_models(self, parent=None):
@@ -416,7 +415,7 @@ class App:
     def help(self):
         messagebox.showinfo('Dreamhild · Bedienhilfe',
             'Prompt eingeben und Generieren wählen. Mit Nur Grundbild erhältst du ein Bild ohne Hires.\n\n'
-            'Beide Promptfelder bleiben während der Berechnung für den nächsten Auftrag editierbar. Ein Klick außerhalb verlässt die Eingabe. Z-Image Turbo verwendet nur den positiven Prompt.\n\n'
+            'Beide Promptfelder bleiben während der Berechnung für den nächsten Auftrag editierbar. Alle Modell-Tags stehen als editierbarer Text in den Promptfeldern. „Modellvorgabe“ stellt die Originaltexte wieder her. Ein Klick außerhalb verlässt die Eingabe. Z-Image Turbo verwendet nur den positiven Prompt.\n\n'
             'Für einen Vergleich „Hochskalieren“ oder „Hochskalieren und verfeinern“ wählen. Variante berechnen verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
             'Mausrad: am Mauszeiger zoomen. Mittlere Maustaste: Ausschnitt verschieben. Linke Maustaste: Trennlinie ziehen. Bei fokussierter Vorschau verschieben die Pfeiltasten die Linie.\n\nStrg+1: 100 %. Strg+0, Esc oder Doppelklick: Ansicht einpassen. Bild auf/ab: Ergebnis wechseln.\n\n'
             'Strg+O öffnet ein gespeichertes Dreamhild-Grundbild mit seinen Parametern.', parent=self.win)
@@ -445,13 +444,8 @@ class App:
         self.sync_model()
         self.format.set(f"{recipe['width']} × {recipe['height']}")
         self.seed.set(str(recipe['seed']))
-        self.prompt.delete('1.0', 'end')
-        self.prompt.insert('1.0', recipe['subject'])
         self.prompt_model = recipe['model']
-        automatic = recipe['positive'] == positive(self.prompt_model,recipe['subject'])
-        self.auto_tags.set(automatic)
-        if not automatic:
-            self.put_text(self.prompt,recipe['positive'])
+        self.put_text(self.prompt,recipe['positive'])
         self.put_text(self.negative,recipe['negative'])
         self.prompt_tab.set('Positiv')
         self.switch_prompt()
@@ -625,8 +619,8 @@ class App:
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
         else:
-            subject=self.prompt.get('1.0','end-1c').strip()
-            if not subject:
+            subject=self.prompt.get('1.0','end-1c')
+            if not subject.strip():
                 self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set();self.status.set('Bitte einen positiven Prompt eingeben.');return
             key=identity(MODELS,self.model.get())
             try:
@@ -635,9 +629,8 @@ class App:
             except ValueError:
                 messagebox.showerror('Seed','Bitte eine ganze Zahl zwischen 0 und 9223372036854775807 eingeben.');return
             w,h=map(int,self.format.get().split(' × '))
-            pos=positive(key,subject,self.auto_tags.get())
-            neg='' if key=='z' else self.negative.get('1.0','end-1c').strip()
-            recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=pos,negative=neg)
+            neg='' if key=='z' else self.negative.get('1.0','end-1c')
+            recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=subject,negative=neg)
             base_path=None
         height=self.output_height()
         method=self.method.get()
