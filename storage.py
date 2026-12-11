@@ -1,0 +1,200 @@
+"""Portable app paths, resumable downloads and pinned runtime installation."""
+from __future__ import annotations
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+RES = Path(__file__).resolve().parent
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
+CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+COMFY = ROOT / 'backend/ComfyUI_windows_portable'
+PYTHON = COMFY / 'python_embeded/python.exe'
+MAIN = COMFY / 'ComfyUI/main.py'
+
+class Cancelled(Exception):
+    pass
+
+def check(event):
+    if event.is_set():
+        raise Cancelled('Vorgang gestoppt.')
+
+def load_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return default
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+    tmp.replace(path)
+
+def external_paths(spec, folder, overrides):
+    rel = Path(spec['path'])
+    if rel.parts[0] != 'models':
+        return []
+    choices = []
+    if spec['sha256'] in overrides:
+        choices.append(Path(overrides[spec['sha256']]))
+    if folder:
+        folder = Path(folder)
+        bases = [folder / Path(*rel.parts[1:-1]), folder]
+        for base in bases:
+            choices.extend(base / n for n in [rel.name, *spec.get('aliases', [])])
+    return choices
+
+def available_path(spec, folder, overrides):
+    for path in [ROOT / spec['path'], *external_paths(spec, folder, overrides)]:
+        if path.is_file():
+            return path
+    return None
+
+def runtime_ready():
+    return PYTHON.is_file() and MAIN.is_file() and (COMFY / '.dreamhild-v1').is_file()
+
+class Store:
+    def __init__(self, status, event):
+        self.status = status
+        self.event = event
+        self.receipts = ROOT / 'work/verified.json'
+        self.verified = load_json(self.receipts, {})
+
+    def verify(self, path, spec):
+        stat = path.stat()
+        key = str(path.resolve())
+        receipt = [stat.st_size, stat.st_mtime_ns, spec['sha256']]
+        if self.verified.get(key) == receipt:
+            return True
+        if spec.get('size') and stat.st_size != spec['size']:
+            return False
+        self.status('Prüfe ' + path.name + ' …')
+        digest = hashlib.sha256()
+        with path.open('rb') as f:
+            while block := f.read(8 * 1024**2):
+                check(self.event)
+                digest.update(block)
+        if digest.hexdigest() != spec['sha256']:
+            return False
+        self.verified[key] = receipt
+        write_json(self.receipts, self.verified)
+        return True
+
+    def download(self, spec):
+        path = ROOT / spec['path']
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + '.part')
+        offset = part.stat().st_size if part.exists() else 0
+        if offset and spec.get('size') == offset and self.verify(part, spec):
+            part.replace(path)
+            return path
+        headers = {'User-Agent':'Dreamhild/0.1.0', 'Accept-Encoding':'identity'}
+        if offset:
+            headers['Range'] = f'bytes={offset}-'
+        context = ssl.create_default_context()
+        if sys.platform == 'win32':
+            import truststore
+            context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        try:
+            response = urlopen(Request(spec['url'], headers=headers), timeout=45, context=context)
+        except HTTPError as exc:
+            if exc.code == 416 and offset:
+                part.unlink()
+                return self.download(spec)
+            if exc.code in (401, 403) and 'civitai.com' in spec['url']:
+                raise RuntimeError('Civitai verlangt eine Freigabe. Lade Play V4 auf der verlinkten '
+                                   'Modellseite und wähle anschließend „Datei zuordnen …“.') from exc
+            raise
+        with response:
+            if response.status == 206:
+                if not response.headers.get('Content-Range','').startswith(f'bytes {offset}-'):
+                    raise OSError('Der Server hat einen unerwarteten Dateibereich geliefert.')
+            else:
+                offset = 0
+            total = spec.get('size') or (int(response.headers.get('Content-Length') or 0) + offset)
+            if total and shutil.disk_usage(path.parent).free < total-offset:
+                raise OSError('Zu wenig Speicherplatz für ' + path.name)
+            last = 0
+            with part.open('ab' if offset else 'wb') as f:
+                while block := response.read(1024**2):
+                    check(self.event)
+                    f.write(block)
+                    offset += len(block)
+                    if time.monotonic() - last > 0.3:
+                        self.status(f'{path.name} · {offset/1e6:.0f} / {total/1e6:.0f} MB')
+                        last = time.monotonic()
+        if spec.get('size') and offset < spec['size']:
+            raise OSError('Download unterbrochen. Beim nächsten Versuch wird fortgesetzt.')
+        if not self.verify(part, spec):
+            part.unlink(missing_ok=True)
+            raise OSError('Die heruntergeladene Datei hat eine andere SHA-256-Prüfsumme: ' + path.name)
+        part.replace(path)
+        key = str(part.resolve())
+        self.verified[str(path.resolve())] = self.verified.pop(key)
+        write_json(self.receipts, self.verified)
+        return path
+
+    def ensure(self, key, folder='', overrides=None):
+        paths = []
+        for spec in CAT[key]:
+            check(self.event)
+            existing = available_path(spec, folder, overrides or {})
+            if existing and self.verify(existing, spec):
+                paths.append(existing)
+            elif existing:
+                raise ValueError(f'{existing.name} passt nicht zur gewählten Modellversion. '
+                                 'Bitte Dateizuordnung oder Modellordner prüfen.')
+            else:
+                self.status('Lade ' + Path(spec['path']).name + ' …')
+                paths.append(self.download(spec))
+        return paths
+
+    def command(self, args):
+        log = ROOT / 'work/setup.log'
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open('ab') as out:
+            p = subprocess.Popen([str(x) for x in args], stdout=out, stderr=out, creationflags=NO_WINDOW)
+            try:
+                while p.poll() is None:
+                    check(self.event)
+                    time.sleep(0.25)
+            finally:
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
+            if p.returncode:
+                raise RuntimeError('Die Einrichtung ist fehlgeschlagen. Details in work/setup.log.')
+
+    def runtime(self):
+        if runtime_ready():
+            return
+        archive, extractor = self.ensure('runtime')
+        COMFY.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(COMFY.parent).free < 8 * 1024**3:
+            raise OSError('Für die NVIDIA-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.')
+        with tempfile.TemporaryDirectory(dir=COMFY.parent, ignore_cleanup_errors=True) as stage:
+            self.status('Entpacke die NVIDIA-Laufzeit …')
+            self.command([extractor, 'x', '-y', '-o'+stage, archive])
+            root = Path(stage) / 'ComfyUI_windows_portable'
+            python = root / 'python_embeded/python.exe'
+            if not python.is_file() or not (root/'ComfyUI/main.py').is_file():
+                raise RuntimeError('Unerwartete Ordnerstruktur der Comfy-Laufzeit.')
+            shutil.copytree(RES/'vendor/ComfyUI-VOSR2',root/'ComfyUI/custom_nodes/ComfyUI-VOSR2',dirs_exist_ok=True)
+            self.status('Prüfe die Upscaler-Unterstützung …')
+            self.command([python,'-I','-m','pip','--isolated','--disable-pip-version-check','install',
+                          '--no-cache-dir','spandrel==0.4.2'])
+            (root/'.dreamhild-v1').touch()
+            if COMFY.exists():
+                raise RuntimeError('Der Zielordner der Laufzeit ist bereits belegt: ' + str(COMFY))
+            root.rename(COMFY)
+        archive.unlink(missing_ok=True)

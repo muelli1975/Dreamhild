@@ -1,0 +1,11 @@
+__pycache__/
+*.spec
+/build/
+/dist/
+/backend/
+/models/
+/tools/
+/downloads/
+/output/
+/work/
+/settings.json
