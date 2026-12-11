@@ -1,4 +1,4 @@
-"""Dreamhild 0.4.2 – portable Windows front end."""
+"""Dreamhild 0.4.3 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -19,9 +19,9 @@ from results import read_base
 from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
+from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.4.2'
+VERSION = '0.4.3'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -637,7 +637,8 @@ class App:
         target_w, target_h = target_size(width, height, self.output_height())
         target = f'{target_w} × {target_h} px'
         if method == LATENT:
-            return (f'SDXL HiRes · Zuerst auf {width * 3 // 2} × {height * 3 // 2} px vergrößern (1,5×).\n'
+            intermediate_w, intermediate_h = sdxl_hires_size(width,height)
+            return (f'SDXL HiRes · Zuerst auf {intermediate_w} × {intermediate_h} px vergrößern (1,5×).\n'
                     f'Auf dieser Zwischengröße verfeinern, dann auf {target} skalieren.')
         return (f'SDXL Test · Zuerst das Grundbild auf {target} skalieren.\n'
                 'Auf dieser Zielgröße die Details verfeinern.')

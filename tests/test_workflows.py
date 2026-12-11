@@ -71,6 +71,27 @@ class Workflows(unittest.TestCase):
                         self.assertEqual(graph['10']['inputs']['strength_model'],.5)
                         if fresh:self.assertEqual(graph['6']['inputs']['steps'],8)
 
+    def test_vosr_factor_uses_the_image_sent_to_the_node(self):
+        from dreamhild_workflows import LATENT, TURBO, PROCEDURES
+        files = dict(FILES, dmd='dmd.safetensors')
+        for method in (LATENT, TURBO, PROCEDURES[1], PROCEDURES[2]):
+            hires = method in (LATENT, TURBO)
+            for fresh in (False, True):
+                for width,height,target,expected in [(1216,832,2160,2 if hires else 3),
+                                                     (1216,832,1080,1 if hires else 2),
+                                                     (832,1216,2160,2),
+                                                     (1024,1024,1536,1 if hires else 2)]:
+                    with self.subTest(method=method,fresh=fresh,size=(width,height),target=target):
+                        recipe = dict(RECIPE,width=width,height=height,
+                                      base_pass='dmd' if method==TURBO else 'normal')
+                        graph = output_graph(recipe,'saved.png',files,'vosr',target,
+                                             method!=PROCEDURES[1],method=method,fresh=fresh)
+                        vosr = graph['21']['inputs']
+                        self.assertEqual(vosr['image'], ['17' if hires else '8',0])
+                        self.assertEqual(vosr['upscale'], expected)
+                        self.assertEqual((graph['50']['inputs']['width'],graph['50']['inputs']['height']),
+                                         target_size(width,height,target))
+
     def test_original_sd15_chains(self):
         from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')

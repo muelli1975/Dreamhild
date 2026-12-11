@@ -18,6 +18,7 @@ def target_size(width, height, output_height):
 def node(kind, **inputs):
     return {'class_type': kind, 'inputs': inputs}
 
+SDXL_HIRES_SCALE = 1.5
 LATENT = 'Latent verfeinern und hochskalieren'
 TURBO = 'SDXL Turbo · 8 + 4 Schritte'
 CLASSIC = 'Original-Hires · 2160 px'
@@ -136,6 +137,10 @@ def classic_graph(recipe,filename,files,*,fresh=False):
     graph['99']=save(['48',0],'variant')
     return graph
 
+def sdxl_hires_size(width, height):
+    # LatentUpscaleBy rounds in latent space; SDXL decodes each unit to 8 pixels.
+    return tuple(8 * round((edge // 8) * SDXL_HIRES_SCALE) for edge in (width, height))
+
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False):
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh)
@@ -143,7 +148,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         raise ValueError('Für dieses Modell ist der Original-Hires-Workflow festgelegt.')
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
-    w, h = target_size(recipe['width'], recipe['height'], height)
+    input_width, input_height = recipe['width'], recipe['height']
+    w, h = target_size(input_width, input_height, height)
     if method in (LATENT,TURBO):
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):
@@ -157,11 +163,12 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
             graph.update(conditioning(recipe,files,turbo))
             graph['14']=node('VAEEncode',pixels=image,vae=['1',2])
             latent=['14',0]
-        graph['15']=node('LatentUpscaleBy',samples=latent,upscale_method='nearest-exact',scale_by=1.5)
+        graph['15']=node('LatentUpscaleBy',samples=latent,upscale_method='nearest-exact',scale_by=SDXL_HIRES_SCALE)
         graph['16']=sample(recipe,['15',0],refine=True,turbo=turbo,latent_hires=True)
         graph['17']=node('VAEDecodeTiled',samples=['16',0],vae=['1',2],tile_size=512,overlap=64,
                          temporal_size=64,temporal_overlap=8)
         image=['17',0]
+        input_width, input_height = sdxl_hires_size(input_width, input_height)
     if h > recipe['height']:
         if upscaler == 'ultra':
             graph['20'] = node('UpscaleModelLoader', model_name=files['ultra'])
@@ -170,7 +177,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         elif upscaler == 'vosr':
             graph['20'] = node('VOSR2ModelLoader', model='VOSR2', dtype='default')
             graph['21'] = node('VOSR2Upscale', model=['20', 0], image=image,
-                               upscale=max(2, ceil(h / recipe['height'])), seed=recipe['seed'],
+                               upscale=max(ceil(w / input_width), ceil(h / input_height)), seed=recipe['seed'],
                                color_alignment='wavelet', tile_size=512, tile_overlap=64,
                                vae_tile_size=1024, vae_tile_overlap=128)
             image = ['21', 0]
