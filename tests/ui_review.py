@@ -69,7 +69,7 @@ def main():
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
         assert not win.cget('menu')
         assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped() and not app.navigation.winfo_ismapped()
-        for widget in (app.start, app.mode_buttons[2], app.progress, app.profilebox):
+        for widget in (app.start, app.methodbox, app.progress, app.profilebox):
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
@@ -111,6 +111,17 @@ def main():
         gate=threading.Event()
         app.run(lambda _:gate.wait(2),play_sound=True)
         assert tag_box.cget('state')=='disabled' and tag_box.cget('fg_color')=='#727272'
+        for name,field in [('Positiv',app.prompt),('Negativ',app.negative)]:
+            app.prompt_tabs[name].invoke()
+            win.update()
+            field.focus_force()
+            win.update()
+            field.insert('end',' nächster Auftrag')
+            assert field.get('1.0','end-1c').endswith('nächster Auftrag')
+            assert win.focus_get() is field
+            app.view_title.event_generate('<ButtonPress-1>',x=2,y=2)
+            win.update()
+            assert win.focus_get() is win
         gate.set()
         finish_job()
         assert tag_box.cget('state')=='normal' and tag_box.cget('fg_color')=='#9c7c38'
@@ -132,13 +143,22 @@ def main():
             yield from widgets(child)
     next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
     assert app.state()['negative'] and not app.state()['auto_tags'] and app.prompt_tab.get()=='Positiv'
-    app.effective_prompts()
-    next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel)).destroy()
+    assert not hasattr(app,'effective_prompts')
+    from dreamhild_workflows import MODELS, methods_for, sizes_for
+    for key,label in MODELS.items():
+        app.model.set(label)
+        app.change_model()
+        win.update()
+        assert tuple(app.methodbox['values'])==methods_for(key)
+        assert len(app.formatbox['values'])==len(sizes_for(key))
+        assert app.tags_row.winfo_ismapped()==(key in ('pony','semi11'))
+        assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key!='z')
+    app.restore({'model':MODELS['semi11']})
     # Show the same base with two selectable processing results.
     recipe = dict(width=1216,height=832,seed=12,model='semi11')
     fixture = Image.new('RGB',(1216,832),'steelblue')
     app.accept_base((Path('base.png'),recipe,2.1),fixture)
-    app.mode_buttons[2].invoke()
+    app.methodbox.current(2); app.method.set(PROCEDURES[2])
     win.update()
     assert app.scaling.winfo_ismapped() and app.apply.winfo_ismapped() and app.output_height()==2160
     app.accept_variant((Path('variant.png'),dict(recipe,method=PROCEDURES[2],upscaler='ultra'),3.1),fixture)
@@ -163,7 +183,7 @@ def main():
     app.history.current(0)
     app.select_variant()
     assert app.variant is None and app.canvas.left is fixture
-    app.mode_buttons[0].invoke()
+    app.methodbox.current(0); app.method.set(PROCEDURES[0])
     win.update()
     assert not app.apply.winfo_ismapped() and app.output_height()==0
     win.destroy()

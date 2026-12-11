@@ -2,7 +2,10 @@
 from math import ceil
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
-          'semi11': 'CyberIllustrious Semi-Realistic · V1.1'}
+          'semi11': 'CyberIllustrious Semi-Realistic · V1.1',
+          'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
+          'jug': 'Juggernaut XL · Ragnarok', 'dream': 'DreamShaper 8 · SD 1.5',
+          'photon': 'Photon V1 · SD 1.5', 'z': 'Z-Image Turbo'}
 UPSCALERS = {'ultra': '4× UltraSharp', 'vosr': 'VOSR 2.0', 'seedvr': 'SeedVR2 3B INT8'}
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
@@ -15,41 +18,112 @@ def target_size(width, height, output_height):
 def node(kind, **inputs):
     return {'class_type': kind, 'inputs': inputs}
 
-def conditioning(recipe, checkpoint):
-    graph = {'1': node('CheckpointLoaderSimple', ckpt_name=checkpoint)}
+LATENT = 'Latent verfeinern und hochskalieren'
+TURBO = 'SDXL Turbo · 8 + 4 Schritte'
+SD15 = ('dream', 'photon')
+SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640)]
+Z_SIZES = [(1024,1024), (1920,1080), (1080,1920), *[size for size in SIZES if size!=(1024,1024)]]
+# Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
+BASE = {
+    'pony': (30,5,'dpmpp_sde','karras',1), 'semi11': (30,5,'dpmpp_sde','beta',1),
+    'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
+    'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
+    'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
+}
+REFINE = {key: (15,5,'dpmpp_2m_sde','karras',.30) for key in BASE}
+REFINE.update(real=(25,7,'dpmpp_2m','karras',.25), jug=(15,4,'dpmpp_2m_sde','karras',.33),
+              dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
+
+def sizes_for(key):
+    return SD15_SIZES if key in SD15 else Z_SIZES if key=='z' else SIZES
+
+def methods_for(key):
+    if key=='z':
+        return PROCEDURES[:2]
+    if key in SD15:
+        return PROCEDURES
+    return (*PROCEDURES, LATENT, TURBO)
+
+def conditioning(recipe, files, turbo=False):
+    key = recipe['model']
+    if key=='z':
+        return {'1':node('UNETLoader',unet_name=files['z_model'],weight_dtype='default'),
+                '2':node('CLIPLoader',clip_name=files['z_text'],type='lumina2',device='default'),
+                '3':node('CLIPTextEncode',clip=['2',0],text=recipe['positive']),
+                '4':node('ConditioningZeroOut',conditioning=['3',0]),
+                '10':node('ModelSamplingAuraFlow',model=['1',0],shift=3.0),
+                '11':node('VAELoader',vae_name=files['z_vae'])}
+    graph = {'1': node('CheckpointLoaderSimple', ckpt_name=files['checkpoint'])}
     clip = ['1', 1]
-    if recipe['model'] == 'pony':
+    if turbo:
+        graph['10'] = node('LoraLoader',model=['1',0],clip=clip,lora_name=files['dmd'],
+                           strength_model=.5,strength_clip=.5)
+        clip = ['10',1]
+    if key == 'pony':
         graph['2'] = node('CLIPSetLastLayer', clip=clip, stop_at_clip_layer=-2)
         clip = ['2', 0]
     graph['3'] = node('CLIPTextEncode', clip=clip, text=recipe['positive'])
     graph['4'] = node('CLIPTextEncode', clip=clip, text=recipe['negative'])
     return graph
 
-def sample(recipe, latent, *, refine=False):
-    return node('KSampler', model=['1', 0], positive=['3', 0], negative=['4', 0],
-                latent_image=latent, seed=recipe['seed'], steps=15 if refine else 30,
-                cfg=5.0, sampler_name='dpmpp_2m_sde' if refine else 'dpmpp_sde',
-                scheduler='beta' if recipe['model'] == 'semi11' and not refine else 'karras',
-                denoise=0.30 if refine else 1.0)
+def sample(recipe, latent, *, refine=False, turbo=False, latent_hires=False):
+    key = recipe['model']
+    steps,cfg,sampler,scheduler,denoise = (REFINE if refine else BASE)[key]
+    if latent_hires:
+        denoise=.6
+    if turbo:
+        steps,cfg,sampler,scheduler,denoise = (4 if refine else 8),1.5,'euler_ancestral','beta',(.6 if refine else 1)
+    return node('KSampler',model=['10' if turbo or key=='z' else '1',0],positive=['3',0],negative=['4',0],
+                latent_image=latent,seed=recipe['seed'],steps=steps,cfg=cfg,sampler_name=sampler,
+                scheduler=scheduler,denoise=denoise)
 
 def save(image, prefix):
     return node('SaveImage', images=image, filename_prefix=prefix)
 
-def base_graph(recipe, checkpoint):
-    graph = conditioning(recipe, checkpoint)
-    graph['5'] = node('EmptyLatentImage', width=recipe['width'], height=recipe['height'], batch_size=1)
-    graph['6'] = sample(recipe, ['5', 0])
-    graph['7'] = node('VAEDecode', samples=['6', 0], vae=['1', 2])
-    graph['99'] = save(['7', 0], 'base')
+def base_graph(recipe, files):
+    if isinstance(files,str):
+        files={'checkpoint':files}
+    turbo=recipe.get('base_pass')=='dmd'
+    graph = conditioning(recipe, files, turbo)
+    z = recipe['model']=='z'
+    width,height=recipe['width'],recipe['height']
+    graph['5'] = node('EmptySD3LatentImage' if z else 'EmptyLatentImage',
+                      width=ceil(width/16)*16 if z else width, height=ceil(height/16)*16 if z else height,batch_size=1)
+    graph['6'] = sample(recipe, ['5', 0], turbo=turbo)
+    graph['7'] = node('VAEDecode', samples=['6', 0], vae=['11',0] if z else ['1',2])
+    image=['7',0]
+    if z and (width%16 or height%16):
+        graph['12']=node('ImageCrop',image=image,width=width,height=height,
+                         x=(ceil(width/16)*16-width)//2,y=(ceil(height/16)*16-height)//2)
+        image=['12',0]
+    graph['99'] = save(image, 'base')
     return graph
 
 def resize(image, width, height):
     return node('ImageScale', image=image, width=width, height=height, upscale_method='lanczos', crop='disabled')
 
-def output_graph(recipe, filename, files, upscaler, height, refine):
+def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False):
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     w, h = target_size(recipe['width'], recipe['height'], height)
+    if method in (LATENT,TURBO):
+        turbo=method==TURBO
+        if method not in methods_for(recipe['model']):
+            raise ValueError('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.')
+        if fresh:
+            graph=base_graph(recipe,files)
+            for k in ('7','99'):
+                del graph[k]
+            latent=['6',0]
+        else:
+            graph.update(conditioning(recipe,files,turbo))
+            graph['14']=node('VAEEncode',pixels=image,vae=['1',2])
+            latent=['14',0]
+        graph['15']=node('LatentUpscaleBy',samples=latent,upscale_method='nearest-exact',scale_by=1.5)
+        graph['16']=sample(recipe,['15',0],refine=True,turbo=turbo,latent_hires=True)
+        graph['17']=node('VAEDecodeTiled',samples=['16',0],vae=['1',2],tile_size=512,overlap=64,
+                         temporal_size=64,temporal_overlap=8)
+        image=['17',0]
     if h > recipe['height']:
         if upscaler == 'ultra':
             graph['20'] = node('UpscaleModelLoader', model_name=files['ultra'])
@@ -81,8 +155,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine):
             raise ValueError(f'Unbekannter Upscaler: {upscaler}')
     graph['50'] = resize(image, w, h)
     image = ['50', 0]
-    if refine:
-        graph.update(conditioning(recipe, files['checkpoint']))
+    if refine and method not in (LATENT,TURBO):
+        graph.update(conditioning(recipe, files))
         tiles = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
         graph['51'] = node('VAEEncodeTiled', pixels=image, vae=['1', 2], **tiles)
         graph['52'] = sample(recipe, ['51', 0], refine=True)

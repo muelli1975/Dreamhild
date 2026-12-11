@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import storage
 from engine import Engine
-from dreamhild_workflows import output_graph
+from dreamhild_workflows import base_graph, output_graph
 
 def main():
     event=threading.Event()
@@ -24,7 +24,8 @@ def main():
     try:
         engine.start({'ultra':ultra},report,event,cpu=True)
         for name in ['VOSR2ModelLoader','VOSR2Upscale','SeedVR2Preprocess','SeedVR2Conditioning',
-                     'SeedVR2PostProcessing','CheckpointLoaderSimple','CLIPSetLastLayer','KSampler','UpscaleModelLoader']:
+                     'LatentUpscaleBy','LoraLoader','ImageCrop','EmptySD3LatentImage','ModelSamplingAuraFlow','CLIPLoader',
+                     'ConditioningZeroOut','SeedVR2PostProcessing','CheckpointLoaderSimple','CLIPSetLastLayer','KSampler','UpscaleModelLoader']:
             info=engine.api('/object_info/'+name)
             if name not in info:raise AssertionError('Knoten fehlt: '+name)
         img=Image.new('RGB',(64,64),'navy')
@@ -38,7 +39,16 @@ def main():
         print(f'Actual 4x-UltraSharp CPU inference, resize to 128x128 and PNG metadata OK ({elapsed:.1f}s).')
     finally:
         engine.stop()
-    checkpoint, = store.ensure('semi11')
-    print(f'Anonymous author download verified: {checkpoint.name} ({checkpoint.stat().st_size} bytes, SHA-256 OK).')
+    checkpoint, = store.ensure('dream')
+    recipe=dict(model='dream',width=192,height=128,seed=12,subject='a red apple',positive='a red apple',negative='')
+    try:
+        engine.start({'checkpoint':checkpoint},report,event,cpu=True)
+        graph=base_graph(recipe,{'checkpoint':checkpoint.name})
+        file,elapsed=engine.render(graph,recipe,storage.ROOT/'work/qa','DreamShaper',report,lambda im:None,event)
+        with Image.open(file) as out:
+            assert out.size==(192,128) and 'dreamhild' in out.info and out.convert('L').getextrema()[0]<out.convert('L').getextrema()[1]
+        print(f'DreamShaper 8 CPU generation and original checkpoint SHA-256 verified ({elapsed:.1f}s).')
+    finally:
+        engine.stop()
 
 if __name__=='__main__':main()

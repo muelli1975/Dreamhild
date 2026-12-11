@@ -45,6 +45,32 @@ class Workflows(unittest.TestCase):
         self.assertEqual(target_size(832,1216,2160),(1478,2160))
         self.assertEqual(target_size(1216,832,0),(1216,832))
 
+    def test_model_graphs_and_turbo(self):
+        from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE
+        files=dict(FILES,z_text='qwen',z_vae='ae',z_model='z',dmd='dmd')
+        for key in MODELS:
+            recipe=dict(RECIPE,model=key)
+            graph=base_graph(recipe,files)
+            self.assert_connected(graph)
+            self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
+            if key=='z':
+                graph=base_graph(dict(recipe,width=1920,height=1080),files)
+                self.assertEqual(graph['5']['inputs']['height'],1088)
+                self.assertEqual(graph['12']['inputs']['height'],1080)
+            for method in (LATENT,TURBO):
+                if method not in methods_for(key):
+                    continue
+                recipe['base_pass']='dmd' if method==TURBO else 'normal'
+                for fresh in (True,False):
+                    graph=output_graph(recipe,'base.png',files,'ultra',2160,True,method=method,fresh=fresh)
+                    self.assert_connected(graph)
+                    self.assertEqual(graph['15']['inputs']['scale_by'],1.5)
+                    self.assertEqual('6' in graph,fresh)
+                    self.assertEqual(graph['16']['inputs']['steps'],4 if method==TURBO else (25 if key=='real' else 15))
+                    if method==TURBO:
+                        self.assertEqual(graph['10']['inputs']['strength_model'],.5)
+                        if fresh:self.assertEqual(graph['6']['inputs']['steps'],8)
+
     def test_file_verification_and_reuse(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp, patch.object(storage,'ROOT',Path(tmp)):

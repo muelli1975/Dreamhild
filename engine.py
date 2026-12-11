@@ -49,6 +49,7 @@ class Engine:
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
+                               ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),
                                ('seed_vae','vae'),('seed_model','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}

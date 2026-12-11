@@ -16,7 +16,10 @@ class Prompts(unittest.TestCase):
                 for negative in (neg, ''):
                     recipe = dict(width=1216,height=832,model=model,seed=12,
                                   positive=positive(model,pos,False),negative=negative)
-                    graph = base_graph(recipe,'local.safetensors')
+                    graph = base_graph(recipe,dict(checkpoint='local.safetensors',z_model='z',z_text='qwen',z_vae='ae'))
                     self.assertEqual(graph['3']['inputs']['text'],pos)
-                    self.assertEqual(graph['4']['inputs']['text'],negative)
-            self.assertTrue(NEGATIVE[model])
+                    if model=='z':
+                        self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
+                    else:
+                        self.assertEqual(graph['4']['inputs']['text'],negative)
+            self.assertIn(model,NEGATIVE)

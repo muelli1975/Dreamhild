@@ -6,6 +6,8 @@ PREFIX = {
     'semi11': ('masterpiece', 'best quality', 'high quality', 'ultra-detailed'),
 }
 NEGATIVE = {
+    'real': 'bad hands, bad anatomy, ugly, deformed',
+    'jug': '', 'ill': '', 'z': '', 'dream': '', 'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'pony': 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, watermark',
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
@@ -32,6 +34,56 @@ EXAMPLES = {
 }
 
 
+EXAMPLES.update({'dream': [('Vampirkönigin',
+            'Vampire Queen, backlit, intricate details, highly detailed, slate atmosphere, cinematic, dimmed '
+            'colors, dark shot, muted colors, film grain, lut, spooky, depth blur, blurry background dof, '
+            'bokeh, realistic, realistic skin',
+            '',
+            None,
+            False)],
+ 'photon': [('Porträt im Neonlicht',
+             'A photo of a woman in a public bathroom captures the allure of a tall, skinny figure with '
+             'short hair, wearing a sexy black dress with an open back, standing in front of '
+             'graffiti-covered walls; the dimly lit space accentuates the wet hair glistening under a neon '
+             'sign, while her red lips add a touch of intrigue',
+             'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
+             None,
+             False)],
+ 'real': [('Unterirdische Stadt',
+           'underground ancient city, glowing mushrooms, breathtaking, vibrant, magic, fantasy',
+           'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, '
+           'cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, '
+           'username, blurry',
+           None,
+           False)],
+ 'z': [('Gläsernes Gewächshaus',
+        'A miniature glass conservatory floating inside a hollowed-out giant mushroom in a misty twilight '
+        'forest, warm golden lantern light glowing through curved glass panes, delicate bioluminescent ferns '
+        'and tiny crystal wind chimes hanging from mossy branches, rich tactile textures, soft volumetric '
+        'fog, cinematic depth of field, magical realism, detailed fantasy illustration',
+        '',
+        None,
+        False)],
+ 'jug': [('Römischer Senator',
+          'A classical oil painting recreation of a Roman senator, laurel crown, toga, candlelight lighting, '
+          'chiaroscuro realism.',
+          '',
+          None,
+          False)],
+ 'ill': [('Modefotografie',
+          '(masterpiece, photorealistic), editorial fashion photo, close-up, dramatic side lighting, '
+          'textured skin, shallow depth of field, soft shadows',
+          '',
+          None,
+          False)]})
+EXAMPLE_SOURCES = {
+    'pony':'Promptpaare von Cyberdelia', 'semi11':'Promptpaare von Cyberdelia',
+    'jug':'Aus Kandoos Modellgalerie', 'ill':'Aus Cyberdelias Modellbeschreibung',
+    'z':'Aus deinem Z-Image-Workflow', 'dream':'Aus deinem Workflow · ohne Zusatz-Embeddings',
+    'real':'Aus deinem RealVisXL-Workflow', 'photon':'Aus deinem Photon-Workflow',
+}
+
+
 def positive(model, subject, automatic=True):
     subject = subject.strip()
     if not subject or not automatic:
@@ -39,4 +91,4 @@ def positive(model, subject, automatic=True):
     # Match complete tags, including a user's manually weighted form.
     existing = {re.sub(r'^\(([^():]+):[+\-\d.]+\)$', r'\1', tag.strip().lower())
                 for tag in subject.split(',')}
-    return ', '.join([*(tag for tag in PREFIX[model] if tag not in existing), subject])
+    return ', '.join([*(tag for tag in PREFIX.get(model,()) if tag not in existing), subject])

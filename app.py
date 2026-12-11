@@ -1,4 +1,4 @@
-"""Dreamhild 0.2.1 – portable Windows front end."""
+"""Dreamhild 0.3.0 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -14,12 +14,12 @@ import webbrowser
 from PIL import Image
 from preview import Comparison
 from results import read_base
-from prompting import EXAMPLES, NEGATIVE, PREFIX, positive
+from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, PREFIX, positive
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
+from dreamhild_workflows import LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
 
-VERSION = '0.2.1'
+VERSION = '0.3.0'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, apply_theme, attach_tooltip, checkbox, set_control_state)
 from titlebar import install_tk_titlebars
@@ -30,14 +30,15 @@ def size_label(width, height):
     return f'{width} × {height} ({width // divisor}:{height // divisor})'
 
 
-SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in SIZES}
+SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES)}
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA',**MODELS,**UPSCALERS}
+LABELS = {'runtime':'ComfyUI · Windows NVIDIA',**MODELS,'dmd':'SDXL Turbo · DMD2',**UPSCALERS}
 URLS = {'pony':'https://huggingface.co/cyberdelia/CyberRealisticPony',
         'semi11':'https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real',
 
         'ultra':'https://huggingface.co/Kim2091/UltraSharp','vosr':'https://huggingface.co/CSWRY/VOSR',
         'seedvr':'https://huggingface.co/Comfy-Org/SeedVR2','runtime':'https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.44.0'}
+URLS.update({key: CAT[key][0]['url'].split('/resolve/')[0] for key in (*MODELS, 'dmd')})
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
 
@@ -176,9 +177,11 @@ class App:
         prompt_head = ttk.Frame(form)
         prompt_head.grid(row=2,column=0,sticky='ew',pady=(9,3))
         label(prompt_head,'Prompt',True).pack(side='left',padx=(0,8))
+        self.prompt_tabs = {}
         for tab in ('Positiv','Negativ'):
-            ttk.Radiobutton(prompt_head,text=tab,variable=self.prompt_tab,value=tab,
-                            style='Mode.TRadiobutton',command=self.switch_prompt).pack(side='left',padx=(0,2))
+            self.prompt_tabs[tab] = opt = ttk.Radiobutton(prompt_head,text=tab,variable=self.prompt_tab,value=tab,
+                            style='Mode.TRadiobutton',command=self.switch_prompt)
+            opt.pack(side='left',padx=(0,2))
         button(prompt_head,'Beispiele …',self.examples).pack(side='right')
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
@@ -189,18 +192,17 @@ class App:
                             fg=TEXT,insertbackground=TEXT,relief='flat',highlightthickness=1,
                             highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
             field.grid(row=0,column=0,sticky='nsew')
-            self.controls.append((field,'normal'))
             return field
         self.prompt = prompt_box()
         self.negative = prompt_box()
         self.negative.insert('1.0',NEGATIVE['pony'])
         self.switch_prompt()
-        tags_row = ttk.Frame(editor)
+        self.tags_row = tags_row = ttk.Frame(editor)
         tags_row.grid(row=1,column=0,sticky='ew',pady=(3,0))
-        tags = checkbox(tags_row,'Modell-Tags ergänzen',self.auto_tags)
+        self.tags = tags = checkbox(tags_row,'Pony-Qualitätstags automatisch voranstellen',self.auto_tags)
         tags.pack(side='left')
         self.controls.append((tags,'normal'))
-        button(tags_row,'Wirksame Prompts …',self.effective_prompts,lock=False).pack(side='right')
+        attach_tooltip(tags,lambda: ', '.join(PREFIX.get(self.prompt_model,())))
         self.modelbox.bind('<<ComboboxSelected>>',lambda _:self.change_model())
 
         base_fields = ttk.Frame(form)
@@ -222,16 +224,8 @@ class App:
 
         ttk.Separator(form).grid(row=5,column=0,sticky='ew',pady=(11,6))
         label(form,'Ausgabe',True).grid(row=6,column=0,sticky='w',pady=(0,3))
-        modes = ttk.Frame(form)
-        modes.grid(row=7, column=0, sticky='ew')
-        self.mode_buttons = []
-        for column, mode in enumerate(PROCEDURES):
-            modes.columnconfigure(column,weight=1)
-            opt = ttk.Radiobutton(modes,text=mode,variable=self.method,value=mode,style='Mode.TRadiobutton')
-            opt.grid(row=0,column=column,sticky='ew',padx=(0,3 if column < 2 else 0))
-            self.controls.append((opt,'normal'))
-            self.mode_buttons.append(opt)
-        attach_tooltip(self.mode_buttons[2],lambda:'Mit dem gewählten Upscaler vergrößern und in 15 Diffusionsschritten verfeinern.')
+        self.methodbox = choices(form,self.method,methods_for('pony'),34)
+        self.methodbox.grid(row=7,column=0,sticky='ew')
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,weight=1)
@@ -293,7 +287,8 @@ class App:
         self.refresh()
         self.editors = (self.prompt,self.negative,entry)
         def leave_editor(event):
-            if win.focus_get() in self.editors and event.widget not in self.editors and not isinstance(event.widget,(ttk.Entry,ttk.Combobox)):
+            focused = win.focus_get()
+            if focused in self.editors and event.widget is not focused:
                 win.focus_set()
         win.bind('<Button-1>',leave_editor,add='+')
         self.win.protocol('WM_DELETE_WINDOW',self.close)
@@ -313,35 +308,42 @@ class App:
         if self.negative.get('1.0','end-1c') == NEGATIVE[self.prompt_model]:
             self.put_text(self.negative,NEGATIVE[model])
         self.prompt_model = model
+        self.sync_model()
+        self.refresh()
 
-    def effective_prompts(self):
-        model = identity(MODELS,self.model.get())
-        dialog = tk.Toplevel(self.win)
-        dialog.title('Wirksame Prompts')
-        dialog.transient(self.win)
-        dialog.configure(bg=PANEL,padx=12,pady=10)
-        values = [('Positiv',positive(model,self.prompt.get('1.0','end-1c'),self.auto_tags.get())),
-                  ('Negativ',self.negative.get('1.0','end-1c'))]
-        for name,value in values:
-            ttk.Label(dialog,text=name).pack(anchor='w')
-            field=tk.Text(dialog,width=61,height=4,wrap='word',background=SECONDARY_BG,foreground=TEXT,
-                          relief='flat',padx=6,pady=5,font=('Segoe UI',10))
-            field.pack(fill='both',expand=True,pady=(2,6))
-            field.insert('1.0',value)
-            field.configure(state='disabled')
-        ttk.Button(dialog,text='Schließen',command=dialog.destroy).pack(anchor='e')
-        dialog.grab_set()
+    def sync_model(self):
+        key=identity(MODELS,self.model.get())
+        sizes=sizes_for(key)
+        options=[f'{w} × {h}' for w,h in sizes]
+        self.formatbox.configure(values=[SIZE_LABELS[size] for size in options])
+        if self.format.get() not in options:
+            self.format.set(options[0])
+        methods=methods_for(key)
+        self.methodbox.configure(values=methods)
+        if self.method.get() not in methods:
+            self.method.set(methods[0])
+        if PREFIX.get(key):
+            self.tags.configure(text='Pony-Qualitätstags automatisch voranstellen' if key=='pony' else 'Qualitätstags automatisch voranstellen')
+            self.tags_row.grid()
+        else:
+            self.tags_row.grid_remove()
+        if key=='z':
+            self.prompt_tabs['Negativ'].pack_forget()
+            self.prompt_tab.set('Positiv')
+            self.switch_prompt()
+        elif not self.prompt_tabs['Negativ'].winfo_manager():
+            self.prompt_tabs['Negativ'].pack(side='left',padx=(0,2),after=self.prompt_tabs['Positiv'])
 
     def examples(self):
         if self.busy:
             return
         model=identity(MODELS,self.model.get())
         dialog=tk.Toplevel(self.win)
-        dialog.title('Autorenbeispiele · '+MODELS[model])
+        dialog.title('Beispiele · '+MODELS[model])
         dialog.transient(self.win)
         body=ttk.Frame(dialog,padding=12)
         body.pack(fill='both',expand=True)
-        ttk.Label(body,text='Promptpaare von Cyberdelia',font=('Segoe UI',11,'bold')).pack(anchor='w')
+        ttk.Label(body,text=EXAMPLE_SOURCES[model],font=('Segoe UI',11,'bold')).pack(anchor='w')
         ttk.Label(body,text='Übernimmt Positiv- und Negativprompt. Größe, Seed und Verfahren bleiben bei deiner Auswahl.').pack(anchor='w',pady=(2,5))
         for entry in EXAMPLES[model]:
             name,pos,neg,image_id,shortened=entry
@@ -358,7 +360,8 @@ class App:
                 self.switch_prompt()
                 dialog.destroy()
             ttk.Button(row,text='Übernehmen',command=use,style='Input.TButton').pack(side='right')
-            attach_tooltip(row,lambda i=image_id: f'Cyberdelia · Beispielbild {i}')
+            if image_id:
+                attach_tooltip(row,lambda i=image_id: f'Cyberdelia · Beispielbild {i}')
         if model == 'pony':
             ttk.Label(body,text='Die CoreShift-Beispiele des Autors wurden in Forge Neo mit FP32 erstellt.',foreground=MUTED).pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='Schließen',command=dialog.destroy,style='Input.TButton').pack(anchor='e',pady=(8,0))
@@ -371,9 +374,10 @@ class App:
 
     def restore(self, d):
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,PROCEDURES),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
+                                ('method',self.method,(*PROCEDURES,LATENT,TURBO)),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
+        self.sync_model()
         self.put_text(self.negative,d.get('negative',NEGATIVE[self.prompt_model]))
         self.auto_tags.set(d.get('auto_tags',True))
         self.seed.set(d.get('seed',''))
@@ -412,6 +416,7 @@ class App:
     def help(self):
         messagebox.showinfo('Dreamhild · Bedienhilfe',
             'Prompt eingeben und Generieren wählen. Mit Nur Grundbild erhältst du ein Bild ohne Hires.\n\n'
+            'Beide Promptfelder bleiben während der Berechnung für den nächsten Auftrag editierbar. Ein Klick außerhalb verlässt die Eingabe. Z-Image Turbo verwendet nur den positiven Prompt.\n\n'
             'Für einen Vergleich „Hochskalieren“ oder „Hochskalieren und verfeinern“ wählen. Variante berechnen verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
             'Mausrad: am Mauszeiger zoomen. Mittlere Maustaste: Ausschnitt verschieben. Linke Maustaste: Trennlinie ziehen. Bei fokussierter Vorschau verschieben die Pfeiltasten die Linie.\n\nStrg+1: 100 %. Strg+0, Esc oder Doppelklick: Ansicht einpassen. Bild auf/ab: Ergebnis wechseln.\n\n'
             'Strg+O öffnet ein gespeichertes Dreamhild-Grundbild mit seinen Parametern.', parent=self.win)
@@ -437,6 +442,7 @@ class App:
         self.settings['input_folder'] = str(path.parent)
         self.accept_base((path, recipe, None), image)
         self.model.set(MODELS[recipe['model']])
+        self.sync_model()
         self.format.set(f"{recipe['width']} × {recipe['height']}")
         self.seed.set(str(recipe['seed']))
         self.prompt.delete('1.0', 'end')
@@ -470,7 +476,7 @@ class App:
         self.variant, self.variant_image = result, image
         recipe = result[1]
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
-        label = f"{up} · verfeinert" if recipe["method"] == PROCEDURES[2] else up
+        label = f"{up} · verfeinert" if recipe["method"] == PROCEDURES[2] else (f'{up} · SDXL Turbo' if recipe['method']==TURBO else f'{up} · latent' if recipe['method']==LATENT else up)
         self.history.configure(values=[*self.history['values'],
             f'{len(self.variants)} · {label} · {image.width} × {image.height} · {result[2]:.1f} s'])
         self.history.current(len(self.variants))
@@ -530,7 +536,7 @@ class App:
             mb=sum(s.get('size',0) for s in CAT[k])/1e6
             ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'Größe unbekannt')).grid(row=i,column=1,padx=10)
             ttk.Button(frame,text='Quelle',command=lambda key=k:webbrowser.open(URLS[key])).grid(row=i,column=2)
-            if k in ('pony','semi11','ultra'):
+            if k in (*MODELS,'ultra','dmd') and len(CAT[k])==1:
                 def assign(key=k):
                     fn=filedialog.askopenfilename(parent=dlg,initialdir=self.settings.get('weights_folder',self.folder or str(ROOT/'models')),title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
                     if fn:
@@ -559,7 +565,10 @@ class App:
         for k in keys:
             if k=='runtime':store.runtime();continue
             paths=store.ensure(k,self.folder,self.overrides)
-            if k in MODELS:files['checkpoint']=paths[0]
+            if k=='z':
+                files.update(zip(('z_model','z_text','z_vae'),paths,strict=True))
+            elif k=='dmd':files['dmd']=paths[0]
+            elif k in MODELS:files['checkpoint']=paths[0]
             elif k=='ultra':files['ultra']=paths[0]
             elif k=='vosr':
                 # Store resolves individual files. Keep the upstream bundle together.
@@ -572,7 +581,7 @@ class App:
         return files
 
     def select_size(self, _event):
-        w, h = SIZES[self.formatbox.current()]
+        w, h = sizes_for(identity(MODELS,self.model.get()))[self.formatbox.current()]
         self.format.set(f'{w} × {h}')
 
     def output_height(self):
@@ -594,9 +603,10 @@ class App:
         a,b=target_size(w,h,target)
         summary = f'Ausgabe  {a} × {b} px'
         if self.method.get() == PROCEDURES[2]:
-            summary += ' · 15 Schritte · Denoise 0,30'
+            steps,_,_,_,denoise=REFINE[identity(MODELS,self.model.get())]
+            summary += f' · {steps} Schritte · Denoise {denoise:.2f}'.replace('.',',')
         self.summary.set(summary)
-        if self.base and target:
+        if self.base and target and self.method.get() in methods_for(self.base[1]['model']):
             bw,bh=target_size(self.base[1]['width'],self.base[1]['height'],target)
             self.apply.configure(text=f'Variante berechnen · {bw} × {bh}')
             self.apply.pack(side='left')
@@ -608,7 +618,7 @@ class App:
         for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base else 'disabled')
         self.history.configure(state='readonly' if self.variants and not self.busy else 'disabled')
-        self.apply.configure(state='normal' if self.base and not self.busy and target else 'disabled')
+        self.apply.configure(state='normal' if self.base and not self.busy and target and self.method.get() in methods_for(self.base[1]['model']) else 'disabled')
 
     def submit(self,reuse):
         if self.busy or (reuse and not self.base):return
@@ -626,14 +636,18 @@ class App:
                 messagebox.showerror('Seed','Bitte eine ganze Zahl zwischen 0 und 9223372036854775807 eingeben.');return
             w,h=map(int,self.format.get().split(' × '))
             pos=positive(key,subject,self.auto_tags.get())
-            neg=self.negative.get('1.0','end-1c').strip()
+            neg='' if key=='z' else self.negative.get('1.0','end-1c').strip()
             recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=pos,negative=neg)
             base_path=None
         height=self.output_height()
-        refine=self.method.get()==PROCEDURES[2]
+        method=self.method.get()
+        if method not in methods_for(recipe['model']):return
+        refine=method in (PROCEDURES[2],LATENT,TURBO)
+        if method==TURBO and not reuse:recipe['base_pass']='dmd'
         up=identity(UPSCALERS,self.up.get())
         keys=['runtime']
         if not reuse or refine:keys.append(recipe['model'])
+        if method==TURBO:keys.append('dmd')
         if height>recipe['height']:keys.append(up)
         missing=[LABELS[k] for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(s,self.folder,self.overrides) for s in CAT[k]))]
@@ -648,7 +662,7 @@ class App:
             def preview(im):self.events.put(('preview',im))
             if base is None:
                 store.status('Grundbild wird generiert …')
-                graph=base_graph(recipe,names['checkpoint'])
+                graph=base_graph(recipe,names)
                 base,elapsed=self.engine.render(graph,recipe,self.output,'Grundbild',store.status,preview,self.cancel)
                 self.events.put(('base',(base,recipe,elapsed)))
             if height:
@@ -657,8 +671,7 @@ class App:
                 shutil.copyfile(base,inputfile)
                 try:
                     store.status('Variante wird berechnet …')
-                    graph=output_graph(recipe,inputfile.name,names,up,height,refine)
-                    method = PROCEDURES[2] if refine else PROCEDURES[1]
+                    graph=output_graph(recipe,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
                     scaler = up if height > recipe['height'] else 'Lanczos'
                     filename = f'{scaler}_{height}px' + ('_verfeinert' if refine else '')
                     variant=dict(recipe,source=base.name,method=method,upscaler=up if height>recipe['height'] else None,height_output=height)
