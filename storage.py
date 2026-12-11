@@ -40,13 +40,11 @@ def write_json(path, data):
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
     tmp.replace(path)
 
-def external_paths(spec, folder, overrides):
+def external_paths(spec, folder):
     rel = Path(spec['path'])
     if rel.parts[0] != 'models':
         return []
     choices = []
-    if spec['sha256'] in overrides:
-        choices.append(Path(overrides[spec['sha256']]))
     if folder:
         folder = Path(folder)
         bases = [folder / Path(*rel.parts[1:-1]), folder]
@@ -55,7 +53,10 @@ def external_paths(spec, folder, overrides):
     return choices
 
 def available_path(spec, folder, overrides):
-    for path in [ROOT / spec['path'], *external_paths(spec, folder, overrides)]:
+    explicit = overrides.get(spec['sha256'])
+    candidates = [Path(explicit)] if explicit else []
+    candidates.extend([ROOT / spec['path'], *external_paths(spec, folder)])
+    for path in candidates:
         if path.is_file():
             return path
     return None
@@ -64,7 +65,8 @@ def runtime_ready():
     return PYTHON.is_file() and MAIN.is_file() and (COMFY / '.dreamhild-v1').is_file()
 
 class Store:
-    def __init__(self, status, event):
+    def __init__(self, status, event, progress=None):
+        self.progress = progress or (lambda value: None)
         self.status = status
         self.event = event
         self.receipts = ROOT / 'work/verified.json'
@@ -99,6 +101,8 @@ class Store:
         return True
 
     def download(self, spec):
+        if not spec.get('url'):
+            raise ValueError('Play V4 benötigt eine vorhandene Modelldatei. Für den direkten Download wähle CyberIllustrious Semi-Realistic V3.0.')
         path = ROOT / spec['path']
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + '.part')
@@ -106,7 +110,7 @@ class Store:
         if offset and spec.get('size') == offset and self.verify(part, spec):
             part.replace(path)
             return path
-        headers = {'User-Agent':'Dreamhild/0.1.0', 'Accept-Encoding':'identity'}
+        headers = {'User-Agent':'Dreamhild/0.2.0', 'Accept-Encoding':'identity'}
         if offset:
             headers['Range'] = f'bytes={offset}-'
         context = ssl.create_default_context()
@@ -119,9 +123,6 @@ class Store:
             if exc.code == 416 and offset:
                 part.unlink()
                 return self.download(spec)
-            if exc.code in (401, 403) and 'civitai.com' in spec['url']:
-                raise RuntimeError('Civitai verlangt eine Freigabe. Lade Play V4 auf der verlinkten '
-                                   'Modellseite und wähle anschließend „Datei zuordnen …“.') from exc
             raise
         with response:
             if response.status == 206:
@@ -139,7 +140,9 @@ class Store:
                     f.write(block)
                     offset += len(block)
                     if time.monotonic() - last > 0.3:
-                        self.status(f'{path.name} · {offset/1e6:.0f} / {total/1e6:.0f} MB')
+                        amount = f'{offset/1e6:.0f} / {total/1e6:.0f} MB' if total else f'{offset/1e6:.0f} MB'
+                        self.status(f'{path.name} · {amount}')
+                        self.progress(100 * offset / total if total else None)
                         last = time.monotonic()
         if spec.get('size') and offset < spec['size']:
             raise OSError('Download unterbrochen. Beim nächsten Versuch wird fortgesetzt.')

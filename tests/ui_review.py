@@ -1,0 +1,74 @@
+"""Capture and check the real Windows UI at desktop and compact sizes."""
+import ctypes
+from ctypes import wintypes
+from pathlib import Path
+import sys
+import tkinter as tk
+from PIL import Image, ImageGrab, ImageStat
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from app import App
+
+
+def snapshot(win, dest):
+    # Draw the client area even when the runner's desktop is smaller than the window.
+    user, gdi = ctypes.windll.user32, ctypes.windll.gdi32
+    handle = wintypes.HANDLE
+    def function(dll, name, args, restype):
+        call = getattr(dll, name)
+        call.argtypes, call.restype = args, restype
+        return call
+    getdc = function(user, 'GetDC', [handle], handle)
+    release = function(user, 'ReleaseDC', [handle,handle], ctypes.c_int)
+    create = function(gdi, 'CreateCompatibleDC', [handle], handle)
+    bitmap = function(gdi, 'CreateCompatibleBitmap', [handle,ctypes.c_int,ctypes.c_int], handle)
+    select = function(gdi, 'SelectObject', [handle,handle], handle)
+    paint = function(user, 'PrintWindow', [handle,handle,wintypes.UINT], wintypes.BOOL)
+    getbits = function(gdi, 'GetDIBits', [handle,handle,wintypes.UINT,wintypes.UINT,ctypes.c_void_p,ctypes.c_void_p,wintypes.UINT], ctypes.c_int)
+    delete = function(gdi, 'DeleteObject', [handle], wintypes.BOOL)
+    deletedc = function(gdi, 'DeleteDC', [handle], wintypes.BOOL)
+    width,height = win.winfo_width(),win.winfo_height()
+    hwnd = win.winfo_id()
+    screen = getdc(hwnd)
+    dc = create(screen)
+    bmp = bitmap(screen,width,height)
+    old = select(dc,bmp)
+    try:
+        paint(hwnd,dc,3)
+        select(dc,old)
+        import struct
+        header = ctypes.create_string_buffer(struct.pack('<IiiHHIIiiII',40,width,-height,1,32,0,0,0,0,0,0))
+        data = ctypes.create_string_buffer(width*height*4)
+        assert getbits(dc,bmp,0,height,data,header,0) == height
+        image = Image.frombytes('RGB',(width,height),data.raw,'raw','BGRX')
+        if max(ImageStat.Stat(image).stddev) < 10:
+            x,y = win.winfo_rootx(),win.winfo_rooty()
+            image = ImageGrab.grab((x,y,x+width,y+height))
+        assert max(ImageStat.Stat(image).stddev) >= 10, 'Windows did not draw the window'
+        image.save(dest)
+    finally:
+        select(dc,old)
+        delete(bmp)
+        deletedc(dc)
+        release(hwnd,screen)
+
+
+def main():
+    win = tk.Tk()
+    app = App(win)
+    folder = Path('work/ui')
+    folder.mkdir(parents=True,exist_ok=True)
+    for width,height,name in [(1180,800,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
+        win.geometry(f'{width}x{height}+0+0')
+        win.update()
+        assert not win.cget('menu')
+        assert app.start.winfo_ismapped() and app.apply.winfo_ismapped()
+        for widget in (app.start, app.apply, app.result_button, app.progress, app.profilebox):
+            x = widget.winfo_rootx()-win.winfo_rootx()
+            y = widget.winfo_rooty()-win.winfo_rooty()
+            assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
+        snapshot(win,folder/(name+'.png'))
+    win.destroy()
+
+if __name__ == '__main__':
+    main()

@@ -27,7 +27,6 @@
   "semi": [
     {
       "path": "models/checkpoints/CyberIllustrious_Semi-Real_V4.safetensors",
-      "url": "https://civitai.com/api/download/models/3090637",
       "sha256": "0f88b875edc833acdceae90c1e632e676b8f0ec2e83c818908beaddb0002bd40",
       "size": 0,
       "aliases": [
@@ -116,6 +115,14 @@
       "repo": "Comfy-Org/SeedVR2",
       "revision": "df48879708206a403d2a61acd55578c2e80fd233",
       "source_path": "vae/seedvr2_ema_vae_fp16.safetensors"
+    }
+  ],
+  "semi3": [
+    {
+      "path": "models/checkpoints/CyberIllustrious_Semi-Real_V3.0.safetensors",
+      "size": 6938040074,
+      "sha256": "4dc1a9e3f0d792217dc0b38bf5a458b09095dc09b0761678bf7979777b3e88ea",
+      "url": "https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real/resolve/dbb7747573077e3235ad60c900ed9500daf9bce2/CyberIllustrious_Semi-Real_V3.0.safetensors?download=true"
     }
   ]
 }

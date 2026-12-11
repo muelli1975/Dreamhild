@@ -1,0 +1,101 @@
+"""Stereo-Tools colors and TransCora widget states for the photo app."""
+import tkinter as tk
+from tkinter import ttk
+
+
+
+APP_BG = '#111111'
+SECONDARY_BG = '#181818'
+PANEL_BG = '#202020'
+HOVER_BG = '#282828'
+BORDER = '#333333'
+TEXT = '#f2f2f2'
+MUTED = '#b8b8b8'
+DISABLED = '#727272'
+GOLD = '#9c7c38'
+GOLD_LIGHT = '#c6a95e'
+PREVIEW_BG = '#000000'
+
+
+def attach_tooltip(widget, text):
+    """Use the delayed tooltip treatment from StereoFine."""
+    pending = None
+    window = None
+
+    def hide(_event=None):
+        nonlocal pending, window
+        if pending is not None:
+            widget.after_cancel(pending)
+            pending = None
+        if window is not None:
+            window.destroy()
+            window = None
+
+    def show():
+        nonlocal pending, window
+        pending = None
+        window = tk.Toplevel(widget)
+        window.withdraw()
+        window.overrideredirect(True)
+        tk.Label(window, text=text(), bg=PANEL_BG, fg=TEXT, padx=10, pady=8).pack()
+        window.update_idletasks()
+        x = min(widget.winfo_rootx(), widget.winfo_screenwidth() - window.winfo_reqwidth())
+        y = widget.winfo_rooty() + widget.winfo_height() + 6
+        window.geometry(f'+{max(0, x)}+{max(0, y)}')
+        window.deiconify()
+
+    def enter(_event=None):
+        nonlocal pending
+        hide()
+        pending = widget.after(550, show)
+
+    widget.bind('<Enter>', enter, add='+')
+    for event in ('<Leave>', '<ButtonPress>', '<Unmap>', '<Destroy>'):
+        widget.bind(event, hide, add='+')
+
+
+def apply_theme(window):
+    style = ttk.Style(window)
+    style.theme_use('clam')
+    style.configure('.', background=APP_BG, foreground=TEXT, font=('Segoe UI', 10),
+                    bordercolor=BORDER, darkcolor=BORDER, lightcolor=BORDER)
+    style.configure('TButton', background=SECONDARY_BG, foreground=TEXT, padding=(9, 5), focusthickness=1,
+                    focuscolor=GOLD_LIGHT)
+    style.map('TButton', background=[('disabled', SECONDARY_BG), ('active', HOVER_BG)],
+              foreground=[('disabled', DISABLED)], bordercolor=[('disabled', BORDER), ('active', GOLD)],
+              darkcolor=[('disabled', BORDER), ('active', GOLD)], lightcolor=[('disabled', BORDER), ('active', GOLD)])
+    style.configure('Primary.TButton', background=SECONDARY_BG, foreground=GOLD_LIGHT,
+                    bordercolor=GOLD, darkcolor=GOLD, lightcolor=GOLD)
+    style.map('Primary.TButton', background=[('disabled', SECONDARY_BG), ('active', GOLD_LIGHT)],
+              foreground=[('disabled', DISABLED), ('active', APP_BG)],
+              bordercolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
+              darkcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
+              lightcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)])
+    style.configure('Input.TButton', padding=(7, 3))
+    style.configure('Input.Primary.TButton', padding=(7, 4))
+    style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
+    style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
+              foreground=[('disabled', DISABLED), ('readonly', TEXT)])
+    seed_border = [('disabled', BORDER), ('focus', GOLD_LIGHT), ('!focus', BORDER)]
+    style.map('Seed.TEntry', bordercolor=seed_border, lightcolor=seed_border, darkcolor=seed_border)
+    # Clam leaves the four corner pixels open and uses the widget background there.
+    style.configure('Path.TEntry', background=PANEL_BG)
+    style.map('Path.TEntry', background=[('readonly', PANEL_BG), ('disabled', PANEL_BG)])
+    style.configure('TCombobox', fieldbackground=PANEL_BG, background=HOVER_BG, arrowcolor=GOLD_LIGHT)
+    style.map('TCombobox', fieldbackground=[('disabled', PANEL_BG), ('readonly', PANEL_BG)],
+              foreground=[('disabled', DISABLED), ('readonly', TEXT)], arrowcolor=[('disabled', DISABLED)],
+              background=[('disabled', HOVER_BG), ('active', BORDER)],
+              selectbackground=[('disabled', PANEL_BG), ('readonly', PANEL_BG)],
+              selectforeground=[('disabled', DISABLED), ('readonly', TEXT)])
+    style.configure('TScrollbar', background=BORDER, troughcolor=SECONDARY_BG, arrowcolor=MUTED)
+    style.map('TScrollbar', background=[('active', HOVER_BG)])
+    window.option_add('*TCombobox*Listbox.background', SECONDARY_BG)
+    window.option_add('*TCombobox*Listbox.foreground', TEXT)
+    window.option_add('*TCombobox*Listbox.selectBackground', HOVER_BG)
+    window.option_add('*TCombobox*Listbox.selectForeground', TEXT)
+
+    style.configure('TFrame', background=PANEL_BG)
+    style.configure('TLabel', background=PANEL_BG, foreground=TEXT)
+    style.configure('TCheckbutton', background=PANEL_BG, foreground=TEXT, indicatorbackground=SECONDARY_BG)
+    style.map('TCheckbutton', background=[('active', PANEL_BG)], indicatorbackground=[
+        ('disabled', DISABLED), ('selected', GOLD), ('!selected', SECONDARY_BG)])

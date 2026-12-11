@@ -1,4 +1,4 @@
-"""Dreamhild 0.1.0 – portable Windows front end."""
+"""Dreamhild 0.2.0 – portable Windows front end."""
 import json
 import os
 from pathlib import Path
@@ -12,15 +12,21 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 import traceback
 import uuid
 import webbrowser
-from PIL import Image, ImageTk
+from PIL import Image
+from preview import Comparison
+from results import read_base
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, prompts
 
-VERSION = '0.1.0'
-BG, PANEL, TEXT, MUTED, GOLD = '#202226','#292c31','#eeeae2','#bdb9b2','#ebc275'
+VERSION = '0.2.0'
+from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
+                   GOLD, GOLD_LIGHT, apply_theme, attach_tooltip)
+from titlebar import install_tk_titlebars
+from progress_track import ProgressTrack
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA',**MODELS,**UPSCALERS}
-URLS = {'pony':'https://cyberdelia.nl/models/cyberrealistic-pony',
+URLS = {'pony':'https://huggingface.co/cyberdelia/CyberRealisticPony',
+        'semi3':'https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real',
         'semi':'https://cyberdelia.nl/models/cyberillustrious-semi-realistic',
         'ultra':'https://huggingface.co/Kim2091/UltraSharp','vosr':'https://huggingface.co/CSWRY/VOSR',
         'seedvr':'https://huggingface.co/Comfy-Org/SeedVR2','runtime':'https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.44.0'}
@@ -39,26 +45,19 @@ class App:
         self.base=None
         self.variant=None
         self.last_seed=None
-        self.ratio=0.5
-        self.left_image=self.right_image=None
-        self.preview_job=None
+        self.variants = []
+        self.base_image = self.variant_image = None
+        self.after_work = None
+        self.play_on_finish = False
         self.win.title('Dreamhild '+VERSION)
-        self.win.geometry('1180x800')
-        self.win.minsize(890,675)
+        width = min(1180, win.winfo_screenwidth() - 40)
+        height = min(800, win.winfo_screenheight() - 95)
+        self.win.geometry(f'{width}x{height}')
+        self.win.minsize(min(760, width), min(480, height))
         self.win.configure(bg=BG)
         if sys.platform=='win32': self.win.iconbitmap(str(RES/'assets/dreamhild.ico'))
-        style=ttk.Style(win)
-        style.theme_use('clam')
-        style.configure('.',background=BG,foreground=TEXT,font=('Segoe UI',10))
-        style.configure('TButton',background=PANEL,padding=(8,5))
-        style.map('TButton',background=[('active','#40444a')],foreground=[('disabled','#888888')])
-        style.configure('TEntry',fieldbackground=PANEL,foreground=TEXT,insertcolor=TEXT)
-        style.configure('TCombobox',fieldbackground=PANEL,foreground=TEXT,background=PANEL)
-        style.map('TCombobox',fieldbackground=[('readonly',PANEL)],foreground=[('readonly',TEXT)])
-        style.configure('Gold.TButton',foreground='#191919',background=GOLD)
-        style.map('Gold.TButton',background=[('active','#f2d598')])
-        win.option_add('*TCombobox*Listbox.background',PANEL)
-        win.option_add('*TCombobox*Listbox.foreground',TEXT)
+        apply_theme(win)
+        install_tk_titlebars(win)
         self.status=tk.StringVar(value='Bereit')
         self.summary=tk.StringVar()
         self.caption=tk.StringVar()
@@ -74,72 +73,178 @@ class App:
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         self.presets=self.settings.get('presets',{})
         self.sound=tk.BooleanVar(value=self.settings.get('sound',True))
-        self.controls=[]
-        menu=tk.Menu(win)
-        tools=tk.Menu(menu,tearoff=False)
-        tools.add_command(label='Modelle herunterladen …',command=self.downloads)
-        tools.add_command(label='Vorhandenen Modellordner wählen …',command=self.select_models)
-        tools.add_command(label='Ausgabeordner wählen …',command=self.select_output)
-        tools.add_command(label='Ausgabeordner öffnen',command=self.open_output)
-        tools.add_separator()
-        tools.add_checkbutton(label='Abschlusston',variable=self.sound,command=self.persist)
-        menu.add_cascade(label='Einstellungen',menu=tools)
-        win.config(menu=menu)
-        layout=ttk.Frame(win,padding=13)
-        layout.pack(fill='both',expand=True)
-        layout.columnconfigure(1,weight=1)
-        layout.rowconfigure(0,weight=1)
-        left=ttk.Frame(layout,padding=(0,0,15,0),width=315)
-        left.grid(row=0,column=0,sticky='nsew')
-        left.columnconfigure(0,weight=1)
-        def combo(label,var,options):
-            row=left.grid_size()[1]
-            ttk.Label(left,text=label).grid(row=row,column=0,sticky='w',pady=(6,2))
-            widget=ttk.Combobox(left,textvariable=var,values=options,state='readonly',width=33)
-            widget.grid(row=row+1,column=0,sticky='ew')
+        self.controls = []
+        self.destination = tk.StringVar(value=str(self.output))
+        win.bind('<Control-o>', lambda _: self.open_base())
+        win.bind('<F1>', lambda _: self.help())
+        header = tk.Frame(win, bg=BG, padx=16, pady=9)
+        header.pack(fill='x')
+        header.columnconfigure(1, weight=1)
+        tk.Label(header, text='Dreamhild', bg=BG, fg=GOLD_LIGHT,
+                 font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
+        self.subtitle = tk.Label(header, text='Bildgenerierung', bg=BG, fg=MUTED)
+        self.subtitle.grid(row=0, column=1, sticky='w', padx=12)
+        tk.Label(header, text='Preset', bg=BG, fg=MUTED).grid(row=0, column=2, padx=(0,5))
+        self.profilebox = ttk.Combobox(header, textvariable=self.profile, values=['Modellvorgabe', *self.presets],
+                                       width=19, state='readonly')
+        self.profilebox.grid(row=0, column=3)
+        self.profilebox.bind('<<ComboboxSelected>>', lambda _: self.apply_profile())
+        self.controls.append((self.profilebox, 'readonly'))
+
+        def button(parent, text, callback, *, primary=False, lock=True):
+            control = ttk.Button(parent, text=text, command=callback, width=-1,
+                                 style='Input.Primary.TButton' if primary else 'Input.TButton')
+            if lock:
+                self.controls.append((control, 'normal'))
+            return control
+
+        button(header, 'Preset speichern …', self.save_profile).grid(row=0, column=4, padx=(5,0))
+        footer = tk.Frame(win, bg=PANEL, padx=10, pady=5)
+        footer.pack(side='bottom', fill='x', padx=14, pady=(7,8))
+        footer.columnconfigure(1, weight=1)
+        button(footer, 'F1 · Bedienhilfe', self.help, lock=False).grid(row=0, column=0, padx=(0,8))
+        ttk.Label(footer, textvariable=self.status, width=1).grid(row=0, column=1, sticky='ew')
+        self.sound_control = ttk.Checkbutton(footer,text='Abschlusston',variable=self.sound,command=self.persist)
+        self.sound_control.grid(row=0,column=2)
+        self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
+        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(3,0))
+
+        body = tk.Frame(win, bg=BG, padx=14)
+        body.pack(fill='both', expand=True)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        sidebar = tk.Frame(body, bg=PANEL, padx=11, pady=8)
+        sidebar.grid(row=0,column=0,sticky='ns',padx=(0,10))
+        sidebar.rowconfigure(0, weight=1)
+        sidebar.columnconfigure(0, weight=1)
+        scroll = tk.Canvas(sidebar, highlightthickness=0, background=PANEL, width=330, height=150)
+        scroll.grid(row=0,column=0,sticky='nsew')
+        bar = ttk.Scrollbar(sidebar, orient='vertical', command=scroll.yview)
+        scroll.configure(yscrollcommand=bar.set)
+        form = tk.Frame(scroll,bg=PANEL)
+        form.columnconfigure(0,weight=1)
+        form.rowconfigure(3,weight=1)
+        window = scroll.create_window(0,0,window=form,anchor='nw')
+
+        def fit_sidebar(_=None):
+            width, height = form.winfo_reqwidth(), form.winfo_reqheight()
+            available = scroll.winfo_height()
+            scroll.configure(width=width, scrollregion=(0,0,width,max(height,available)))
+            scroll.itemconfigure(window,width=width,height=max(height,available))
+            if height > available:
+                bar.grid(row=0,column=1,sticky='ns')
+            else:
+                bar.grid_remove()
+                scroll.yview_moveto(0)
+        form.bind('<Configure>',fit_sidebar)
+        scroll.bind('<Configure>',fit_sidebar)
+
+        def scroll_sidebar(event):
+            if str(event.widget).startswith(str(form)) and bar.winfo_ismapped() and event.widget.winfo_class() != 'Text':
+                scroll.yview_scroll(-1 if event.delta > 0 else 1, 'units')
+        win.bind('<MouseWheel>', scroll_sidebar, add='+')
+
+        def label(parent, text, bold=False):
+            return tk.Label(parent, text=text, bg=PANEL, fg=TEXT if bold else MUTED,
+                            font=('Segoe UI',10,'bold' if bold else 'normal'), anchor='w')
+
+        def choices(parent, variable, values, width=12):
+            widget = ttk.Combobox(parent,textvariable=variable,values=values,state='readonly',width=width)
             self.controls.append((widget,'readonly'))
             return widget
-        self.modelbox=combo('Modell',self.model,list(MODELS.values()))
-        self.profilebox=combo('Preset',self.profile,['Modellvorgabe',*self.presets])
-        self.profilebox.bind('<<ComboboxSelected>>',lambda _:self.apply_profile())
-        r=left.grid_size()[1]
-        line=ttk.Frame(left);line.grid(row=r,column=0,sticky='ew',pady=(4,0))
-        ttk.Button(line,text='Preset speichern …',command=self.save_profile).pack(side='left')
-        ttk.Button(line,text='Modelle laden …',command=self.downloads).pack(side='right')
-        r+=1
-        ttk.Label(left,text='Prompt').grid(row=r,column=0,sticky='w',pady=(9,2))
-        self.prompt=tk.Text(left,height=5,width=30,wrap='word',undo=True,background=PANEL,
-                            foreground=TEXT,insertbackground=TEXT,relief='flat',padx=7,pady=5)
-        self.prompt.grid(row=r+1,column=0,sticky='ew')
+
+        head = ttk.Frame(form)
+        head.grid(row=0,column=0,sticky='ew',pady=(0,4))
+        label(head,'Modell',True).pack(side='left')
+        button(head,'Modelle vorab laden …',self.downloads).pack(side='right')
+        self.modelbox = choices(form,self.model,list(MODELS.values()),37)
+        self.modelbox.grid(row=1,column=0,sticky='ew')
+        label(form,'Prompt',True).grid(row=2,column=0,sticky='ew',pady=(10,3))
+        self.prompt = tk.Text(form,height=3,width=32,wrap='word',undo=True,bg=SECONDARY_BG,
+                              fg=TEXT,insertbackground=TEXT,relief='flat',highlightthickness=1,
+                              highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
+        self.prompt.grid(row=3,column=0,sticky='nsew')
         self.controls.append((self.prompt,'normal'))
-        self.formatbox=combo('Grundgröße',self.format,[f'{w} × {h}' for w,h in SIZES])
-        combo('Verfahren',self.method,PROCEDURES)
-        combo('Ausgabegröße',self.height,list(HEIGHTS))
-        self.upbox=combo('Upscaler',self.up,list(UPSCALERS.values()))
-        row=left.grid_size()[1]
-        ttk.Label(left,text='Seed · leer für Zufall').grid(row=row,column=0,sticky='w',pady=(7,2))
-        line=ttk.Frame(left);line.grid(row=row+1,column=0,sticky='ew')
-        line.columnconfigure(0,weight=1)
-        seedentry=ttk.Entry(line,textvariable=self.seed,width=15);seedentry.grid(row=0,column=0,sticky='ew')
-        ttk.Button(line,text='Übernehmen',command=self.reuse_seed).grid(row=0,column=1,padx=(3,0))
-        self.controls.append((seedentry,'normal'))
-        ttk.Label(left,textvariable=self.summary,foreground=GOLD).grid(row=row+2,column=0,sticky='w',pady=6)
-        self.start=ttk.Button(left,text='Generieren',style='Gold.TButton',command=lambda:self.submit(False))
-        self.start.grid(row=row+3,column=0,sticky='ew')
-        self.apply=ttk.Button(left,text='Auf Grundbild anwenden',command=lambda:self.submit(True))
-        self.apply.grid(row=row+4,column=0,sticky='ew',pady=3)
-        self.abort=ttk.Button(left,text='Stoppen',state='disabled',command=self.cancel.set)
-        self.abort.grid(row=row+5,column=0,sticky='ew')
-        right=ttk.Frame(layout);right.grid(row=0,column=1,sticky='nsew')
-        right.columnconfigure(0,weight=1);right.rowconfigure(0,weight=1)
-        self.canvas=tk.Canvas(right,bg='#181a1d',highlightthickness=0)
-        self.canvas.grid(row=0,column=0,sticky='nsew')
-        self.canvas.bind('<Configure>',lambda _:self.schedule_draw())
-        self.canvas.bind('<Button-1>',self.drag);self.canvas.bind('<B1-Motion>',self.drag)
-        self.canvas.bind('<Double-Button-1>',lambda _:self.open_result())
-        ttk.Label(right,textvariable=self.caption,wraplength=620).grid(row=1,column=0,sticky='w',pady=5)
-        ttk.Separator(win).pack(fill='x')
-        ttk.Label(win,textvariable=self.status,padding=(12,6),wraplength=1020).pack(fill='x')
+
+        base_fields = ttk.Frame(form)
+        base_fields.grid(row=4,column=0,sticky='ew',pady=(7,0))
+        base_fields.columnconfigure(1,weight=1)
+        label(base_fields,'Grundgröße').grid(row=0,column=0,sticky='w')
+        label(base_fields,'Seed · leer für Zufall').grid(row=0,column=1,columnspan=2,sticky='w')
+        self.formatbox = choices(base_fields,self.format,[f'{w} × {h}' for w,h in SIZES],12)
+        self.formatbox.grid(row=1,column=0,sticky='ew',padx=(0,6))
+        entry = ttk.Entry(base_fields,textvariable=self.seed,width=8,style='Seed.TEntry')
+        entry.grid(row=1,column=1,sticky='ew')
+        self.controls.append((entry,'normal'))
+        self.seed_button = button(base_fields,'Übernehmen',self.reuse_seed)
+        self.seed_button.grid(row=1,column=2,padx=(4,0))
+        attach_tooltip(self.seed_button, lambda: 'Seed des letzten Grundbildes übernehmen')
+
+        ttk.Separator(form).grid(row=5,column=0,sticky='ew',pady=(11,6))
+        label(form,'Verfahren',True).grid(row=6,column=0,sticky='w',pady=(0,3))
+        method_box = choices(form,self.method,PROCEDURES)
+        method_box.grid(row=7,column=0,sticky='ew')
+        method_box.bind('<<ComboboxSelected>>',lambda _:self.select_method())
+        scaling = ttk.Frame(form)
+        scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
+        scaling.columnconfigure(0,weight=1)
+        label(scaling,'Upscaler').grid(row=0,column=0,sticky='w')
+        label(scaling,'Ausgabehöhe').grid(row=0,column=1,sticky='w')
+        self.upbox = choices(scaling,self.up,list(UPSCALERS.values()))
+        self.upbox.grid(row=1,column=0,sticky='ew',padx=(0,6))
+        height_box = choices(scaling,self.height,list(HEIGHTS),14)
+        height_box.grid(row=1,column=1,sticky='ew')
+        height_box.bind('<<ComboboxSelected>>',lambda _:self.select_height())
+
+        actions = ttk.Frame(sidebar)
+        actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
+        actions.columnconfigure(0,weight=1)
+        ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
+        self.start = button(actions,'Generieren',lambda:self.submit(False),primary=True,lock=False)
+        self.start.grid(row=1,column=0,sticky='ew')
+        self.abort = button(actions,'Stoppen',self.cancel.set,lock=False)
+        self.abort.grid(row=1,column=1,padx=(5,0),sticky='ns')
+        self.abort.state(['disabled'])
+        self.apply = button(actions,'Auf Grundbild anwenden',lambda:self.submit(True),lock=False)
+        self.apply.grid(row=2,column=0,columnspan=2,sticky='ew',pady=(4,0))
+
+        right = tk.Frame(body,bg=PANEL,padx=9,pady=8)
+        right.grid(row=0,column=1,sticky='nsew')
+        right.columnconfigure(0,weight=1)
+        right.rowconfigure(1,weight=1)
+        view_head = ttk.Frame(right)
+        view_head.grid(row=0,column=0,sticky='ew',pady=(0,5))
+        self.view_title = label(view_head,'Vorschau',True)
+        self.view_title.pack(side='left')
+        self.compare_title = label(view_head,'')
+        self.compare_title.pack(side='right')
+        self.canvas = Comparison(right,self.fit_view,RES/'assets/dreamhild.ico')
+        self.canvas.grid(row=1,column=0,sticky='nsew')
+        nav = ttk.Frame(right)
+        nav.grid(row=2,column=0,sticky='ew',pady=(6,0))
+        nav.columnconfigure(0,weight=1)
+        self.history = ttk.Combobox(nav,state='disabled',width=6)
+        self.history.grid(row=0,column=0,sticky='ew')
+        self.history.set('Grundbild')
+        self.history.bind('<<ComboboxSelected>>',self.select_variant)
+        self.zoom_button = button(nav,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
+        self.zoom_button.grid(row=0,column=1,padx=(6,0))
+        self.fit_button = button(nav,'Einpassen',self.fit_view,lock=False)
+        self.fit_button.grid(row=0,column=2,padx=(4,0))
+        ttk.Label(right,textvariable=self.caption,foreground=MUTED,anchor='w',width=1).grid(row=3,column=0,sticky='ew',pady=(4,2))
+        ttk.Separator(right).grid(row=4,column=0,sticky='ew',pady=(2,4))
+        dest = ttk.Frame(right)
+        dest.grid(row=5,column=0,sticky='ew')
+        dest.columnconfigure(1,weight=1)
+        label(dest,'Ausgabeordner').grid(row=0,column=0,padx=(0,6))
+        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=0,column=1,sticky='ew')
+        button(dest,'Wählen …',self.select_output).grid(row=0,column=2,padx=(4,0))
+        button(dest,'Öffnen',self.open_output,lock=False).grid(row=0,column=3,padx=(4,0))
+        files = ttk.Frame(right)
+        files.grid(row=6,column=0,sticky='ew',pady=(4,0))
+        button(files,'Grundbild öffnen …',self.open_base).pack(side='left')
+        self.result_button = button(files,'Ergebnis öffnen',self.open_result,lock=False)
+        self.result_button.pack(side='right')
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.restore(self.settings.get('last',{}))
         self.refresh()
@@ -178,15 +283,25 @@ class App:
                            'height':'Grundgröße','up':UPSCALERS['ultra'],'prompt':self.prompt.get('1.0','end-1c')})
         self.refresh()
 
-    def select_models(self):
+    def select_models(self, parent=None):
         if self.busy:return
-        directory=filedialog.askdirectory(title='Modellordner wählen (z. B. ComfyUI/models)')
+        directory=filedialog.askdirectory(parent=parent or self.win,initialdir=self.folder or ROOT,title='Modellordner wählen (z. B. ComfyUI/models)')
         if directory:self.folder=directory;self.persist()
+
+    def fit_view(self):
+        self.canvas.set_zoom(False)
+
+    def help(self):
+        messagebox.showinfo('Dreamhild · Bedienhilfe',
+            'Prompt eingeben und Generieren wählen. Mit Grundgröße erhältst du ein Bild ohne Hires.\n\n'
+            'Für einen Vergleich Ausgabehöhe und Upscaler wählen. Auf Grundbild anwenden verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
+            '100 % zeigt die Pixel der Ausgabe. Ziehe am Bild, um den Ausschnitt zu verschieben, oder an der Trennlinie, um Details zu vergleichen. Doppelklick passt das Bild ein.\n\n'
+            'Strg+O öffnet ein gespeichertes Dreamhild-Grundbild mit seinen Parametern.', parent=self.win)
 
     def select_output(self):
         if self.busy:return
-        directory=filedialog.askdirectory(title='Ausgabeordner wählen')
-        if directory:self.output=Path(directory);self.persist()
+        directory=filedialog.askdirectory(title='Ausgabeordner wählen',initialdir=self.output)
+        if directory:self.output=Path(directory);self.destination.set(str(self.output));self.persist()
 
     def open_output(self):
         self.output.mkdir(parents=True,exist_ok=True)
@@ -196,33 +311,118 @@ class App:
         current=self.variant or self.base
         if current and sys.platform=='win32':os.startfile(current[0])
 
+    def open_base(self):
+        if self.busy:
+            return
+        fn = filedialog.askopenfilename(title='Dreamhild-Grundbild öffnen', initialdir=self.output,
+                                        filetypes=[('Dreamhild-PNG', '*.png')])
+        if not fn:
+            return
+        path = Path(fn)
+        try:
+            recipe, image = read_base(path)
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            messagebox.showerror('Grundbild öffnen', str(exc))
+            return
+        self.accept_base((path, recipe, None), image)
+        self.model.set(MODELS[recipe['model']])
+        self.format.set(f"{recipe['width']} × {recipe['height']}")
+        self.seed.set(str(recipe['seed']))
+        self.prompt.delete('1.0', 'end')
+        self.prompt.insert('1.0', recipe['subject'])
+        self.profile.set('Modellvorgabe')
+        self.status.set('Grundbild geöffnet · ' + path.name)
+        self.refresh()
+
+    def accept_base(self, result, image):
+        self.base = result
+        self.last_seed = result[1]['seed']
+        self.base_image = image
+        self.variants.clear()
+        self.variant = self.variant_image = None
+        self.history.configure(values=['Grundbild'], state='disabled')
+        self.history.current(0)
+        self.canvas.set_images(image, reset=True)
+        self.show_caption()
+
+    def accept_variant(self, result, image):
+        self.variants.append(result)
+        self.variant, self.variant_image = result, image
+        recipe = result[1]
+        up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
+        label = f"{up} + SDXL-Test" if recipe['method'] == 'SDXL-Test' else up
+        self.history.configure(values=[*self.history['values'],
+            f'{len(self.variants)} · {label} · {image.width} × {image.height} · {result[2]:.1f} s'])
+        self.history.current(len(self.variants))
+        self.canvas.set_images(self.base_image, image)
+        self.show_caption()
+
+    def select_variant(self, _=None):
+        if self.busy:
+            return
+        index = self.history.current()
+        result = self.variants[index - 1] if index > 0 else None
+        image = None
+        if result:
+            try:
+                with Image.open(result[0]) as source:
+                    image = source.convert('RGB')
+            except OSError as exc:
+                self.history.current(self.variants.index(self.variant) + 1 if self.variant else 0)
+                messagebox.showerror('Variante öffnen', str(exc))
+                return
+        self.variant, self.variant_image = result, image
+        self.canvas.set_images(self.base_image, image)
+        self.show_caption()
+
     def reuse_seed(self):
         if not self.busy and self.last_seed is not None:self.seed.set(str(self.last_seed))
 
-    def downloads(self):
+    def downloads(self, selected=()):
         if self.busy:return
         dlg=tk.Toplevel(self.win);dlg.title('Modelle herunterladen');dlg.transient(self.win);dlg.grab_set()
         frame=ttk.Frame(dlg,padding=14);frame.pack(fill='both',expand=True)
+        folder_line = ttk.Frame(frame)
+        folder_line.grid(row=0,column=0,columnspan=4,sticky='ew',pady=(0,8))
+        folder_line.columnconfigure(0,weight=1)
+        folder_text = tk.StringVar(value=self.folder or str(ROOT/'models'))
+        ttk.Entry(folder_line,textvariable=folder_text,state='readonly',style='Path.TEntry').grid(row=0,column=0,sticky='ew')
+        def choose_folder():
+            self.select_models(dlg)
+            selected = [k for k,v in checks.items() if v.get()]
+            dlg.destroy()
+            self.downloads(selected)
+        ttk.Button(folder_line,text='Modellordner wählen …',command=choose_folder).grid(row=0,column=1,padx=(5,0))
         checks={}
-        for i,(k,label) in enumerate(LABELS.items()):
+        for i,(k,label) in enumerate(LABELS.items(),start=1):
             ready=(runtime_ready() if k=='runtime' else all(available_path(s,self.folder,self.overrides) for s in CAT[k]))
-            var=tk.BooleanVar(value=False);checks[k]=var
-            ttk.Checkbutton(frame,text=label,variable=var).grid(row=i,column=0,sticky='w',pady=3)
+            var=tk.BooleanVar(value=k in selected);checks[k]=var
+            ttk.Checkbutton(frame,text=label,variable=var,state='disabled' if k=='semi' else 'normal').grid(row=i,column=0,sticky='w',pady=3)
             mb=sum(s.get('size',0) for s in CAT[k])/1e6
-            ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'ca. 6.940 MB')).grid(row=i,column=1,padx=10)
+            ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'Eigene Datei')).grid(row=i,column=1,padx=10)
             ttk.Button(frame,text='Quelle',command=lambda key=k:webbrowser.open(URLS[key])).grid(row=i,column=2)
-            if k in ('pony','semi','ultra'):
+            if k in ('pony','semi','semi3','ultra'):
                 def assign(key=k):
                     fn=filedialog.askopenfilename(parent=dlg,title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
                     if fn:
-                        self.overrides[CAT[key][0]['sha256']]=fn;self.persist();dlg.destroy();self.downloads()
+                        checked = [k for k, v in checks.items() if v.get()]
+                        spec = CAT[key][0]
+                        def verify(store):
+                            if not store.verify(Path(fn), spec):
+                                raise ValueError(f'{Path(fn).name} passt nicht zu {LABELS[key]}.')
+                        def finish():
+                            self.overrides[spec['sha256']] = fn
+                            self.persist()
+                            self.downloads(checked)
+                        dlg.destroy()
+                        self.run(verify, after_work=finish)
                 ttk.Button(frame,text='Datei zuordnen …',command=assign).grid(row=i,column=3,padx=3)
         def preload():
             keys=[k for k,v in checks.items() if v.get()]
             if keys:
                 dlg.destroy()
                 self.run(lambda store: self.prepare(store,keys))
-        ttk.Button(frame,text='Auswahl herunterladen',command=preload).grid(row=len(checks),column=0,sticky='w',pady=(10,0))
+        ttk.Button(frame,text='Auswahl herunterladen',command=preload).grid(row=len(checks)+1,column=0,sticky='w',pady=(10,0))
 
     def prepare(self,store,keys):
         files={}
@@ -241,16 +441,30 @@ class App:
                 for p in paths:files['seed_vae' if 'vae' in p.name else 'seed_model']=p
         return files
 
+    def select_method(self):
+        if self.method.get() == PROCEDURES[1] and self.height.get() == 'Grundgröße':
+            self.height.set('2160 px Höhe')
+
+    def select_height(self):
+        if self.height.get() == 'Grundgröße':
+            self.method.set(PROCEDURES[0])
+
     def refresh(self):
         w,h=map(int,self.format.get().split(' × '))
         target=HEIGHTS[self.height.get()]
-        detail=self.method.get()==PROCEDURES[1]
-        if detail and not target:
-            self.height.set('2160 px Höhe')
-            return
         a,b=target_size(w,h,target)
-        self.summary.set(f'{w} × {h}  →  {a} × {b}' if (w,h)!=(a,b) else f'{w} × {h}')
-        self.upbox.configure(state='readonly' if target>h and not self.busy else 'disabled')
+        self.summary.set(f'Ausgabe  {a} × {b} px')
+        if self.base and (self.base[1]['width'],self.base[1]['height']) != (w,h) and target:
+            bw, bh = target_size(self.base[1]['width'], self.base[1]['height'], target)
+            self.apply.configure(text=f'Auf Grundbild anwenden · {bw} × {bh}')
+        else:
+            self.apply.configure(text='Auf Grundbild anwenden')
+        base_h = self.base[1]['height'] if self.base else h
+        self.upbox.configure(state='readonly' if target>min(h,base_h) and not self.busy else 'disabled')
+        self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
+        for widget in (self.zoom_button,self.fit_button,self.result_button):
+            widget.configure(state='normal' if self.base else 'disabled')
+        self.history.configure(state='readonly' if self.variants and not self.busy else 'disabled')
         self.apply.configure(state='normal' if self.base and not self.busy and target else 'disabled')
 
     def submit(self,reuse):
@@ -279,6 +493,11 @@ class App:
         if height>recipe['height']:keys.append(up)
         missing=[LABELS[k] for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(s,self.folder,self.overrides) for s in CAT[k]))]
+        if 'semi' in keys and LABELS['semi'] in missing:
+            messagebox.showinfo('Semi-Realistic Play V4',
+                'Play V4 kannst du als eigene Datei zuordnen. Semi-Realistic V3.0 lädt Dreamhild direkt von Hugging Face.')
+            self.downloads()
+            return
         if missing and not messagebox.askyesno('Fehlende Downloads','Jetzt vorbereiten?\n\n'+'\n'.join(missing)):
             return
         self.persist()
@@ -306,16 +525,20 @@ class App:
                     self.events.put(('variant',(result,variant,elapsed)))
                 finally:
                     inputfile.unlink(missing_ok=True)
-        self.run(process)
+        self.run(process, play_sound=True)
 
-    def run(self,work):
+    def run(self,work, *, after_work=None, play_sound=False):
+        self.after_work = after_work
+        self.play_on_finish = play_sound
+        self.history.configure(state='disabled')
         self.busy=True;self.cancel.clear();self.start.state(['disabled']);self.abort.state(['!disabled'])
         for widget,_ in self.controls:widget.configure(state='disabled')
         self.apply.configure(state='disabled')
         self.status.set('Vorbereitung …')
+        self.progress.set(None)
         def worker():
             try:
-                work(Store(lambda msg:self.events.put(('status',msg)),self.cancel))
+                work(Store(lambda msg:self.events.put(('status',msg)),self.cancel,lambda value:self.events.put(('progress',value))))
                 self.events.put(('done','Fertig'))
             except Cancelled:self.events.put(('done','Gestoppt'))
             except Exception as exc:
@@ -328,69 +551,52 @@ class App:
         last_preview=None
         while not self.events.empty():
             kind,value=self.events.get_nowait()
-            if kind=='status':self.status.set(value)
+            if kind=='status':
+                self.status.set(value)
+                self.progress.set(None)
+            elif kind=='progress':
+                self.progress.set(value)
             elif kind=='preview':last_preview=value
             elif kind in ('base','variant'):
                 last_preview=None
-                with Image.open(value[0]) as im: picture=im.convert('RGB')
-                if kind=='base':
-                    self.base=value;self.variant=None;self.last_seed=value[1]['seed']
-                    self.left_image=picture;self.right_image=None
-                else:self.variant=value;self.right_image=picture
-                self.show_caption();self.schedule_draw()
+                try:
+                    with Image.open(value[0]) as source:
+                        picture = source.convert('RGB')
+                except OSError as exc:
+                    self.status.set(str(exc))
+                    continue
+                if kind == 'base':
+                    self.accept_base(value, picture)
+                else:
+                    self.accept_variant(value, picture)
             elif kind in ('done','error'):
                 last_preview=None;self.busy=False
                 for widget,state in self.controls:widget.configure(state=state)
                 self.start.state(['!disabled']);self.abort.state(['disabled']);self.refresh()
                 self.status.set(value)
-                if self.base:
-                    with Image.open(self.base[0]) as im:self.left_image=im.convert('RGB')
-                if self.variant:
-                    with Image.open(self.variant[0]) as im:self.right_image=im.convert('RGB')
-                self.schedule_draw()
+                self.progress.set(100 if value == 'Fertig' else 0)
+                self.canvas.set_images(self.base_image, self.variant_image)
                 if self.closing:
                     self.close();return
                 if kind=='error':messagebox.showerror('Dreamhild',value)
-                elif value=='Fertig' and self.sound.get() and sys.platform=='win32':
+                elif value=='Fertig' and self.after_work:
+                    self.after_work()
+                elif value=='Fertig' and self.play_on_finish and self.sound.get() and sys.platform=='win32':
                     import winsound
                     winsound.PlaySound(str(RES/'assets/ready.wav'),winsound.SND_FILENAME|winsound.SND_ASYNC|winsound.SND_NODEFAULT)
         if last_preview is not None:
-            self.left_image=last_preview;self.right_image=None;self.schedule_draw()
+            self.canvas.set_images(last_preview)
         self.win.after(70,self.drain)
 
     def show_caption(self):
         if not self.base:return
-        text=f'Grundbild · {self.base[2]:.1f} s · Seed {self.base[1]["seed"]}'
-        if self.variant:text+=f'     |     {self.variant[1]["method"]} · {self.variant[2]:.1f} s · Trennlinie ziehen'
-        self.caption.set(text)
-
-    def schedule_draw(self):
-        if self.preview_job:self.win.after_cancel(self.preview_job)
-        self.preview_job=self.win.after(10,self.draw)
-
-    def draw(self):
-        self.preview_job=None
-        self.canvas.delete('all')
-        if self.left_image is None:return
-        w,h=self.canvas.winfo_width(),self.canvas.winfo_height()
-        img=self.left_image
-        factor=min(w/img.width,h/img.height)
-        size=(max(1,round(img.width*factor)),max(1,round(img.height*factor)))
-        render=img.resize(size,Image.Resampling.LANCZOS)
-        start=(w-size[0])//2
-        if self.right_image:
-            x=min(size[0],max(0,round(self.ratio*size[0])))
-            right=self.right_image.resize(size,Image.Resampling.LANCZOS)
-            render.paste(right.crop((x,0,*size)),(x,0))
-        self.photo=ImageTk.PhotoImage(render)
-        top=(h-size[1])//2
-        self.canvas.create_image(start,top,image=self.photo,anchor='nw')
-        self.bounds=(start,size[0])
-        if self.right_image:self.canvas.create_line(start+x,top,start+x,top+size[1],fill=GOLD,width=2)
-
-    def drag(self,event):
-        if self.right_image and hasattr(self,'bounds'):
-            start,width=self.bounds;self.ratio=max(0,min(1,(event.x-start)/width));self.schedule_draw()
+        self.view_title.configure(text='Grundbild')
+        self.compare_title.configure(text='Variante' if self.variant else '')
+        recipe = self.base[1]
+        parts = [f"Grundbild {recipe['width']} × {recipe['height']}", f"Seed {recipe['seed']}"]
+        if self.base[2] is not None:
+            parts.append(f'{self.base[2]:.1f} s')
+        self.caption.set(' · '.join(parts))
 
     def close(self):
         if self.busy:
@@ -409,7 +615,7 @@ def main():
     app=App(win)
     if '--smoke-test' in sys.argv:
         def smoke():
-            app.method.set(PROCEDURES[1]);app.refresh()
+            app.method.set(PROCEDURES[1]);app.select_method();app.refresh()
             assert app.height.get()=='2160 px Höhe' and '3157' in app.summary.get()
             app.method.set(PROCEDURES[0]);app.height.set('Grundgröße')
             app.downloads()
