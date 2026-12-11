@@ -44,7 +44,7 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event):
+    def start(self, files, status, event, *, cpu=False):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
@@ -52,7 +52,7 @@ class Engine:
                                ('seed_vae','vae'),('seed_model','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True))
+        signature = (str(model_root),json.dumps(config,sort_keys=True),cpu)
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -77,6 +77,8 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes',
                 '--whitelist-custom-nodes','ComfyUI-VOSR2']
+        if cpu:
+            args.append('--cpu')
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
         with (work/'backend.log').open('ab') as log:
             self.process = subprocess.Popen([str(x) for x in args],cwd=MAIN.parent,env=env,

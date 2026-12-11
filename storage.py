@@ -74,8 +74,16 @@ class Store:
         stat = path.stat()
         key = str(path.resolve())
         receipt = [stat.st_size, stat.st_mtime_ns, spec['sha256']]
-        if self.verified.get(key) == receipt:
-            return True
+        # Windows can report the same timestamp for successive writes. Hash
+        # small files in full; also sample both ends of large cached weights.
+        if stat.st_size >= 2 * 1024**2:
+            with path.open('rb') as f:
+                sample = hashlib.sha256(f.read(65536))
+                f.seek(-65536, os.SEEK_END)
+                sample.update(f.read(65536))
+            receipt.extend([stat.st_ino, sample.hexdigest()])
+            if self.verified.get(key) == receipt:
+                return True
         if spec.get('size') and stat.st_size != spec['size']:
             return False
         self.status('Prüfe ' + path.name + ' …')
