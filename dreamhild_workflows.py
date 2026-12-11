@@ -22,7 +22,7 @@ LATENT = 'Latent verfeinern und hochskalieren'
 TURBO = 'SDXL Turbo · 8 + 4 Schritte'
 CLASSIC = 'Original-Hires · 2160 px'
 SD15 = ('dream', 'photon')
-SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640)]
+SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768)]
 Z_SIZES = [(1024,1024), (1920,1080), (1080,1920), *[size for size in SIZES if size!=(1024,1024)]]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
@@ -103,15 +103,21 @@ def base_graph(recipe, files):
 def resize(image, width, height):
     return node('ImageScale', image=image, width=width, height=height, upscale_method='lanczos', crop='disabled')
 
-def classic_graph(recipe,filename,files):
+def classic_graph(recipe,filename,files,*,fresh=False):
     """Dreamshaper.json / Photon.json, with the connected rgthree sampler values."""
     key=recipe['model']
     if key not in SD15:
         raise ValueError('Das Original-Hires-Verfahren gehört zu DreamShaper 8 oder Photon V1.')
-    graph=conditioning(recipe,files)
-    graph['8']=node('LoadImage',image=filename)
+    if fresh:
+        graph=base_graph(recipe,files)
+        del graph['99']
+        image=['7',0]
+    else:
+        graph=conditioning(recipe,files)
+        graph['8']=node('LoadImage',image=filename)
+        image=['8',0]
     graph['45']=node('UpscaleModelLoader',model_name=files['classic_first'])
-    graph['39']=node('ImageUpscaleWithModel',image=['8',0],upscale_model=['45',0])
+    graph['39']=node('ImageUpscaleWithModel',image=image,upscale_model=['45',0])
     graph['41']=resize(['39',0],0,1024)
     graph['42']=node('VAEEncode',pixels=['41',0],vae=['1',2])
     graph['10']=sample(recipe,['42',0],refine=True)
@@ -126,13 +132,13 @@ def classic_graph(recipe,filename,files):
                      tiled_decode=False,batch_size=1)
     graph['50']=node('UpscaleModelLoader',model_name=files['ultra'])
     graph['49']=node('ImageUpscaleWithModel',image=['47',0],upscale_model=['50',0])
-    graph['48']=resize(['49',0],0,2160)
+    graph['48']=resize(['49',0],*target_size(recipe['width'],recipe['height'],2160))
     graph['99']=save(['48',0],'variant')
     return graph
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False):
     if method==CLASSIC:
-        return classic_graph(recipe,filename,files)
+        return classic_graph(recipe,filename,files,fresh=fresh)
     if recipe.get('model') in SD15:
         raise ValueError('Für dieses Modell ist der Original-Hires-Workflow festgelegt.')
     graph = {'8': node('LoadImage', image=filename)}

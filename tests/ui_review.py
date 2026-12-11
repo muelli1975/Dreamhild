@@ -172,6 +172,15 @@ def main():
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
             assert not app.upbox.winfo_ismapped() and app.methodbox['values']==(PROCEDURES[0],CLASSIC)
+            assert app.model_defaults()['size']=='768 × 512'
+            for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
+                app.restore(dict(model=label,size=size,method=CLASSIC))
+                win.update()
+                assert app.formatbox.get()==f'{size} ({ratio})' and f'{width} × 2160' in app.summary.get()
+                if key=='dream' and ratio=='16:9':
+                    win.geometry('980x670+0+0')
+                    win.update()
+                    snapshot(win,folder/'Dreamhild-Original-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key!='z')
     app.model.set(MODELS['pony'])
     app.change_model()

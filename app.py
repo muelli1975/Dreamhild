@@ -730,8 +730,9 @@ class App:
                 if height:
                     check(self.cancel)
                     inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
-                    shutil.copyfile(base,inputfile)
                     try:
+                        if reuse or method not in (CLASSIC,LATENT,TURBO):
+                            shutil.copyfile(base,inputfile)
                         report('Variante wird berechnet …')
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
                         scaler = 'Original-Hires' if method==CLASSIC else up if height > current['height'] else 'Lanczos'

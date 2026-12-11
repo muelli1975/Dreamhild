@@ -88,12 +88,32 @@ class Workflows(unittest.TestCase):
             self.assertEqual((g['39']['inputs']['image'],g['42']['inputs']['pixels'],g['47']['inputs']['image'],
                               g['49']['inputs']['image'],g['48']['inputs']['image']),
                              (['8',0],['41',0],['20',0],['47',0],['49',0]))
+            fresh=output_graph(recipe,'unused.png',files,None,2160,True,method=CLASSIC,fresh=True)
+            self.assert_connected(fresh)
+            self.assertNotIn('8',fresh)
+            self.assertEqual(fresh['39']['inputs']['image'],['7',0])
+            self.assertEqual(fresh['7']['inputs']['samples'],['6',0])
             for params in (tile,g['10']['inputs']):
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['seed']),
                                  (steps,cfg,sampler,'karras',recipe['seed']))
             self.assertEqual(g['10']['inputs']['denoise'],strength)
             with self.assertRaises(ValueError):
                 output_graph(recipe,'saved.png',files,'vosr',2160,True)
+
+    def test_sd15_aspect_ratios(self):
+        from dreamhild_workflows import CLASSIC, sizes_for
+        files=dict(FILES,classic_first='original.pth',siax='siax.pth')
+        for model in ('dream','photon'):
+            self.assertEqual(sizes_for(model)[0],(768,512))
+            for w,h,output_w in [(768,512,3240),(768,432,3840),(432,768,1215)]:
+                self.assertIn((w,h),sizes_for(model))
+                recipe=dict(RECIPE,model=model,width=w,height=h)
+                base=base_graph(recipe,files)['5']['inputs']
+                self.assertEqual((base['width'],base['height']),(w,h))
+                for fresh in (True,False):
+                    graph=output_graph(recipe,'saved.png',files,None,2160,True,method=CLASSIC,fresh=fresh)
+                    end=graph['48']['inputs']
+                    self.assertEqual((end['width'],end['height'],end['crop']),(output_w,2160,'disabled'))
 
     def test_file_verification_and_reuse(self):
         import hashlib
