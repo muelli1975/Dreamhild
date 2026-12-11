@@ -1,4 +1,4 @@
-# Dreamhild 0.2.0
+# Dreamhild 0.2.1
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 

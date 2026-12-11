@@ -8,7 +8,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
-from dreamhild_workflows import PROCEDURES
+from dreamhild_workflows import PROCEDURES, SIZES
 
 
 def snapshot(win, dest):
@@ -69,6 +69,20 @@ def main():
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
+        ratios = ('19:13','13:19','9:7','7:9','1:1','7:4','4:7')
+        for index, ((w,h),ratio) in enumerate(zip(SIZES,ratios,strict=True)):
+            pixels = f'{w} × {h}'
+            app.restore({'size':pixels})
+            expected = f'{pixels} ({ratio})'
+            assert app.formatbox.get() == expected
+            assert app.formatbox.current() == index
+            app.formatbox.current((index+1) % len(SIZES))
+            app.formatbox.event_generate('<<ComboboxSelected>>')
+            win.update()
+            nw,nh = SIZES[(index+1) % len(SIZES)]
+            assert app.state()['size'] == f'{nw} × {nh}'
+            x, _, width_px, _ = app.formatbox.bbox(len(app.formatbox.get())-1)
+            assert width_px > 0 and x+width_px <= app.formatbox.winfo_width()-12
         snapshot(win,folder/(name+'.png'))
     app.restore({'model':app.modelbox['values'][1], 'prompt':'old camera', 'negative':'', 'auto_tags':False})
     app.prompt_tab.set('Negativ')

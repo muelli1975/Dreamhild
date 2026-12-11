@@ -1,5 +1,6 @@
-"""Dreamhild 0.2.0 – portable Windows front end."""
+"""Dreamhild 0.2.1 – portable Windows front end."""
 import os
+from math import ceil, gcd
 from pathlib import Path
 import queue
 import secrets
@@ -19,11 +20,19 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
 
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, apply_theme, attach_tooltip)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
+# Presets store just the pixel dimensions. Ratios belong to the display label.
+def size_label(width, height):
+    divisor = gcd(width, height)
+    return f'{width} × {height} ({width // divisor}:{height // divisor})'
+
+
+SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in SIZES}
+
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA',**MODELS,**UPSCALERS}
 URLS = {'pony':'https://huggingface.co/cyberdelia/CyberRealisticPony',
         'semi11':'https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real',
@@ -198,7 +207,10 @@ class App:
         base_fields.columnconfigure(1,weight=1)
         label(base_fields,'Grundgröße').grid(row=0,column=0,sticky='w')
         label(base_fields,'Seed · leer für Zufall').grid(row=0,column=1,columnspan=2,sticky='w')
-        self.formatbox = choices(base_fields,self.format,[f'{w} × {h}' for w,h in SIZES],12)
+        labels = tuple(SIZE_LABELS.values())
+        size_width = ceil(max(field_font.measure(label) for label in labels) / field_font.measure('0')) + 1
+        self.formatbox = choices(base_fields, None, labels, size_width)
+        self.formatbox.bind('<<ComboboxSelected>>', self.select_size)
         self.formatbox.grid(row=1,column=0,sticky='ew',padx=(0,6))
         entry = ttk.Entry(base_fields,textvariable=self.seed,width=16,style='Seed.TEntry')
         entry.grid(row=1,column=1,sticky='ew')
@@ -355,7 +367,7 @@ class App:
                     negative=self.negative.get('1.0','end-1c'),auto_tags=self.auto_tags.get())
 
     def restore(self, d):
-        for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,self.formatbox['values']),
+        for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
                                 ('method',self.method,PROCEDURES),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
@@ -552,10 +564,15 @@ class App:
                 for p in paths:files['seed_vae' if 'vae' in p.name else 'seed_model']=p
         return files
 
+    def select_size(self, _event):
+        w, h = SIZES[self.formatbox.current()]
+        self.format.set(f'{w} × {h}')
+
     def output_height(self):
         return 0 if self.method.get() == PROCEDURES[0] else HEIGHTS[self.height.get()]
 
     def refresh(self):
+        self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
         target=self.output_height()
         if target:
