@@ -1,5 +1,4 @@
 """Dreamhild 0.2.1 – portable Windows front end."""
-import os
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -22,7 +21,7 @@ from dreamhild_workflows import MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, b
 
 VERSION = '0.2.1'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
-                   GOLD, GOLD_LIGHT, apply_theme, attach_tooltip)
+                   GOLD, GOLD_LIGHT, apply_theme, attach_tooltip, checkbox, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
 # Presets store just the pixel dimensions. Ratios belong to the display label.
@@ -81,13 +80,17 @@ class App:
         self.overrides=self.settings.get('files',{})
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         self.presets=self.settings.get('presets',{})
-        self.sound=tk.BooleanVar(value=self.settings.get('sound',True))
         self.auto_tags = tk.BooleanVar(value=True)
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.prompt_model = 'pony'
         self.controls = []
         self.destination = tk.StringVar(value=str(self.output))
         win.bind('<Control-o>', lambda _: self.open_base())
+        win.bind('<Control-Key-0>', lambda _: self.fit_view())
+        win.bind('<Control-Key-1>', lambda _: self.canvas.set_zoom(True))
+        win.bind('<Escape>', lambda _: self.fit_view())
+        win.bind('<Prior>', lambda event: self.browse(event,-1))
+        win.bind('<Next>', lambda event: self.browse(event,1))
         win.bind('<F1>', lambda _: self.help())
         header = tk.Frame(win, bg=BG, padx=16, pady=9)
         header.pack(fill='x')
@@ -116,10 +119,8 @@ class App:
         footer.columnconfigure(1, weight=1)
         button(footer, 'F1 · Bedienhilfe', self.help, lock=False).grid(row=0, column=0, padx=(0,8))
         ttk.Label(footer, textvariable=self.status, width=1).grid(row=0, column=1, sticky='ew')
-        self.sound_control = ttk.Checkbutton(footer,text='Abschlusston',variable=self.sound,command=self.persist)
-        self.sound_control.grid(row=0,column=2)
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
-        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(3,0))
+        self.progress.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(3,0))
 
         body = tk.Frame(win, bg=BG, padx=14)
         body.pack(fill='both', expand=True)
@@ -196,7 +197,7 @@ class App:
         self.switch_prompt()
         tags_row = ttk.Frame(editor)
         tags_row.grid(row=1,column=0,sticky='ew',pady=(3,0))
-        tags = ttk.Checkbutton(tags_row,text='Modell-Tags ergänzen',variable=self.auto_tags)
+        tags = checkbox(tags_row,'Modell-Tags ergänzen',self.auto_tags)
         tags.pack(side='left')
         self.controls.append((tags,'normal'))
         button(tags_row,'Wirksame Prompts …',self.effective_prompts,lock=False).pack(side='right')
@@ -279,20 +280,22 @@ class App:
         dest = ttk.Frame(form)
         dest.grid(row=9,column=0,sticky='ew',pady=(8,0))
         dest.columnconfigure(0,weight=1)
-        label(dest,'Ausgabeordner').grid(row=0,column=0,columnspan=3,sticky='w')
+        label(dest,'Ausgabeordner').grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=1,column=0,sticky='ew')
-        button(dest,'Wählen …',self.select_output).grid(row=1,column=1,padx=(4,0))
-        button(dest,'Öffnen',self.open_output,lock=False).grid(row=1,column=2,padx=(4,0))
+        button(dest,'Auswählen …',self.select_output).grid(row=1,column=1,padx=(4,0))
         self.result_actions = files = ttk.Frame(right)
         files.grid(row=4,column=0,sticky='ew',pady=(2,0))
         self.apply = button(files,'Variante berechnen',lambda:self.submit(True),lock=False)
         self.apply.pack(side='left')
         attach_tooltip(self.apply,lambda:'Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
-        self.result_button = button(files,'Ergebnis öffnen',self.open_result,lock=False)
-        self.result_button.pack(side='right')
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.restore(self.settings.get('last',{}))
         self.refresh()
+        self.editors = (self.prompt,self.negative,entry)
+        def leave_editor(event):
+            if win.focus_get() in self.editors and event.widget not in self.editors and not isinstance(event.widget,(ttk.Entry,ttk.Combobox)):
+                win.focus_set()
+        win.bind('<Button-1>',leave_editor,add='+')
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
 
@@ -377,8 +380,9 @@ class App:
         self.prompt.delete('1.0','end');self.prompt.insert('1.0',d.get('prompt',''))
 
     def persist(self):
+        self.settings.pop('sound',None)
         self.settings.update(last=self.state(),model_folder=self.folder,files=self.overrides,
-                             output=str(self.output),sound=self.sound.get(),presets=self.presets)
+                             output=str(self.output),presets=self.presets)
         write_json(ROOT/'settings.json',self.settings)
 
     def save_profile(self):
@@ -409,7 +413,7 @@ class App:
         messagebox.showinfo('Dreamhild · Bedienhilfe',
             'Prompt eingeben und Generieren wählen. Mit Nur Grundbild erhältst du ein Bild ohne Hires.\n\n'
             'Für einen Vergleich „Hochskalieren“ oder „Hochskalieren und verfeinern“ wählen. Variante berechnen verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
-            '100 % zeigt die Pixel der Ausgabe. Ziehe am Bild, um den Ausschnitt zu verschieben, oder an der Trennlinie, um Details zu vergleichen. Doppelklick passt das Bild ein.\n\n'
+            'Mausrad: am Mauszeiger zoomen. Mittlere Maustaste: Ausschnitt verschieben. Linke Maustaste: Trennlinie ziehen. Bei fokussierter Vorschau verschieben die Pfeiltasten die Linie.\n\nStrg+1: 100 %. Strg+0, Esc oder Doppelklick: Ansicht einpassen. Bild auf/ab: Ergebnis wechseln.\n\n'
             'Strg+O öffnet ein gespeichertes Dreamhild-Grundbild mit seinen Parametern.', parent=self.win)
 
     def select_output(self):
@@ -417,19 +421,11 @@ class App:
         directory=filedialog.askdirectory(title='Ausgabeordner wählen',initialdir=self.output)
         if directory:self.output=Path(directory);self.destination.set(str(self.output));self.persist()
 
-    def open_output(self):
-        self.output.mkdir(parents=True,exist_ok=True)
-        if sys.platform=='win32':os.startfile(self.output)
-
-    def open_result(self):
-        current=self.variant or self.base
-        if current and sys.platform=='win32':os.startfile(current[0])
-
     def open_base(self):
         if self.busy:
             return
-        fn = filedialog.askopenfilename(title='Dreamhild-Grundbild öffnen', initialdir=self.output,
-                                        filetypes=[('Dreamhild-PNG', '*.png')])
+        fn = filedialog.askopenfilename(title='Dreamhild-Grundbild öffnen', initialdir=self.settings.get('input_folder',str(ROOT/'output')),
+                                        parent=self.win, filetypes=[('Dreamhild-PNG', '*.png')])
         if not fn:
             return
         path = Path(fn)
@@ -438,6 +434,7 @@ class App:
         except (OSError, ValueError, Image.DecompressionBombError) as exc:
             messagebox.showerror('Grundbild öffnen', str(exc))
             return
+        self.settings['input_folder'] = str(path.parent)
         self.accept_base((path, recipe, None), image)
         self.model.set(MODELS[recipe['model']])
         self.format.set(f"{recipe['width']} × {recipe['height']}")
@@ -480,6 +477,15 @@ class App:
         self.canvas.set_images(self.base_image, image)
         self.show_caption()
 
+    def browse(self, event, delta):
+        if self.busy or not self.variants or isinstance(event.widget,(tk.Text,ttk.Entry,ttk.Combobox)):
+            return
+        index = self.history.current() + delta
+        if 0 <= index <= len(self.variants):
+            self.history.current(index)
+            self.select_variant()
+        return 'break'
+
     def select_variant(self, _=None):
         if self.busy:
             return
@@ -520,13 +526,13 @@ class App:
         for i,(k,label) in enumerate(LABELS.items(),start=1):
             ready=(runtime_ready() if k=='runtime' else all(available_path(s,self.folder,self.overrides) for s in CAT[k]))
             var=tk.BooleanVar(value=k in selected);checks[k]=var
-            ttk.Checkbutton(frame,text=label,variable=var,state='normal').grid(row=i,column=0,sticky='w',pady=3)
+            checkbox(frame,label,var).grid(row=i,column=0,sticky='w',pady=3)
             mb=sum(s.get('size',0) for s in CAT[k])/1e6
             ttk.Label(frame,text='Vorhanden' if ready else (f'{mb:,.0f} MB'.replace(',','.') if mb else 'Größe unbekannt')).grid(row=i,column=1,padx=10)
             ttk.Button(frame,text='Quelle',command=lambda key=k:webbrowser.open(URLS[key])).grid(row=i,column=2)
             if k in ('pony','semi11','ultra'):
                 def assign(key=k):
-                    fn=filedialog.askopenfilename(parent=dlg,title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
+                    fn=filedialog.askopenfilename(parent=dlg,initialdir=self.settings.get('weights_folder',self.folder or str(ROOT/'models')),title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
                     if fn:
                         checked = [k for k, v in checks.items() if v.get()]
                         spec = CAT[key][0]
@@ -534,6 +540,7 @@ class App:
                             if not store.verify(Path(fn), spec):
                                 raise ValueError(f'{Path(fn).name} passt nicht zu {LABELS[key]}.')
                         def finish():
+                            self.settings['weights_folder'] = str(Path(fn).parent)
                             self.overrides[spec['sha256']] = fn
                             self.persist()
                             self.downloads(checked)
@@ -598,7 +605,7 @@ class App:
         base_h = self.base[1]['height'] if self.base else h
         self.upbox.configure(state='readonly' if target>min(h,base_h) and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
-        for widget in (self.zoom_button,self.fit_button,self.result_button):
+        for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base else 'disabled')
         self.history.configure(state='readonly' if self.variants and not self.busy else 'disabled')
         self.apply.configure(state='normal' if self.base and not self.busy and target else 'disabled')
@@ -666,7 +673,7 @@ class App:
         self.play_on_finish = play_sound
         self.history.configure(state='disabled')
         self.busy=True;self.cancel.clear();self.start.state(['disabled']);self.abort.state(['!disabled'])
-        for widget,_ in self.controls:widget.configure(state='disabled')
+        for widget,_ in self.controls:set_control_state(widget,'disabled')
         self.apply.configure(state='disabled')
         self.status.set('Vorbereitung …')
         self.progress.set(None)
@@ -705,7 +712,7 @@ class App:
                     self.accept_variant(value, picture)
             elif kind in ('done','error'):
                 last_preview=None;self.busy=False
-                for widget,state in self.controls:widget.configure(state=state)
+                for widget,state in self.controls:set_control_state(widget,state)
                 self.start.state(['!disabled']);self.abort.state(['disabled']);self.refresh()
                 self.status.set(value)
                 self.progress.set(100 if value == 'Fertig' else 0)
@@ -715,12 +722,18 @@ class App:
                 if kind=='error':messagebox.showerror('Dreamhild',value)
                 elif value=='Fertig' and self.after_work:
                     self.after_work()
-                elif value=='Fertig' and self.play_on_finish and self.sound.get() and sys.platform=='win32':
-                    import winsound
-                    winsound.PlaySound(str(RES/'assets/ready.wav'),winsound.SND_FILENAME|winsound.SND_ASYNC|winsound.SND_NODEFAULT)
+                elif value=='Fertig' and self.play_on_finish and not self.cancel.is_set():
+                    self.play_ready_sound()
         if last_preview is not None:
             self.canvas.set_images(last_preview)
         self.win.after(70,self.drain)
+
+    def play_ready_sound(self):
+        try:
+            import winsound
+            winsound.PlaySound(str(RES/'assets/ready.wav'), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+        except (ImportError, OSError, RuntimeError):
+            self.win.bell()
 
     def show_caption(self):
         if not self.base:return

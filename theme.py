@@ -4,6 +4,8 @@ from tkinter import ttk
 
 
 
+import customtkinter as ctk
+
 APP_BG = '#111111'
 SECONDARY_BG = '#181818'
 PANEL_BG = '#202020'
@@ -15,6 +17,21 @@ DISABLED = '#727272'
 GOLD = '#9c7c38'
 GOLD_LIGHT = '#c6a95e'
 PREVIEW_BG = '#000000'
+
+
+def checkbox(parent, text, variable, command=None):
+    return ctk.CTkCheckBox(parent, text=text, variable=variable, command=command,
+                           bg_color=PANEL_BG, fg_color=GOLD, hover_color=GOLD_LIGHT,
+                           border_color=BORDER, checkmark_color=TEXT, text_color=TEXT,
+                           text_color_disabled=DISABLED, corner_radius=4, font=('Segoe UI', 13))
+
+
+def set_control_state(widget, state):
+    if isinstance(widget, ctk.CTkCheckBox):
+        widget.configure(state=state, fg_color=DISABLED if state == 'disabled' else GOLD,
+                         hover_color=DISABLED if state == 'disabled' else GOLD_LIGHT)
+    else:
+        widget.configure(state=state)
 
 
 def attach_tooltip(widget, text):
@@ -55,6 +72,7 @@ def attach_tooltip(widget, text):
 
 
 def apply_theme(window):
+    ctk.set_appearance_mode('dark')
     style = ttk.Style(window)
     style.theme_use('clam')
     style.configure('.', background=APP_BG, foreground=TEXT, font=('Segoe UI', 10),
@@ -96,10 +114,6 @@ def apply_theme(window):
 
     style.configure('TFrame', background=PANEL_BG)
     style.configure('TLabel', background=PANEL_BG, foreground=TEXT)
-    style.configure('TCheckbutton', background=PANEL_BG, foreground=TEXT, indicatorbackground=SECONDARY_BG)
-    style.map('TCheckbutton', background=[('active', PANEL_BG)], indicatorbackground=[
-        ('disabled', DISABLED), ('selected', GOLD), ('!selected', SECONDARY_BG)])
-
     style.layout('Mode.TRadiobutton', [('Radiobutton.border', {'sticky':'nswe','children':[
         ('Radiobutton.padding', {'sticky':'nswe','children':[('Radiobutton.label', {'sticky':''})]})]})])
     style.configure('Mode.TRadiobutton', background=SECONDARY_BG, foreground=MUTED,

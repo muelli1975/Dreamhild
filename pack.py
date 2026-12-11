@@ -7,7 +7,7 @@ import zipfile
 root = Path(__file__).resolve().parent
 subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--onedir', '--windowed', '--name', 'Dreamhild',
-                '--icon', 'assets/dreamhild.ico', '--add-data', 'assets;assets',
+                '--collect-data', 'customtkinter', '--icon', 'assets/dreamhild.ico', '--add-data', 'assets;assets',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
                 '--add-data', 'README.md;.', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'

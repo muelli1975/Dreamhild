@@ -3,6 +3,10 @@ import ctypes
 from ctypes import wintypes
 from pathlib import Path
 import sys
+from unittest.mock import patch
+import threading
+import time
+import customtkinter as ctk
 import tkinter as tk
 from PIL import Image, ImageGrab, ImageStat
 
@@ -84,6 +88,38 @@ def main():
             x, _, width_px, _ = app.formatbox.bbox(len(app.formatbox.get())-1)
             assert width_px > 0 and x+width_px <= app.formatbox.winfo_width()-12
         snapshot(win,folder/(name+'.png'))
+    def descendants(root):
+        for item in root.winfo_children():
+            yield item
+            yield from descendants(item)
+    tag_box, = [w for w in descendants(win) if isinstance(w,ctk.CTkCheckBox)]
+    assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
+    assert not any(w.winfo_class() == 'TCheckbutton' for w in descendants(win))
+    assert not hasattr(app,'open_output')
+    app.downloads()
+    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
+    from app import LABELS
+    assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)
+    dialog.destroy()
+    def finish_job():
+        deadline=time.monotonic()+3
+        while app.busy and time.monotonic()<deadline:
+            win.update()
+            time.sleep(.01)
+        assert not app.busy
+    with patch.object(app,'play_ready_sound') as sound:
+        gate=threading.Event()
+        app.run(lambda _:gate.wait(2),play_sound=True)
+        assert tag_box.cget('state')=='disabled' and tag_box.cget('fg_color')=='#727272'
+        gate.set()
+        finish_job()
+        assert tag_box.cget('state')=='normal' and tag_box.cget('fg_color')=='#9c7c38'
+        sound.assert_called_once()
+        app.run(lambda _:None)
+        finish_job()
+        app.run(lambda store: (app.cancel.set(), __import__('storage').check(app.cancel)), play_sound=True)
+        finish_job()
+        sound.assert_called_once()
     app.restore({'model':app.modelbox['values'][1], 'prompt':'old camera', 'negative':'', 'auto_tags':False})
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
@@ -108,6 +144,22 @@ def main():
     app.accept_variant((Path('variant.png'),dict(recipe,method=PROCEDURES[2],upscaler='ultra'),3.1),fixture)
     app.refresh()
     assert app.history.current()==1 and str(app.history['state'])=='readonly'
+    win.update()
+    assert app.canvas.coords('handle')
+    layer = app.canvas.photo
+    photo_name = str(layer)
+    app.canvas.nudge(0.1)
+    win.update()
+    assert str(app.canvas.photo)==photo_name and app.canvas.divider==0.6
+    from types import SimpleNamespace
+    center=SimpleNamespace(x=100,y=100,delta=120)
+    app.canvas.wheel(center);win.update()
+    assert app.canvas.zoom>1
+    app.canvas.pan_start(center)
+    app.canvas.pan_move(SimpleNamespace(x=116,y=106))
+    win.update()
+    app.fit_view();win.update()
+    assert app.canvas.zoom==1 and not app.canvas.actual
     app.history.current(0)
     app.select_variant()
     assert app.variant is None and app.canvas.left is fixture

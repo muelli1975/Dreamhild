@@ -1,12 +1,43 @@
 """Aligned comparison in fitted view or at one output pixel per screen pixel."""
+import math
 import tkinter as tk
-from PIL import Image, ImageTk
+from PIL import Image, ImageTk, ImageDraw, ImageFilter
+
+HANDLE_SIZE = 44
+HANDLE_RADIUS = 17
 
 
-def viewport(reference, canvas, actual, center):
+def slider_handle():
+    """Draw a small neutral grip at higher resolution for smooth edges."""
+    scale = 4
+    size = HANDLE_SIZE * scale
+    middle = size // 2
+    radius = HANDLE_RADIUS * scale
+    shadow = Image.new('RGBA', (size, size))
+    ImageDraw.Draw(shadow).ellipse(
+        (middle - radius, middle - radius + scale, middle + radius, middle + radius + scale),
+        fill=(0, 0, 0, 115),
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(2 * scale))
+    face = Image.new('RGBA', (size, size))
+    draw = ImageDraw.Draw(face)
+    draw.ellipse((middle - radius, middle - radius, middle + radius, middle + radius),
+                 fill='#fafafa', outline='#d7d7d7', width=scale)
+    for direction in (-1, 1):
+        points = [(middle + direction * x * scale, middle + y * scale) for x, y in ((4, -4), (8, 0), (4, 4))]
+        draw.line(points, fill='#292929', width=2 * scale, joint='curve')
+    return Image.alpha_composite(shadow, face).resize((HANDLE_SIZE, HANDLE_SIZE), Image.Resampling.LANCZOS)
+
+
+def handle_position(divider, left, top, right, bottom):
+    inset = min(HANDLE_SIZE // 2, (right - left) // 2)
+    return max(left + inset, min(right - inset, divider)), (top + bottom) // 2
+
+
+def viewport(reference, canvas, actual, center, zoom=1.0):
     width, height = reference
     cw, ch = canvas
-    scale = 1.0 if actual else min(cw / width, ch / height)
+    scale = 1.0 if actual else min(cw / width, ch / height) * zoom
     sw, sh = min(width, cw / scale), min(height, ch / scale)
     x = max(0, min(width - sw, center[0] * width - sw / 2))
     y = max(0, min(height - sh, center[1] * height - sh / 2))
@@ -17,32 +48,41 @@ def viewport(reference, canvas, actual, center):
 
 class Comparison(tk.Canvas):
     def __init__(self, parent, fit, icon_path):
-        super().__init__(parent, bg='#000000', highlightthickness=0, width=300, height=240)
+        super().__init__(parent, bg='#000000', highlightthickness=0, takefocus=True, width=300, height=240)
         with Image.open(icon_path) as source:
             self.identity = ImageTk.PhotoImage(source.convert('RGBA').resize((88,88), Image.Resampling.LANCZOS))
         self.left = self.right = None
+        self.handle = ImageTk.PhotoImage(slider_handle(),master=self)
+        self.zoom = 1.0
         self.actual = False
         self.center = (0.5, 0.5)
         self.divider = 0.5
-        self.pending = self.cache_key = self.drag_mode = None
+        self.pending = self.cache_key = None
         self.view = None
         self.bind('<Configure>', lambda _: self.redraw())
         self.bind('<ButtonPress-1>', self.press)
         self.bind('<B1-Motion>', self.drag)
-        self.bind('<ButtonRelease-1>', lambda _: setattr(self, 'drag_mode', None))
         self.bind('<Double-Button-1>', lambda _: fit())
         self.bind('<Motion>', self.pointer)
+        self.bind('<Leave>',lambda _:self.configure(cursor=''))
+        self.bind('<MouseWheel>', self.wheel)
+        self.bind('<ButtonPress-2>', self.pan_start)
+        self.bind('<B2-Motion>', self.pan_move)
+        self.bind('<Left>',lambda _:self.nudge(-0.025))
+        self.bind('<Right>',lambda _:self.nudge(0.025))
 
     def set_images(self, left, right=None, reset=False):
         self.left, self.right = left, right
         if reset:
+            self.actual, self.zoom = False, 1.0
             self.center = (0.5, 0.5)
             self.divider = 0.5
         self.cache_key = None
         self.redraw()
 
     def set_zoom(self, actual):
-        self.actual = actual
+        self.actual, self.zoom = actual, 1.0
+        self.center = (0.5, 0.5)
         self.redraw()
 
     def redraw(self):
@@ -51,9 +91,9 @@ class Comparison(tk.Canvas):
 
     def draw(self):
         self.pending = None
-        self.delete('all')
-        self.view = None
         if self.left is None:
+            self.view = None
+            self.delete('all')
             x, y = self.winfo_width() // 2, self.winfo_height() // 2
             if self.winfo_height() > 165:
                 self.create_image(x, y-15, image=self.identity)
@@ -63,10 +103,11 @@ class Comparison(tk.Canvas):
             return
         reference = (self.right if self.right is not None else self.left).size
         canvas = max(1, self.winfo_width()), max(1, self.winfo_height())
-        box, size = viewport(reference, canvas, self.actual, self.center)
+        box, size = viewport(reference, canvas, self.actual, self.center,self.zoom)
         ox, oy = (canvas[0] - size[0]) // 2, (canvas[1] - size[1]) // 2
-        key = (box, size, reference)
+        key = (box, size, reference, ox, oy)
         if key != self.cache_key:
+            self.delete('all')
             self.layers = []
             for image in (self.left, self.right):
                 if image is None:
@@ -74,43 +115,87 @@ class Comparison(tk.Canvas):
                 rx, ry = image.width / reference[0], image.height / reference[1]
                 crop = tuple(min(limit, v * factor) for v, factor, limit in zip(
                     box, (rx, ry, rx, ry), (image.width, image.height) * 2))
-                self.layers.append(image.resize(size, Image.Resampling.LANCZOS, box=crop))
+                layer = image.resize(size,Image.Resampling.LANCZOS,box=crop)
+                self.layers.append(ImageTk.PhotoImage(layer,master=self))
+            self.photo = self.layers[0]
+            self.split_column = size[0]
+            if self.right is not None:
+                self.photo = tk.PhotoImage(master=self,width=size[0],height=size[1])
+                self.tk.call(str(self.photo),'copy',str(self.layers[0]))
+            self.create_image(ox,oy,image=self.photo,anchor='nw')
+            if self.right is not None:
+                self.create_line(0,0,0,0,fill='#202020',width=3,tags='shadow')
+                self.create_line(0,0,0,0,fill='#f2f2f2',width=1,tags='divider')
+                self.create_image(0,0,image=self.handle,tags='handle')
             self.cache_key = key
-        display = self.layers[0]
         split = round(size[0] * self.divider)
-        if len(self.layers) == 2:
-            display = display.copy()
-            display.paste(self.layers[1].crop((split, 0, *size)), (split, 0))
-        self.photo = ImageTk.PhotoImage(display)
-        self.create_image(ox, oy, image=self.photo, anchor='nw')
         if self.right is not None:
-            self.create_line(ox + split, oy, ox + split, oy + size[1], fill='#c6a95e', width=2)
-        self.view = ox, size[0], ox + split, box, reference
+            # Transfer only the strip exposed since the last pointer event.
+            start,end = sorted((split,self.split_column))
+            if start < end:
+                layer = self.layers[0 if split > self.split_column else 1]
+                self.tk.call(str(self.photo),'copy',str(layer),'-from',start,0,end,size[1],'-to',start,0)
+                self.split_column = split
+            x = ox+split
+            for tag in ('shadow','divider'):
+                self.coords(tag,x,oy,x,oy+size[1])
+            self.coords('handle',*handle_position(x,ox,oy,ox+size[0],oy+size[1]))
+        self.view = ox,oy,size,box,reference
 
-    def near_divider(self, x):
-        return self.right is not None and self.view and abs(x - self.view[2]) <= 9
+    def pointer(self,event):
+        grip=self.coords('handle')
+        line=self.coords('divider')
+        over=bool(line and line[1]<=event.y<=line[3] and abs(line[0]-event.x)<=9)
+        if grip:
+            over |= math.hypot(event.x-grip[0],event.y-grip[1]) <= HANDLE_RADIUS
+        cursor='sb_h_double_arrow' if over else ''
+        if cursor != self.cget('cursor'):
+            self.configure(cursor=cursor)
 
-    def pointer(self, event):
-        cursor = 'sb_h_double_arrow' if self.near_divider(event.x) else ('fleur' if self.actual else '')
-        self.configure(cursor=cursor)
+    def press(self,event):
+        self.focus_set()
+        self.drag(event)
 
-    def press(self, event):
-        if not self.view:
+    def drag(self,event):
+        if self.view and self.right is not None:
+            ox,_,size,_,_=self.view
+            self.divider=max(0,min(1,(event.x-ox)/size[0]))
+            self.redraw()
+
+    def nudge(self,delta):
+        if self.right is not None:
+            self.divider=max(0,min(1,self.divider+delta))
+            self.redraw()
+        return 'break'
+
+    def pan_start(self,event):
+        if self.view:
+            _,_,size,(x0,y0,x1,y1),(w,h)=self.view
+            self.anchor=(event.x,event.y,(x0+x1)/2,(y0+y1)/2,w,h,(x1-x0)/size[0],(y1-y0)/size[1])
+
+    def pan_move(self,event):
+        if self.view and hasattr(self,'anchor'):
+            x,y,cx,cy,w,h,sx,sy=self.anchor
+            self.center=((cx+(x-event.x)*sx)/w,(cy+(y-event.y)*sy)/h)
+            self.redraw()
+
+    def wheel(self,event):
+        if not self.view or not event.delta:
             return
-        if self.near_divider(event.x) or (self.right is not None and not self.actual):
-            self.drag_mode = 'divider'
-            self.drag(event)
-        elif self.actual:
-            _, _, _, (x0, y0, x1, y1), (w, h) = self.view
-            self.anchor = (event.x, event.y, (x0 + x1) / 2, (y0 + y1) / 2, w, h)
-            self.drag_mode = 'pan'
-
-    def drag(self, event):
-        if not self.view:
-            return
-        if self.drag_mode == 'divider':
-            self.divider = max(0, min(1, (event.x - self.view[0]) / self.view[1]))
-        elif self.drag_mode == 'pan':
-            x, y, cx, cy, w, h = self.anchor
-            self.center = (cx + x - event.x) / w, (cy + y - event.y) / h
+        ox,oy,size,(x0,y0,x1,y1),(w,h)=self.view
+        cw,ch=self.winfo_width(),self.winfo_height()
+        fit=min(cw/w,ch/h)
+        current=1.0 if self.actual else fit*self.zoom
+        scale=max(min(fit,current),min(max(current,8*fit),current*(1.25 if event.delta>0 else 0.8)))
+        if scale==current:
+            return 'break'
+        if (current>fit>=scale) or (current<fit<=scale):
+            self.set_zoom(False)
+            return 'break'
+        fx=max(0,min(1,(event.x-ox)/size[0]))
+        fy=max(0,min(1,(event.y-oy)/size[1]))
+        self.center=((x0+fx*(x1-x0)+(cw/2-event.x)/scale)/w,
+                     (y0+fy*(y1-y0)+(ch/2-event.y)/scale)/h)
+        self.actual,self.zoom=False,scale/fit
         self.redraw()
+        return 'break'
