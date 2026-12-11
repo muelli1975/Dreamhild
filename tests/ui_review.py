@@ -8,6 +8,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
+from dreamhild_workflows import PROCEDURES
 
 
 def snapshot(win, dest):
@@ -76,7 +77,7 @@ def main():
     app.mode_buttons[2].invoke()
     win.update()
     assert app.scaling.winfo_ismapped() and app.apply.winfo_ismapped() and app.output_height()==2160
-    app.accept_variant((Path('variant.png'),dict(recipe,method='SDXL-Test',upscaler='ultra'),3.1),fixture)
+    app.accept_variant((Path('variant.png'),dict(recipe,method=PROCEDURES[2],upscaler='ultra'),3.1),fixture)
     app.refresh()
     assert app.history.current()==1 and str(app.history['state'])=='readonly'
     app.history.current(0)

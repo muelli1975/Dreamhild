@@ -4,7 +4,7 @@ from math import ceil
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'semi11': 'CyberIllustrious Semi-Realistic · V1.1'}
 UPSCALERS = {'ultra': '4× UltraSharp', 'vosr': 'VOSR 2.0', 'seedvr': 'SeedVR2 3B INT8'}
-PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'SDXL-Test')
+PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
          (1344, 768), (768, 1344)]
 HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160}

@@ -186,7 +186,7 @@ class App:
         modes.grid(row=7, column=0, sticky='ew')
         self.mode_buttons = []
         for column, mode in enumerate(PROCEDURES):
-            modes.columnconfigure(column,weight=1,uniform='modes')
+            modes.columnconfigure(column,weight=1)
             opt = ttk.Radiobutton(modes,text=mode,variable=self.method,value=mode,style='Mode.TRadiobutton')
             opt.grid(row=0,column=column,sticky='ew',padx=(0,3 if column < 2 else 0))
             self.controls.append((opt,'normal'))
@@ -300,7 +300,7 @@ class App:
     def help(self):
         messagebox.showinfo('Dreamhild · Bedienhilfe',
             'Prompt eingeben und Generieren wählen. Mit Nur Grundbild erhältst du ein Bild ohne Hires.\n\n'
-            'Für einen Vergleich Hochskalieren oder SDXL-Test wählen. Variante berechnen verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
+            'Für einen Vergleich „Hochskalieren“ oder „Hochskalieren und verfeinern“ wählen. Variante berechnen verwendet dasselbe Bild und denselben Seed. Bereits berechnete Varianten stehen unter der Vorschau.\n\n'
             '100 % zeigt die Pixel der Ausgabe. Ziehe am Bild, um den Ausschnitt zu verschieben, oder an der Trennlinie, um Details zu vergleichen. Doppelklick passt das Bild ein.\n\n'
             'Strg+O öffnet ein gespeichertes Dreamhild-Grundbild mit seinen Parametern.', parent=self.win)
 
@@ -357,7 +357,7 @@ class App:
         self.variant, self.variant_image = result, image
         recipe = result[1]
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
-        label = f"{up} + SDXL-Test" if recipe['method'] == 'SDXL-Test' else up
+        label = f"{up} · verfeinert" if recipe["method"] == PROCEDURES[2] else up
         self.history.configure(values=[*self.history['values'],
             f'{len(self.variants)} · {label} · {image.width} × {image.height} · {result[2]:.1f} s'])
         self.history.current(len(self.variants))
@@ -526,9 +526,11 @@ class App:
                 try:
                     store.status('Variante wird berechnet …')
                     graph=output_graph(recipe,inputfile.name,names,up,height,refine)
-                    method='SDXL-Test' if refine else (up if height>recipe['height'] else 'Lanczos')
+                    method = PROCEDURES[2] if refine else PROCEDURES[1]
+                    scaler = up if height > recipe['height'] else 'Lanczos'
+                    filename = f'{scaler}_{height}px' + ('_verfeinert' if refine else '')
                     variant=dict(recipe,source=base.name,method=method,upscaler=up if height>recipe['height'] else None,height_output=height)
-                    result,elapsed=self.engine.render(graph,variant,self.output,method,store.status,preview,self.cancel)
+                    result,elapsed=self.engine.render(graph,variant,self.output,filename,store.status,preview,self.cancel)
                     self.events.put(('variant',(result,variant,elapsed)))
                 finally:
                     inputfile.unlink(missing_ok=True)
