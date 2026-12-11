@@ -65,7 +65,7 @@ class PreloadDialog(tk.Toplevel):
             panel=tk.Frame(body,bg=PANEL_BG,padx=12,pady=8)
             panel.grid(row=0,column=col,sticky='nsew',padx=(8 if col else 0,0))
             for idx,(title,keys) in enumerate(sections):
-                tk.Label(panel,text=title,bg=PANEL_BG,fg=TEXT).pack(anchor='w',pady=(7 if idx else 0,4))
+                ttk.Label(panel,text=title,background=PANEL_BG).pack(anchor='w',pady=(7 if idx else 0,4))
                 for key in keys:
                     row=tk.Frame(panel,bg=PANEL_BG)
                     row.pack(fill='x',pady=(0,2))

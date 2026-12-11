@@ -63,7 +63,8 @@ def main():
     app = App(win)
     folder = Path('work/ui')
     folder.mkdir(parents=True,exist_ok=True)
-    for width,height,name in [(980,670,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
+    max_w,max_h=win.maxsize()
+    for width,height,name in [(min(1280,max_w),min(860,max_h),'Dreamhild-Startgroesse'),(980,670,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
         win.geometry(f'{width}x{height}+0+0')
         win.update()
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
@@ -92,6 +93,18 @@ def main():
         for item in root.winfo_children():
             yield item
             yield from descendants(item)
+    from tkinter import font, ttk
+    style=ttk.Style(win)
+    def as_font(spec):
+        return font.Font(win,font=spec).actual()
+    def by_text(text):
+        return next(w for w in descendants(win) if w.winfo_class()=='Label' and w.cget('text')==text)
+    assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
+    assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
+    assert as_font(by_text('Ausgabeordner').cget('font'))==as_font(('Segoe UI',10,'bold'))
+    assert as_font(by_text('Seed').cget('font'))==as_font('TkDefaultFont')
+    for button_style in ('Input.TButton','Input.Primary.TButton'):
+        assert tuple(int(str(v)) for v in win.tk.splitlist(style.lookup(button_style,'padding')))==(5,2)
     assert not any(w.winfo_class() == 'TCheckbutton' for w in descendants(win))
     assert not hasattr(app,'open_output')
     app.downloads()

@@ -23,7 +23,7 @@ from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZE
 
 VERSION = '0.4.1'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
-                   GOLD, GOLD_LIGHT, apply_theme, attach_tooltip, set_control_state)
+                   GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
 # Presets store just the pixel dimensions. Ratios belong to the display label.
@@ -99,13 +99,14 @@ class App:
         win.bind('<Prior>', lambda event: self.browse(event,-1))
         win.bind('<Next>', lambda event: self.browse(event,1))
         win.bind('<F1>', lambda _: self.help())
-        header = tk.Frame(win, bg=BG, padx=16, pady=9)
+        compact = min(win.maxsize()[1], win.winfo_screenheight()) < 860
+        header = tk.Frame(win, bg=BG, padx=18, pady=5 if compact else 10)
         header.pack(fill='x')
         header.columnconfigure(1, weight=1)
         tk.Label(header, text='Dreamhild', bg=BG, fg=GOLD_LIGHT,
                  font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
         self.subtitle = tk.Label(header, text='Bildgenerierung', bg=BG, fg=MUTED)
-        self.subtitle.grid(row=0, column=1, sticky='w', padx=12)
+        self.subtitle.grid(row=0, column=1, sticky='w', padx=12, pady=(6,0))
         tk.Label(header, text='Preset', bg=BG, fg=MUTED).grid(row=0, column=2, padx=(0,5))
         self.profilebox = ttk.Combobox(header, textvariable=self.profile, values=['Modellvorgabe', *self.presets],
                                        width=19, state='readonly')
@@ -121,21 +122,21 @@ class App:
             return control
 
         button(header, 'Preset speichern …', self.save_profile).grid(row=0, column=4, padx=(5,0))
-        footer = tk.Frame(win, bg=PANEL, padx=10, pady=5)
-        footer.pack(side='bottom', fill='x', padx=14, pady=(7,8))
+        footer = tk.Frame(win, bg=PANEL, padx=12, pady=3 if compact else 7)
+        footer.pack(side='bottom', fill='x', padx=14, pady=(3,3) if compact else (9,8))
         footer.columnconfigure(1, weight=1)
         button(footer, 'F1 · Bedienhilfe', self.help, lock=False).grid(row=0, column=0, padx=(0,8))
-        ttk.Label(footer, textvariable=self.status, width=1).grid(row=0, column=1, sticky='ew')
+        tk.Label(footer, textvariable=self.status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
         self.elapsed=tk.StringVar()
-        ttk.Label(footer,textvariable=self.elapsed,foreground=MUTED).grid(row=0,column=2,sticky='e')
+        tk.Label(footer,textvariable=self.elapsed,bg=PANEL,fg=MUTED,anchor='e').grid(row=0,column=2,sticky='e')
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
-        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(3,0))
+        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(4,0))
 
         body = tk.Frame(win, bg=BG, padx=14)
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        sidebar = tk.Frame(body, bg=PANEL, padx=11, pady=8)
+        sidebar = tk.Frame(body, bg=PANEL, padx=12, pady=4 if compact else 10)
         sidebar.grid(row=0,column=0,sticky='ns',padx=(0,10))
         sidebar.rowconfigure(0, weight=1)
         sidebar.columnconfigure(0, weight=1)
@@ -167,9 +168,9 @@ class App:
                 scroll.yview_scroll(-1 if event.delta > 0 else 1, 'units')
         win.bind('<MouseWheel>', scroll_sidebar, add='+')
 
-        def label(parent, text, bold=False):
-            return tk.Label(parent, text=text, bg=PANEL, fg=TEXT if bold else MUTED,
-                            font=('Segoe UI',10,'bold' if bold else 'normal'), anchor='w')
+        def label(parent, text, bold=False, *, muted=False):
+            return tk.Label(parent, text=text, bg=PANEL, fg=MUTED if muted else TEXT,
+                            font=('Segoe UI',10,'bold') if bold else 'TkDefaultFont', anchor='w')
 
         def choices(parent, variable, values, width=12):
             widget = ttk.Combobox(parent,textvariable=variable,values=values,state='readonly',width=width)
@@ -199,6 +200,7 @@ class App:
         def prompt_box():
             field = tk.Text(editor,height=2,width=32,wrap='word',undo=True,bg=SECONDARY_BG,
                             fg=TEXT,insertbackground=TEXT,relief='flat',highlightthickness=1,
+                            selectbackground=HOVER_BG,selectforeground=TEXT,
                             highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
             field.grid(row=0,column=0,sticky='nsew')
             return field
@@ -224,7 +226,7 @@ class App:
         self.countbox=ttk.Spinbox(counts,from_=1,to=MAX_VARIANTS,textvariable=self.count,width=4,
                                   validate='key',validatecommand=(validate,'%P'))
         self.countbox.pack(side='left',padx=(8,0))
-        label(counts,'1–100').pack(side='left',padx=(6,0))
+        label(counts,'1–100',muted=True).pack(side='left',padx=(6,0))
         self.controls.append((self.countbox,'normal'))
         self.countbox.bind('<FocusOut>',self.finish_count)
         self.countbox.bind('<Return>',self.finish_count)
@@ -274,7 +276,7 @@ class App:
         view_head.grid(row=0,column=0,sticky='ew',pady=(0,5))
         self.view_title = label(view_head,'Vorschau',True)
         self.view_title.pack(side='left')
-        self.compare_title = label(view_head,'')
+        self.compare_title = label(view_head,'',muted=True)
         button(view_head,'Grundbild öffnen …',self.open_base).pack(side='right')
         self.compare_title.pack(side='right',padx=8)
         self.canvas = Comparison(right,self.fit_view)
@@ -295,7 +297,7 @@ class App:
         dest = ttk.Frame(form)
         dest.grid(row=9,column=0,sticky='ew',pady=(8,0))
         dest.columnconfigure(0,weight=1)
-        label(dest,'Ausgabeordner').grid(row=0,column=0,columnspan=2,sticky='w')
+        label(dest,'Ausgabeordner',True).grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=1,column=0,sticky='ew')
         button(dest,'Auswählen …',self.select_output).grid(row=1,column=1,padx=(4,0))
         self.result_actions = files = ttk.Frame(right)
@@ -373,7 +375,7 @@ class App:
         dialog.transient(self.win)
         body=ttk.Frame(dialog,padding=12)
         body.pack(fill='both',expand=True)
-        ttk.Label(body,text=EXAMPLE_SOURCES[model],font=('Segoe UI',11,'bold')).pack(anchor='w')
+        ttk.Label(body,text=EXAMPLE_SOURCES[model],font=('Segoe UI',10,'bold')).pack(anchor='w')
         ttk.Label(body,text='Übernimmt Positiv- und Negativprompt. Größe, Seed und Verfahren bleiben bei deiner Auswahl.').pack(anchor='w',pady=(2,5))
         for entry in EXAMPLES[model]:
             name,pos,neg,image_id,shortened=entry

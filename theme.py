@@ -89,8 +89,8 @@ def apply_theme(window):
               bordercolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
               darkcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
               lightcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)])
-    style.configure('Input.TButton', padding=(7, 3))
-    style.configure('Input.Primary.TButton', padding=(7, 4))
+    for input_style in ('Input.TButton', 'Input.Primary.TButton'):
+        style.configure(input_style, padding=(5, 2))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])
