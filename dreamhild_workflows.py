@@ -20,6 +20,7 @@ def node(kind, **inputs):
 
 LATENT = 'Latent verfeinern und hochskalieren'
 TURBO = 'SDXL Turbo · 8 + 4 Schritte'
+CLASSIC = 'Original-Hires · 2160 px'
 SD15 = ('dream', 'photon')
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640)]
 Z_SIZES = [(1024,1024), (1920,1080), (1080,1920), *[size for size in SIZES if size!=(1024,1024)]]
@@ -41,7 +42,7 @@ def methods_for(key):
     if key=='z':
         return PROCEDURES[:2]
     if key in SD15:
-        return PROCEDURES
+        return (PROCEDURES[0],CLASSIC)
     return (*PROCEDURES, LATENT, TURBO)
 
 def conditioning(recipe, files, turbo=False):
@@ -102,7 +103,38 @@ def base_graph(recipe, files):
 def resize(image, width, height):
     return node('ImageScale', image=image, width=width, height=height, upscale_method='lanczos', crop='disabled')
 
+def classic_graph(recipe,filename,files):
+    """Dreamshaper.json / Photon.json, with the connected rgthree sampler values."""
+    key=recipe['model']
+    if key not in SD15:
+        raise ValueError('Das Original-Hires-Verfahren gehört zu DreamShaper 8 oder Photon V1.')
+    graph=conditioning(recipe,files)
+    graph['8']=node('LoadImage',image=filename)
+    graph['45']=node('UpscaleModelLoader',model_name=files['classic_first'])
+    graph['39']=node('ImageUpscaleWithModel',image=['8',0],upscale_model=['45',0])
+    graph['41']=resize(['39',0],0,1024)
+    graph['42']=node('VAEEncode',pixels=['41',0],vae=['1',2])
+    graph['10']=sample(recipe,['42',0],refine=True)
+    graph['20']=node('VAEDecode',samples=['10',0],vae=['1',2])
+    graph['40']=node('UpscaleModelLoader',model_name=files['siax'])
+    steps,cfg,sampler,scheduler,_=REFINE[key]
+    graph['47']=node('UltimateSDUpscale',image=['20',0],model=['1',0],positive=['3',0],negative=['4',0],
+                     vae=['1',2],upscale_model=['40',0],upscale_by=1.5,seed=recipe['seed'],steps=steps,cfg=cfg,
+                     sampler_name=sampler,scheduler=scheduler,denoise=.2,mode_type='Linear',tile_width=768,
+                     tile_height=768,mask_blur=8,tile_padding=32,seam_fix_mode='None',seam_fix_denoise=1.,
+                     seam_fix_width=64,seam_fix_mask_blur=8,seam_fix_padding=16,force_uniform_tiles=True,
+                     tiled_decode=False,batch_size=1)
+    graph['50']=node('UpscaleModelLoader',model_name=files['ultra'])
+    graph['49']=node('ImageUpscaleWithModel',image=['47',0],upscale_model=['50',0])
+    graph['48']=resize(['49',0],0,2160)
+    graph['99']=save(['48',0],'variant')
+    return graph
+
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False):
+    if method==CLASSIC:
+        return classic_graph(recipe,filename,files)
+    if recipe.get('model') in SD15:
+        raise ValueError('Für dieses Modell ist der Original-Hires-Workflow festgelegt.')
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     w, h = target_size(recipe['width'], recipe['height'], height)

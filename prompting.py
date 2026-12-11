@@ -40,7 +40,7 @@ EXAMPLES.update({'dream': [('Vampirkönigin',
             'Vampire Queen, backlit, intricate details, highly detailed, slate atmosphere, cinematic, dimmed '
             'colors, dark shot, muted colors, film grain, lut, spooky, depth blur, blurry background dof, '
             'bokeh, realistic, realistic skin',
-            '',
+            'BadDream, (UnrealisticDream:1.2)',
             None,
             False)],
  'photon': [('Porträt im Neonlicht',
@@ -81,7 +81,7 @@ EXAMPLES.update({'dream': [('Vampirkönigin',
 EXAMPLE_SOURCES = {
     'pony':'Promptpaare von Cyberdelia', 'semi11':'Promptpaare von Cyberdelia',
     'jug':'Aus Kandoos Modellgalerie', 'ill':'Aus Cyberdelias Modellbeschreibung',
-    'z':'Aus deinem Z-Image-Workflow', 'dream':'Aus deinem Workflow · ohne Zusatz-Embeddings',
+    'z':'Aus deinem Z-Image-Workflow', 'dream':'Aus deinem DreamShaper-Workflow',
     'real':'Aus deinem RealVisXL-Workflow', 'photon':'Aus deinem Photon-Workflow',
 }
 

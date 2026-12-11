@@ -1,4 +1,4 @@
-"""Dreamhild 0.4.0 – portable Windows front end."""
+"""Dreamhild 0.4.1 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -19,9 +19,9 @@ from results import read_base
 from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
+from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size
 
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -356,7 +356,7 @@ class App:
         methods=methods_for(key)
         self.methodbox.configure(values=methods)
         if self.method.get() not in methods:
-            self.method.set(methods[0])
+            self.method.set(CLASSIC if key in SD15 and self.method.get()!=PROCEDURES[0] else methods[0])
         if key=='z':
             self.prompt_tabs['Negativ'].pack_forget()
             self.prompt_tab.set('Positiv')
@@ -403,7 +403,7 @@ class App:
 
     def restore(self, d):
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,(*PROCEDURES,LATENT,TURBO)),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
+                                ('method',self.method,(*PROCEDURES,LATENT,TURBO,CLASSIC)),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
         self.sync_model()
@@ -528,6 +528,7 @@ class App:
         recipe = result[1]
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
         label = f"{up} · verfeinert" if recipe["method"] == PROCEDURES[2] else (f'{up} · SDXL Turbo' if recipe['method']==TURBO else f'{up} · latent' if recipe['method']==LATENT else up)
+        if recipe['method']==CLASSIC:label='Original-Hires'
         prefix=f"Bild {recipe.get('variation',1)} · " if recipe.get('variation_count',1)>1 else ''
         self.add_result(self.base,result,f'{prefix}{label} · {image.width} × {image.height} · {result[2]:.1f} s')
         self.canvas.set_images(self.base_image, image)
@@ -610,6 +611,8 @@ class App:
             paths=store.ensure(k,self.folder,self.overrides)
             if k=='z':
                 files.update(zip(('z_model','z_text','z_vae'),paths,strict=True))
+            elif k in ('dream_hires','photon_hires'):
+                files.update(zip(('classic_first','siax','ultra'),paths,strict=True))
             elif k=='dmd':files['dmd']=paths[0]
             elif k in MODELS:files['checkpoint']=paths[0]
             elif k=='ultra':files['ultra']=paths[0]
@@ -628,13 +631,14 @@ class App:
         self.format.set(f'{w} × {h}')
 
     def output_height(self):
+        if self.method.get()==CLASSIC:return 2160
         return 0 if self.method.get() == PROCEDURES[0] else HEIGHTS[self.height.get()]
 
     def refresh(self):
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
         target=self.output_height()
-        if target:
+        if target and self.method.get()!=CLASSIC:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
@@ -648,8 +652,11 @@ class App:
         if self.method.get() == PROCEDURES[2]:
             steps,_,_,_,denoise=REFINE[identity(MODELS,self.model.get())]
             summary += f' · {steps} Schritte · Denoise {denoise:.2f}'.replace('.',',')
+        if self.method.get()==CLASSIC:
+            chain='NMKD 8×' if identity(MODELS,self.model.get())=='dream' else 'RealESRGAN 4×'
+            summary+=f' · {chain} → Siax → UltraSharp'
         self.summary.set(summary)
-        if self.base and target and self.method.get() in methods_for(self.base[1]['model']):
+        if self.base and target and self.method.get() in methods_for(self.base[1]['model']) and (self.method.get()!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())):
             bw,bh=target_size(self.base[1]['width'],self.base[1]['height'],target)
             self.apply.configure(text=f'Variante berechnen · {bw} × {bh}')
             self.apply.pack(side='left')
@@ -685,13 +692,14 @@ class App:
         height=self.output_height()
         method=self.method.get()
         if method not in methods_for(recipe['model']):return
-        refine=method in (PROCEDURES[2],LATENT,TURBO)
+        refine=method in (PROCEDURES[2],LATENT,TURBO,CLASSIC)
         if method==TURBO and not reuse:recipe['base_pass']='dmd'
         up=identity(UPSCALERS,self.up.get())
         keys=['runtime']
         if not reuse or refine:keys.append(recipe['model'])
         if method==TURBO:keys.append('dmd')
-        if height>recipe['height']:keys.append(up)
+        if method==CLASSIC:keys.append(recipe['model']+'_hires')
+        elif height>recipe['height']:keys.append(up)
         missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(spec,self.folder,self.overrides) for spec in CAT[k]))]
         if self.preloader.active and set(missing).intersection(self.preloader.keys):
@@ -726,9 +734,11 @@ class App:
                     try:
                         report('Variante wird berechnet …')
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
-                        scaler = up if height > current['height'] else 'Lanczos'
+                        scaler = 'Original-Hires' if method==CLASSIC else up if height > current['height'] else 'Lanczos'
                         filename = f'{scaler}_{height}px' + ('_verfeinert' if refine else '')
-                        variant=dict(current,source=base.name,method=method,upscaler=up if height>current['height'] else None,height_output=height)
+                        variant=dict(current,source=base.name,method=method,upscaler=up if method!=CLASSIC and height>current['height'] else None,height_output=height)
+                        if method==CLASSIC:
+                            variant['upscalers']=[names[k] for k in ('classic_first','siax','ultra')]
                         result,elapsed=self.engine.render(graph,variant,self.output,filename,report,preview,self.cancel)
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:

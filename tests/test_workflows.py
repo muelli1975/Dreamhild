@@ -71,6 +71,30 @@ class Workflows(unittest.TestCase):
                         self.assertEqual(graph['10']['inputs']['strength_model'],.5)
                         if fresh:self.assertEqual(graph['6']['inputs']['steps'],8)
 
+    def test_original_sd15_chains(self):
+        from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
+        files=dict(FILES,classic_first='original.pth',siax='siax.pth')
+        for model,steps,cfg,sampler,strength in [('dream',15,9,'dpmpp_2m_sde',.5),('photon',10,6,'dpmpp_2m',.45)]:
+            recipe=dict(RECIPE,model=model)
+            self.assertEqual(methods_for(model),(PROCEDURES[0],CLASSIC))
+            g=output_graph(recipe,'saved.png',files,'vosr',1080,True,method=CLASSIC)
+            self.assert_connected(g)
+            self.assertEqual((g['41']['inputs']['height'],g['48']['inputs']['height']),(1024,2160))
+            self.assertEqual(g['45']['inputs']['model_name'],'original.pth')
+            self.assertEqual(g['47']['class_type'],'UltimateSDUpscale')
+            tile=g['47']['inputs']
+            self.assertEqual((tile['upscale_model'],tile['tile_width'],tile['tile_height'],tile['upscale_by'],tile['denoise']),
+                             (['40',0],768,768,1.5,.2))
+            self.assertEqual((g['39']['inputs']['image'],g['42']['inputs']['pixels'],g['47']['inputs']['image'],
+                              g['49']['inputs']['image'],g['48']['inputs']['image']),
+                             (['8',0],['41',0],['20',0],['47',0],['49',0]))
+            for params in (tile,g['10']['inputs']):
+                self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['seed']),
+                                 (steps,cfg,sampler,'karras',recipe['seed']))
+            self.assertEqual(g['10']['inputs']['denoise'],strength)
+            with self.assertRaises(ValueError):
+                output_graph(recipe,'saved.png',files,'vosr',2160,True)
+
     def test_file_verification_and_reuse(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp, patch.object(storage,'ROOT',Path(tmp)):

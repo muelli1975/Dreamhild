@@ -13,7 +13,7 @@ from urllib import error, request
 import uuid
 from PIL import Image, PngImagePlugin
 import websocket
-from storage import ROOT, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_json
+from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_json
 
 class Engine:
     def __init__(self):
@@ -49,10 +49,13 @@ class Engine:
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
+                               ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),
                                ('seed_vae','vae'),('seed_model','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}
+        if 'classic_first' in files:
+            config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         signature = (str(model_root),json.dumps(config,sort_keys=True),cpu)
         if self.process and self.process.poll() is None and self.signature == signature:
             return
@@ -78,6 +81,8 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes',
                 '--whitelist-custom-nodes','ComfyUI-VOSR2']
+        if 'classic_first' in files:
+            args.append('ComfyUI_UltimateSDUpscale')
         if cpu:
             args.append('--cpu')
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')

@@ -73,6 +73,32 @@ def generate_during_download():
             SD15_SIZES.remove((192,128))
 
 
+def check_classic_hires(store,event,report):
+    # Use every original model and execute the real custom node on the CPU runner.
+    # Reduce the intermediate canvas, tile size and sampling steps for this smoke image.
+    from dreamhild_workflows import CLASSIC
+    for key in ('dream','photon'):
+        checkpoint,=store.ensure(key)
+        paths=dict(zip(('classic_first','siax','ultra'),store.ensure(key+'_hires'),strict=True))
+        paths['checkpoint']=checkpoint
+        engine=Engine()
+        try:
+            engine.start(paths,report,event,cpu=True)
+            assert 'UltimateSDUpscale' in engine.api('/object_info/UltimateSDUpscale')
+            im=Image.new('RGB',(96,64),'navy')
+            ImageDraw.Draw(im).ellipse((20,8,66,54),fill='gold')
+            im.save(engine.input/'classic.png')
+            recipe=dict(model=key,width=96,height=64,seed=12,positive='a red apple',negative='')
+            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC)
+            graph['41']['inputs']['height']=64
+            graph['10']['inputs']['steps']=2
+            graph['47']['inputs'].update(steps=2,tile_width=96,tile_height=96,tile_padding=8)
+            result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,report,lambda im:None,event)
+            with Image.open(result) as image:
+                assert image.height==2160 and image.convert('L').getextrema()[0]<image.convert('L').getextrema()[1]
+            print(f'{key}: all three real upscalers and UltimateSDUpscale executed; reduced intermediate test, final height 2160 ({duration:.1f}s).')
+        finally:engine.stop()
+
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -104,5 +130,6 @@ def main():
         engine.stop()
     store.ensure('dream')
     generate_during_download()
+    check_classic_hires(store,event,report)
 
 if __name__=='__main__':main()

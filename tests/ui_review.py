@@ -167,6 +167,11 @@ def main():
         win.update()
         assert tuple(app.methodbox['values'])==methods_for(key)
         assert len(app.formatbox['values'])==len(sizes_for(key))
+        if key in ('dream','photon'):
+            from dreamhild_workflows import CLASSIC
+            app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
+            assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
+            assert not app.upbox.winfo_ismapped() and app.methodbox['values']==(PROCEDURES[0],CLASSIC)
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key!='z')
     app.model.set(MODELS['pony'])
     app.change_model()

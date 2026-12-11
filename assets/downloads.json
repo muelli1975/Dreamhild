@@ -192,5 +192,45 @@
       "sha256": "b3d9173815a4b595991c3a7a0e0e63ad821080f314a0b2a3cc31ecd7fcf2cbb8",
       "size": 393854592
     }
+  ],
+  "dream_hires": [
+    {
+      "path": "models/upscale_models/8x_NMKD-Superscale_150000_G.pth",
+      "size": 67106707,
+      "sha256": "1fb44a906b9bc4dd89d6bf8d1d28e6cc59cc58c2a28251aa88c85a38e72c8507",
+      "url": "https://huggingface.co/uwg/upscaler/resolve/f6bace545e358eab5491f8f39b90a2dd42e8cc77/ESRGAN/8x_NMKD-Superscale_150000_G.pth?download=true"
+    },
+    {
+      "path": "models/upscale_models/4x_NMKD-Siax_200k.pth",
+      "size": 66957746,
+      "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
+      "url": "https://huggingface.co/gemasai/4x_NMKD-Siax_200k/resolve/6a21e0d6db5fe699873c9d1a6ae05c7dfe038171/4x_NMKD-Siax_200k.pth?download=true"
+    },
+    {
+      "path": "models/upscale_models/4x-UltraSharp.pth",
+      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/920fe218c211f831b43cb30327f203e2b59f5dab/4x-UltraSharp.pth?download=true",
+      "sha256": "a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01",
+      "size": 66961958
+    }
+  ],
+  "photon_hires": [
+    {
+      "path": "models/upscale_models/RealESRGAN_x4.pth",
+      "size": 67040989,
+      "sha256": "aa00f09ad753d88576b21ed977e97d634976377031b178acc3b5b238df463400",
+      "url": "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/8110204ebf8d25c031b66c26c2d1098aa831157e/RealESRGAN_x4.pth?download=true"
+    },
+    {
+      "path": "models/upscale_models/4x_NMKD-Siax_200k.pth",
+      "size": 66957746,
+      "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
+      "url": "https://huggingface.co/gemasai/4x_NMKD-Siax_200k/resolve/6a21e0d6db5fe699873c9d1a6ae05c7dfe038171/4x_NMKD-Siax_200k.pth?download=true"
+    },
+    {
+      "path": "models/upscale_models/4x-UltraSharp.pth",
+      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/920fe218c211f831b43cb30327f203e2b59f5dab/4x-UltraSharp.pth?download=true",
+      "sha256": "a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01",
+      "size": 66961958
+    }
   ]
 }

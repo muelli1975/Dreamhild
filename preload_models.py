@@ -13,9 +13,10 @@ from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, BORDER, checkbox, set_con
 from progress_track import ProgressTrack
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2', **UPSCALERS}
+LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2',
+          'dream_hires':'DreamShaper 8 · Original-Hires','photon_hires':'Photon V1 · Original-Hires', **UPSCALERS}
 GROUPS = ((('SDXL', ('pony','semi11','ill','real','jug')), ('SD 1.5', ('dream','photon'))),
-          (('Bildmodell', ('z',)), ('Hires', ('dmd',)), ('Upscaler', tuple(UPSCALERS))))
+          (('Bildmodell', ('z',)), ('Hires', ('dmd','dream_hires','photon_hires')), ('Upscaler', tuple(UPSCALERS))))
 NOTES = {'real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
          'dmd':'CC BY-NC 4.0','ultra':'CC BY-NC-SA 4.0','photon':'OpenRAIL-M'}
 
