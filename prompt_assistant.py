@@ -55,7 +55,7 @@ class PromptAssistant(tk.Toplevel):
         ttk.Label(options,text=tr('Sprachmodell')).grid(row=0,column=0,sticky='w',padx=(0,5))
         self.model_label = tk.StringVar(self)
         self.model_button=ttk.Menubutton(options,textvariable=self.model_label,
-                                         width=12,style='Input.TMenubutton')
+                                         style='Input.TMenubutton')
         self.model_button.grid(row=0,column=1,sticky='ew')
         self.model_menu=tk.Menu(self.model_button,tearoff=False,postcommand=self.build_model_menu,
                                 background=SECONDARY_BG,foreground=TEXT,activebackground=HOVER_BG,
