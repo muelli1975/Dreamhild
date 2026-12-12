@@ -150,5 +150,23 @@ def main():
     store.ensure('dream')
     generate_during_download()
     check_classic_hires(store,event,report)
+    from prompting import example_groups
+    checkpoint, = store.ensure('ponyrealism')
+    _, entries = next(example_groups('ponyrealism'))
+    _, positive, negative, _, _ = entries[0]
+    recipe = dict(model='ponyrealism', seed=12, width=128, height=128, positive=positive, negative=negative)
+    try:
+        engine.start({'checkpoint': checkpoint}, report, event, cpu=True)
+        graph = base_graph(recipe, checkpoint.name)
+        assert graph['6']['inputs']['steps'] == 30 and graph['6']['inputs']['cfg'] == 6.5
+        graph['6']['inputs']['steps'] = 2
+        result, _ = engine.render(graph, recipe, storage.ROOT/'work/qa', 'PonyRealism',
+                                  lambda msg, percent: report(msg), lambda im: None, event)
+        with Image.open(result) as image:
+            low, high = image.convert('L').getextrema()
+            assert image.size == (128, 128) and low < high
+        print('Pony Realism v2.3 Main: real checkpoint, two separately encoded sections, two sampling steps.', flush=True)
+    finally:
+        engine.stop()
 
 if __name__=='__main__':main()

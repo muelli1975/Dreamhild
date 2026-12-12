@@ -2,6 +2,7 @@
 import re
 
 POSITIVE = {
+    'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
     'pony': 'score_9, score_8_up, score_7_up',
     'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
@@ -10,6 +11,7 @@ POSITIVE = {
 NEGATIVE = {
     'real': 'bad hands, bad anatomy, ugly, deformed',
     'flux': '', 'jug': '', 'ill': '', 'z': '', 'dream': '', 'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
+    'ponyrealism': 'score_4, score_5, score_6',
     'pony': 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, watermark',
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
@@ -36,37 +38,7 @@ EXAMPLES = {
 }
 
 
-EXAMPLES.update({'dream': [('Vampirkönigin',
-            'Vampire Queen, backlit, intricate details, highly detailed, slate atmosphere, cinematic, dimmed '
-            'colors, dark shot, muted colors, film grain, lut, spooky, depth blur, blurry background dof, '
-            'bokeh, realistic, realistic skin',
-            'BadDream, (UnrealisticDream:1.2)',
-            None,
-            False)],
- 'photon': [('Porträt im Neonlicht',
-             'A photo of a woman in a public bathroom captures the allure of a tall, skinny figure with '
-             'short hair, wearing a sexy black dress with an open back, standing in front of '
-             'graffiti-covered walls; the dimly lit space accentuates the wet hair glistening under a neon '
-             'sign, while her red lips add a touch of intrigue',
-             'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
-             None,
-             False)],
- 'real': [('Unterirdische Stadt',
-           'underground ancient city, glowing mushrooms, breathtaking, vibrant, magic, fantasy',
-           'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, '
-           'cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, '
-           'username, blurry',
-           None,
-           False)],
- 'z': [('Gläsernes Gewächshaus',
-        'A miniature glass conservatory floating inside a hollowed-out giant mushroom in a misty twilight '
-        'forest, warm golden lantern light glowing through curved glass panes, delicate bioluminescent ferns '
-        'and tiny crystal wind chimes hanging from mossy branches, rich tactile textures, soft volumetric '
-        'fog, cinematic depth of field, magical realism, detailed fantasy illustration',
-        '',
-        None,
-        False)],
- 'jug': [('Römischer Senator',
+EXAMPLES.update({'jug': [('Römischer Senator',
           'A classical oil painting recreation of a Roman senator, laurel crown, toga, candlelight lighting, '
           'chiaroscuro realism.',
           '',
@@ -81,7 +53,7 @@ EXAMPLES.update({'dream': [('Vampirkönigin',
 EXAMPLE_SOURCES = {
     'pony':'Promptpaare von Cyberdelia', 'semi11':'Promptpaare von Cyberdelia',
     'jug':'Aus Kandoos Modellgalerie', 'ill':'Aus Cyberdelias Modellbeschreibung',
-    'z':'Aus deinem Z-Image-Workflow', 'dream':'Aus deinem DreamShaper-Workflow',
+
     'real':'Aus deinem RealVisXL-Workflow', 'photon':'Aus deinem Photon-Workflow',
 }
 
@@ -91,6 +63,45 @@ EXAMPLE_SOURCES['flux'] = 'ComfyUI · FLUX.2 [klein] Text to Image'
 EXAMPLES['flux'] = [('Igel mit Partyhut',
     'A hedgehog wearing a tiny party hat surrounded by confetti, early digital camera style, slight noise',
     '', None, True)]
+
+
+# Original Dreamhild motifs. Named gallery examples retain their own attribution.
+MOTIFS = {
+    'ponyrealism': [
+        ('Die letzte Fähre', 'adult female ferry pilot, raincoat, profile, wheelhouse, wet glass, harbor lights, blue hour, candid photograph'),
+        ('Werkstatt im Morgengrauen', 'elderly male violin maker, apron, wood shavings, workbench, tall window, rim lighting, documentary photography'),
+        ('Riesenrad im Nebel', 'empty ferris wheel, waterfront, morning fog, red gondola, muted colors, medium format photograph'),
+    ],
+    'dream': [
+        ('Mechanischer Kranich', 'A brass clockwork crane unfolds its wings on a mapmaker’s desk, amber lamplight, detailed oil painting.'),
+        ('Das wandernde Haus', 'A crooked house on long wooden legs crosses a field of pale reeds, storm clouds, storybook gouache.'),
+    ],
+    'photon': [
+        ('Porzellanwerkstatt', 'Documentary photograph of a potter trimming the foot of a porcelain bowl, soft window light, clay dust on worn sleeves.'),
+        ('Kiosk am Morgen', 'Street photograph of a small newspaper kiosk at dawn, a single yellow lamp, stacked papers and damp cobblestones.'),
+    ],
+    'real': [
+        ('Nach der Vorstellung', 'Photograph from the back row of an empty theatre, a stagehand rolling up a red cable, a single work light on the bare stage.'),
+        ('Salzwiese', 'Low-angle landscape photograph of a tidal creek winding across a salt marsh, a line of distant sheep, pale October sunlight.'),
+    ],
+    'z': [
+        ('Regen im Zugfenster', 'Inside an almost empty evening train, a red knitted scarf rests on the blue seat. Raindrops on the window catch the lights of a passing station.'),
+        ('Papierplanetarium', 'A small planetarium made from folded paper sits on a walnut table. Pinholes cast constellations onto the ceiling as a hand turns the brass crank.'),
+    ],
+    'jug': [('Badehaus im Winter', 'Wide architectural photograph of a deserted art deco swimming hall, pale winter sun reflected on turquoise tiles, a red cap on a diving board.')],
+    'ill': [('Schwalben am Dachfirst', 'ink illustration, rooftops, three swallows in flight, narrow alley, indigo shadows, coral sky, fine crosshatching')],
+    'flux': [('Das rote Fahrrad', 'A red bicycle leans against a green tiled wall outside a bakery. Early sunlight casts the shadow of its front wheel across the open door.')],
+}
+def example_groups(model):
+    if model in EXAMPLES:
+        yield EXAMPLE_SOURCES[model], EXAMPLES[model]
+    if model in MOTIFS:
+        prefix = POSITIVE[model]
+        if prefix and not prefix.endswith('\n'):
+            prefix += ', '
+        yield 'Dreamhild · eigene Beispielprompts', [
+            (name, prefix + text, NEGATIVE[model], None, False) for name, text in MOTIFS[model]
+        ]
 
 
 def expose_saved_tags(state, model):

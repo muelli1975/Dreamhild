@@ -1,4 +1,4 @@
-# Dreamhild 0.5.0
+# Dreamhild 0.5.1
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -34,6 +34,8 @@ Die Auswahl **2160 px Höhe** erhält das Seitenverhältnis. Bei 1216 × 832 ent
 
 **Fehlerdiagnose.** Im Programmordner stehen work/setup.log, work/backend.log und bei einem Fehler work/error.log. Modelle, Laufzeit, Einstellungen und Ausgabe verbleiben lokal. Downloadordner und ausführbare Dateien müssen beschreibbar sein. Bei einem Fehler den Text aus dem Dialog oder das zugehörige Protokoll angeben.
 
-**Prompts.** Die Modellvorgabe füllt Positiv- und Negativprompt mit bearbeitbarem Text. Pony verwendet Score-Tags, Semi-Realistic die Qualitätsbegriffe seiner V1.1-Beispiele. Z-Image Turbo verwendet nur einen Positivprompt. Eigene Presets speichern den vollständigen Wortlaut beider Felder. Beim Generieren bleibt der Text für den nächsten Auftrag editierbar. Der Vergleich mit einem vorhandenen Grundbild verwendet die darin gespeicherten Prompts.
+**Pony Realism v2.3 Main.** 30 Schritte, CFG 6,5, DPM++ 2M SDE mit Karras und Clip Skip 2. Die editierbare Positivvorgabe trennt Score-Tags und Motiv mit BREAK. Dreamhild kodiert diese Abschnitte separat und verbindet sie im Comfy-Graphen. [Modellbeschreibung von ZyloO](https://civarchive.com/models/372465?modelVersionId=1763661).
+
+**Prompts.** Unter **Preset → Modellvorgabe** lassen sich die Werkseinstellungen des gewählten Modells erneut laden, einschließlich Größe, Verfahren, Seed und Variantenanzahl. **Preset speichern …** sichert Änderungen unter einem eigenen Namen.  Die Modellvorgabe füllt Positiv- und Negativprompt mit bearbeitbarem Text. Pony verwendet Score-Tags, Semi-Realistic die Qualitätsbegriffe seiner V1.1-Beispiele. Z-Image Turbo verwendet nur einen Positivprompt. Eigene Presets speichern den vollständigen Wortlaut beider Felder. Beim Generieren bleibt der Text für den nächsten Auftrag editierbar. Der Vergleich mit einem vorhandenen Grundbild verwendet die darin gespeicherten Prompts.
 
 **Autorenbeispiele.** Die Galerie-Metadaten von Cyberdelia sind den Releases [Pony v18](https://civitai.com/api/v1/model-versions/2884631) und [Semi-Realistic V1.1](https://civitai.com/api/v1/model-versions/2382874) zugeordnet. Die vier Promptpaare sind offline verfügbar. Die Bildkennungen lauten 128392619, 128392620, 109214273 und 109214267. Gekürzte Positivprompts sind im Dialog markiert. Beim Übernehmen ersetzen die Beispieltexte beide Promptfelder. Die Referenzen sind Quellenangaben. Für die Beispiele und die Modelldownloads benötigt die Anwendung keinen Civitai-Zugang.

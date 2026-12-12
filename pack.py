@@ -11,7 +11,7 @@ subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
                 '--add-data', 'README.md;.', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'
-with zipfile.ZipFile(dist / 'Dreamhild_0.5.0_Windows_x64.zip', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+with zipfile.ZipFile(dist / 'Dreamhild_0.5.1_Windows_x64.zip', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
     for item in sorted((dist / 'Dreamhild').rglob('*')):
         if item.is_file():
             archive.write(item, item.relative_to(dist))

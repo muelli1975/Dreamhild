@@ -464,5 +464,16 @@
       "revision": "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
       "source_path": "split_files/vae/flux2-vae.safetensors"
     }
+  ],
+  "ponyrealism": [
+    {
+      "path": "models/checkpoints/ponyRealism_V23.safetensors",
+      "url": "https://huggingface.co/minaiosu/ZyloO/resolve/2e6b90b07b62b507ef84ad8efdffdb7a88a1f333/ponyRealism_V23.safetensors?download=true",
+      "sha256": "b4d6dee26ff8ca183983e42e174eac919b047c0a26b3490da67ccc3b708782f2",
+      "size": 6938040706,
+      "aliases": [
+        "PonyRealism_v2.3_VAE.safetensors"
+      ]
+    }
   ]
 }

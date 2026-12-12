@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.0 – portable Windows front end."""
+"""Dreamhild 0.5.1 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -21,12 +21,12 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height
-from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, POSITIVE, expose_saved_tags
+from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.0'
+VERSION = '0.5.1'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -403,24 +403,25 @@ class App:
         dialog.transient(self.win)
         body=ttk.Frame(dialog,padding=12)
         body.pack(fill='both',expand=True)
-        ttk.Label(body,text=EXAMPLE_SOURCES[model],font=('Segoe UI',10,'bold')).pack(anchor='w')
-        ttk.Label(body,text='Übernimmt Positiv- und Negativprompt. Größe, Seed und Verfahren bleiben bei deiner Auswahl.').pack(anchor='w',pady=(2,5))
-        for entry in EXAMPLES[model]:
-            name,pos,neg,image_id,shortened=entry
-            row=ttk.Frame(body)
-            row.pack(fill='x',pady=(4,0))
-            ttk.Label(row,text=name).pack(side='left')
-            if shortened:
-                ttk.Label(row,text='· Positivprompt gekürzt',foreground=MUTED).pack(side='left',padx=4)
-            def use(p=pos,n=neg):
-                self.put_text(self.prompt,p)
-                self.put_text(self.negative,n)
-                self.prompt_tab.set('Positiv')
-                self.switch_prompt()
-                dialog.destroy()
-            ttk.Button(row,text='Übernehmen',command=use,style='Input.TButton').pack(side='right')
-            if image_id:
-                attach_tooltip(row,lambda i=image_id: f'Cyberdelia · Beispielbild {i}')
+        ttk.Label(body,text='Übernimmt Positiv- und Negativprompt.').pack(anchor='w')
+        for source, entries in example_groups(model):
+            ttk.Label(body,text=source,font=('Segoe UI',10,'bold')).pack(anchor='w',pady=(6,0))
+            for entry in entries:
+                name,pos,neg,image_id,shortened=entry
+                row=ttk.Frame(body)
+                row.pack(fill='x',pady=(4,0))
+                ttk.Label(row,text=name).pack(side='left')
+                if shortened:
+                    ttk.Label(row,text='· Positivprompt gekürzt',foreground=MUTED).pack(side='left',padx=4)
+                def use(p=pos,n=neg):
+                    self.put_text(self.prompt,p)
+                    self.put_text(self.negative,n)
+                    self.prompt_tab.set('Positiv')
+                    self.switch_prompt()
+                    dialog.destroy()
+                ttk.Button(row,text='Übernehmen',command=use,style='Input.TButton').pack(side='right')
+                if image_id:
+                    attach_tooltip(row,lambda i=image_id: f'Cyberdelia · Beispielbild {i}')
         if model == 'pony':
             ttk.Label(body,text='Die CoreShift-Beispiele des Autors wurden in Forge Neo mit FP32 erstellt.',foreground=MUTED).pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='Schließen',command=dialog.destroy,style='Input.TButton').pack(anchor='e',pady=(8,0))

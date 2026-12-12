@@ -1,7 +1,9 @@
 """Comfy API graphs for the original workflows and the RestoRenate upscalers."""
 from math import ceil
+import re
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
+          'ponyrealism': 'Pony Realism · v2.3 Main',
           'semi11': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok', 'dream': 'DreamShaper 8 · SD 1.5',
@@ -44,6 +46,7 @@ Z_SIZES = [(1024,1024), (1920,1080), (1080,1920), (1920,1088), (1088,1920),
 FLUX_SIZES = [(1024,1024), (1248,832), (832,1248), (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
+    'ponyrealism': (30,6.5,'dpmpp_2m_sde','karras',1),
     'pony': (30,5,'dpmpp_sde','karras',1), 'semi11': (30,5,'dpmpp_sde','beta',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
@@ -78,10 +81,24 @@ def conditioning(recipe, files, turbo=False):
         graph['10'] = node('LoraLoader',model=['1',0],clip=clip,lora_name=files['dmd'],
                            strength_model=.5,strength_clip=.5)
         clip = ['10',1]
-    if key == 'pony':
+    if key in ('pony', 'ponyrealism'):
         graph['2'] = node('CLIPSetLastLayer', clip=clip, stop_at_clip_layer=-2)
         clip = ['2', 0]
-    graph['3'] = node('CLIPTextEncode', clip=clip, text=recipe['positive'])
+    text = recipe['positive']
+    if key == 'ponyrealism' and re.search(r'\bBREAK\b', text):
+        sections = [chunk.strip() for chunk in re.split(r'\bBREAK\b', text) if chunk.strip()] or ['']
+        parts = []
+        for i, section in enumerate(sections):
+            part = f'positive_{i}' if len(sections) > 1 else '3'
+            graph[part] = node('CLIPTextEncode', clip=clip, text=section)
+            parts.append(part)
+        previous = parts[0]
+        for i, part in enumerate(parts[1:], 1):
+            combined = '3' if i == len(parts) - 1 else f'concat_{i}'
+            graph[combined] = node('ConditioningConcat', conditioning_to=[previous, 0], conditioning_from=[part, 0])
+            previous = combined
+    else:
+        graph['3'] = node('CLIPTextEncode', clip=clip, text=text)
     graph['4'] = node('CLIPTextEncode', clip=clip, text=recipe['negative'])
     return graph
 

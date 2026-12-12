@@ -218,6 +218,17 @@ def main():
                     win.update()
                     snapshot(win,folder/'Dreamhild-Original-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in ('z','flux'))
+    app.model.set(MODELS['ponyrealism'])
+    app.change_model()
+    app.put_text(app.prompt,'')
+    app.put_text(app.negative,'a temporary exclusion')
+    app.seed.set('42')
+    win.update()
+    assert app.profile.get() == 'Eigene Einstellungen'
+    app.profilebox.current(0)
+    app.profilebox.event_generate('<<ComboboxSelected>>')
+    win.update()
+    assert app.state() == app.model_defaults() and app.profile.get() == 'Modellvorgabe'
     app.model.set(MODELS['pony'])
     app.change_model()
     app.profile.set('Modellvorgabe')
