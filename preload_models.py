@@ -18,7 +18,7 @@ from progress_track import ProgressTrack
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2',
           'dream_hires':'DreamShaper 8 · Original-HiRes','photon_hires':'Photon V1 · Original-HiRes',
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
-          'assistant':'HauhauCS Qwen3.5-4B · Q4_K_M'}
+          'assistant':'Qwen3.5-4B · Q4_K_M'}
 GROUPS = ((('SDXL', ('pony','ponyrealism','semi11','ill','real','jug')), ('SD 1.5', ('dream','photon')),
            ('Bildmodelle', ('z','flux')), ('HiRes', ('dmd','dream_hires','photon_hires')),
            ('Prompt-Assistent', ('assistant',))), UPSCALER_GROUPS[:2], UPSCALER_GROUPS[2:])

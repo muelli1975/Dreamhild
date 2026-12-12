@@ -357,7 +357,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
-            # HauhauCS can label a complete new draft series as a plain answer.
+            # A model can label a complete new draft series as a plain answer.
             if edit_index is None and result['action']=='answer' and result['drafts']:
                 result['action']='replace'
             rows = [result] if edit_index is not None else result['drafts']

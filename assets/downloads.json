@@ -424,10 +424,10 @@
   ],
   "assistant": [
     {
-      "path": "models/prompt_assistant/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
-      "url": "https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive/resolve/c09cdbcdb1fefad6d335809d445621b5f5ba0c6e/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+      "path": "models/prompt_assistant/Qwen3.5-4B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/f9f88ac3e234be915e23811a6d28ea287bdb927e/Qwen3.5-4B-Q4_K_M.gguf",
       "size": 2707513696,
-      "sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741"
+      "sha256": "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c"
     },
     {
       "path": "tools/llama-b9000-bin-win-cpu-x64.zip",

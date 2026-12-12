@@ -460,7 +460,7 @@ class PromptAssistant(tk.Toplevel):
             return False
         key = 'assistant_cuda' if device=='cuda' else 'assistant'
         missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec,folder,overrides))
-        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für HauhauCS und {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
+        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für Qwen3.5-4B und {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
             return
         self.transfer = transfer
         self.started_at = monotonic()
