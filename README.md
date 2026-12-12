@@ -1,4 +1,4 @@
-# Dreamhild 0.5.11
+# Dreamhild 0.5.12
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -34,14 +34,14 @@ Modellquellen und Vorlagen · [Gemma 4 E4B](https://huggingface.co/google/gemma-
 
 VOSR berechnet den Vergrößerungsfaktor aus dem Bild, das der Knoten erhält. Bei SDXL mit Hires Fix · Latent oder DMD2 · Hires Fix ist das die bereits um 1,5× vergrößerte Zwischenstufe. Danach passt Lanczos das Ergebnis auf die gewählten Pixelmaße ein.
 
-**SD 1.5.** Alle vier Checkpoints starten bei 768 × 512. Unter „Hires Fix · Latent“ und „Hires Fix · Upscaler“ stehen die gleichen neun Grundgrößen zur Verfügung. Die Einstellungen der neuen Modelle sind Startwerte für Dreamhild.
+**SD 1.5.** Alle vier Checkpoints starten bei 768 × 512. Unter „Hires Fix · Latent“ und „Hires Fix · Upscaler“ stehen die gleichen neun Grundgrößen zur Verfügung. Die folgenden Modellvorgaben gelten für das Grundbild.
 
-| Modell | Grundbild | Verfeinerung bei 2× |
-|---|---|---|
-| [ReV Animated 1.2.2](https://civitai.com/models/7371?modelVersionId=46846) · [Download beim Autor](https://huggingface.co/s6yx/ReV_Animated/tree/main/rev_1.2.2) | DPM++ 2M Karras, 30 Schritte, CFG 8,5, Clip Skip 2 | 36 Schritte, Denoise 0,55 |
-| [Realistic Vision V5.1 (VAE)](https://civitai.com/models/4201?modelVersionId=130072) | DPM++ SDE Karras, 25 Schritte, CFG 6, Clip Skip 1 | 15 Schritte, Denoise 0,35 |
+| Modell | Sampler und Scheduler | Steps | CFG |
+|---|---|---:|---:|
+| [ReV Animated 1.2.2](https://civitai.com/models/7371?modelVersionId=46846) · [Download beim Autor](https://huggingface.co/s6yx/ReV_Animated/tree/main/rev_1.2.2) | DPM++ 2M Karras | 30 | 8,5 |
+| [Realistic Vision V5.1 (VAE)](https://civitai.com/models/4201?modelVersionId=130072) | DPM++ SDE Karras | 25 | 7 |
 
-Die Startwerte von ReV Animated orientieren sich an den Metadaten der [Modellgalerie](https://civitai.com/images/506111). Bei Realistic Vision verwenden wir die reguläre Variante mit integriertem VAE. Beide Checkpoints benötigen keinen separaten VAE-Download.
+Die Grundbildwerte orientieren sich an den Galeriebeispielen für [ReV Animated](https://civitai.com/images/506111) und [Realistic Vision](https://civitai.com/images/1804580). Für beide gilt bei Hires Fix der gemeinsame zweite Durchgang mit 15 Schritten, Denoise 0,30 und Sampler, Scheduler und CFG aus der Modellvorgabe. Bei „Hires Fix · Upscaler“ ist 4× UltraSharp vorausgewählt. Beide Checkpoints benötigen keinen separaten VAE-Download.
 
 **Hires Fix · Original.** Diese beiden Originalabläufe stehen ausschließlich für DreamShaper 8 und Photon V1 zur Verfügung. Bei 768 × 432 (16:9) entsteht mit Hires ein Bild mit 3840 × 2160 px, bei 432 × 768 (9:16) mit 1215 × 2160 px. DreamShaper startet mit NMKD Superscale 8×, Photon mit RealESRGAN 4×. Beide skalieren auf die doppelte Grundgröße (im Original 1536 × 1024) und verfeinern erneut (DreamShaper 15 Schritte, CFG 9, Denoise 0,50; Photon 10 Schritte, CFG 6, Denoise 0,45). Ultimate SD Upscale verarbeitet anschließend mit Siax, Faktor 1,5, 768er Kacheln und Denoise 0,20. UltraSharp und Lanczos liefern das Endbild mit 2160 px Höhe. Die Hires-Gewichte lassen sich im Voraus laden. Der mitgelieferte [Ultimate-SD-Upscale-Knoten](https://github.com/ssitu/ComfyUI_UltimateSDUpscale/tree/a5547db9e1d07d3318bb21e9e9c474f4c1e9c8df) verwendet das [zugehörige Upscale-Skript](https://github.com/Coyote-A/ultimate-upscale-for-automatic1111/tree/2322caa480535b1011a1f9c18126d85ea444f146).
 

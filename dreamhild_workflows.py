@@ -63,11 +63,10 @@ BASE = {
     'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde','karras',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
-    'rev': (30,8.5,'dpmpp_2m','karras',1), 'rv': (25,6,'dpmpp_sde','karras',1),
+    'rev': (30,8.5,'dpmpp_2m','karras',1), 'rv': (25,7,'dpmpp_sde','karras',1),
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
-REFINE.update(rev=(36,8.5,'dpmpp_2m','karras',.55), rv=(15,6,'dpmpp_sde','karras',.35))
 REFINE.update(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
 
 # Retain the saved workflow identifiers, including older user presets.

@@ -529,8 +529,13 @@ def check_interface():
             assert 'px' in app.height_hint(choice), (key, choice)
         if key in ('rev','rv'):
             from dreamhild_workflows import CLASSIC, SD15_LATENT, SD15_PIXEL
+            from dreamhild_workflows import UPSCALERS
             assert CLASSIC not in app.method_choices.values
-            assert app.method.get() in app.method_choices.values
+            app.profile.set('Modellvorgabe')
+            app.apply_profile()
+            win.update()
+            assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
+            assert app.format.get()=='768 × 512' and app.up.get()==UPSCALERS['ultra']
             app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
             assert app.method.get() == PROCEDURES[0]
             for method in (SD15_LATENT,SD15_PIXEL):

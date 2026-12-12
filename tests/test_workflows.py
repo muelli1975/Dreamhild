@@ -98,8 +98,8 @@ class Workflows(unittest.TestCase):
     def test_new_sd15_checkpoints_and_hires(self):
         from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
                                          SD15_SIZES, methods_for, sizes_for)
-        for key, steps, cfg, sampler, hires, denoise in (
-                ('rev',30,8.5,'dpmpp_2m',36,.55), ('rv',25,6,'dpmpp_sde',15,.35)):
+        for key, steps, cfg, sampler in (
+                ('rev',30,8.5,'dpmpp_2m'), ('rv',25,7,'dpmpp_sde')):
             spec, = storage.CAT[key]
             self.assertTrue(spec['path'].endswith('.safetensors'))
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
@@ -125,7 +125,9 @@ class Workflows(unittest.TestCase):
                     graph=output_graph(recipe,'saved.png',files,'ultra',2*h,True,method=method,fresh=fresh)
                     self.assert_connected(graph)
                     params=graph[node]['inputs']
-                    self.assertEqual((params['steps'],params['denoise']),(hires,denoise))
+                    self.assertEqual((params['steps'],params['denoise'],params['cfg'],
+                                      params['sampler_name'],params['scheduler']),
+                                     (15,.30,cfg,sampler,'karras'))
                     dest = graph[graph['99']['inputs']['images'][0]]['inputs']
                     self.assertEqual((dest['width'],dest['height']),(2*w,2*h))
 
