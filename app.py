@@ -1,5 +1,6 @@
 """Dreamhild 0.5.8 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
+from contextlib import contextmanager
 from math import ceil, gcd
 from pathlib import Path
 from technical_logs import TechnicalLog, prepare_technical_logs
@@ -26,7 +27,7 @@ from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height
 from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
-from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
+from storage import ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
 VERSION = '0.5.8'
@@ -855,13 +856,20 @@ class App:
         self.history.configure(state='readonly' if len(self.results)>1 and not self.busy else 'disabled')
         self.apply.configure(state='normal' if self.base and not self.busy and target and self.method.get() in methods_for(self.base[1]['model']) else 'disabled')
 
+    @contextmanager
+    def gpu_for_inference(self, *, image, event, status):
+        waiting = ('Bild bereit · Warte auf die Antwort des Prompt-Assistenten …' if image
+                   else 'Warte auf die laufende Bildberechnung …')
+        with exclusive('image-and-chat-gpu', event, on_wait=lambda: status(tr(waiting))):
+            if image:
+                self.assistant_runtime.stop(device='cuda')
+            else:
+                self.engine.stop()
+            check(event)
+            yield
+
     def submit(self,reuse,*,prompts=None):
         if self.busy or self.closing or (reuse and not self.base):return
-        if self.assistant_device=='NVIDIA (CUDA)':
-            if any(w.working for w in self.assistant_windows.values()):
-                self.status.set(tr('Der Assistent verwendet die GPU. Warte auf die Antwort oder brich sie ab.'))
-                return
-            self.assistant_runtime.stop()
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
         else:
@@ -903,6 +911,10 @@ class App:
         self.persist()
         def process(store):
             files=self.prepare(store,keys)
+            with self.gpu_for_inference(image=True, event=self.cancel, status=store.status):
+                render(store, files)
+
+        def render(store, files):
             self.engine.start(files,store.status,self.cancel)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',im))

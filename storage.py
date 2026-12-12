@@ -61,11 +61,14 @@ _transfer_locks = {}
 _locks_guard = Lock()
 
 @contextmanager
-def exclusive(name, event):
+def exclusive(name, event, on_wait=None):
     with _locks_guard:
         lock = _transfer_locks.setdefault(name, Lock())
     while not lock.acquire(timeout=.1):
         check(event)
+        if on_wait is not None:
+            on_wait()
+            on_wait = None
     try:
         check(event)
         yield

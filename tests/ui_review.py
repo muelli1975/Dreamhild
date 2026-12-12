@@ -361,6 +361,55 @@ def check_interface():
             win.update()
             time.sleep(.01)
         assert not app.busy
+    # Exercise the normal chat and image entry points without a physical GPU.
+    # Hold the image's model preparation, then release it during a CUDA reply.
+    from contextlib import ExitStack
+    from storage import Cancelled
+    preparing, downloaded, chatting, replied, rendering = (threading.Event() for _ in range(5))
+    def prepare_image(*_):
+        preparing.set()
+        assert downloaded.wait(10)
+        return {}
+    def chat_reply(*args, **kwargs):
+        assert kwargs['device'] == 'cuda'
+        chatting.set()
+        assert replied.wait(10)
+        return dict(action='answer', message='Fertig.', drafts=[])
+    def begin_render(*_):
+        rendering.set()
+        raise Cancelled()
+    def pump_until(predicate):
+        deadline = time.monotonic() + 8
+        while not predicate() and time.monotonic() < deadline:
+            win.update()
+            time.sleep(.01)
+        assert predicate()
+    with ExitStack() as patches:
+        patches.enter_context(patch.object(app,'assistant_device','NVIDIA (CUDA)'))
+        patches.enter_context(patch.object(app,'prepare',side_effect=prepare_image))
+        patches.enter_context(patch.object(app.engine,'start',side_effect=begin_render))
+        patches.enter_context(patch('app.messagebox.askyesno', return_value=True))
+        patches.enter_context(patch('prompt_assistant.available_path',return_value=Path('cached')))
+        patches.enter_context(patch('prompt_assistant.prepare_assistant',return_value=(Path('server'),Path('model'))))
+        patches.enter_context(patch('prompt_assistant.complete',side_effect=chat_reply))
+        try:
+            app.put_text(app.prompt,'A train at the platform.')
+            app.submit(False)
+            pump_until(preparing.is_set)
+            app.open_assistant()
+            assistant=app.assistant
+            assistant.entry.insert('1.0','Hallo')
+            assistant.send()
+            pump_until(chatting.is_set)
+            downloaded.set()
+            pump_until(lambda: 'Warte auf die Antwort' in app.status.get())
+            assert not rendering.is_set()
+            replied.set()
+            pump_until(lambda: rendering.is_set() and not app.busy and not assistant.working)
+        finally:
+            downloaded.set()
+            replied.set()
+        assistant.close()
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
         app.run(lambda _:gate.wait(2),play_sound=True)

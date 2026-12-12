@@ -1,4 +1,5 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
+from contextlib import nullcontext
 from language import tr
 import json
 import re
@@ -535,9 +536,6 @@ class PromptAssistant(tk.Toplevel):
 
     def start_worker(self,messages,target,transfer=None):
         device = 'cuda' if self.app.assistant_device=='NVIDIA (CUDA)' else 'cpu'
-        if device=='cuda' and self.app.busy:
-            self.status.set(tr('Die Bildgenerierung verwendet die GPU. Wähle CPU oder warte auf das Bild.'))
-            return False
         key = self.app.assistant_bundle()
         custom = self.app.custom_gguf_path() if self.app.use_custom_gguf else None
         if custom is not None:
@@ -563,7 +561,8 @@ class PromptAssistant(tk.Toplevel):
             try:
                 exe, standard = prepare_assistant(Store(status,self.cancel), key)
                 model = custom or standard
-                with exclusive('prompt-assistant-inference', self.cancel):
+                gpu = self.app.gpu_for_inference(image=False, event=self.cancel, status=status) if device=='cuda' else nullcontext()
+                with exclusive('prompt-assistant-inference', self.cancel), gpu:
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,
                                     model_key=self.model_key,runtime=self.app.assistant_runtime,device=device,
                                     preview=lambda text:self.events.put(('preview',text)),

@@ -370,10 +370,14 @@ class AssistantRuntime:
     def __init__(self):
         self.lock = threading.Lock()
         self.process = None
+        self.device = None
 
-    def stop(self):
+    def stop(self, device=None):
         with self.lock:
+            if device is not None and device != self.device:
+                return
             proc, self.process = self.process, None
+            self.device = None
             if proc and proc.poll() is None:
                 proc.terminate()
                 try:
@@ -400,6 +404,7 @@ class AssistantRuntime:
                 args.extend(['--device','CUDA0'])
             status(tr('Sprachmodell wird geladen …'))
             self.process = start_logged(log, args, creationflags=NO_WINDOW)
+            self.device = device
             return self.process, self.address, token
 
 
