@@ -19,6 +19,36 @@ GOLD_LIGHT = '#c6a95e'
 PREVIEW_BG = '#000000'
 
 
+def attach_text_menu(field):
+    """RestoRenate's editing menu, including keyboard access at the insertion point."""
+    menu = tk.Menu(field, name='textmenu', tearoff=False, background=SECONDARY_BG,
+                   foreground=TEXT, activebackground=HOVER_BG, activeforeground=TEXT,
+                   disabledforeground=DISABLED)
+    for label, action in [('Ausschneiden', '<<Cut>>'), ('Kopieren', '<<Copy>>'), ('Einfügen', '<<Paste>>')]:
+        menu.add_command(label=label, command=lambda action=action: field.event_generate(action))
+    menu.add_command(label='Alles auswählen', command=lambda: field.tag_add('sel', '1.0', 'end-1c'))
+
+    def show(x, y):
+        editable = field.cget('state') != 'disabled'
+        selected = bool(field.tag_ranges('sel'))
+        menu.entryconfigure(0, state='normal' if editable and selected else 'disabled')
+        menu.entryconfigure(1, state='normal' if selected else 'disabled')
+        menu.entryconfigure(2, state='normal' if editable else 'disabled')
+        field.focus_set()
+        try:
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
+        return 'break'
+
+    def at_cursor(_event):
+        x, y, _, height = field.bbox('insert') or (0, 0, 0, 0)
+        return show(field.winfo_rootx() + x, field.winfo_rooty() + y + height)
+
+    field.bind('<Button-3>', lambda event: show(event.x_root, event.y_root))
+    field.bind('<Shift-F10>', at_cursor)
+
+
 def checkbox(parent, text, variable, command=None):
     return ctk.CTkCheckBox(parent, text=text, variable=variable, command=command,
                            bg_color=PANEL_BG, fg_color=GOLD, hover_color=GOLD_LIGHT,

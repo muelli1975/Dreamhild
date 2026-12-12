@@ -265,7 +265,26 @@ def main():
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
-        app.put_text(app.prompt,'next positive');app.put_text(app.negative,'next negative')
+        for field, tab, text in [(app.prompt,'Positiv','next positive'),(app.negative,'Negativ','next negative')]:
+            app.prompt_tab.set(tab)
+            app.switch_prompt()
+            app.put_text(field,text)
+            field.focus_force()
+            win.update()
+            menu = field.children['textmenu']
+            with patch.object(menu, 'tk_popup') as posted:
+                field.event_generate('<Button-3>', x=3, y=3)
+                posted.assert_called_once()
+                assert menu.entrycget(0,'state') == 'disabled'
+                menu.invoke(3)
+                field.event_generate('<Shift-F10>')
+                assert posted.call_count == 2 and menu.entrycget(0,'state') == 'normal'
+                menu.invoke(1)
+                assert win.clipboard_get() == text
+                menu.invoke(0)
+                assert field.get('1.0','end-1c') == ''
+                menu.invoke(2)
+                assert field.get('1.0','end-1c') == text
         release.set()
         finish_job()
         assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3

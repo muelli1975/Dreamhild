@@ -9,6 +9,7 @@ GUIDE_COLUMNS = (
         ('Prompt-Assistent', 'Text oder Gedicht eingeben. Entwürfe im Chat überarbeiten, einzeln übernehmen oder die markierte Serie generieren. Strg + Eingabe sendet die Anfrage.'),
         ('Zielgröße', '2160 px kurze Seite ergibt bei 9:16 eine Ausgabe von 2160 × 3840 px. Die Original-HiRes-Workflows enden bei 2160 px Höhe.'),
         ('Modellvorgabe', 'Unter „Preset“ erneut auswählen. Setzt beide Prompts, Grundgröße, Verfahren, Zielgröße, Upscaler, Seed und Varianten auf die Modellvorgabe.'),
+        ('Rechtsklick im Text', 'Textmenü mit Ausschneiden, Kopieren, Einfügen und Alles auswählen. Umschalt + F10 öffnet es an der Einfügemarke.'),
         ('Generieren', 'Übernimmt den aktuellen Text. Während der Berechnung kannst du den nächsten Prompt schreiben.'),
         ('Statuszeile', 'Zeigt den aktiven ComfyUI-Knoten mit seiner Nummer. Zähler und Balken folgen dem Fortschritt dieses Knotens.'),
         ('Variante berechnen', 'Verwendet das angezeigte Grundbild und dessen gespeicherte Prompts und Seed.'),

@@ -28,7 +28,7 @@ from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZE
 
 VERSION = '0.5.1'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
-                   GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_tooltip, set_control_state)
+                   GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
 # Presets store just the pixel dimensions. Ratios belong to the display label.
@@ -210,6 +210,7 @@ class App:
                             selectbackground=HOVER_BG,selectforeground=TEXT,
                             highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,padx=7,pady=6,font=('Segoe UI',10))
             field.grid(row=0,column=0,sticky='nsew')
+            attach_text_menu(field)
             return field
         self.prompt = prompt_box()
         self.negative = prompt_box()

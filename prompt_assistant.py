@@ -7,7 +7,7 @@ from tkinter import messagebox, ttk
 
 from assistant_backend import complete, install_server, apply_reply, revision_target
 from storage import Store, CAT, Cancelled, available_path
-from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED
+from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu
 
 
 class PromptAssistant(tk.Toplevel):
@@ -67,6 +67,7 @@ class PromptAssistant(tk.Toplevel):
                        insertbackground=TEXT,selectbackground=HOVER_BG,relief='flat',padx=7,pady=5,
                        font=('Segoe UI',10))
         widget.grid(row=row,column=column,sticky='nsew')
+        attach_text_menu(widget)
         return widget
 
     def append_chat(self,name,text):
