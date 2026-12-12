@@ -179,6 +179,7 @@ class App:
             else:
                 bar.grid_remove()
                 scroll.yview_moveto(0)
+        self.fit_sidebar = fit_sidebar
         form.bind('<Configure>',fit_sidebar)
         scroll.bind('<Configure>',fit_sidebar)
 
@@ -808,6 +809,9 @@ class App:
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
         for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base else 'disabled')
+        # Showing the scaling rows changes the requested form height without
+        # resizing the canvas window. Recompute its scroll region after layout.
+        self.win.after_idle(self.fit_sidebar)
         self.history.configure(state='readonly' if len(self.results)>1 and not self.busy else 'disabled')
         self.apply.configure(state='normal' if self.base and not self.busy and target and self.method.get() in methods_for(self.base[1]['model']) else 'disabled')
 

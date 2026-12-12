@@ -114,6 +114,7 @@ def check_interface():
         app.change_language(language)
         app.method.set(PROCEDURES[1])
         win.update()
+        assert app.prompt.winfo_ismapped() and app.prompt.winfo_height() >= app.prompt.winfo_reqheight()
         for title, field in [(size_label, app.formatbox), (count_label, app.countbox),
                              ('Upscaler', app.upbox), (target_label, app.height_box)]:
             caption = by_text(title)
