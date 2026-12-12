@@ -431,7 +431,7 @@ class PromptAssistant(tk.Toplevel):
                 self.status.set(tr('Positivprompt oder Nachricht eingeben.'))
                 return
             instruction = tr('Den aktuellen Positivprompt ausarbeiten.')
-        context=dict(checkpoint=self.model,positive=self.app.prompt.get('1.0','end-1c'),
+        context=dict(positive=self.app.prompt.get('1.0','end-1c'),
                      negative=self.app.negative.get('1.0','end-1c'),drafts=self.drafts,instruction=instruction)
         try:
             target=revision_target(instruction,self.drafts) if self.drafts else None

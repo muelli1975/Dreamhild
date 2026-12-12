@@ -12,6 +12,7 @@ class TestUpdates(unittest.TestCase):
         body = 'score_9\nBREAK\nrain, wet platform'
         for prefix in (name + ', ', 'Pony Realism: ', ''):
             self.assertEqual(clean_draft(prefix + body, name), body)
+        self.assertEqual(clean_draft('forest, '+name+', moonlight',name),'forest, moonlight')
         self.assertEqual(clean_draft('A sign reads "Pony Realism".', name), 'A sign reads "Pony Realism".')
 
     def test_live_text_and_prompt_language(self):

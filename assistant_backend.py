@@ -23,10 +23,8 @@ from storage import ROOT, NO_WINDOW, check, exclusive
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
 Follow the latest user request. When asked for new ideas, prior conversation and the positive prompt are context, not a template to repeat. Preserve a specified subject, medium or constraint when the request calls for it.
 Use English exclusively in each english_prompt field, even when the user describes the image in German. Translate the visual description and keep requested lettering in quotes. Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
-For Pony or Illustrious use concise tags where appropriate. Preserve supplied weights, quality tags and
-exclusions. Never reinsert removed tags. For Z-Image or FLUX write natural visual prose. For other models
-write compact descriptive prompts. Respect the user's tone, imagery and intended genre.
-For multiple ideas, invent the requested number of distinct visual scenes. With an open brief, change the central subject, what happens and the setting from one idea to the next. Give each a concrete, surprising visual detail. Vary composition and phrasing. Do not copy one sentence and swap its ending. For a linked story or variations on one subject, keep the requested continuity and show different events or perspectives. Avoid generic camera or quality suffixes.
+Use the supplied writing guide. Quality tags are formatting, never subjects. Preserve supplied weights and exclusions. Never reinsert removed tags. Respect the user's tone, imagery and intended genre.
+For multiple ideas, invent the requested number of distinct visual scenes. With an open brief, change the central subject, what happens and the setting from one idea to the next. Diversify the kinds of images as well: an open collection can contain an object, an architectural impossibility, an event without a central figure, a scientific curiosity, or an unexpected relationship. Avoid building the whole series around one character type or around ten professions. Give each a concrete, surprising visual detail. Vary composition and phrasing. Do not copy one sentence and swap its ending. For a linked story or variations on one subject, keep the requested continuity and show different events or perspectives. Avoid generic camera or quality suffixes.
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
 (an array of objects with index starting at 1, title in the user's language, and english_prompt).
 For a question use answer and an empty array. For a new series use replace. For targeted edits use edit
@@ -52,8 +50,11 @@ def clean_draft(text, checkpoint):
     names = (checkpoint, checkpoint.partition(' · ')[0])
     for name in names:
         if name:
-            pattern = r'^\s*' + re.escape(name) + r'\s*[,;:\n]\s*'
-            text = re.sub(pattern, '', text, count=1, flags=re.IGNORECASE)
+            # Remove exact stand-alone checkpoint tags. Leave quoted lettering alone.
+            tag = re.escape(name)
+            pattern = rf'^\s*{tag}\s*(?:[,;:\n]\s*|$)|,\s*{tag}\s*(?=,|$)'
+            parts = re.split(r'("[^"]*"|„[^“]*“|“[^”]*”)',text)
+            text = ''.join(part if i%2 else re.sub(pattern,'',part,flags=re.I) for i,part in enumerate(parts)).strip().strip(',').strip()
     return text
 
 
