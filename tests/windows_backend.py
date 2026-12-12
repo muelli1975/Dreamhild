@@ -88,9 +88,10 @@ def check_classic_hires(store,event,report):
     # Use every original model and execute the real custom node on the CPU runner.
     # Reduce the intermediate canvas, tile size and sampling steps for this smoke image.
     from dreamhild_workflows import CLASSIC
-    for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215)]:
+    for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
+                                          ('rev',128,72,3840),('rv',72,128,1215)]:
         checkpoint,=store.ensure(key)
-        paths=dict(zip(('classic_first','siax','ultra'),store.ensure(key+'_hires'),strict=True))
+        paths=storage.original_hires_files(key+'_hires',store.ensure(key+'_hires'))
         paths['checkpoint']=checkpoint
         engine=Engine()
         try:
@@ -102,7 +103,9 @@ def check_classic_hires(store,event,report):
             recipe=dict(model=key,width=width,height=height,seed=12,positive='a red apple',negative='')
             graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC)
             graph['41']['inputs']['height']=64
-            graph['10']['inputs']['steps']=2
+            if key not in ('rev','rv'):
+                graph['10']['inputs']['steps']=2
+            hires_steps = graph['10']['inputs']['steps']
             graph['47']['inputs'].update(steps=2,tile_width=96,tile_height=96,tile_padding=8)
             nodes=[]
             def node_status(text,percent):
@@ -113,7 +116,8 @@ def check_classic_hires(store,event,report):
                     assert latest != tr('Bilddetails werden kachelweise verfeinert')
                     assert not latest.startswith(tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',1,1,1).split('1')[0])
             result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,node_status,preview,event)
-            assert (tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,2),50) in nodes,nodes
+            first_step = tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,hires_steps)
+            assert (first_step,100/hires_steps) in nodes,nodes
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
             assert any(title.startswith(tr('Bild wird hochskaliert')) and percent is not None for title,percent in nodes),nodes
             assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes

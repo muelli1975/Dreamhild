@@ -1,6 +1,7 @@
 """Comfy API graphs for the original workflows and the RestoRenate upscalers."""
 from language import tr
 from math import ceil
+from typing import NamedTuple
 import re
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
@@ -46,8 +47,23 @@ TURBO_BASE = 'SDXL Turbo · 8 Schritte'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
-SD15_ORIGINAL = ('dream', 'photon')
-SD15 = (*SD15_ORIGINAL, 'rev', 'rv')
+
+
+class OriginalHires(NamedTuple):
+    first: str
+    steps: int
+    denoise: float
+    tile_steps: int
+    tile_denoise: float
+
+# All four workflows keep the checkpoint's sampler, scheduler and CFG.
+ORIGINAL_HIRES = {
+    'dream': OriginalHires('NMKD 8×', 15, .50, 15, .20),
+    'photon': OriginalHires('RealESRGAN 4×', 10, .45, 10, .20),
+    'rev': OriginalHires('Remacri 4×', 36, .55, 15, .20),
+    'rv': OriginalHires('UltraSharp 4×', 15, .35, 10, .15),
+}
+SD15 = tuple(ORIGINAL_HIRES)
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
 Z_SIZES = [(1920,1080), (1080,1920), (1024,1024), (1024,1536), (1536,1024), (1920,1088), (1088,1920),
            (1152,896), (896,1152), (1152,864), (864,1152), (1248,832), (832,1248),
@@ -67,8 +83,6 @@ BASE = {
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
-# Only the original two workflows include an additional Ultimate SD Upscale pass.
-ORIGINAL_REFINE = dict(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (20, .35)}
 
 # Retain the saved workflow identifiers, including older user presets.
@@ -87,8 +101,7 @@ def methods_for(key):
     if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
-        original = (CLASSIC,) if key in SD15_ORIGINAL else ()
-        return (PROCEDURES[0], *original, PROCEDURES[1], *SD15_HIRES)
+        return (PROCEDURES[0], CLASSIC, PROCEDURES[1], *SD15_HIRES)
     return (*PROCEDURES, LATENT, TURBO_BASE, TURBO)
 
 def conditioning(recipe, files, turbo=False):
@@ -131,7 +144,8 @@ def sample(recipe, latent, *, second_pass=None, turbo=False):
     key = recipe['model']
     steps,cfg,sampler,scheduler,denoise = BASE[key]
     if second_pass == CLASSIC:
-        steps,cfg,sampler,scheduler,denoise = ORIGINAL_REFINE[key]
+        preset = ORIGINAL_HIRES[key]
+        steps,denoise = preset.steps,preset.denoise
     elif second_pass in SD15_PASSES:
         steps,denoise = SD15_PASSES[second_pass]
     elif second_pass is not None:
@@ -187,10 +201,10 @@ def resize(image, width, height):
     return node('ImageScale', image=image, width=width, height=height, upscale_method='lanczos', crop='disabled')
 
 def classic_graph(recipe,filename,files,*,fresh=False):
-    """Dreamshaper.json / Photon.json, with the connected rgthree sampler values."""
+    """Model-specific 2× refinement, tiled Siax pass and final UltraSharp resize."""
     key=recipe['model']
-    if key not in SD15_ORIGINAL:
-        raise ValueError(tr('Das Original-Hires-Verfahren gehört zu DreamShaper 8 oder Photon V1.'))
+    if key not in ORIGINAL_HIRES:
+        raise ValueError(tr('Hires Fix · Original ist nur für SD 1.5 verfügbar.'))
     if fresh:
         graph=base_graph(recipe,files)
         del graph['99']
@@ -206,15 +220,19 @@ def classic_graph(recipe,filename,files,*,fresh=False):
     graph['10']=sample(recipe,['42',0],second_pass=CLASSIC)
     graph['20']=node('VAEDecode',samples=['10',0],vae=['1',2])
     graph['40']=node('UpscaleModelLoader',model_name=files['siax'])
-    steps,cfg,sampler,scheduler,_=ORIGINAL_REFINE[key]
+    preset=ORIGINAL_HIRES[key]
+    _,cfg,sampler,scheduler,_=BASE[key]
     graph['47']=node('UltimateSDUpscale',image=['20',0],model=['1',0],positive=['3',0],negative=['4',0],
-                     vae=['1',2],upscale_model=['40',0],upscale_by=1.5,seed=recipe['seed'],steps=steps,cfg=cfg,
-                     sampler_name=sampler,scheduler=scheduler,denoise=.2,mode_type='Linear',tile_width=768,
+                     vae=['1',2],upscale_model=['40',0],upscale_by=1.5,seed=recipe['seed'],steps=preset.tile_steps,cfg=cfg,
+                     sampler_name=sampler,scheduler=scheduler,denoise=preset.tile_denoise,mode_type='Linear',tile_width=768,
                      tile_height=768,mask_blur=8,tile_padding=32,seam_fix_mode='None',seam_fix_denoise=1.,
                      seam_fix_width=64,seam_fix_mask_blur=8,seam_fix_padding=16,force_uniform_tiles=True,
                      tiled_decode=False,batch_size=1)
-    graph['50']=node('UpscaleModelLoader',model_name=files['ultra'])
-    graph['49']=node('ImageUpscaleWithModel',image=['47',0],upscale_model=['50',0])
+    final_loader = '45'
+    if files['classic_first'] != files['ultra']:
+        final_loader = '50'
+        graph['50']=node('UpscaleModelLoader',model_name=files['ultra'])
+    graph['49']=node('ImageUpscaleWithModel',image=['47',0],upscale_model=[final_loader,0])
     graph['48']=resize(['49',0],*target_size(recipe['width'],recipe['height'],2160))
     graph['99']=save(['48',0],'variant')
     return graph

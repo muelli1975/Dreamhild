@@ -1,4 +1,4 @@
-# Dreamhild 0.5.14
+# Dreamhild 0.5.15
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -50,7 +50,16 @@ Für alle vier SD-1.5-Modelle gelten dieselben zwei Standardverfahren. Sampler, 
 
 In beiden Verfahren ist 4× UltraSharp vorausgewählt. „Modellvorgabe“ stellt auch den Upscaler und die Ausgabehöhe zurück. Für eine nachträgliche Vergrößerung das fertige Hires-Ergebnis in der Vorschau wählen, „Upscale“ und ein größeres Ziel einstellen und „Variante vergrößern“ wählen. Für eine neue Variante aus dem Grundbild in der Ergebnisliste „Base“ wählen.
 
-**Hires Fix · Original.** Diese beiden Originalabläufe stehen ausschließlich für DreamShaper 8 und Photon V1 zur Verfügung. Bei 768 × 432 (16:9) entsteht mit Hires ein Bild mit 3840 × 2160 px, bei 432 × 768 (9:16) mit 1215 × 2160 px. DreamShaper startet mit NMKD Superscale 8×, Photon mit RealESRGAN 4×. Beide skalieren auf die doppelte Grundgröße (im Original 1536 × 1024) und verfeinern erneut (DreamShaper 15 Schritte, CFG 9, Denoise 0,50; Photon 10 Schritte, CFG 6, Denoise 0,45). Ultimate SD Upscale verarbeitet anschließend mit Siax, Faktor 1,5, 768er Kacheln und Denoise 0,20. UltraSharp und Lanczos liefern das Endbild mit 2160 px Höhe. Die Hires-Gewichte lassen sich im Voraus laden. Der mitgelieferte [Ultimate-SD-Upscale-Knoten](https://github.com/ssitu/ComfyUI_UltimateSDUpscale/tree/a5547db9e1d07d3318bb21e9e9c474f4c1e9c8df) verwendet das [zugehörige Upscale-Skript](https://github.com/Coyote-A/ultimate-upscale-for-automatic1111/tree/2322caa480535b1011a1f9c18126d85ea444f146).
+**Hires Fix · Original** verwendet für jedes SD-1.5-Modell einen eigenen Ablauf. Der erste Upscaler vergrößert das Grundbild. Lanczos passt es für die Verfeinerung auf die doppelte Breite und Höhe an. Sampler, Scheduler und CFG entsprechen dem Grundbild. Nur ReV Animated verwendet Clip Skip 2.
+
+| Modell | Erster Upscaler | Hires Steps | Denoise | Siax Steps je Kachel | Denoise je Kachel |
+|---|---|---:|---:|---:|---:|
+| DreamShaper 8 | NMKD Superscale 8× | 15 | 0,50 | 15 | 0,20 |
+| Photon V1 | RealESRGAN 4× | 10 | 0,45 | 10 | 0,20 |
+| [ReV Animated 1.2.2](https://www.diffus.me/de/models/rev-animated-v1-2-2-eol) | Foolhardy Remacri 4× | 36 | 0,55 | 15 | 0,20 |
+| [Realistic Vision V5.1](https://www.diffus.me/de/models/realistic-vision-v6-0-b1-v5-1-vae) | UltraSharp 4× | 15 | 0,35 | 10 | 0,15 |
+
+Ultimate SD Upscale vergrößert mit Siax um den Faktor 1,5 und verfeinert in Kacheln von 768 × 768 px. UltraSharp und Lanczos liefern das Endbild mit 2160 px Höhe. Aus 768 × 432 px werden 3840 × 2160 px, aus 432 × 768 px werden 1215 × 2160 px. Die benötigten Upscaler lassen sich im Voraus laden. Der mitgelieferte [Ultimate-SD-Upscale-Knoten](https://github.com/ssitu/ComfyUI_UltimateSDUpscale/tree/a5547db9e1d07d3318bb21e9e9c474f4c1e9c8df) verwendet das [zugehörige Upscale-Skript](https://github.com/Coyote-A/ultimate-upscale-for-automatic1111/tree/2322caa480535b1011a1f9c18126d85ea444f146).
 
 Die Auswahl **2160 px Höhe** erhält das Seitenverhältnis. Bei 1216 × 832 entstehen 3157 × 2160 Pixel. Links vom Vergleichsschieber steht das Grundbild, rechts die unter der Vorschau gewählte Variante des aktuellen Grundbildes. **100 %** zeigt Details in Ausgabepixeln. Das Mausrad zoomt am Mauszeiger. Die mittlere Maustaste verschiebt den Ausschnitt. Die linke Maustaste und bei fokussierter Vorschau die Pfeiltasten bewegen die Trennlinie. Ein Doppelklick passt die Ansicht wieder ein. Die Zeiten unter der Vorschau messen den Comfy-Auftrag einschließlich im Auftrag anfallender Modellladezeit und PNG-Speicherung, ohne Download und Start des Servers. Die PNG-Dateien enthalten die tatsächlich verwendeten Parameter. **Grundbild öffnen …** (Strg+O) übernimmt Grundbilder der unterstützten Modelle mit Prompt und Seed für weitere Varianten. Alle Dateien bleiben im gewählten Ausgabeordner.
 

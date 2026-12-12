@@ -534,18 +534,17 @@ def check_interface():
             win.update()
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
             assert app.format.get()=='768 × 512' and app.up.get()==UPSCALERS['ultra']
-            if key in ('rev','rv'):
-                assert CLASSIC not in app.method_choices.values
-                app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
-                assert app.method.get() == PROCEDURES[0]
+            assert CLASSIC in app.method_choices.values
+            app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
+            assert app.method.get() == CLASSIC
+            first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',rv='UltraSharp 4×')[key]
+            assert first in app.method_hint(CLASSIC)
+            assert f'{first} → Siax → UltraSharp' in app.summary.get()
             for method in (SD15_LATENT,SD15_PIXEL):
                 app.method.set(method)
                 app.refresh()
                 win.update()
                 assert app.scaling.winfo_ismapped() and app.up.get()==UPSCALERS['ultra']
-            app.method.set(PROCEDURES[0])
-            app.refresh()
-        if key in ('dream','photon'):
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
             assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))

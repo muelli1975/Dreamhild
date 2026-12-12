@@ -105,10 +105,8 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
             files = dict(FILES, checkpoint=Path(spec['path']).name)
             self.assertEqual(sizes_for(key), SD15_SIZES)
-            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL))
+            self.assertEqual(methods_for(key), (PROCEDURES[0],CLASSIC,PROCEDURES[1],SD15_LATENT,SD15_PIXEL))
             recipe = dict(RECIPE,model=key,width=768,height=512)
-            with self.assertRaises(ValueError):
-                output_graph(recipe,'saved.png',files,'ultra',2160,True,method=CLASSIC)
             for w,h in SD15_SIZES:
                 recipe.update(width=w, height=h)
                 g = base_graph(recipe,files)
@@ -150,7 +148,9 @@ class Workflows(unittest.TestCase):
     def test_original_sd15_chains(self):
         from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
-        for model,steps,cfg,sampler,strength in [('dream',15,9,'dpmpp_2m_sde',.5),('photon',10,6,'dpmpp_2m',.45)]:
+        for model,steps,cfg,sampler,strength,tile_steps,tile_strength in [
+                ('dream',15,9,'dpmpp_2m_sde',.5,15,.20), ('photon',10,6,'dpmpp_2m',.45,10,.20),
+                ('rev',36,8.5,'dpmpp_2m',.55,15,.20), ('rv',15,7,'dpmpp_sde',.35,10,.15)]:
             recipe=dict(RECIPE,model=model,width=768,height=512)
             self.assertIn(CLASSIC,methods_for(model))
             g=output_graph(recipe,'saved.png',files,'vosr',1080,True,method=CLASSIC)
@@ -160,7 +160,10 @@ class Workflows(unittest.TestCase):
             self.assertEqual(g['47']['class_type'],'UltimateSDUpscale')
             tile=g['47']['inputs']
             self.assertEqual((tile['upscale_model'],tile['tile_width'],tile['tile_height'],tile['upscale_by'],tile['denoise']),
-                             (['40',0],768,768,1.5,.2))
+                             (['40',0],768,768,1.5,tile_strength))
+            self.assertEqual(sum(n['class_type']=='UltimateSDUpscale' for n in g.values()),1)
+            self.assertEqual(g['40']['inputs']['model_name'],'siax.pth')
+            self.assertEqual(g['50']['inputs']['model_name'],files['ultra'])
             self.assertEqual((g['39']['inputs']['image'],g['42']['inputs']['pixels'],g['47']['inputs']['image'],
                               g['49']['inputs']['image'],g['48']['inputs']['image']),
                              (['8',0],['41',0],['20',0],['47',0],['49',0]))
@@ -169,9 +172,13 @@ class Workflows(unittest.TestCase):
             self.assertNotIn('8',fresh)
             self.assertEqual(fresh['39']['inputs']['image'],['7',0])
             self.assertEqual(fresh['7']['inputs']['samples'],['6',0])
+            for graph in (fresh,g):
+                self.assertEqual(graph['3']['inputs']['clip'], ['2',0] if model=='rev' else ['1',1])
+                self.assertEqual(graph['10']['inputs']['steps'],steps)
+                self.assertEqual(graph['47']['inputs']['steps'],tile_steps)
             for params in (tile,g['10']['inputs']):
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['seed']),
-                                 (steps,cfg,sampler,'karras',recipe['seed']))
+                                 (tile_steps if params is tile else steps,cfg,sampler,'karras',recipe['seed']))
             self.assertEqual(g['10']['inputs']['denoise'],strength)
             with self.assertRaises(ValueError):
                 output_graph(recipe,'saved.png',files,'vosr',2160,True)
@@ -179,7 +186,7 @@ class Workflows(unittest.TestCase):
     def test_sd15_aspect_ratios(self):
         from dreamhild_workflows import CLASSIC, sizes_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
-        for model in ('dream','photon'):
+        for model in ('dream','photon','rev','rv'):
             self.assertEqual(sizes_for(model)[0],(768,512))
             for w,h,output_w in [(768,512,3240),(768,432,3840),(432,768,1215)]:
                 self.assertIn((w,h),sizes_for(model))

@@ -22,6 +22,9 @@ ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) el
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
 # Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
 CAT['zanime'].extend(CAT['z'][1:])
+# Each bundle contains unique files. Realistic Vision uses UltraSharp twice.
+CAT['rev_hires'] = CAT['remacri'] + CAT['siax'] + CAT['ultra']
+CAT['rv_hires'] = CAT['ultra'] + CAT['siax']
 CAT['assistant_gemma_cuda'] = CAT['assistant_gemma'] + CAT['assistant_cuda']
 CAT['assistant_gemma'].extend(CAT['assistant'][1:])
 CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
@@ -31,6 +34,13 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 COMFY = ROOT / 'backend/ComfyUI_windows_portable'
 PYTHON = COMFY / 'python_embeded/python.exe'
 MAIN = COMFY / 'ComfyUI/main.py'
+
+def original_hires_files(bundle, paths):
+    if bundle == 'rv_hires':
+        ultra, siax = paths
+        return dict(classic_first=ultra, siax=siax, ultra=ultra)
+    return dict(zip(('classic_first','siax','ultra'), paths, strict=True))
+
 
 class Cancelled(Exception):
     pass

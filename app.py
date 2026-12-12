@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.14 – portable Windows front end."""
+"""Dreamhild 0.5.15 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -24,14 +24,14 @@ from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
+from dreamhild_workflows import ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
 from example_gallery import show_gallery
 from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
-from storage import ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
+from storage import original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.14'
+VERSION = '0.5.15'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -802,8 +802,8 @@ class App:
             if k in DISTILLED:
                 family = 'z' if k in Z_MODELS else 'flux'
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
-            elif k in ('dream_hires','photon_hires'):
-                files.update(zip(('classic_first','siax','ultra'),paths,strict=True))
+            elif k.endswith('_hires'):
+                files.update(original_hires_files(k,paths))
             elif k=='dmd':files['dmd']=paths[0]
             elif k in MODELS:files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
@@ -840,7 +840,7 @@ class App:
         output = selected_height(method, choice, width, height)
         target = '{} × {} px'.format(*target_size(width, height, output))
         if method == CLASSIC:
-            first = 'NMKD 8×' if self.prompt_model == 'dream' else 'RealESRGAN 4×'
+            first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
             return tr('{} vergrößert das Bild. Nach der Verfeinerung folgen Ultimate SD Upscale mit Siax und UltraSharp. Ausgabe · {}',first,target)
         if method == PROCEDURES[1]:
             if output <= height:
@@ -898,9 +898,9 @@ class App:
             steps,_,_,_,denoise=REFINE[identity(MODELS,self.model.get())]
             details = tr(' · {} Schritte · Denoise {:.2f}', steps, denoise)
             summary += details.replace('.', ',') if self.language == 'de' else details
-        if self.method.get()==CLASSIC:
-            chain='NMKD 8×' if identity(MODELS,self.model.get())=='dream' else 'RealESRGAN 4×'
-            summary+=f' · {chain} → Siax → UltraSharp'
+        preset = ORIGINAL_HIRES.get(identity(MODELS,self.model.get()))
+        if self.method.get()==CLASSIC and preset:
+            summary+=f' · {preset.first} → Siax → UltraSharp'
         self.summary.set(summary)
         if self.base and target and self.method.get() in methods_for(self.base[1]['model']) and (self.method.get()!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())):
             extend=self.scale_variant()

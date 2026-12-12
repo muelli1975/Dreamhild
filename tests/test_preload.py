@@ -11,6 +11,26 @@ from seeds import MAX_SEED, parse_seed, seed_from_metadata, variation_seeds
 
 
 class Preloads(unittest.TestCase):
+    def test_original_hires_bundles(self):
+        from app import App
+        from dreamhild_workflows import CLASSIC, output_graph
+        from preload_models import LABELS
+        from unittest.mock import Mock
+        store = Mock()
+        store.ensure.side_effect = lambda key: [Path(spec['path']) for spec in storage.CAT[key]]
+        for key,first in [('rev','remacri'),('rv','ultra')]:
+            bundle = key+'_hires'
+            self.assertIn(bundle,LABELS)
+            paths = App.prepare(None,store,[key,bundle])
+            self.assertEqual(paths['classic_first'], Path(storage.CAT[first][0]['path']))
+            self.assertEqual(paths['siax'], Path(storage.CAT['siax'][0]['path']))
+            self.assertEqual(paths['ultra'], Path(storage.CAT['ultra'][0]['path']))
+            self.assertEqual(len(storage.CAT[bundle]),len(set(paths.values())-{paths['checkpoint']}))
+            recipe=dict(model=key,seed=1,width=768,height=512,positive='sunset',negative='')
+            graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=CLASSIC)
+            self.assertEqual(graph['49']['inputs']['upscale_model'],['45' if key=='rv' else '50',0])
+            self.assertEqual(sum(n['class_type']=='UpscaleModelLoader' for n in graph.values()),len(storage.CAT[bundle]))
+
     def test_partial_bytes_resume_and_verified_local(self):
         data=b'0123456789'*10000
         ranges=[]
