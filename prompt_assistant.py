@@ -12,7 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from dreamhild_workflows import MODELS
 
-from assistant_backend import complete, install_server, apply_reply, revision_target, german_prompt, local_gguf
+from assistant_backend import complete, prepare_assistant, apply_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
 from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu, checkbox
 
@@ -527,13 +527,8 @@ class PromptAssistant(tk.Toplevel):
         def work():
             def status(text):self.events.put(('status',text))
             try:
-                files=Store(status,self.cancel).ensure(key)
-                if custom is None:
-                    model,archive,*extra=files
-                else:
-                    model=custom
-                    archive,*extra=files
-                exe=install_server(archive,self.cancel,*extra)
+                exe, standard = prepare_assistant(Store(status,self.cancel), key)
+                model = custom or standard
                 with exclusive('prompt-assistant-inference', self.cancel):
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,
                                     model_key=self.model_key,runtime=self.app.assistant_runtime,device=device,

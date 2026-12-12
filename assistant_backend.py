@@ -1,4 +1,4 @@
-"""Local Qwen text generation using the CPU build of llama.cpp."""
+"""Local GGUF text generation with llama.cpp on CPU or NVIDIA CUDA."""
 from language import tr
 from functools import lru_cache
 from langdetect import DetectorFactory, detect_langs, LangDetectException
@@ -216,21 +216,38 @@ def repeated_scenes(rows, prefix=''):
     return repeated
 
 
+def prepare_assistant(store, key):
+    files = store.ensure(key)
+    archives = files if key.endswith('_custom') else files[1:]
+    store.status(tr('Sprachmodell-Laufzeit wird eingerichtet …'))
+    executable = install_server(archives[0], store.event, *archives[1:])
+    return executable, None if key.endswith('_custom') else files[0]
+
+
 def install_server(archive, event, cuda_archive=None):
     destination = ROOT / 'backend' / archive.stem
     with exclusive('prompt-assistant-runtime', event):
-        if not destination.exists():
-            destination.parent.mkdir(exist_ok=True, parents=True)
-            with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
-                payload = Path(stage) / 'payload'
-                with zipfile.ZipFile(archive) as source:
-                    source.extractall(payload)
-                exe, = payload.rglob('llama-server.exe')
-                if cuda_archive is not None:
-                    with zipfile.ZipFile(cuda_archive) as source:
-                        source.extractall(exe.parent)
-                check(event)
-                exe.parent.rename(destination)
+        destination.mkdir(exist_ok=True, parents=True)
+        for package in (archive, cuda_archive):
+            if package is None:
+                continue
+            with zipfile.ZipFile(package) as source:
+                for entry in source.infolist():
+                    check(event)
+                    name = Path(entry.filename)
+                    if entry.is_dir() or name.suffix.lower() not in ('.dll', '.exe'):
+                        continue
+                    target = destination / name.name
+                    if target.is_file() and target.stat().st_size == entry.file_size:
+                        continue
+                    # Publish a complete binary, even after cancellation or a failed repair.
+                    with tempfile.TemporaryDirectory(dir=destination) as stage:
+                        staged = Path(stage) / name.name
+                        with source.open(entry) as src, staged.open('wb') as out:
+                            while block := src.read(1024 * 1024):
+                                check(event)
+                                out.write(block)
+                        staged.replace(target)
     return destination / 'llama-server.exe'
 
 

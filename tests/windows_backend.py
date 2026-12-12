@@ -124,9 +124,21 @@ def main():
             print(msg,flush=True)
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
-    from assistant_backend import complete, install_server
-    model, archive = store.ensure('assistant')
-    assistant = install_server(archive, event)
+    from assistant_backend import complete, prepare_assistant
+    import ctypes
+    import os
+    import subprocess
+    cuda_server, _ = prepare_assistant(store, 'assistant_cuda_custom')
+    runtime_dll = cuda_server.with_name('cudart64_12.dll')
+    runtime_dll.unlink()
+    assert prepare_assistant(store, 'assistant_cuda_custom') == (cuda_server, None)
+    with os.add_dll_directory(str(cuda_server.parent)):
+        for dll in ('cudart64_12.dll', 'cublasLt64_12.dll', 'cublas64_12.dll'):
+            ctypes.WinDLL(str(cuda_server.with_name(dll)))
+    assert cuda_server.with_name('ggml-cuda.dll').is_file()
+    subprocess.run([str(cuda_server), '--version'], check=True, timeout=30)
+    print('CUDA server launches and Windows loads repaired CUDA 12.4 libraries.', flush=True)
+    assistant, model = prepare_assistant(store, 'assistant')
     streamed = []
     reply = complete(assistant, model, [{'role':'user','content':
         'Ändere Entwurf 7: "Ein Wald bei Mondschein." Ergänze einen roten Regenschirm. Der Bildprompt soll Englisch sein.'}], event, report, edit_index=7, model_key='z', preview=streamed.append)

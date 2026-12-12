@@ -238,6 +238,7 @@
   "Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.": "Could not start the language model. See logs/prompt-assistant.log.",
   "Sprachmodell wird geladen …": "Loading language model …",
   "Sprachmodell-Laufzeit": "Language model runtime",
+  "Sprachmodell-Laufzeit wird eingerichtet …": "Preparing the language model runtime …",
   "Sprachmodell: ": "Language model: ",
   "Sprachmodellwechsel nach der laufenden Antwort möglich.": "You can change the language model once the current reply is finished.",
   "Start fehlgeschlagen. Details in logs/launcher_error.log.": "Startup failed. See logs/launcher_error.log for details.",

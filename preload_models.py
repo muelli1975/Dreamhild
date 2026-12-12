@@ -13,6 +13,7 @@ import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, BORDER, checkbox, set_control_state
 from progress_track import ProgressTrack
+from assistant_backend import prepare_assistant
 
 
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2',
@@ -268,7 +269,10 @@ class ModelDownloads:
                         label = LABELS['assistant'] if k=='assistant_cuda' else LABELS[k]
                     self.events.put(('name',label))
                     try:
-                        store.ensure(k)
+                        if k.startswith('assistant'):
+                            prepare_assistant(store, k)
+                        else:
+                            store.ensure(k)
                     except (OSError,ValueError,RuntimeError) as exc:
                         failures.append(f'{label} · {exc}')
                 check(self.cancel)

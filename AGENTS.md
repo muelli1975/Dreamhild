@@ -10,4 +10,6 @@ Keep positive and negative prompt editors usable during rendering. Capture both 
 
 For preloading compare both RestoRenate v1.5 preload_models.py and Scalerina release-candidate/1.1 src/preload_models.py. Verify partial-file accounting, background verification, an independent download window and generating with another installed model. The empty preview is black. Compare F1, focus/shortcuts, file and preset handling, busy controls, cancellation and progress with their actual reference implementations.
 
+Catalog models use their fixed paths in the portable application directory. The preload dialog selects models and starts downloads. Only the prompt assistant has a file picker for a user-supplied GGUF chat model.
+
 Planned device support follows RestoRenate: on Windows default to NVIDIA; offer CPU and AMD (ROCm) · experimentell when implemented. Apply device changes after restart, retain method and scaling choices separately for CPU and GPU as in RestoRenate, and filter methods/downloads by the active backend. Verify with a real device and runtime before exposing the new modes.
