@@ -118,6 +118,7 @@
   "Einen eindeutigen Seed aus der PNG lesen.": "Read an unambiguous seed from a PNG.",
   "Einfügen": "Paste",
   "Eingabe wird verarbeitet …": "Processing input …",
+  "Einige Entwürfe ähneln sich weiterhin.": "Some drafts are still similar.",
   "Einpassen": "Fit",
   "Einrichtung abgebrochen. Teil-Downloads bleiben erhalten.": "Setup cancelled. Partial downloads were kept.",
   "Einrichtung abgeschlossen.": "Setup complete.",
@@ -292,6 +293,7 @@
   "{} · verfeinert": "{} · refined",
   "{} · {:g} von {:g}": "{} · {:g} of {:g}",
   "· Positivprompt gekürzt": "· shortened positive prompt",
+  "Ähnliche Entwürfe werden überarbeitet …": "Reworking similar drafts …",
   "Übernehmen": "Apply",
   "Übernimmt Positiv- und Negativprompt.": "Apply both the positive and negative prompts.",
   "Übernimmt den aktuellen Text. Während der Berechnung kannst du den nächsten Prompt schreiben.": "Uses the current text. You can write the next prompt while rendering."

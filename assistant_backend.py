@@ -21,12 +21,12 @@ from dreamhild_workflows import MODELS
 from storage import ROOT, NO_WINDOW, check, exclusive
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
-Use the user’s message and the existing prompts as source material. Follow the user's explicit instructions.
+Follow the latest user request. When asked for new ideas, prior conversation and the positive prompt are context, not a template to repeat. Preserve a specified subject, medium or constraint when the request calls for it.
 Use English exclusively in each english_prompt field, even when the user describes the image in German. Translate the visual description and keep requested lettering in quotes. Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
 For Pony or Illustrious use concise tags where appropriate. Preserve supplied weights, quality tags and
 exclusions. Never reinsert removed tags. For Z-Image or FLUX write natural visual prose. For other models
 write compact descriptive prompts. Respect the user's tone, imagery and intended genre.
-For a series create the requested number of distinct images, with consistent recurring motifs.
+For multiple ideas, invent the requested number of distinct visual scenes. With an open brief, change the central subject, what happens and the setting from one idea to the next. Give each a concrete, surprising visual detail. Vary composition and phrasing. Do not copy one sentence and swap its ending. For a linked story or variations on one subject, keep the requested continuity and show different events or perspectives. Avoid generic camera or quality suffixes.
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
 (an array of objects with index starting at 1, title in the user's language, and english_prompt).
 For a question use answer and an empty array. For a new series use replace. For targeted edits use edit
@@ -42,7 +42,7 @@ PROMPT_STYLE = {
     'jug': 'Use a compact visual description. Name the requested medium, composition and lighting; allow painting as well as photography.',
     'dream': 'Use compact SD 1.5 phrasing. Lead with the subject, then medium, setting and light. Honor the requested artistic style.',
     'photon': 'Use a short photographic description. Lead with the subject and framing, then describe visible light and texture.',
-    'z': 'Write one or more complete English sentences with verbs. Describe visible spatial relationships and light. Example of form: A lamp hangs above an empty chair. Its light catches the edge of the seat.',
+    'z': 'Write one or more complete English sentences with verbs. Describe visible spatial relationships and light.',
     'flux': 'Write complete English sentences with verbs. Describe the subject in relation to its setting, followed by light or material. Keep quoted lettering exact.',
 }
 
@@ -141,6 +141,28 @@ def cuda_available():
         return driver.cuInit(0)==0 and driver.cuDeviceGetCount(ctypes.byref(count))==0 and count.value>0
     except (OSError, AttributeError):
         return False
+
+
+def repeated_scenes(rows, prefix=''):
+    """Identify drafts that mostly repeat another prompt. Ignore the checkpoint's shared tags."""
+    seen, repeated = [], []
+    for row in rows:
+        prompt = row['english_prompt'].casefold().removeprefix(prefix.strip().casefold())
+        words = re.findall(r"[^\W_]+", re.sub(r'\bscore_\d(?:_up)?\b','',prompt))
+        phrases = set(zip(words,words[1:],words[2:]))
+        duplicate = False
+        for other,other_phrases in seen:
+            shorter = min(len(words),len(other))
+            common = next((i for i,(a,b) in enumerate(zip(words,other)) if a!=b),shorter)
+            shared = len(phrases & other_phrases) / max(1,min(len(phrases),len(other_phrases)))
+            if words==other or (shorter>=7 and (shared>=.70 or common>=max(7,.55*shorter))):
+                duplicate = True
+                break
+        if duplicate:
+            repeated.append(row['index'])
+        else:
+            seen.append((words,phrases))
+    return repeated
 
 
 def install_server(archive, event, cuda_archive=None):
@@ -338,6 +360,34 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             if edit_index is None and result['action']=='answer' and result['drafts']:
                 result['action']='replace'
             rows = [result] if edit_index is not None else result['drafts']
+            if result.get('action')=='replace' and len(rows)>1:
+                raw = messages[-1]['content']
+                try:
+                    task=json.loads(raw)
+                except ValueError:
+                    task={}
+                if not isinstance(task,dict):
+                    task={}
+                brief=task.get('instruction',raw)
+                prefix=task.get('positive','')
+                repeated = repeated_scenes(rows,prefix)
+                if repeated and not re.search(r'gleichen Satzanfang|identische[nr]? (?:Satz|Anfang)|same (?:opening|sentence)|identical wording',brief,re.I):
+                    status(tr('Ähnliche Entwürfe werden überarbeitet …'))
+                    keep = [r for r in rows if r['index'] not in repeated]
+                    request_data = dict(request=brief, positive=prefix, negative=task.get('negative',''),
+                                        retained=keep, rewrite_indices=repeated)
+                    revision = dict(data,messages=[{'role':'system','content':instructions+
+                        '\nRewrite only rewrite_indices. Each replacement must depict a genuinely new event or scene for the brief, with its own subject and opening. Preserve any explicitly requested common theme. Return action edit and the original indices.'},
+                        {'role':'user','content':json.dumps(request_data,ensure_ascii=False)}],
+                        temperature=.9,top_p=.95)
+                    replacements=completion(revision,None)['drafts']
+                    by_index={r['index']:r for r in replacements}
+                    if set(by_index)==set(repeated) and len(by_index)==len(replacements):
+                        candidate=[by_index.get(r['index'],r) for r in rows]
+                        if len(repeated_scenes(candidate,prefix)) < len(repeated):
+                            rows=result['drafts']=candidate
+                    if repeated_scenes(rows,prefix):
+                        result['message']+=' '+tr('Einige Entwürfe ähneln sich weiterhin.')
             for row in rows:
                 prompt = row.pop('english_prompt').strip()
                 if german_prompt(prompt):

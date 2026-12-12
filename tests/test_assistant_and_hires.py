@@ -1,5 +1,5 @@
 import unittest
-from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt
+from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
@@ -19,6 +19,14 @@ class TestUpdates(unittest.TestCase):
         self.assertEqual(live_text('{"message":"Ja","action":"answer","drafts":[]}'), 'Ja')
         self.assertTrue(german_prompt('Ein altes Haus im dunklen Wald'))
         self.assertFalse(german_prompt('A tram passes a sign reading "Eine schöne Straße".'))
+
+    def test_repeated_scenes_ignore_required_quality_tags(self):
+        prefix='score_9, score_8_up, score_7_up'
+        scenes=['a clockmaker stands in the empty railway station under a red moon',
+                'a clockmaker stands in the empty railway station under a blue moon',
+                'a translucent whale swims above the houses']
+        rows=[dict(index=i,english_prompt=prefix+', '+scene) for i,scene in enumerate(scenes,1)]
+        self.assertEqual(repeated_scenes(rows,prefix),[2])
 
     def test_explicit_revision_target(self):
         drafts = [('Titel', 'Motiv')] * 10
