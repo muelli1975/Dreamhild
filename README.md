@@ -1,4 +1,4 @@
-# Dreamhild 0.5.13
+# Dreamhild 0.5.14
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -45,8 +45,8 @@ Die Grundbildwerte orientieren sich an den Galeriebeispielen für [ReV Animated]
 
 Für alle vier SD-1.5-Modelle gelten dieselben zwei Standardverfahren. Sampler, Scheduler und CFG folgen jeweils der Modellvorgabe. Das Grundbild behält seine eigenen Steps.
 
-- **Hires Fix · Latent** verdoppelt Breite und Höhe im Latentraum mit nearest-exact. Nach 20 Schritten bei Denoise 0,50 kommt bei größerer Zielauflösung der gewählte Upscaler zum Einsatz.
-- **Hires Fix · Upscaler** vergrößert das Bild zuerst mit dem gewählten Upscaler, passt es auf die doppelte Grundgröße ein und verfeinert es in 14 Schritten bei Denoise 0,50. Bei größerer Zielauflösung folgt ein weiterer Durchgang mit UltraSharp ohne erneutes Sampling. Lanczos passt die Ausgabe exakt auf die Zielgröße an. Schrittzahl und Denoise orientieren sich am [ComfyUI-Beispiel mit ESRGAN](https://comfyanonymous.github.io/ComfyUI_examples/2_pass_txt2img/).
+- **Hires Fix · Latent** verdoppelt Breite und Höhe im Latentraum mit nearest-exact. Nach 20 Schritten bei Denoise 0,55 kommt bei größerer Zielauflösung der gewählte Upscaler zum Einsatz.
+- **Hires Fix · Upscaler** vergrößert das Bild zuerst mit dem gewählten Upscaler, passt es auf die doppelte Grundgröße ein und verfeinert es in 20 Schritten bei Denoise 0,35. Bei größerer Zielauflösung folgt ein weiterer Durchgang mit UltraSharp ohne erneutes Sampling. Lanczos passt die Ausgabe exakt auf die Zielgröße an. Der niedrigere Denoise-Wert soll die vom Upscaler erzeugten Details erhalten.
 
 In beiden Verfahren ist 4× UltraSharp vorausgewählt. „Modellvorgabe“ stellt auch den Upscaler und die Ausgabehöhe zurück. Für eine nachträgliche Vergrößerung das fertige Hires-Ergebnis in der Vorschau wählen, „Upscale“ und ein größeres Ziel einstellen und „Variante vergrößern“ wählen. Für eine neue Variante aus dem Grundbild in der Ergebnisliste „Base“ wählen.
 

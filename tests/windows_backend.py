@@ -138,8 +138,10 @@ def check_sd15_hires(store,event,report):
             recipe = dict(model=key,width=128,height=96,seed=12,positive=positive,negative=negative)
             graph = output_graph(recipe,'unused.png',{'checkpoint':checkpoint.name},'lanczos',
                                  192,True,method=SD15_LATENT,fresh=True)
-            for node in ('6','16'):
-                graph[node]['inputs']['steps'] = 2
+            # Shorten only the base pass. Exercise both Hires presets at full strength.
+            graph['6']['inputs']['steps'] = 2
+            latent = graph['16']['inputs']
+            assert (latent['steps'],latent['denoise']) == (20,.55)
             result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Latent_'+key,
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
@@ -147,17 +149,18 @@ def check_sd15_hires(store,event,report):
                 low,high = image.convert('L').getextrema()
                 assert low < high
                 image.resize((128,96)).save(engine.input/'sd15.png')
-            print(f'{MODELS[key]}: CPU base + latent 2x, two steps each, PNG verified ({elapsed:.1f}s).',flush=True)
+            print(f'{MODELS[key]}: CPU base (2 steps) + latent 2x (20 steps, denoise 0.55), PNG verified ({elapsed:.1f}s).',flush=True)
             graph = output_graph(recipe,'sd15.png',{'checkpoint':checkpoint.name,'ultra':ultra.name},
                                  'ultra',288,True,method=SD15_PIXEL)
-            assert graph['52']['inputs']['steps']==14
+            pixel = graph['52']['inputs']
+            assert (pixel['steps'],pixel['denoise']) == (20,.35)
             result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Pixel_'+key,
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
                 assert image.size==(384,288) and 'dreamhild' in image.info
                 low,high=image.convert('L').getextrema()
                 assert low < high
-            print(f'{MODELS[key]}: UltraSharp + 14 steps + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
+            print(f'{MODELS[key]}: UltraSharp + 20 steps (denoise 0.35) + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
         finally:
             engine.stop()
 

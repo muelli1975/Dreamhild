@@ -131,7 +131,7 @@ class Workflows(unittest.TestCase):
                     graph=output_graph(recipe,'saved.png',FILES,'ultra',2160,True,method=method,fresh=fresh)
                     self.assert_connected(graph)
                     params=graph[node]['inputs']
-                    self.assertEqual((params['steps'],params['denoise']), (20 if method==SD15_LATENT else 14, .50))
+                    self.assertEqual((params['steps'],params['denoise']), (20, .55 if method==SD15_LATENT else .35))
                     self.assertEqual((params['cfg'],params['sampler_name'],params['scheduler']), BASE[key][1:4])
                     self.assertEqual(graph['20']['inputs']['model_name'], FILES['ultra'])
                     self.assertFalse(any(n['class_type']=='UltimateSDUpscale' for n in graph.values()))

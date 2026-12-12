@@ -69,7 +69,7 @@ BASE = {
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 # Only the original two workflows include an additional Ultimate SD Upscale pass.
 ORIGINAL_REFINE = dict(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
-SD15_PASSES = {SD15_LATENT: (20, .50), SD15_PIXEL: (14, .50)}
+SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (20, .35)}
 
 # Retain the saved workflow identifiers, including older user presets.
 METHOD_NAMES = {
