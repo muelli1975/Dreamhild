@@ -261,7 +261,19 @@ def check_interface():
         assistant.save_menu.invoke(2)
         assert 'Edited.' in txt.read_text(encoding='utf-8')
     assistant.edit_draft(None)
-    assistant.accept_button.invoke()
+    assistant.select_button.invoke()
+    assert len(assistant.selected) == 10
+    def use_prompt(index):
+        row = assistant.inline[index]
+        next(w for w in row.winfo_children() if w.cget('text') == 'Prompt übernehmen').invoke()
+    use_prompt(3)
+    assert app.prompt.get('1.0','end-1c') == motifs[3][1]
+    assert assistant.selected == {3}
+    assert [i for i,(v,_) in assistant.draft_controls.items() if v.get()] == [3]
+    with patch.object(app,'submit') as submit:
+        assistant.generate_button.invoke()
+        assert submit.call_args.kwargs['prompts'] == [motifs[3][1]]
+    use_prompt(0)
     assert app.prompt.get('1.0','end-1c').endswith(' Edited.')
     assistant.select_button.invoke()
     assert len(assistant.selected)==10

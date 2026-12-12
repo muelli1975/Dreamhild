@@ -37,6 +37,7 @@ class PromptAssistant(tk.Toplevel):
         self.editor = None
         self.selected = set()
         self.inline = []
+        self.draft_controls = {}
         self.live = ''
         self.transfer = None
         self.phase = ''
@@ -95,8 +96,6 @@ class PromptAssistant(tk.Toplevel):
         self.select_button.pack(side='left')
         self.generate_button = ttk.Button(footer,text=tr('Auswahl generieren'),command=self.generate)
         self.generate_button.pack(side='right')
-        self.accept_button = ttk.Button(footer,text=tr('Prompt übernehmen'),command=self.accept,state='disabled')
-        self.accept_button.pack(side='right',padx=5)
         toolbar = ttk.Frame(body)
         toolbar.grid(row=6, column=0, sticky='ew', pady=(3,0))
         ttk.Label(options,text=tr('Gerät')).grid(row=0,column=2,padx=(12,5))
@@ -187,6 +186,7 @@ class PromptAssistant(tk.Toplevel):
         for widget in self.inline:
             widget.destroy()
         self.inline.clear()
+        self.draft_controls.clear()
         self.chat.configure(state='normal')
         self.chat.delete('1.0','end')
         # Locate the last reply that introduced each active numbered draft. This
@@ -246,6 +246,10 @@ class PromptAssistant(tk.Toplevel):
         ttk.Button(row,text=tr('Fertig' if editing else 'Bearbeiten'),
                    command=lambda:self.edit_draft(None if editing else index),
                    style='Input.TButton').pack(side='left',padx=(8,0))
+        use = ttk.Button(row, text=tr('Prompt übernehmen'), style='Input.TButton',
+                         command=lambda: self.accept(index))
+        use.pack(side='left', padx=(5,0))
+        self.draft_controls[index] = (value, use)
         self.chat.mark_set(f'draft_{index}','end-1c')
         self.chat.mark_gravity(f'draft_{index}','left')
         self.chat.window_create('end',window=row)
@@ -429,19 +433,29 @@ class PromptAssistant(tk.Toplevel):
         else:
             self.draft_actions.grid_remove()
         self.select_button.configure(text=tr('Auswahl aufheben' if self.drafts and len(self.selected)==len(self.drafts) else 'Alle markieren'))
-        self.accept_button.configure(state='normal' if len(self.selected)==1 and not self.working else 'disabled')
+        for _, button in self.draft_controls.values():
+            button.configure(state='disabled' if self.working else 'normal')
         self.generate_button.configure(state='normal' if self.selected and not self.working else 'disabled')
 
     def select_all(self):
-        self.selected = set() if len(self.selected)==len(self.drafts) else set(range(len(self.drafts)))
-        self.redraw_chat()
+        all_selected = len(self.selected) == len(self.drafts)
+        self.set_selection(set() if all_selected else set(range(len(self.drafts))))
+
+    def set_selection(self, indices):
+        self.selected = indices
+        for index, (value, _) in self.draft_controls.items():
+            value.set(index in indices)
+        self.selection_changed()
 
     def model_matches(self):
         if self.app.model.get()==self.model:return True
         self.status.set(tr('Im Hauptfenster das zugehörige Bildmodell wählen.'))
         return False
 
-    def accept(self):
+    def accept(self, index):
+        if self.working or not self.model_matches():
+            return
+        self.set_selection({index})
         self.use_drafts(False)
 
     def generate(self):

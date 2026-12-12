@@ -120,7 +120,7 @@
   "Einrichtung abgebrochen. Teil-Downloads bleiben erhalten.": "Setup cancelled. Partial downloads were kept.",
   "Einrichtung abgeschlossen.": "Setup complete.",
   "Einzelne Antwort": "Single reply",
-  "Enter sendet, Umschalt+Enter beginnt eine neue Zeile. Englische Bildprompts direkt in der Antwort markieren und bearbeiten. Text speichern exportiert den Verlauf, eine Antwort oder die aktuellen Entwürfe.": "Enter sends. Shift+Enter starts a new line. Select and edit English image prompts directly in the reply. Save text exports the chat, a reply or the current drafts.",
+  "Enter sendet, Umschalt+Enter beginnt eine neue Zeile. „Prompt übernehmen“ verwendet nur diesen Entwurf. Für eine Serie mehrere Entwürfe anhaken und „Auswahl generieren“ wählen. Text speichern exportiert den Verlauf, eine Antwort oder die aktuellen Entwürfe.": "Enter sends. Shift+Enter starts a new line. Use prompt applies that draft alone. To generate a series, tick the drafts and choose Generate selected. Save text exports the chat, a reply or the current drafts.",
   "Entpacke die NVIDIA-Laufzeit …": "Extracting NVIDIA runtime …",
   "Entwurf inzwischen bearbeitet. Anfrage erneut senden.": "The draft has changed. Send the request again.",
   "Entwurf {} ist in dieser Serie nicht vorhanden.": "Draft {} does not exist in this series.",
