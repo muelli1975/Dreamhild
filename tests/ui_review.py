@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from unittest.mock import patch
 import threading
+from tempfile import TemporaryDirectory
 import time
 import customtkinter as ctk
 import tkinter as tk
@@ -60,8 +61,14 @@ def snapshot(win, dest):
 
 
 def main():
+    with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)), patch('prompt_assistant.ROOT', Path(temp)):
+        check_interface()
+
+
+def check_interface():
     win = tk.Tk()
     app = App(win)
+    app.change_language('de')
     folder = Path('work/ui')
     folder.mkdir(parents=True,exist_ok=True)
     max_w,max_h=win.maxsize()
@@ -100,6 +107,37 @@ def main():
         return font.Font(win,font=spec).actual()
     def by_text(text):
         return next(w for w in descendants(win) if w.winfo_class()=='Label' and w.cget('text')==text)
+    for language, size_label, count_label, target_label in [
+        ('en', 'Base size', 'Variations per image', 'Target size'),
+        ('de', 'Grundgröße', 'Varianten pro Bild', 'Zielgröße'),
+    ]:
+        app.change_language(language)
+        app.method.set(PROCEDURES[1])
+        win.update()
+        for title, field in [(size_label, app.formatbox), (count_label, app.countbox),
+                             ('Upscaler', app.upbox), (target_label, app.height_box)]:
+            caption = by_text(title)
+            assert caption.winfo_rootx() + caption.winfo_width() <= field.winfo_rootx()
+            assert abs((caption.winfo_rooty() + caption.winfo_height()/2)
+                       - (field.winfo_rooty() + field.winfo_height()/2)) <= 2
+            assert field.winfo_rootx() == app.formatbox.winfo_rootx()
+        x, y = app.upbox.winfo_rootx() + 4, app.upbox.winfo_rooty() + 4
+        with patch.object(app.upbox, 'winfo_pointerxy', return_value=(x,y)):
+            app.up_hints.hide()
+            app.up_hints.schedule(app.up.get())
+            deadline = time.monotonic() + 3
+            while app.up_hints.window is None and time.monotonic() < deadline:
+                win.update()
+                time.sleep(.02)
+            popup = app.up_hints.window
+            assert popup is not None
+            win.update()
+            assert abs(popup.winfo_rootx() - x - 12) <= 2
+            assert abs(popup.winfo_rooty() - y - 18) <= 2
+        app.up_hints.hide()
+        snapshot(win,folder/('Dreamhild-Layout-'+language+'.png'))
+    app.method.set(PROCEDURES[0])
+    win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
     assert as_font(by_text('Ausgabeordner').cget('font'))==as_font(('Segoe UI',10,'bold'))
@@ -111,6 +149,24 @@ def main():
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
     assistant = app.assistant
+    original = app.state()
+    assistant.entry.insert('1.0', 'Sonnenaufgang am Meer')
+    app.change_language('en')
+    win.update()
+    assert assistant.entry.get('1.0', 'end-1c') == 'Sonnenaufgang am Meer'
+    assert app.state() == original and app.methodbox.get() == 'Base image only'
+    assert any(w.winfo_class() == 'TLabel' and w.cget('text') == 'Message' for w in descendants(assistant))
+    assert app.profilebox.get() == 'Model defaults'
+    assert assistant.title().startswith('Prompt assistant')
+    snapshot(assistant,folder/'Dreamhild-Prompt-Assistant-English.png')
+    app.methodbox.current(1)
+    app.methodbox.event_generate('<<ComboboxSelected>>')
+    win.update()
+    assert app.method.get() == PROCEDURES[1]
+    app.change_language('de')
+    app.restore(original)
+    assistant.entry.delete('1.0', 'end')
+    win.update()
     instruction = 'Zehn fotografische Motive für eine nächtliche Zugfahrt.'
     assistant.pending_message = {'content': json.dumps({'instruction':instruction})}
     assistant.pending_drafts = []

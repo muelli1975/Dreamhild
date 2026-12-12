@@ -1,4 +1,5 @@
 """Model selection and independent model downloads, following RestoRenate and Scalerina."""
+from language import tr
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
@@ -40,7 +41,7 @@ def inspect_files(key, store, folder, overrides):
         if path:
             if store.verify(path,spec):
                 continue
-            raise ValueError(f'Prüfsumme oder Größe stimmt nicht: {path.name}')
+            raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', path.name))
         part=Path(str(storage.ROOT/spec['path'])+'.part')
         size=spec['size']
         try:
@@ -57,7 +58,7 @@ class PreloadDialog(tk.Toplevel):
     def __init__(self, app, start, excluded=()):
         super().__init__(app.win,bg=APP_BG)
         self.app, self.start = app, start
-        self.title('Modelle vorab laden …')
+        self.title(tr('Modelle vorab laden …'))
         self.transient(app.win)
         self.protocol('WM_DELETE_WINDOW',self.destroy)
         self.file_labels={}
@@ -70,7 +71,7 @@ class PreloadDialog(tk.Toplevel):
             panel=tk.Frame(body,bg=PANEL_BG,padx=12,pady=8)
             panel.grid(row=0,column=col,sticky='nsew',padx=(8 if col else 0,0))
             for idx,(title,keys) in enumerate(sections):
-                ttk.Label(panel,text=title,background=PANEL_BG).pack(anchor='w',pady=(7 if idx else 0,4))
+                ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(7 if idx else 0,4))
                 for key in keys:
                     row=tk.Frame(panel,bg=PANEL_BG)
                     row.pack(fill='x',pady=(0,2))
@@ -82,29 +83,29 @@ class PreloadDialog(tk.Toplevel):
                     self.file_labels[key]=note
                     if key in excluded:
                         set_control_state(control,'disabled')
-                        note.configure(text='Im Bildauftrag')
+                        note.configure(text=tr('Im Bildauftrag'))
                     else:
                         self.values[key]=value
                         self.notes[key]=note
-                        note.configure(text=NOTES.get(key,'Modellhinweise'),cursor='hand2')
+                        note.configure(text=NOTES.get(key,tr('Modellhinweise')),cursor='hand2')
                         note.bind('<Button-1>',lambda _,k=key:webbrowser.open(CAT[k][0]['url'].split('/resolve/')[0]))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=10)
         footer.pack(fill='x')
         sources=tk.Frame(footer,bg=APP_BG)
         sources.pack(fill='x',pady=(0,8))
-        ttk.Button(sources,text='Modellordner wählen …',command=self.folder).pack(side='left')
-        ttk.Button(sources,text='Datei zuordnen …',command=self.assign).pack(side='left',padx=6)
+        ttk.Button(sources,text=tr('Modellordner wählen …'),command=self.folder).pack(side='left')
+        ttk.Button(sources,text=tr('Datei zuordnen …'),command=self.assign).pack(side='left',padx=6)
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
         for variable in (self.total,self.runtime):
             tk.Label(footer,textvariable=variable,bg=APP_BG,fg=MUTED,anchor='w',wraplength=620).pack(fill='x',pady=(0,5))
         actions=tk.Frame(footer,bg=APP_BG)
         actions.pack(fill='x')
-        ttk.Button(actions,text='Alle auswählen',command=lambda:self.select_all(True)).pack(side='left')
-        ttk.Button(actions,text='Auswahl leeren',command=lambda:self.select_all(False)).pack(side='left',padx=6)
-        self.submit=ttk.Button(actions,text='Vorab laden',style='Primary.TButton',command=self.apply)
+        ttk.Button(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
+        ttk.Button(actions,text=tr('Auswahl leeren'),command=lambda:self.select_all(False)).pack(side='left',padx=6)
+        self.submit=ttk.Button(actions,text=tr('Vorab laden'),style='Primary.TButton',command=self.apply)
         self.submit.pack(side='right')
-        ttk.Button(actions,text='Abbrechen',command=self.destroy).pack(side='right',padx=6)
+        ttk.Button(actions,text=tr('Abbrechen'),command=self.destroy).pack(side='right',padx=6)
         self.bind('<Escape>',lambda _:self.destroy())
         self.bind('<Return>',lambda _:self.apply())
         self.scan()
@@ -112,7 +113,7 @@ class PreloadDialog(tk.Toplevel):
         self.focus_set()
 
     def folder(self):
-        path=filedialog.askdirectory(parent=self,initialdir=self.app.folder or storage.ROOT,title='Modellordner wählen')
+        path=filedialog.askdirectory(parent=self,initialdir=self.app.folder or storage.ROOT,title=tr('Modellordner wählen'))
         if path:
             self.app.folder=path
             self.app.persist()
@@ -120,7 +121,7 @@ class PreloadDialog(tk.Toplevel):
 
     def assign(self):
         path=filedialog.askopenfilename(parent=self,initialdir=self.app.settings.get('weights_folder',self.app.folder or storage.ROOT),
-                                       title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth *.gguf'),('Alle Dateien','*')])
+                                       title=tr('Originaldatei auswählen'),filetypes=[(tr('Modell'),'*.safetensors *.pth *.gguf'),(tr('Alle Dateien'),'*')])
         if path:
             self.scan(Path(path))
 
@@ -147,7 +148,7 @@ class PreloadDialog(tk.Toplevel):
                         overrides[match['sha256']]=str(assign)
                         events.put(('assigned',(match['sha256'],assign)))
                     else:
-                        events.put(('notice','Die Datei gehört zu keiner der angebotenen Modellversionen.'))
+                        events.put(('notice',tr('Die Datei gehört zu keiner der angebotenen Modellversionen.')))
                 for k in ('runtime',*keys):
                     try:
                         events.put(('plan',(k,inspect_files(k,store,folder,overrides))))
@@ -175,7 +176,7 @@ class PreloadDialog(tk.Toplevel):
                     k,missing=data
                     self.plans[k]=missing
                     if k in self.notes:
-                        self.notes[k].configure(text=amount(sum(missing.values())) if missing else 'Vorhanden')
+                        self.notes[k].configure(text=amount(sum(missing.values())) if missing else tr('Vorhanden'))
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
                 elif kind=='assigned':
@@ -184,7 +185,7 @@ class PreloadDialog(tk.Toplevel):
                     self.app.settings['weights_folder']=str(path.parent)
                     self.app.persist()
                 elif kind=='notice':
-                    messagebox.showinfo('Datei zuordnen',data,parent=self)
+                    messagebox.showinfo(tr('Datei zuordnen'),data,parent=self)
                 elif kind=='error':
                     k,msg=data
                     self.errors[k]=msg
@@ -211,17 +212,17 @@ class PreloadDialog(tk.Toplevel):
         ready=bool(selected) and all(k in self.plans for k in required)
         missing={p:n for k in required for p,n in self.plans.get(k,{}).items()}
         if not selected:
-            msg='Keine Auswahl'
+            msg=tr('Keine Auswahl')
         elif issue:
             msg=issue
         elif not ready:
-            msg='Modelldateien werden geprüft …'
+            msg=tr('Modelldateien werden geprüft …')
         else:
             size=sum(missing.values())
-            msg=f'Noch etwa {amount(size)} Download' if size else 'Keine Downloads erforderlich'
+            msg=tr('Noch etwa {} Download', amount(size)) if size else tr('Keine Downloads erforderlich')
         self.total.set(msg)
-        self.runtime.set(('ComfyUI · bereits eingerichtet' if runtime_ready() else
-                          'ComfyUI · wird mitgeladen' if self.plans.get('runtime') else 'ComfyUI · wird eingerichtet') if needs_comfy else '')
+        self.runtime.set((tr('ComfyUI · bereits eingerichtet') if runtime_ready() else
+                          tr('ComfyUI · wird mitgeladen') if self.plans.get('runtime') else tr('ComfyUI · wird eingerichtet')) if needs_comfy else '')
         self.submit.configure(state='normal' if ready else 'disabled')
 
     def apply(self):
@@ -244,6 +245,13 @@ class ModelDownloads:
         self.keys=()
         self.events=Queue()
 
+    def update_language(self):
+        if self.dialog is not None and self.dialog.winfo_exists():
+            self.dialog.title(tr('Modelle vorab laden …'))
+            self.dialog.update_total()
+        if self.window is not None and self.window.winfo_exists():
+            self.window.title(tr('Modelldownloads'))
+
     def open(self):
         if self.window is not None:
             self.window.deiconify()
@@ -258,7 +266,7 @@ class ModelDownloads:
         self.active=True
         self.cancel=Event()
         self.window=win=tk.Toplevel(self.app.win,bg=APP_BG,padx=14,pady=12)
-        win.title('Modelldownloads')
+        win.title(tr('Modelldownloads'))
         win.transient(self.app.win)
         win.protocol('WM_DELETE_WINDOW',self.dismiss)
         win.bind('<Escape>',lambda _:self.dismiss())
@@ -272,11 +280,11 @@ class ModelDownloads:
         self.detail.pack(fill='x')
         actions=tk.Frame(win,bg=APP_BG)
         actions.pack(fill='x',pady=(8,0))
-        self.hide=ttk.Button(actions,text='Ausblenden',command=self.dismiss)
+        self.hide=ttk.Button(actions,text=tr('Ausblenden'),command=self.dismiss)
         self.hide.pack(side='right')
-        self.stop=ttk.Button(actions,text='Abbrechen',command=self.abort)
+        self.stop=ttk.Button(actions,text=tr('Abbrechen'),command=self.abort)
         self.stop.pack(side='right',padx=6)
-        self.app.preload_button.configure(text='Modelldownloads …')
+        self.app.preload_button.configure(text=tr('Modelldownloads …'))
         folder,overrides=self.app.folder,dict(self.app.overrides)
         def work():
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
@@ -305,7 +313,7 @@ class ModelDownloads:
         if self.active:
             self.cancel.set()
             self.stop.state(['disabled'])
-            self.title.configure(text='Abbruch läuft …')
+            self.title.configure(text=tr('Abbruch läuft …'))
 
     def dismiss(self):
         if self.active:
@@ -313,7 +321,7 @@ class ModelDownloads:
         else:
             self.window.destroy()
             self.window=None
-            self.app.preload_button.configure(text='Modelle vorab laden …')
+            self.app.preload_button.configure(text=tr('Modelle vorab laden …'))
 
     def tick(self):
         while self.active:
@@ -324,9 +332,9 @@ class ModelDownloads:
                 self.keys=()
                 cancelled=self.cancel.is_set()
                 self.stop.pack_forget()
-                self.hide.configure(text='Schließen')
-                msg=('Einrichtung abgebrochen. Teil-Downloads bleiben erhalten.' if cancelled else
-                     'Vorab-Laden mit Fehlern.' if data else 'Einrichtung abgeschlossen.')
+                self.hide.configure(text=tr('Schließen'))
+                msg=(tr('Einrichtung abgebrochen. Teil-Downloads bleiben erhalten.') if cancelled else
+                     tr('Vorab-Laden mit Fehlern.') if data else tr('Einrichtung abgeschlossen.'))
                 self.title.configure(text=msg)
                 self.detail.configure(text='\n'.join(data))
                 self.bar.set(0 if cancelled or data else 100)

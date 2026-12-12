@@ -1,5 +1,6 @@
 """Private ComfyUI server with progress, intermediate images and isolated output."""
 from __future__ import annotations
+from language import tr
 import io
 import json
 import os
@@ -79,7 +80,7 @@ class Engine:
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
-        status('Starte ComfyUI …')
+        status(tr('Starte ComfyUI …'))
         work = ROOT/'work'
         static = work/'frontend'
         for path in (static,self.input,self.tempout,work/'temp',work/'user',ROOT/'models'):
@@ -112,7 +113,7 @@ class Engine:
             while time.monotonic() < deadline:
                 check(event)
                 if self.process.poll() is not None:
-                    raise RuntimeError('ComfyUI konnte nicht starten. Bitte NVIDIA-Treiber prüfen. Details: logs/backend.log')
+                    raise RuntimeError(tr('ComfyUI konnte nicht starten. Bitte NVIDIA-Treiber prüfen. Details: logs/backend.log'))
                 try:
                     with self.http.open(self.url+'/',timeout=2) as reply:
                         if reply.read(1024).decode() == token:
@@ -122,7 +123,7 @@ class Engine:
                 except (OSError,ValueError):
                     pass
                 time.sleep(0.25)
-            raise TimeoutError('Zeitüberschreitung beim Start. Details: logs/backend.log')
+            raise TimeoutError(tr('Zeitüberschreitung beim Start. Details: logs/backend.log'))
         except BaseException:
             self.stop()
             raise
@@ -144,7 +145,7 @@ class Engine:
             while result is None:
                 check(event)
                 if self.process.poll() is not None:
-                    raise RuntimeError('Der Rechenprozess wurde beendet. Details: logs/backend.log')
+                    raise RuntimeError(tr('Der Rechenprozess wurde beendet. Details: logs/backend.log'))
                 try:
                     msg = ws.recv()
                 except websocket.WebSocketTimeoutException:
@@ -171,16 +172,16 @@ class Engine:
                             title = titles.get(node_id)
                             value, total = data.get('value'), data.get('max')
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
-                                unit = ' Kacheln' if graph[node_id]['class_type'] == 'VOSR2Upscale' else ''
+                                unit = tr(' Kacheln') if graph[node_id]['class_type'] == 'VOSR2Upscale' else ''
                                 status(f'{title} · {value:g}/{total:g}{unit}', 100 * value / total)
                         elif kind == 'execution_error':
-                            raise RuntimeError(str(data.get('exception_message','Fehler bei der Berechnung')))
+                            raise RuntimeError(str(data.get('exception_message',tr('Fehler bei der Berechnung'))))
                         finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)
                 if finished or (msg is None and time.monotonic()-last_poll>=1):
                     last_poll=time.monotonic()
                     result=self.api('/history/'+task).get(task)
             if result['status']['status_str']!='success':
-                raise RuntimeError('Berechnung fehlgeschlagen. Details: logs/backend.log')
+                raise RuntimeError(tr('Berechnung fehlgeschlagen. Details: logs/backend.log'))
             desc=result['outputs']['99']['images'][0]
             source=self.tempout/desc.get('subfolder','')/desc['filename']
             elapsed=time.monotonic()-started

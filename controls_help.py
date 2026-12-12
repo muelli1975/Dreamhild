@@ -1,4 +1,5 @@
 """RestoRenate's responsive F1 guide with Dreamhild's actions."""
+from language import tr
 import tkinter as tk
 from tkinter import font, ttk
 from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
@@ -141,11 +142,11 @@ def controls_dialog(parent):
     panels = GuidePanels(dialog)
     panels.pack(fill='both', expand=True, padx=12)
 
-    dialog.title('Bedienhilfe')
-    heading.configure(text='Bedienhilfe')
+    dialog.title(tr('Bedienhilfe'))
+    heading.configure(text=tr('Bedienhilfe'))
     for label, text in panels.labels:
-        label.configure(text=text)
-    close_button.configure(text='Schließen')
+        label.configure(text=tr(text))
+    close_button.configure(text=tr('Schließen'))
     dialog.bind('<Escape>', lambda _event: dialog.destroy())
     dialog.bind('<F1>', lambda _event: dialog.destroy())
     width = min(max(900, 110 * panels.unit), dialog.winfo_screenwidth() - 48)

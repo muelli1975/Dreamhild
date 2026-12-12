@@ -1,4 +1,5 @@
 """Stereo-Tools colors and TransCora widget states for the photo app."""
+from language import tr
 import tkinter as tk
 from tkinter import ttk
 
@@ -24,9 +25,9 @@ def attach_text_menu(field):
     menu = tk.Menu(field, name='textmenu', tearoff=False, background=SECONDARY_BG,
                    foreground=TEXT, activebackground=HOVER_BG, activeforeground=TEXT,
                    disabledforeground=DISABLED)
-    for label, action in [('Ausschneiden', '<<Cut>>'), ('Kopieren', '<<Copy>>'), ('Einfügen', '<<Paste>>')]:
+    for label, action in [(tr('Ausschneiden'), '<<Cut>>'), (tr('Kopieren'), '<<Copy>>'), (tr('Einfügen'), '<<Paste>>')]:
         menu.add_command(label=label, command=lambda action=action: field.event_generate(action))
-    menu.add_command(label='Alles auswählen', command=lambda: field.tag_add('sel', '1.0', 'end-1c'))
+    menu.add_command(label=tr('Alles auswählen'), command=lambda: field.tag_add('sel', '1.0', 'end-1c'))
 
     def show(x, y):
         editable = field.cget('state') != 'disabled'

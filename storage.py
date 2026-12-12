@@ -1,5 +1,6 @@
 """Portable app paths, resumable downloads and pinned runtime installation."""
 from __future__ import annotations
+from language import tr
 import hashlib
 import json
 import os
@@ -29,7 +30,7 @@ class Cancelled(Exception):
 
 def check(event):
     if event.is_set():
-        raise Cancelled('Vorgang gestoppt.')
+        raise Cancelled(tr('Vorgang gestoppt.'))
 
 def load_json(path, default):
     try:
@@ -116,7 +117,7 @@ class Store:
                 return True
         if spec.get('size') and stat.st_size != spec['size']:
             return False
-        self.status('Prüfe ' + path.name + ' …')
+        self.status(tr('Prüfe ') + path.name + ' …')
         digest = hashlib.sha256()
         with path.open('rb') as f:
             while block := f.read(8 * 1024**2):
@@ -152,12 +153,12 @@ class Store:
         with response:
             if response.status == 206:
                 if not response.headers.get('Content-Range','').startswith(f'bytes {offset}-'):
-                    raise OSError('Der Server hat einen unerwarteten Dateibereich geliefert.')
+                    raise OSError(tr('Der Server hat einen unerwarteten Dateibereich geliefert.'))
             else:
                 offset = 0
             total = spec.get('size') or (int(response.headers.get('Content-Length') or 0) + offset)
             if total and shutil.disk_usage(path.parent).free < total-offset:
-                raise OSError('Zu wenig Speicherplatz für ' + path.name)
+                raise OSError(tr('Zu wenig Speicherplatz für ') + path.name)
             last = 0
             with part.open('ab' if offset else 'wb') as f:
                 while block := response.read(1024**2):
@@ -170,10 +171,10 @@ class Store:
                         self.progress(100 * offset / total if total else None)
                         last = time.monotonic()
         if spec.get('size') and offset < spec['size']:
-            raise OSError('Download unterbrochen. Beim nächsten Versuch wird fortgesetzt.')
+            raise OSError(tr('Download unterbrochen. Beim nächsten Versuch wird fortgesetzt.'))
         if not self.verify(part, spec):
             part.unlink(missing_ok=True)
-            raise OSError('Die heruntergeladene Datei hat eine andere SHA-256-Prüfsumme: ' + path.name)
+            raise OSError(tr('Die heruntergeladene Datei hat eine andere SHA-256-Prüfsumme: ') + path.name)
         part.replace(path)
         key = str(part.resolve())
         self.record(str(path.resolve()),self.verified[key],previous=key)
@@ -188,10 +189,9 @@ class Store:
                 if existing and self.verify(existing, spec):
                     paths.append(existing)
                 elif existing:
-                    raise ValueError(f'{existing.name} passt nicht zur gewählten Modellversion. '
-                                     'Bitte Dateizuordnung oder Modellordner prüfen.')
+                    raise ValueError(tr('{} passt nicht zur gewählten Modellversion. Bitte Dateizuordnung oder Modellordner prüfen.', existing.name))
                 else:
-                    self.status('Lade ' + Path(spec['path']).name + ' …')
+                    self.status(tr('Lade ') + Path(spec['path']).name + ' …')
                     try:
                         paths.append(self.download(spec))
                     except (OSError, ValueError) as exc:
@@ -210,7 +210,7 @@ class Store:
                     p.kill()
                     p.wait()
             if p.returncode:
-                raise RuntimeError('Die Einrichtung ist fehlgeschlagen. Details in logs/setup.log.')
+                raise RuntimeError(tr('Die Einrichtung ist fehlgeschlagen. Details in logs/setup.log.'))
 
     def runtime(self):
         with exclusive('runtime-setup',self.event):
@@ -222,20 +222,20 @@ class Store:
         archive, extractor = self.ensure('runtime')
         COMFY.parent.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(COMFY.parent).free < 8 * 1024**3:
-            raise OSError('Für die NVIDIA-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.')
+            raise OSError(tr('Für die NVIDIA-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.'))
         with tempfile.TemporaryDirectory(dir=COMFY.parent, ignore_cleanup_errors=True) as stage:
-            self.status('Entpacke die NVIDIA-Laufzeit …')
+            self.status(tr('Entpacke die NVIDIA-Laufzeit …'))
             self.command([extractor, 'x', '-y', '-o'+stage, archive])
             root = Path(stage) / 'ComfyUI_windows_portable'
             python = root / 'python_embeded/python.exe'
             if not python.is_file() or not (root/'ComfyUI/main.py').is_file():
-                raise RuntimeError('Unerwartete Ordnerstruktur der Comfy-Laufzeit.')
+                raise RuntimeError(tr('Unerwartete Ordnerstruktur der Comfy-Laufzeit.'))
             shutil.copytree(RES/'vendor/ComfyUI-VOSR2',root/'ComfyUI/custom_nodes/ComfyUI-VOSR2',dirs_exist_ok=True)
-            self.status('Prüfe die Upscaler-Unterstützung …')
+            self.status(tr('Prüfe die Upscaler-Unterstützung …'))
             self.command([python,'-I','-m','pip','--isolated','--disable-pip-version-check','install',
                           '--no-cache-dir','spandrel==0.4.2'])
             (root/'.dreamhild-v1').touch()
             if COMFY.exists():
-                raise RuntimeError('Der Zielordner der Laufzeit ist bereits belegt: ' + str(COMFY))
+                raise RuntimeError(tr('Der Zielordner der Laufzeit ist bereits belegt: ') + str(COMFY))
             root.rename(COMFY)
         archive.unlink(missing_ok=True)

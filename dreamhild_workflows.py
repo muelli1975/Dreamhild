@@ -1,4 +1,5 @@
 """Comfy API graphs for the original workflows and the RestoRenate upscalers."""
+from language import tr
 from math import ceil
 import re
 
@@ -159,7 +160,7 @@ def classic_graph(recipe,filename,files,*,fresh=False):
     """Dreamshaper.json / Photon.json, with the connected rgthree sampler values."""
     key=recipe['model']
     if key not in SD15:
-        raise ValueError('Das Original-Hires-Verfahren gehört zu DreamShaper 8 oder Photon V1.')
+        raise ValueError(tr('Das Original-Hires-Verfahren gehört zu DreamShaper 8 oder Photon V1.'))
     if fresh:
         graph=base_graph(recipe,files)
         del graph['99']
@@ -227,14 +228,14 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
                                original_resized_images=['40', 0], color_correction_method='none')
             image = ['48', 0]
         else:
-            raise ValueError(f'Unbekannter Upscaler: {upscaler}')
+            raise ValueError(tr('Unbekannter Upscaler: {}', upscaler))
     return image
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False):
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
-        raise ValueError('Für dieses Modell ist der Original-Hires-Workflow festgelegt.')
+        raise ValueError(tr('Für dieses Modell ist der Original-Hires-Workflow festgelegt.'))
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     input_width, input_height = recipe['width'], recipe['height']
@@ -242,7 +243,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     if method in (LATENT,TURBO,SD15_LATENT):
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):
-            raise ValueError('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.')
+            raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
         if fresh:
             graph=base_graph(recipe,files)
             for k in ('7','99'):

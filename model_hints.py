@@ -84,6 +84,27 @@ DESCRIPTIONS = {
 }
 
 
+def pointer_work_area(widget, x, y):
+    if widget.tk.call('tk', 'windowingsystem') == 'win32':
+        import ctypes
+        from ctypes import wintypes
+
+        class MonitorInfo(ctypes.Structure):
+            _fields_ = [('size', wintypes.DWORD), ('monitor', wintypes.RECT),
+                        ('work', wintypes.RECT), ('flags', wintypes.DWORD)]
+
+        user32 = ctypes.windll.user32
+        nearest = user32.MonitorFromPoint
+        nearest.argtypes = (wintypes.POINT, wintypes.DWORD)
+        nearest.restype = wintypes.HANDLE
+        info = MonitorInfo()
+        info.size = ctypes.sizeof(info)
+        monitor = nearest(wintypes.POINT(x, y), 2)
+        if monitor and user32.GetMonitorInfoW(wintypes.HANDLE(monitor), ctypes.byref(info)):
+            return info.work.left, info.work.top, info.work.right, info.work.bottom
+    return 0, 0, widget.winfo_screenwidth(), widget.winfo_screenheight()
+
+
 class ModelHints:
     """Show a non-focusable hint beside the highlighted row or selected control."""
     def __init__(self, control, selected, language):
@@ -124,11 +145,16 @@ class ModelHints:
                  wraplength=325, justify="left").pack()
         window.update_idletasks()
         width, height = window.winfo_reqwidth(), window.winfo_reqheight()
-        x = control.winfo_rootx() + control.winfo_width() + 8
-        if x + width > control.winfo_screenwidth():
-            x = max(0, control.winfo_rootx() - width - 8)
-        y = min(control.winfo_pointery() + 18, control.winfo_screenheight() - height)
-        window.geometry(f"+{x}+{max(0, y)}")
+        pointer_x, pointer_y = control.winfo_pointerxy()
+        left, top, right, bottom = pointer_work_area(control, pointer_x, pointer_y)
+        x, y = pointer_x + 12, pointer_y + 18
+        if x + width > right:
+            x = pointer_x - width - 12
+        if y + height > bottom:
+            y = pointer_y - height - 12
+        x = max(left, min(x, right - width))
+        y = max(top, min(y, bottom - height))
+        window.geometry(f"+{x}+{y}")
         window.deiconify()
 
     def bind_menu(self, menu):

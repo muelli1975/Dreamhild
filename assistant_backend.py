@@ -1,4 +1,5 @@
 """Local Qwen text generation using the CPU build of llama.cpp."""
+from language import tr
 import json
 import os
 import re
@@ -17,11 +18,11 @@ from dreamhild_workflows import MODELS
 from storage import ROOT, NO_WINDOW, check, exclusive
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
-Treat the source poem and the existing prompts as material. Follow the user's explicit instructions.
+Use the user’s message and the existing prompts as source material. Follow the user's explicit instructions.
 Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
 For Pony or Illustrious use concise tags where appropriate. Preserve supplied weights, quality tags and
 exclusions. Never reinsert removed tags. For Z-Image or FLUX write natural visual prose. For other models
-write compact descriptive prompts. Preserve literary ambiguity, unsettling imagery and the intended genre.
+write compact descriptive prompts. Respect the user's tone, imagery and intended genre.
 For a series create the requested number of distinct images, with consistent recurring motifs.
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
 (an array of objects with index starting at 1, title in the user's language, and prompt).
@@ -85,7 +86,7 @@ def fit_chat(messages, fetch):
     selected = candidate(first)
     remaining = CONTEXT_TOKENS - length(selected) - 16
     if remaining < 256:
-        raise ValueError('Die aktuelle Anfrage mit den Entwürfen ist zu lang. Bitte den Text in Abschnitte teilen.')
+        raise ValueError(tr('Die aktuelle Anfrage mit den Entwürfen ist zu lang. Bitte den Text in Abschnitte teilen.'))
     return selected, min(MAX_REPLY, remaining)
 
 def revision_target(instruction, drafts):
@@ -98,7 +99,7 @@ def revision_target(instruction, drafts):
         return None
     index = int(match[1])
     if not 1 <= index <= len(drafts):
-        raise ValueError(f'Entwurf {index} ist in dieser Serie nicht vorhanden.')
+        raise ValueError(tr('Entwurf {} ist in dieser Serie nicht vorhanden.', index))
     return index
 
 
@@ -107,23 +108,23 @@ def apply_reply(previous, result):
     if action == 'answer':
         return list(previous)
     if action not in ('edit', 'replace'):
-        raise ValueError('Unbekannte Antwort des Sprachmodells.')
+        raise ValueError(tr('Unbekannte Antwort des Sprachmodells.'))
     drafts = list(previous) if action == 'edit' else []
     rows = sorted(result['drafts'], key=lambda row: row['index'])
     indices = [row['index'] for row in rows]
     if not rows or len(set(indices)) != len(indices):
-        raise ValueError('Der Entwurf enthält fehlende oder doppelte Einträge.')
+        raise ValueError(tr('Der Entwurf enthält fehlende oder doppelte Einträge.'))
     for row in rows:
         number = row['index']
         item = (row['title'].strip(), row['prompt'].strip())
         if not item[1] or type(number) is not int or number < 1:
-            raise ValueError('Unvollständiger Prompt im Entwurf.')
+            raise ValueError(tr('Unvollständiger Prompt im Entwurf.'))
         if action == 'edit' and number <= len(previous):
             drafts[number - 1] = item
         elif action == 'replace' and number == len(drafts) + 1:
             drafts.append(item)
         else:
-            raise ValueError('Die Nummerierung des Entwurfs ist ungültig.')
+            raise ValueError(tr('Die Nummerierung des Entwurfs ist ungültig.'))
     return drafts
 
 
@@ -158,7 +159,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                               headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
         with http.open(req, timeout=timeout) as response:
             return json.load(response)
-    status('Sprachmodell wird geladen …')
+    status(tr('Sprachmodell wird geladen …'))
     with start_logged(log, args, creationflags=NO_WINDOW) as proc:
         finished = threading.Event()
         def cancel_on_close():
@@ -173,18 +174,18 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             while time.monotonic()<deadline:
                 check(event)
                 if proc.poll() is not None:
-                    raise RuntimeError('Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.')
+                    raise RuntimeError(tr('Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.'))
                 try:
                     if fetch('/health').get('status')=='ok': break
                 except (OSError,ValueError):
                     event.wait(.2)
-            else: raise TimeoutError('Zeitüberschreitung beim Laden des Sprachmodells.')
-            status('Antwort wird erstellt …')
+            else: raise TimeoutError(tr('Zeitüberschreitung beim Laden des Sprachmodells.'))
+            status(tr('Antwort wird erstellt …'))
             instructions, schema = SYSTEM, SCHEMA
             if edit_index is not None:
                 instructions = SYSTEM.split('Reply as JSON:')[0] + (
                     'Rewrite the supplied single draft according to the final instruction. '
-                    'Return its short German title and its complete edited English image prompt.')
+                    "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'prompt':{'type':'string'}},
                           'required':['title','prompt'],'additionalProperties':False}
             if model_key is not None:
@@ -199,16 +200,16 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 reply = fetch('/v1/chat/completions',data,timeout=900)['choices'][0]
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
-                raise RuntimeError('Sprachmodell: '+detail) from exc
+                raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
             if reply['finish_reason']=='length':
-                raise ValueError('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.')
+                raise ValueError(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
             result = json.loads(reply['message']['content'])
             if model_key is not None:
                 rows = [result] if edit_index is not None else result['drafts']
                 for row in rows:
                     row['prompt'] = clean_draft(row['prompt'], MODELS[model_key])
             if edit_index is not None:
-                return {'message':f'Entwurf {edit_index} überarbeitet.', 'action':'edit',
+                return {'message':tr('Entwurf {} überarbeitet.', edit_index), 'action':'edit',
                         'drafts':[dict(result,index=edit_index)]}
             return result
         finally:

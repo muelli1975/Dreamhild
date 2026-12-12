@@ -1,4 +1,5 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
+from language import tr
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -27,7 +28,7 @@ class PromptAssistant(tk.Toplevel):
         self.model_key = next(key for key, label in MODELS.items() if label == self.model)
         self.session_path = ROOT / 'chats' / (self.model_key + '.json')
         self.save_timer = None
-        self.title('Prompt-Assistent · '+self.model)
+        self.title(tr('Prompt-Assistent · ')+self.model)
         self.geometry('820x680')
         self.minsize(480, 420)
         self.transient(app.win)
@@ -55,16 +56,16 @@ class PromptAssistant(tk.Toplevel):
         scroll.grid(row=0, column=1, sticky='ns')
         self.chat.configure(yscrollcommand=scroll.set)
         self.chat.configure(state='disabled')
-        ttk.Label(body,text='Nachricht oder Gedicht').grid(row=1,column=0,sticky='w',pady=(6,2))
+        ttk.Label(body,text=tr('Nachricht')).grid(row=1,column=0,sticky='w',pady=(6,2))
         self.entry = self.text(body, 2, 4)
         self.entry.bind('<Control-Return>',lambda _:self.send() or 'break')
         actions = ttk.Frame(body)
         actions.grid(row=3,column=0,sticky='ew',pady=4)
         self.status = tk.StringVar()
         ttk.Label(actions,textvariable=self.status,foreground=MUTED).pack(side='left')
-        self.send_button=ttk.Button(actions,text='Senden',command=self.send)
+        self.send_button=ttk.Button(actions,text=tr('Senden'),command=self.send)
         self.send_button.pack(side='right')
-        self.cancel_button=ttk.Button(actions,text='Abbrechen',command=self.cancel.set,state='disabled')
+        self.cancel_button=ttk.Button(actions,text=tr('Abbrechen'),command=self.cancel.set,state='disabled')
         self.cancel_button.pack(side='right',padx=5)
         panel=ttk.Frame(body)
         panel.grid(row=4,column=0,sticky='nsew')
@@ -78,15 +79,15 @@ class PromptAssistant(tk.Toplevel):
         self.editor.configure(state='disabled')
         footer=ttk.Frame(body)
         footer.grid(row=5,column=0,sticky='ew',pady=(6,0))
-        ttk.Button(footer,text='Alle markieren',command=self.select_all).pack(side='left')
-        ttk.Button(footer,text='Auswahl generieren',command=self.generate).pack(side='right')
-        self.accept_button = ttk.Button(footer,text='Prompt übernehmen',command=self.accept,state='disabled')
+        ttk.Button(footer,text=tr('Alle markieren'),command=self.select_all).pack(side='left')
+        ttk.Button(footer,text=tr('Auswahl generieren'),command=self.generate).pack(side='right')
+        self.accept_button = ttk.Button(footer,text=tr('Prompt übernehmen'),command=self.accept,state='disabled')
         self.accept_button.pack(side='right',padx=5)
         toolbar = ttk.Frame(body)
         toolbar.grid(row=6, column=0, sticky='ew', pady=(3,0))
-        self.new_button = ttk.Button(toolbar, text='Neuer Chat', command=self.new_chat)
+        self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')
-        save_button = ttk.Menubutton(toolbar, text='Text speichern …')
+        save_button = ttk.Menubutton(toolbar, text=tr('Text speichern …'))
         save_button.pack(side='right')
         self.save_menu = tk.Menu(save_button, tearoff=False, postcommand=self.build_save_menu,
                                  background=SECONDARY_BG, foreground=TEXT, activebackground=HOVER_BG,
@@ -112,13 +113,24 @@ class PromptAssistant(tk.Toplevel):
 
     def append_chat(self,name,text):
         self.chat.configure(state='normal')
-        self.chat.insert('end',name+'\n','speaker')
+        self.chat.insert('end',tr(name)+'\n','speaker')
         self.chat.insert('end',text+'\n\n')
         self.chat.see('end')
         self.chat.configure(state='disabled')
 
+    def update_language(self):
+        self.title(tr('Prompt-Assistent · ') + self.model)
+        self.update_send_label()
+        self.chat.configure(state='normal')
+        self.chat.delete('1.0', 'end')
+        self.chat.configure(state='disabled')
+        for turn in self.turns:
+            self.append_chat(turn['speaker'], turn['body'])
+        if not self.working:
+            self.status.set(tr('{} Entwürfe', len(self.drafts)) if self.drafts else '')
+
     def update_send_label(self):
-        self.send_button.configure(text='Senden' if self.entry.get('1.0','end-1c').strip() else 'Prompt verbessern')
+        self.send_button.configure(text=tr('Senden') if self.entry.get('1.0','end-1c').strip() else tr('Prompt verbessern'))
 
     def text_changed(self, event):
         if not event.widget.edit_modified():
@@ -142,7 +154,7 @@ class PromptAssistant(tk.Toplevel):
             else:
                 self.session_path.unlink(missing_ok=True)
         except OSError as exc:
-            self.status.set(f'Chat konnte nicht gespeichert werden: {exc}')
+            self.status.set(tr('Chat konnte nicht gespeichert werden: {}', exc))
 
     def restore_session(self):
         try:
@@ -154,11 +166,11 @@ class PromptAssistant(tk.Toplevel):
             if (not isinstance(entry,str) or not all(isinstance(s,str) and isinstance(b,str) for s,b in turns)
                     or not all(isinstance(t,str) and isinstance(p,str) for t,p in drafts)
                     or not all(row['role'] in ('user','assistant') and isinstance(row['content'],str) for row in messages)):
-                raise ValueError('Ungültiger Chatverlauf')
+                raise ValueError(tr('Ungültiger Chatverlauf'))
         except FileNotFoundError:
             return
         except (OSError, ValueError, TypeError, KeyError) as exc:
-            self.status.set(f'Chat konnte nicht geladen werden: {exc}')
+            self.status.set(tr('Chat konnte nicht geladen werden: {}', exc))
             return
         self.messages, self.drafts = messages, drafts
         for speaker, body in turns:
@@ -169,14 +181,14 @@ class PromptAssistant(tk.Toplevel):
         if drafts:
             self.list.selection_set(0)
             self.select()
-            self.status.set(f'{len(drafts)} Entwürfe')
+            self.status.set(tr('{} Entwürfe', len(drafts)))
 
     @staticmethod
     def draft_text(rows):
         return '\n\n'.join(f'{row["index"]}. {row["title"]}\n{row["prompt"]}' for row in rows)
 
     def transcript(self):
-        return '\n\n'.join(f'{turn["speaker"]}\n{turn["body"]}' for turn in self.turns)
+        return '\n\n'.join(f'{tr(turn["speaker"])}\n{turn["body"]}' for turn in self.turns)
 
     def record_turn(self, speaker, body):
         self.turns.append(dict(speaker=speaker, body=body))
@@ -186,22 +198,22 @@ class PromptAssistant(tk.Toplevel):
         self.commit_edit()
         self.save_menu.delete(0, 'end')
         self.answer_menu.delete(0, 'end')
-        self.save_menu.add_command(label='Gesamten Chat …', state='normal' if self.turns else 'disabled',
+        self.save_menu.add_command(label=tr('Gesamten Chat …'), state='normal' if self.turns else 'disabled',
                                    command=lambda: self.export_text('Chat', self.transcript()))
         answers = [turn['body'] for turn in self.turns if turn['speaker'] == 'Prompt-Assistent']
         for number, body in enumerate(answers, 1):
             self.answer_menu.add_command(label=f'{number}. {body.splitlines()[0][:48]}' if body else str(number),
-                                         command=lambda n=number, b=body: self.export_text(f'Antwort-{n}', b))
-        self.save_menu.add_cascade(label='Einzelne Antwort', menu=self.answer_menu,
+                                         command=lambda n=number, b=body: self.export_text(f'Reply-{n}', b))
+        self.save_menu.add_cascade(label=tr('Einzelne Antwort'), menu=self.answer_menu,
                                    state='normal' if answers else 'disabled')
         rows = [dict(index=i,title=t,prompt=p) for i,(t,p) in enumerate(self.drafts,1)]
-        self.save_menu.add_command(label='Aktuelle Entwürfe …', state='normal' if rows else 'disabled',
-                                   command=lambda: self.export_text('Entwuerfe', self.draft_text(rows)))
+        self.save_menu.add_command(label=tr('Aktuelle Entwürfe …'), state='normal' if rows else 'disabled',
+                                   command=lambda: self.export_text('Drafts', self.draft_text(rows)))
 
     def export_text(self, name, text):
-        filename = filedialog.asksaveasfilename(parent=self, title='Text speichern',
+        filename = filedialog.asksaveasfilename(parent=self, title=tr('Text speichern'),
                        initialfile=f'Dreamhild-{name}.txt', defaultextension='.txt',
-                       filetypes=[('Textdatei','*.txt'),('Alle Dateien','*.*')])
+                       filetypes=[(tr('Textdatei'),'*.txt'),(tr('Alle Dateien'),'*.*')])
         if not filename:
             return
         path = Path(filename)
@@ -212,7 +224,7 @@ class PromptAssistant(tk.Toplevel):
                 output.write(text.rstrip('\n') + '\n')
             temp.replace(path)
         except OSError as exc:
-            messagebox.showerror('Text speichern', str(exc), parent=self)
+            messagebox.showerror(tr('Text speichern'), str(exc), parent=self)
         finally:
             if temp is not None:
                 temp.unlink(missing_ok=True)
@@ -221,7 +233,7 @@ class PromptAssistant(tk.Toplevel):
         if self.working:
             return
         if (self.turns or self.drafts or self.entry.get('1.0','end-1c')) and not messagebox.askyesno(
-                'Neuer Chat', 'Den bisherigen Chat und die Entwürfe dieses Bildmodells verwerfen?', parent=self):
+                tr('Neuer Chat'), tr('Den bisherigen Chat und die Entwürfe dieses Bildmodells verwerfen?'), parent=self):
             return
         self.turns.clear()
         self.messages.clear()
@@ -258,7 +270,7 @@ class PromptAssistant(tk.Toplevel):
 
     def model_matches(self):
         if self.app.model.get()==self.model:return True
-        self.status.set('Im Hauptfenster das zugehörige Bildmodell wählen.')
+        self.status.set(tr('Im Hauptfenster das zugehörige Bildmodell wählen.'))
         return False
 
     def accept(self):
@@ -273,7 +285,7 @@ class PromptAssistant(tk.Toplevel):
         selected=[self.drafts[i][1] for i in self.list.curselection()]
         if not selected or not self.model_matches():return
         if self.app.busy:
-            self.status.set('Bildauftrag läuft.')
+            self.status.set(tr('Bildauftrag läuft.'))
         elif all(selected):
             self.app.submit(False,prompts=selected)
 
@@ -283,12 +295,12 @@ class PromptAssistant(tk.Toplevel):
         instruction = self.entry.get('1.0','end-1c').strip()
         if not instruction:
             if not self.app.prompt.get('1.0','end-1c').strip():
-                self.status.set('Positivprompt oder Nachricht eingeben.')
+                self.status.set(tr('Positivprompt oder Nachricht eingeben.'))
                 return
-            instruction = 'Den aktuellen Positivprompt ausarbeiten.'
+            instruction = tr('Den aktuellen Positivprompt ausarbeiten.')
         folder,overrides=self.app.folder,dict(self.app.overrides)
         missing=any(not available_path(spec,folder,overrides) for spec in CAT['assistant'])
-        if missing and not messagebox.askyesno('Prompt-Assistent','Qwen3.5-4B und die CPU-Laufzeit herunterladen (2,72 GB)?',parent=self):
+        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Qwen3.5-4B und die CPU-Laufzeit herunterladen (2,72 GB)?'),parent=self):
             return
         context=dict(checkpoint=self.model,positive=self.app.prompt.get('1.0','end-1c'),
                      negative=self.app.negative.get('1.0','end-1c'),drafts=self.drafts,instruction=instruction)
@@ -320,7 +332,7 @@ class PromptAssistant(tk.Toplevel):
                 with exclusive('prompt-assistant-inference', self.cancel):
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,model_key=self.model_key)
                 self.events.put(('reply',result))
-            except Cancelled:self.events.put(('error','Abgebrochen'))
+            except Cancelled:self.events.put(('error',tr('Abgebrochen')))
             except Exception as exc:self.events.put(('error',str(exc)))
         Thread(target=work,daemon=False).start()
 
@@ -342,7 +354,7 @@ class PromptAssistant(tk.Toplevel):
                 try:
                     drafts=apply_reply(self.drafts,value)
                     if self.drafts != self.pending_drafts and value['action']!='answer':
-                        raise ValueError('Entwurf inzwischen bearbeitet. Anfrage erneut senden.')
+                        raise ValueError(tr('Entwurf inzwischen bearbeitet. Anfrage erneut senden.'))
                 except (KeyError,ValueError,TypeError) as exc:
                     self.status.set(str(exc))
                     continue
@@ -357,7 +369,7 @@ class PromptAssistant(tk.Toplevel):
                     for i,(title,_) in enumerate(drafts,1):self.list.insert('end',f'{i}. {title}')
                     self.list.selection_set(0)
                     self.select()
-                self.status.set(f'{len(drafts)} Entwürfe')
+                self.status.set(tr('{} Entwürfe', len(drafts)))
                 self.save_session()
         except Empty:pass
         self.timer=self.after(70,self.poll)
