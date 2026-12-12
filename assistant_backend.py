@@ -3,6 +3,7 @@ import json
 import os
 import re
 from pathlib import Path
+from technical_logs import start_logged
 import socket
 import subprocess
 import tempfile
@@ -33,6 +34,33 @@ SCHEMA = {'type':'object','properties':{
         'required':['index','title','prompt'],'additionalProperties':False}}},
     'required':['message','action','drafts'],'additionalProperties':False}
 
+CONTEXT_TOKENS = 16384
+MAX_REPLY = 6144
+
+
+def fit_chat(messages, fetch):
+    """Keep the current task intact and fit the most recent complete turns around it."""
+    # UTF-8 byte length bounds normal text tokens. Leave space for the template.
+    if sum(len(m['content'].encode('utf-8')) + 64 for m in messages) + 256 < CONTEXT_TOKENS - MAX_REPLY:
+        return messages, MAX_REPLY
+    history = messages[1:-1]
+    def candidate(skip):
+        return [messages[0], *history[2*skip:], messages[-1]]
+    def length(items):
+        prompt = fetch('/apply-template', {'messages':items}, timeout=30)['prompt']
+        return len(fetch('/tokenize', {'content':prompt, 'add_special':True}, timeout=30)['tokens'])
+    first, last = 0, len(history)//2
+    while first < last:
+        mid = (first + last)//2
+        if length(candidate(mid)) + MAX_REPLY + 16 <= CONTEXT_TOKENS:
+            last = mid
+        else:
+            first = mid + 1
+    selected = candidate(first)
+    remaining = CONTEXT_TOKENS - length(selected) - 16
+    if remaining < 256:
+        raise ValueError('Die aktuelle Anfrage mit den Entwürfen ist zu lang. Bitte den Text in Abschnitte teilen.')
+    return selected, min(MAX_REPLY, remaining)
 
 def revision_target(instruction, drafts):
     """Recognize an explicit single-draft edit. Other requests use the full conversation."""
@@ -95,10 +123,9 @@ def complete(executable, model, messages, event, status, *, edit_index=None):
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     url = f'http://127.0.0.1:{port}'
-    log = ROOT / 'work/prompt-assistant.log'
-    log.parent.mkdir(exist_ok=True, parents=True)
+    log = ROOT / 'logs/prompt-assistant.log'
     args = [str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
-            '--api-key', token, '-ngl', '0', '-c', '16384', '-np', '1', '-t', str(min(8,max(1,(os.cpu_count() or 2)//2))),
+            '--api-key', token, '-ngl', '0', '-c', str(CONTEXT_TOKENS), '-np', '1', '-t', str(min(8,max(1,(os.cpu_count() or 2)//2))),
             '--jinja', '--chat-template-kwargs', '{"enable_thinking":false}']
     def fetch(path, data=None, timeout=2):
         req = request.Request(url+path, data=json.dumps(data).encode() if data else None,
@@ -106,7 +133,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None):
         with http.open(req, timeout=timeout) as response:
             return json.load(response)
     status('Sprachmodell wird geladen …')
-    with log.open('ab') as stream, subprocess.Popen(args, stdout=stream, stderr=stream, creationflags=NO_WINDOW) as proc:
+    with start_logged(log, args, creationflags=NO_WINDOW) as proc:
         finished = threading.Event()
         def cancel_on_close():
             while not finished.wait(.15):
@@ -120,7 +147,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None):
             while time.monotonic()<deadline:
                 check(event)
                 if proc.poll() is not None:
-                    raise RuntimeError('Sprachmodell konnte nicht starten. Details in work/prompt-assistant.log.')
+                    raise RuntimeError('Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.')
                 try:
                     if fetch('/health').get('status')=='ok': break
                 except (OSError,ValueError):
@@ -134,8 +161,9 @@ def complete(executable, model, messages, event, status, *, edit_index=None):
                     'Return its short German title and its complete edited English image prompt.')
                 schema = {'type':'object','properties':{'title':{'type':'string'},'prompt':{'type':'string'}},
                           'required':['title','prompt'],'additionalProperties':False}
-            data = dict(messages=[{'role':'system','content':instructions},*messages],temperature=.7,top_p=.8,top_k=20,
-                        max_tokens=6144,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
+            context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch)
+            data = dict(messages=context,temperature=.7,top_p=.8,top_k=20,
+                        max_tokens=limit,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
             try:
                 reply = fetch('/v1/chat/completions',data,timeout=900)['choices'][0]
             except error.HTTPError as exc:

@@ -6,7 +6,7 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 GUIDE_COLUMNS = (
     (('Bild und Varianten', (
         ('Grundbild', 'Ohne HiRes generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
-        ('Prompt-Assistent', 'Text oder Gedicht eingeben. Entwürfe im Chat überarbeiten, einzeln übernehmen oder die markierte Serie generieren. Strg + Eingabe sendet die Anfrage.'),
+        ('Prompt-Assistent', 'Prompt verbessern oder eine Nachricht senden. Der Chat bleibt je Bildmodell erhalten. Text speichern exportiert Chat, Antwort oder Entwürfe. Strg + Eingabe sendet.'),
         ('Zielgröße', '2160 px kurze Seite ergibt bei 9:16 eine Ausgabe von 2160 × 3840 px. Die Original-HiRes-Workflows enden bei 2160 px Höhe.'),
         ('Modellvorgabe', 'Unter „Preset“ erneut auswählen. Setzt beide Prompts, Grundgröße, Verfahren, Zielgröße, Upscaler, Seed und Varianten auf die Modellvorgabe.'),
         ('Rechtsklick im Text', 'Textmenü mit Ausschneiden, Kopieren, Einfügen und Alles auswählen. Umschalt + F10 öffnet es an der Einfügemarke.'),

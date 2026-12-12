@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from technical_logs import TechnicalLog, start_logged
 import shutil
 import ssl
 import subprocess
@@ -191,14 +192,15 @@ class Store:
                                      'Bitte Dateizuordnung oder Modellordner prüfen.')
                 else:
                     self.status('Lade ' + Path(spec['path']).name + ' …')
-                    paths.append(self.download(spec))
+                    try:
+                        paths.append(self.download(spec))
+                    except (OSError, ValueError) as exc:
+                        TechnicalLog(ROOT/'logs/setup.log').write(f'{time.ctime()} {Path(spec["path"]).name}: {exc}\n')
+                        raise
         return paths
 
     def command(self, args):
-        log = ROOT / 'work/setup.log'
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open('ab') as out:
-            p = subprocess.Popen([str(x) for x in args], stdout=out, stderr=out, creationflags=NO_WINDOW)
+        with start_logged(ROOT/'logs/setup.log', [str(x) for x in args], creationflags=NO_WINDOW) as p:
             try:
                 while p.poll() is None:
                     check(self.event)
@@ -208,7 +210,7 @@ class Store:
                     p.kill()
                     p.wait()
             if p.returncode:
-                raise RuntimeError('Die Einrichtung ist fehlgeschlagen. Details in work/setup.log.')
+                raise RuntimeError('Die Einrichtung ist fehlgeschlagen. Details in logs/setup.log.')
 
     def runtime(self):
         with exclusive('runtime-setup',self.event):

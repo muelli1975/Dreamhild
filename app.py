@@ -1,6 +1,7 @@
-"""Dreamhild 0.5.1 – portable Windows front end."""
+"""Dreamhild 0.5.2 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
+from technical_logs import TechnicalLog, prepare_technical_logs
 import queue
 from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, seed_from_metadata, variation_seeds
 import shutil
@@ -26,7 +27,7 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.1'
+VERSION = '0.5.2'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -54,6 +55,7 @@ class App:
         self.job_keys=()
         self.preloader=ModelDownloads(self)
         self.assistant=None
+        self.assistant_windows = {}
         self.controls_help=None
         self.started_at=None
         self.base=None
@@ -390,10 +392,14 @@ class App:
             self.prompt_tabs['Negativ'].pack(side='left',padx=(0,2),after=self.prompt_tabs['Positiv'])
 
     def open_assistant(self):
-        if self.assistant is None or not self.assistant.winfo_exists():
-            self.assistant=PromptAssistant(self)
-        else:
-            self.assistant.lift()
+        model = self.model.get()
+        if self.assistant is not None and self.assistant.model != model:
+            self.assistant.close()
+        if model not in self.assistant_windows:
+            self.assistant_windows[model] = PromptAssistant(self)
+        self.assistant = self.assistant_windows[model]
+        self.assistant.deiconify()
+        self.assistant.lift()
 
     def examples(self):
         if self.busy:
@@ -828,8 +834,7 @@ class App:
                 self.events.put(('done','Gestoppt' if self.stop_after.is_set() else 'Fertig'))
             except Cancelled:self.events.put(('done','Gestoppt'))
             except Exception as exc:
-                log=ROOT/'work/error.log';log.parent.mkdir(parents=True,exist_ok=True)
-                with log.open('a',encoding='utf-8') as f:traceback.print_exc(file=f)
+                TechnicalLog(ROOT/'logs/application.log').write(traceback.format_exc())
                 self.events.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
 
@@ -914,7 +919,8 @@ class App:
         self.finish_close()
 
     def finish_close(self):
-        if self.assistant is not None and self.assistant.winfo_exists():self.assistant.close()
+        for assistant in self.assistant_windows.values():
+            assistant.shutdown()
         self.persist()
         self.engine.stop()
         self.win.destroy()
@@ -943,4 +949,13 @@ def main():
             app.close()
         win.after(250,smoke)
     win.mainloop()
-if __name__=='__main__':main()
+if __name__=='__main__':
+    from contextlib import redirect_stderr, redirect_stdout
+    prepare_technical_logs(ROOT/'logs')
+    with TechnicalLog(ROOT/'logs/application.log') as log, redirect_stdout(log), redirect_stderr(log):
+        try:
+            main()
+        except Exception:
+            TechnicalLog(ROOT/'logs/launcher_error.log').write(traceback.format_exc())
+            messagebox.showerror('Dreamhild', 'Start fehlgeschlagen. Details in logs/launcher_error.log.')
+            raise

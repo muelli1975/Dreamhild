@@ -1,4 +1,5 @@
 """Capture and check the real Windows UI at desktop and compact sizes."""
+import json
 import ctypes
 from ctypes import wintypes
 from pathlib import Path
@@ -109,9 +110,67 @@ def main():
     assert not hasattr(app,'open_output')
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
-    app.assistant.close()
+    assistant = app.assistant
+    instruction = 'Zehn fotografische Motive für eine nächtliche Zugfahrt.'
+    assistant.pending_message = {'content': json.dumps({'instruction':instruction})}
+    assistant.pending_drafts = []
+    assistant.record_turn('Anfrage', instruction)
+    assistant.close()
+    motifs = [
+        ('Bahnsteig im Regen','A late train waits at a rain-soaked platform. One yellow carriage window reflects in the wet rails.'),
+        ('Die Schaffnerin','A conductor checks the time beneath the station clock. A red signal glows through the fog behind her.'),
+        ('Im Schlafwagen','A blue curtain stirs above a narrow sleeping berth, lit by a passing station lamp.'),
+        ('Signalbrücke','A lattice of signals silhouettes against the last pale light beyond the tracks.'),
+        ('Abteil für zwei','Two empty seats face one another. A paper ticket rests beside a cold cup of coffee.'),
+        ('Stellwerk','An amber desk lamp lights a switch diagram in a small signal box.'),
+        ('Tunnel','The train enters a tunnel. For a moment the dark glass reflects only the passengers.'),
+        ('Kanalbrücke','A night train crosses a canal, its windows forming a broken golden line on the water.'),
+        ('Grenzbahnhof','A lone cyclist waits behind a striped crossing gate on a quiet border road.'),
+        ('Vor Tagesanbruch','A silver carriage pulls into a coastal station as pale light touches the sea.'),
+    ]
+    rows = [dict(index=i,title=t,prompt=p) for i,(t,p) in enumerate(motifs,1)]
+    assistant.events.put(('reply',dict(action='replace', message='Zehn Motive entlang der Strecke.', drafts=rows)))
+    win.after(90, win.quit)
+    win.mainloop()
+    app.open_assistant()
+    assert app.assistant is assistant and len(assistant.drafts) == 10
+    win.update()
+    assistant.chat.yview_moveto(0)
+    win.update()
+    snapshot(assistant, folder/'Dreamhild-Prompt-Assistent.png')
+    menu = assistant.chat.children['textmenu']
+    assistant.chat.tag_add('sel','1.0','1.7')
+    with patch.object(menu, 'tk_popup') as posted:
+        assistant.chat.event_generate('<Button-3>', x=3, y=3)
+        posted.assert_called_once()
+        assert tuple(menu.entrycget(i,'state') for i in range(3)) == ('disabled','normal','disabled')
+        menu.invoke(1)
+        assert win.clipboard_get() == 'Anfrage'
+    # A new assistant window reconstructs the session from disk after shutdown.
+    assistant.shutdown()
+    del app.assistant_windows[app.model.get()]
+    app.assistant = None
+    app.open_assistant()
+    assistant = app.assistant
+    assert len(assistant.drafts) == 10 and instruction in assistant.transcript()
+    assert assistant.messages[1]['content'].endswith(rows[-1]['prompt'])
+    assistant.editor.insert('end',' Edited.')
+    assistant.build_save_menu()
+    txt = folder.parent/'assistant-test.txt'
+    with patch('prompt_assistant.filedialog.asksaveasfilename', return_value=str(txt)):
+        assistant.save_menu.invoke(0)
+        assert instruction in txt.read_text(encoding='utf-8') and rows[-1]['prompt'] in txt.read_text(encoding='utf-8')
+        assistant.answer_menu.invoke(0)
+        answer = txt.read_text(encoding='utf-8')
+        assert instruction not in answer and all(row['prompt'] in answer for row in rows) and 'Edited.' not in answer
+        assistant.save_menu.invoke(2)
+        assert 'Edited.' in txt.read_text(encoding='utf-8')
+    with patch('prompt_assistant.messagebox.askyesno', return_value=True):
+        assistant.new_chat()
+        assert not assistant.turns and not assistant.drafts and not assistant.messages
+    assistant.close()
     app.downloads()
-    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
+    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
     from app import LABELS
     assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)-1
     tag_box=next(w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox))
@@ -174,7 +233,7 @@ def main():
     app.switch_prompt()
     assert app.state()['negative']==''
     app.examples()
-    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
+    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
     def widgets(root):
         for child in root.winfo_children():
             yield child

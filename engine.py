@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+from technical_logs import start_logged
 import shutil
 import socket
 import struct
@@ -104,15 +105,14 @@ class Engine:
         if cpu:
             args.append('--cpu')
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
-        with (work/'backend.log').open('ab') as log:
-            self.process = subprocess.Popen([str(x) for x in args],cwd=MAIN.parent,env=env,
-                                            stdout=log,stderr=log,creationflags=NO_WINDOW)
+        self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],
+                                    cwd=MAIN.parent, env=env, creationflags=NO_WINDOW)
         deadline = time.monotonic()+240
         try:
             while time.monotonic() < deadline:
                 check(event)
                 if self.process.poll() is not None:
-                    raise RuntimeError('ComfyUI konnte nicht starten. Bitte NVIDIA-Treiber prüfen. Details: work/backend.log')
+                    raise RuntimeError('ComfyUI konnte nicht starten. Bitte NVIDIA-Treiber prüfen. Details: logs/backend.log')
                 try:
                     with self.http.open(self.url+'/',timeout=2) as reply:
                         if reply.read(1024).decode() == token:
@@ -122,7 +122,7 @@ class Engine:
                 except (OSError,ValueError):
                     pass
                 time.sleep(0.25)
-            raise TimeoutError('Zeitüberschreitung beim Start. Details: work/backend.log')
+            raise TimeoutError('Zeitüberschreitung beim Start. Details: logs/backend.log')
         except BaseException:
             self.stop()
             raise
@@ -144,7 +144,7 @@ class Engine:
             while result is None:
                 check(event)
                 if self.process.poll() is not None:
-                    raise RuntimeError('Der Rechenprozess wurde beendet. Details: work/backend.log')
+                    raise RuntimeError('Der Rechenprozess wurde beendet. Details: logs/backend.log')
                 try:
                     msg = ws.recv()
                 except websocket.WebSocketTimeoutException:
@@ -180,7 +180,7 @@ class Engine:
                     last_poll=time.monotonic()
                     result=self.api('/history/'+task).get(task)
             if result['status']['status_str']!='success':
-                raise RuntimeError('Berechnung fehlgeschlagen. Details: work/backend.log')
+                raise RuntimeError('Berechnung fehlgeschlagen. Details: logs/backend.log')
             desc=result['outputs']['99']['images'][0]
             source=self.tempout/desc.get('subfolder','')/desc['filename']
             elapsed=time.monotonic()-started
