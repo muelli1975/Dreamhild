@@ -18,11 +18,31 @@ import websocket
 from upscalers import UPSCALERS
 from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_json
 
+SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
+STAGES = {
+    'LoadImage':'Grundbild öffnen', 'CLIPTextEncode':'Prompt verarbeiten',
+    'ImageScale':'Bildgröße anpassen', 'ImageCrop':'Bild zuschneiden',
+    'LatentUpscaleBy':'Bild vergrößern', 'ImageUpscaleWithModel':'Bild hochskalieren',
+    'UltimateSDUpscale':'Bilddetails kachelweise verfeinern',
+    'VOSR2Upscale':'Bild entrauschen und skalieren', 'SaveImage':'Bild speichern',
+    'VAEDecode':'Bild zusammensetzen', 'VAEDecodeTiled':'Bild zusammensetzen',
+    'VAEEncode':'Bild für die Verfeinerung vorbereiten', 'VAEEncodeTiled':'Bild für die Verfeinerung vorbereiten',
+    'SeedVR2Preprocess':'Bild für SeedVR2 vorbereiten', 'SeedVR2PostProcessing':'Skalierung abschließen',
+}
+
+
+def stage_label(node_id, kind):
+    if kind in SAMPLERS:
+        return tr('Grundbild generieren' if node_id=='6' else 'Bilddetails verfeinern')
+    if 'Loader' in kind:
+        return tr('Upscaler laden' if kind in ('UpscaleModelLoader','VOSR2ModelLoader') else 'Modell laden')
+    return tr(STAGES.get(kind,'Bildverarbeitung vorbereiten'))
+
+
 class Engine:
     def __init__(self):
         self.process = None
         self.signature = None
-        self.node_names = {}
         self.http = request.build_opener(request.ProxyHandler({}))
         self.input = ROOT/'work/input'
         self.tempout = ROOT/'work/render'
@@ -37,18 +57,6 @@ class Engine:
                 self.process.wait()
         self.process = None
         self.signature = None
-        self.node_names.clear()
-
-    def node_titles(self, graph):
-        titles = {}
-        for node_id, node in graph.items():
-            kind = node['class_type']
-            if kind not in self.node_names:
-                info = self.api('/object_info/' + kind).get(kind, {})
-                self.node_names[kind] = info.get('display_name') or kind
-            title = node.get('_meta', {}).get('title') or self.node_names[kind]
-            titles[node_id] = f'{title} #{node_id}'
-        return titles
 
     def api(self, path, body=None, timeout=12):
         data = json.dumps(body).encode() if body is not None else None
@@ -129,7 +137,8 @@ class Engine:
             raise
 
     def render(self, graph, recipe, outdir, name, status, preview, event):
-        titles = self.node_titles(graph)
+        titles = {n:stage_label(n,node['class_type']) for n,node in graph.items()}
+        tile_number, last_tile_step = 0, None
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
@@ -151,7 +160,8 @@ class Engine:
                 except websocket.WebSocketTimeoutException:
                     msg = None
                 finished = False
-                if isinstance(msg,bytes) and len(msg)>8 and struct.unpack('>I',msg[:4])[0]==1:
+                if (isinstance(msg,bytes) and len(msg)>8 and struct.unpack('>I',msg[:4])[0]==1
+                        and graph.get(active_node,{}).get('class_type') in SAMPLERS):
                     try:
                         with Image.open(io.BytesIO(msg[8:])) as im: preview(im.convert('RGB'))
                     except OSError:
@@ -172,8 +182,19 @@ class Engine:
                             title = titles.get(node_id)
                             value, total = data.get('value'), data.get('max')
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
-                                unit = tr(' Kacheln') if graph[node_id]['class_type'] == 'VOSR2Upscale' else ''
-                                status(f'{title} · {value:g}/{total:g}{unit}', 100 * value / total)
+                                stage = graph[node_id]['class_type']
+                                if stage=='UltimateSDUpscale':
+                                    if last_tile_step is None or value<=last_tile_step:
+                                        tile_number+=1
+                                    last_tile_step=value
+                                    message=tr('Kachel {} verfeinern · Schritt {:g} von {:g}',tile_number,value,total)
+                                elif stage in SAMPLERS:
+                                    message=tr('{} · Schritt {:g} von {:g}',title,value,total)
+                                elif stage=='VOSR2Upscale':
+                                    message=tr('{} · Kachel {:g} von {:g}',title,value,total)
+                                else:
+                                    message=tr('{} · {:g} von {:g}',title,value,total)
+                                status(message, 100 * value / total)
                         elif kind == 'execution_error':
                             raise RuntimeError(str(data.get('exception_message',tr('Fehler bei der Berechnung'))))
                         finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)

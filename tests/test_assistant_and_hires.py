@@ -1,5 +1,5 @@
 import unittest
-from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE
+from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
@@ -13,6 +13,12 @@ class TestUpdates(unittest.TestCase):
         for prefix in (name + ', ', 'Pony Realism: ', ''):
             self.assertEqual(clean_draft(prefix + body, name), body)
         self.assertEqual(clean_draft('A sign reads "Pony Realism".', name), 'A sign reads "Pony Realism".')
+
+    def test_live_text_and_prompt_language(self):
+        self.assertEqual(live_text('{"message":"Hier ist der Entw'), 'Hier ist der Entw')
+        self.assertEqual(live_text('{"message":"Ja","action":"answer","drafts":[]}'), 'Ja')
+        self.assertTrue(german_prompt('Ein altes Haus im dunklen Wald'))
+        self.assertFalse(german_prompt('A tram passes a sign reading "Eine schöne Straße".'))
 
     def test_explicit_revision_target(self):
         drafts = [('Titel', 'Motiv')] * 10

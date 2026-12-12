@@ -424,10 +424,10 @@
   ],
   "assistant": [
     {
-      "path": "models/prompt_assistant/Qwen3.5-4B-Q4_K_M.gguf",
-      "url": "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/f9f88ac3e234be915e23811a6d28ea287bdb927e/Qwen3.5-4B-Q4_K_M.gguf",
+      "path": "models/prompt_assistant/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+      "url": "https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive/resolve/c09cdbcdb1fefad6d335809d445621b5f5ba0c6e/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
       "size": 2707513696,
-      "sha256": "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c"
+      "sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741"
     },
     {
       "path": "tools/llama-b9000-bin-win-cpu-x64.zip",
@@ -474,6 +474,20 @@
       "aliases": [
         "PonyRealism_v2.3_VAE.safetensors"
       ]
+    }
+  ],
+  "assistant_cuda": [
+    {
+      "path": "tools/llama-b9000-bin-win-cuda-12.4-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b9000/llama-b9000-bin-win-cuda-12.4-x64.zip",
+      "sha256": "5fc0ce2cdd5b626edd057441fcf0ac3a9982d92edc442747eff651dcb7ffedc0",
+      "size": 214359395
+    },
+    {
+      "path": "tools/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b9000/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+      "size": 391443627
     }
   ]
 }

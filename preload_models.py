@@ -18,7 +18,7 @@ from progress_track import ProgressTrack
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2',
           'dream_hires':'DreamShaper 8 · Original-HiRes','photon_hires':'Photon V1 · Original-HiRes',
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
-          'assistant':'Qwen3.5-4B · Q4_K_M'}
+          'assistant':'HauhauCS Qwen3.5-4B · Q4_K_M'}
 GROUPS = ((('SDXL', ('pony','ponyrealism','semi11','ill','real','jug')), ('SD 1.5', ('dream','photon')),
            ('Bildmodelle', ('z','flux')), ('HiRes', ('dmd','dream_hires','photon_hires')),
            ('Prompt-Assistent', ('assistant',))), UPSCALER_GROUPS[:2], UPSCALER_GROUPS[2:])
@@ -73,10 +73,15 @@ class PreloadDialog(tk.Toplevel):
             for idx,(title,keys) in enumerate(sections):
                 ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(7 if idx else 0,4))
                 for key in keys:
+                    display=LABELS[key]
+                    if key=='assistant':
+                        display += ' · '+app.assistant_device
+                        if app.assistant_device=='NVIDIA (CUDA)':
+                            key='assistant_cuda'
                     row=tk.Frame(panel,bg=PANEL_BG)
                     row.pack(fill='x',pady=(0,2))
                     value=tk.BooleanVar(self)
-                    control=checkbox(row,LABELS[key],value,lambda k=key:self.changed(k))
+                    control=checkbox(row,display,value,lambda k=key:self.changed(k))
                     control.pack(side='left')
                     note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=5)
                     note.pack(side='right')
@@ -206,7 +211,7 @@ class PreloadDialog(tk.Toplevel):
 
     def update_total(self):
         selected=[k for k,v in self.values.items() if v.get()]
-        needs_comfy=any(k!='assistant' for k in selected)
+        needs_comfy=any(k not in ('assistant','assistant_cuda') for k in selected)
         required=(['runtime'] if needs_comfy else [])+selected
         issue=next((self.errors[k] for k in required if k in self.errors),None)
         ready=bool(selected) and all(k in self.plans for k in required)
@@ -292,13 +297,14 @@ class ModelDownloads:
             try:
                 for k in keys:
                     check(self.cancel)
-                    self.events.put(('name',LABELS[k]))
+                    label = LABELS['assistant'] if k=='assistant_cuda' else LABELS[k]
+                    self.events.put(('name',label))
                     try:
                         store.ensure(k,folder,overrides)
                     except (OSError,ValueError,RuntimeError) as exc:
-                        failures.append(f'{LABELS[k]} · {exc}')
+                        failures.append(f'{label} · {exc}')
                 check(self.cancel)
-                if any(k!='assistant' for k in keys):
+                if any(k not in ('assistant','assistant_cuda') for k in keys):
                     self.events.put(('name',LABELS['runtime']))
                     store.runtime()
             except Cancelled:

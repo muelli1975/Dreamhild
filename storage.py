@@ -20,6 +20,8 @@ from urllib.request import Request, urlopen
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
+# Both assistant backends use the same verified GGUF.
+CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 COMFY = ROOT / 'backend/ComfyUI_windows_portable'
 PYTHON = COMFY / 'python_embeded/python.exe'

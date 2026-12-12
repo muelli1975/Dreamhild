@@ -7,12 +7,12 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 GUIDE_COLUMNS = (
     (('Bild und Varianten', (
         ('Grundbild', 'Ohne HiRes generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
-        ('Prompt-Assistent', 'Prompt verbessern oder eine Nachricht senden. Der Chat bleibt je Bildmodell erhalten. Text speichern exportiert Chat, Antwort oder Entwürfe. Strg + Eingabe sendet.'),
+        ('Prompt-Assistent', 'Enter sendet, Umschalt+Enter beginnt eine neue Zeile. Englische Bildprompts direkt in der Antwort markieren und bearbeiten. Text speichern exportiert den Verlauf, eine Antwort oder die aktuellen Entwürfe.'),
         ('Zielgröße', '2160 px kurze Seite ergibt bei 9:16 eine Ausgabe von 2160 × 3840 px. Die Original-HiRes-Workflows enden bei 2160 px Höhe.'),
         ('Modellvorgabe', 'Unter „Preset“ erneut auswählen. Setzt beide Prompts, Grundgröße, Verfahren, Zielgröße, Upscaler, Seed und Varianten auf die Modellvorgabe.'),
         ('Rechtsklick im Text', 'Textmenü mit Ausschneiden, Kopieren, Einfügen und Alles auswählen. Umschalt + F10 öffnet es an der Einfügemarke.'),
         ('Generieren', 'Übernimmt den aktuellen Text. Während der Berechnung kannst du den nächsten Prompt schreiben.'),
-        ('Statuszeile', 'Zeigt den aktiven ComfyUI-Knoten mit seiner Nummer. Zähler und Balken folgen dem Fortschritt dieses Knotens.'),
+        ('Statuszeile', 'Zeigt den aktuellen Arbeitsschritt und seinen Fortschritt. Bei der Kachelverfeinerung bleibt das ganze Bild in der Vorschau.'),
         ('Variante berechnen', 'Verwendet das angezeigte Grundbild und dessen gespeicherte Prompts und Seed.'),
         ('Varianten pro Bild', '1 bis 100 Bilder. Ein fester Seed zählt weiter, ein leeres Feld ergibt verschiedene Zufalls-Seeds.'),
         ('Nach Variante stoppen', 'Die laufende Variante einschließlich HiRes beenden und die übrigen auslassen.'),

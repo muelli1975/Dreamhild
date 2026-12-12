@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.3 – portable Windows front end."""
+"""Dreamhild 0.5.4 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from math import ceil, gcd
 from pathlib import Path
@@ -18,6 +18,7 @@ from controls_help import controls_dialog
 from PIL import Image
 from preview import Comparison
 from results import read_base
+from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
 from model_hints import ModelHints
@@ -28,7 +29,7 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.3'
+VERSION = '0.5.4'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -58,6 +59,11 @@ class App:
         self.preloader=ModelDownloads(self)
         self.assistant=None
         self.assistant_windows = {}
+        self.assistant_runtime = AssistantRuntime()
+        self.has_cuda = cuda_available()
+        self.assistant_device = ('NVIDIA (CUDA)' if self.has_cuda and
+                                 self.settings.get('assistant_device') != 'CPU' else 'CPU')
+        self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
         self.controls_help=None
         self.started_at=None
         self.base=None
@@ -457,6 +463,17 @@ class App:
         elif not self.prompt_tabs['Negativ'].winfo_manager():
             self.prompt_tabs['Negativ'].pack(side='left',padx=(0,2),after=self.prompt_tabs['Positiv'])
 
+    def change_assistant_device(self):
+        choice=self.assistant_device_label.get()
+        if any(w.working for w in self.assistant_windows.values()):
+            self.assistant_device_label.set(self.assistant_device)
+            return
+        if choice != self.assistant_device:
+            self.assistant_runtime.stop()
+            self.assistant_device=choice
+            self.settings['assistant_device']=choice
+            self.persist()
+
     def open_assistant(self):
         model = self.model.get()
         if self.assistant is not None and self.assistant.model != model:
@@ -817,6 +834,11 @@ class App:
 
     def submit(self,reuse,*,prompts=None):
         if self.busy or self.closing or (reuse and not self.base):return
+        if self.assistant_device=='NVIDIA (CUDA)':
+            if any(w.working for w in self.assistant_windows.values()):
+                self.status.set(tr('Der Assistent verwendet die GPU. Warte auf die Antwort oder brich sie ab.'))
+                return
+            self.assistant_runtime.stop()
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
         else:
@@ -1001,6 +1023,7 @@ class App:
     def finish_close(self):
         for assistant in self.assistant_windows.values():
             assistant.shutdown()
+        self.assistant_runtime.stop()
         self.persist()
         self.engine.stop()
         self.win.destroy()

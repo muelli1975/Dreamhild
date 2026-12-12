@@ -6,6 +6,7 @@ import time
 from PIL import Image, ImageDraw
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from language import tr
 import storage
 from engine import Engine
 from dreamhild_workflows import base_graph, output_graph
@@ -43,7 +44,7 @@ def generate_during_download():
     app.engine.start=partial(app.engine.start,cpu=True)
     app.output=storage.ROOT/'work/qa'
     sampler_updates=[]
-    app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if 'KSampler #6' in app.status.get() else None)
+    app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if tr('Grundbild generieren') in app.status.get() else None)
     with ThreadingHTTPServer(('127.0.0.1',0),Transfer) as server:
         Thread=threading.Thread
         Thread(target=server.serve_forever,daemon=True).start()
@@ -60,7 +61,7 @@ def generate_during_download():
                 app.start.invoke()
                 assert app.busy and app.preloader.active
                 pump(lambda:not app.busy,360)
-                assert 'KSampler #6 · 1/30' in sampler_updates and 'KSampler #6 · 30/30' in sampler_updates,sampler_updates
+                assert all(tr('{} · Schritt {:g} von {:g}',tr('Grundbild generieren'),n,30) in sampler_updates for n in (1,30)),sampler_updates
                 assert app.preloader.active and app.base and app.base[1]['seed']==12
                 assert app.base_image.size==(192,128) and app.base_image.convert('L').getextrema()[0]<app.base_image.convert('L').getextrema()[1]
                 release.set()
@@ -99,11 +100,16 @@ def check_classic_hires(store,event,report):
             nodes=[]
             def node_status(text,percent):
                 nodes.append((text,percent))
-            result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,node_status,lambda im:None,event)
-            assert ('KSampler #10 · 1/2',50) in nodes,nodes
-            assert any('#47' in title for title,_ in nodes),nodes
-            assert any('#49' in title and percent is not None for title,percent in nodes),nodes
-            assert any('#99' in title and percent is None for title,percent in nodes),nodes
+            def preview(image):
+                if nodes:
+                    latest=nodes[-1][0]
+                    assert latest != tr('Bilddetails kachelweise verfeinern')
+                    assert not latest.startswith(tr('Kachel {} verfeinern · Schritt {:g} von {:g}',1,1,1).split('1')[0])
+            result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,node_status,preview,event)
+            assert (tr('{} · Schritt {:g} von {:g}',tr('Bilddetails verfeinern'),1,2),50) in nodes,nodes
+            assert any(title == tr('Bilddetails kachelweise verfeinern') for title,_ in nodes),nodes
+            assert any(title.startswith(tr('Bild hochskalieren')) and percent is not None for title,percent in nodes),nodes
+            assert any(title == tr('Bild speichern') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')
             with Image.open(result) as image:
                 assert image.size==(output_width,2160) and image.convert('L').getextrema()[0]<image.convert('L').getextrema()[1]
@@ -121,8 +127,10 @@ def main():
     from assistant_backend import complete, install_server
     model, archive = store.ensure('assistant')
     assistant = install_server(archive, event)
+    streamed = []
     reply = complete(assistant, model, [{'role':'user','content':
-        'Edit draft 7: "A moonlit forest." Include a red umbrella.'}], event, report, edit_index=7, model_key='z')
+        'Ändere Entwurf 7: "Ein Wald bei Mondschein." Ergänze einen roten Regenschirm. Der Bildprompt soll Englisch sein.'}], event, report, edit_index=7, model_key='z', preview=streamed.append)
+    assert any(streamed)
     draft, = reply['drafts']
     assert draft['index'] == 7 and 'umbrella' in draft['prompt'].lower(), reply
     print('Local Qwen prompt revision on the Windows CPU runtime passed.', flush=True)

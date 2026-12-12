@@ -1,6 +1,8 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
 from language import tr
 import json
+import re
+from time import monotonic
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from queue import Queue, Empty
@@ -10,14 +12,12 @@ from tkinter import filedialog, messagebox, ttk
 
 from dreamhild_workflows import MODELS
 
-from assistant_backend import complete, install_server, apply_reply, revision_target
+from assistant_backend import complete, install_server, apply_reply, revision_target, german_prompt
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
-from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu
+from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu, checkbox
 
 
 CONSOLE_BG = '#0c0c0c'
-AMBER = '#c19c00'
-AMBER_LIGHT = '#e8c15a'
 
 
 class PromptAssistant(tk.Toplevel):
@@ -34,6 +34,13 @@ class PromptAssistant(tk.Toplevel):
         self.transient(app.win)
         self.messages, self.drafts, self.turns = [], [], []
         self.edit_index = None
+        self.editor = None
+        self.selected = set()
+        self.inline = []
+        self.live = ''
+        self.transfer = None
+        self.phase = ''
+        self.started_at = 0
         self.cancel = Event()
         self.events = Queue()
         self.working = False
@@ -41,50 +48,50 @@ class PromptAssistant(tk.Toplevel):
         body = ttk.Frame(self, padding=10)
         body.pack(fill='both', expand=True)
         body.columnconfigure(0, weight=1)
-        body.rowconfigure(0, weight=4)
-        body.rowconfigure(2, weight=1)
-        body.rowconfigure(4, weight=2)
+        body.rowconfigure(0, weight=1)
         transcript = tk.Frame(body, bg=CONSOLE_BG)
         transcript.grid(row=0, column=0, sticky='nsew')
         transcript.columnconfigure(0, weight=1)
         transcript.rowconfigure(0, weight=1)
         self.chat = self.text(transcript, 0, 8)
-        self.chat.configure(bg=CONSOLE_BG, fg=AMBER, padx=12, pady=10,
-                            font=('Consolas',11), spacing2=1)
-        self.chat.tag_configure('speaker', font=('Consolas',11,'bold'), foreground=AMBER_LIGHT)
+        self.chat.configure(bg=CONSOLE_BG, fg=GOLD_LIGHT, padx=12, pady=10,
+                            font=('Segoe UI',11), spacing2=2)
+        self.chat.tag_configure('speaker', font=('Segoe UI',11,'bold'), foreground=GOLD_LIGHT)
         scroll = ttk.Scrollbar(transcript, orient='vertical', command=self.chat.yview)
         scroll.grid(row=0, column=1, sticky='ns')
         self.chat.configure(yscrollcommand=scroll.set)
         self.chat.configure(state='disabled')
-        ttk.Label(body,text=tr('Nachricht')).grid(row=1,column=0,sticky='w',pady=(6,2))
-        self.entry = self.text(body, 2, 4)
-        self.entry.bind('<Control-Return>',lambda _:self.send() or 'break')
+        ttk.Label(body,text=tr('Nachricht')).grid(row=2,column=0,sticky='w',pady=(8,2))
+        self.entry = self.text(body, 3, 3)
+        for key in ('Return','KP_Enter'):
+            self.entry.bind(f'<{key}>', self.submit_message)
+            self.entry.bind(f'<Shift-{key}>', self.newline)
+            self.entry.bind(f'<Control-{key}>', self.submit_message)
         actions = ttk.Frame(body)
-        actions.grid(row=3,column=0,sticky='ew',pady=4)
+        actions.grid(row=4,column=0,sticky='ew',pady=4)
         self.status = tk.StringVar()
         ttk.Label(actions,textvariable=self.status,foreground=MUTED).pack(side='left')
         self.send_button=ttk.Button(actions,text=tr('Senden'),command=self.send)
         self.send_button.pack(side='right')
         self.cancel_button=ttk.Button(actions,text=tr('Abbrechen'),command=self.cancel.set,state='disabled')
         self.cancel_button.pack(side='right',padx=5)
-        panel=ttk.Frame(body)
-        panel.grid(row=4,column=0,sticky='nsew')
-        panel.columnconfigure(1,weight=1)
-        panel.rowconfigure(0,weight=1)
-        self.list=tk.Listbox(panel,selectmode='extended',exportselection=False,width=24,height=4,
-                             bg=SECONDARY_BG,fg=TEXT,selectbackground=HOVER_BG,selectforeground=GOLD_LIGHT)
-        self.list.grid(row=0,column=0,sticky='nsw',padx=(0,5))
-        self.list.bind('<<ListboxSelect>>',self.select)
-        self.editor=self.text(panel,0,4,column=1)
-        self.editor.configure(state='disabled')
         footer=ttk.Frame(body)
-        footer.grid(row=5,column=0,sticky='ew',pady=(6,0))
-        ttk.Button(footer,text=tr('Alle markieren'),command=self.select_all).pack(side='left')
-        ttk.Button(footer,text=tr('Auswahl generieren'),command=self.generate).pack(side='right')
+        self.draft_actions = footer
+        footer.grid(row=1,column=0,sticky='ew',pady=(4,0))
+        self.select_button = ttk.Button(footer,text=tr('Alle markieren'),command=self.select_all)
+        self.select_button.pack(side='left')
+        self.generate_button = ttk.Button(footer,text=tr('Auswahl generieren'),command=self.generate)
+        self.generate_button.pack(side='right')
         self.accept_button = ttk.Button(footer,text=tr('Prompt übernehmen'),command=self.accept,state='disabled')
         self.accept_button.pack(side='right',padx=5)
         toolbar = ttk.Frame(body)
         toolbar.grid(row=6, column=0, sticky='ew', pady=(3,0))
+        ttk.Label(toolbar,text=tr('Gerät')).pack(side='left',padx=(0,4))
+        devices = ('NVIDIA (CUDA)','CPU') if app.has_cuda else ('CPU',)
+        self.device_box = ttk.Combobox(toolbar,textvariable=app.assistant_device_label,
+                                       values=devices,width=14,state='readonly')
+        self.device_box.pack(side='left',padx=(0,8))
+        self.device_box.bind('<<ComboboxSelected>>',lambda _:app.change_assistant_device())
         self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')
         save_button = ttk.Menubutton(toolbar, text=tr('Text speichern …'))
@@ -96,12 +103,22 @@ class PromptAssistant(tk.Toplevel):
                                    foreground=TEXT, activebackground=HOVER_BG, activeforeground=TEXT)
         save_button.configure(menu=self.save_menu)
         self.restore_session()
-        for field in (self.entry, self.editor):
-            field.edit_modified(False)
-            field.bind('<<Modified>>', self.text_changed)
+        self.entry.edit_modified(False)
+        self.entry.bind('<<Modified>>', self.text_changed)
+        self.redraw_chat()
+        self.chat.bind('<Configure>', self.resize_editor, add='+')
         self.update_send_label()
         self.entry.focus_set()
         self.timer=self.after(70,self.poll)
+
+    def submit_message(self,_):
+        if self.entry.get('1.0','end-1c').strip():
+            self.send()
+        return 'break'
+
+    def newline(self,_):
+        self.entry.insert('insert','\n')
+        return 'break'
 
     def text(self,parent,row,height,column=0):
         widget=tk.Text(parent,height=height,width=1,wrap='word',undo=True,bg=SECONDARY_BG,fg=TEXT,
@@ -115,17 +132,118 @@ class PromptAssistant(tk.Toplevel):
         self.chat.configure(state='normal')
         self.chat.insert('end',tr(name)+'\n','speaker')
         self.chat.insert('end',text+'\n\n')
-        self.chat.see('end')
         self.chat.configure(state='disabled')
+        self.chat.see('end')
+
+    def redraw_chat(self, focus_draft=None):
+        self.commit_edit()
+        previous = self.chat.yview()[0]
+        self.editor = None
+        for widget in self.inline:
+            widget.destroy()
+        self.inline.clear()
+        self.chat.configure(state='normal')
+        self.chat.delete('1.0','end')
+        # Locate the last reply that introduced each active numbered draft. This
+        # also reconstructs inline controls from conversations saved by 0.5.2.
+        locations = {}
+        for index,(title,_) in enumerate(self.drafts):
+            marker = f'{index+1}. {title}\n'
+            for t in range(len(self.turns)-1,-1,-1):
+                turn = self.turns[t]
+                if turn['speaker'] == 'Prompt-Assistent':
+                    match = re.search('^'+re.escape(marker),turn['body'],re.M)
+                    if match:
+                        end = re.search(r'\n\n\d+\. [^\n]+\n', turn['body'][match.end():])
+                        limit = match.end()+end.start() if end else len(turn['body'])
+                        locations[t,match.start()] = (index,limit)
+                        break
+        drawn = set()
+        for t,turn in enumerate(self.turns):
+            self.chat.insert('end', tr(turn['speaker'])+'\n','speaker')
+            start = 0
+            for (_,pos),(index,limit) in sorted((k,v) for k,v in locations.items() if k[0]==t):
+                self.chat.insert('end',turn['body'][start:pos])
+                self.inline_draft(index)
+                drawn.add(index)
+                start=limit
+            self.chat.insert('end',turn['body'][start:]+'\n\n')
+        for index in range(len(self.drafts)):
+            if index not in drawn:
+                self.inline_draft(index)
+                self.chat.insert('end','\n\n')
+        self.chat.mark_set('live_start','end-1c')
+        self.chat.mark_gravity('live_start','left')
+        self.chat.configure(state='disabled')
+        self.draw_live(self.live)
+        self.selection_changed()
+        if focus_draft is not None:
+            self.chat.see(f'draft_{focus_draft}')
+            if self.editor is not None:
+                self.editor.focus_set()
+        else:
+            self.chat.yview_moveto(previous)
+
+    def inline_draft(self,index):
+        title,prompt = self.drafts[index]
+        row = tk.Frame(self.chat,bg=CONSOLE_BG)
+        value = tk.BooleanVar(row, index in self.selected)
+        def select():
+            if value.get():
+                self.selected.add(index)
+            else:
+                self.selected.discard(index)
+            self.selection_changed()
+        toggle = checkbox(row, f'{index+1}. {title}', value, select)
+        toggle.configure(bg_color=CONSOLE_BG,text_color=GOLD_LIGHT)
+        toggle.pack(side='left')
+        editing = self.edit_index == index
+        ttk.Button(row,text=tr('Fertig' if editing else 'Bearbeiten'),
+                   command=lambda:self.edit_draft(None if editing else index),
+                   style='Input.TButton').pack(side='left',padx=(8,0))
+        self.chat.mark_set(f'draft_{index}','end-1c')
+        self.chat.mark_gravity(f'draft_{index}','left')
+        self.chat.window_create('end',window=row)
+        self.inline.append(row)
+        self.chat.insert('end','\n')
+        if editing:
+            self.editor = tk.Text(self.chat, height=4,width=28,wrap='word',undo=True,
+                                  font=('Segoe UI',11),bg=SECONDARY_BG,fg=GOLD_LIGHT,
+                                  insertbackground=GOLD_LIGHT,selectbackground=HOVER_BG,
+                                  highlightthickness=1,highlightbackground=GOLD_LIGHT,relief='flat')
+            self.editor.insert('1.0',prompt)
+            self.editor.edit_modified(False)
+            self.editor.bind('<<Modified>>',self.text_changed)
+            self.editor.bind('<Control-Return>',lambda _:self.edit_draft(None) or 'break')
+            attach_text_menu(self.editor)
+            self.chat.window_create('end',window=self.editor)
+            self.inline.append(self.editor)
+            self.resize_editor()
+        else:
+            self.chat.insert('end',prompt)
+
+    def resize_editor(self,_=None):
+        if self.editor is not None:
+            from tkinter import font
+            unit = font.Font(self,font=self.editor.cget('font')).measure('0')
+            self.editor.configure(width=max(20,(self.chat.winfo_width()-52)//max(1,unit)))
+
+    def draw_live(self,text):
+        self.live = text
+        follow = self.chat.yview()[1] >= .98
+        self.chat.configure(state='normal')
+        self.chat.delete('live_start','end-1c')
+        if text:
+            self.chat.insert('end',tr('Prompt-Assistent')+'\n','speaker')
+            self.chat.insert('end',text)
+        self.chat.configure(state='disabled')
+        if follow:
+            self.chat.see('end')
 
     def update_language(self):
         self.title(tr('Prompt-Assistent · ') + self.model)
         self.update_send_label()
-        self.chat.configure(state='normal')
-        self.chat.delete('1.0', 'end')
-        self.chat.configure(state='disabled')
-        for turn in self.turns:
-            self.append_chat(turn['speaker'], turn['body'])
+        self.redraw_chat()
         if not self.working:
             self.status.set(tr('{} Entwürfe', len(self.drafts)) if self.drafts else '')
 
@@ -176,11 +294,8 @@ class PromptAssistant(tk.Toplevel):
         for speaker, body in turns:
             self.record_turn(speaker, body)
         self.entry.insert('1.0',entry)
-        for i,(title,_) in enumerate(drafts,1):
-            self.list.insert('end',f'{i}. {title}')
         if drafts:
-            self.list.selection_set(0)
-            self.select()
+            self.selected = {0}
             self.status.set(tr('{} Entwürfe', len(drafts)))
 
     @staticmethod
@@ -243,30 +358,36 @@ class PromptAssistant(tk.Toplevel):
         self.chat.delete('1.0','end')
         self.chat.configure(state='disabled')
         self.entry.delete('1.0','end')
-        self.list.delete(0,'end')
-        self.select()
+        self.selected.clear()
+        self.redraw_chat()
         self.status.set('')
         self.save_session()
 
     def commit_edit(self):
-        if self.edit_index is not None:
+        if self.edit_index is not None and self.editor is not None:
             i=self.edit_index
             self.drafts[i]=(self.drafts[i][0],self.editor.get('1.0','end-1c').strip())
 
-    def select(self,_=None):
+    def edit_draft(self,index):
         self.commit_edit()
-        indices=self.list.curselection()
-        self.edit_index=indices[0] if len(indices)==1 else None
-        self.accept_button.configure(state='normal' if self.edit_index is not None else 'disabled')
-        self.editor.configure(state='normal')
-        self.editor.delete('1.0','end')
-        if self.edit_index is not None:
-            self.editor.insert('1.0',self.drafts[self.edit_index][1])
-        else:self.editor.configure(state='disabled')
+        self.editor = None
+        self.edit_index = index
+        self.redraw_chat(index)
+        self.save_session()
+
+    def selection_changed(self):
+        self.device_box.configure(state='disabled' if self.working else 'readonly')
+        if self.drafts:
+            self.draft_actions.grid()
+        else:
+            self.draft_actions.grid_remove()
+        self.select_button.configure(text=tr('Auswahl aufheben' if self.drafts and len(self.selected)==len(self.drafts) else 'Alle markieren'))
+        self.accept_button.configure(state='normal' if len(self.selected)==1 and not self.working else 'disabled')
+        self.generate_button.configure(state='normal' if self.selected and not self.working else 'disabled')
 
     def select_all(self):
-        self.list.select_set(0,'end')
-        self.select()
+        self.selected = set() if len(self.selected)==len(self.drafts) else set(range(len(self.drafts)))
+        self.redraw_chat()
 
     def model_matches(self):
         if self.app.model.get()==self.model:return True
@@ -274,20 +395,32 @@ class PromptAssistant(tk.Toplevel):
         return False
 
     def accept(self):
-        self.commit_edit()
-        if self.model_matches() and self.edit_index is not None:
-            self.app.put_text(self.app.prompt,self.drafts[self.edit_index][1])
-            self.app.prompt_tab.set('Positiv')
-            self.app.switch_prompt()
+        self.use_drafts(False)
 
     def generate(self):
+        self.use_drafts(True)
+
+    def use_drafts(self, generate):
         self.commit_edit()
-        selected=[self.drafts[i][1] for i in self.list.curselection()]
-        if not selected or not self.model_matches():return
-        if self.app.busy:
+        if self.working or not self.model_matches():return
+        indices = sorted(self.selected)
+        selected = [self.drafts[i][1] for i in indices]
+        if not selected or not all(selected) or (not generate and len(selected)!=1):return
+        if any(german_prompt(text) for text in selected):
+            self.start_worker([],None,(generate,indices,selected))
+            return
+        self.apply_prompts(generate,selected)
+
+    def apply_prompts(self,generate,prompts):
+        if not self.model_matches():return
+        if not generate:
+            self.app.put_text(self.app.prompt,prompts[0])
+            self.app.prompt_tab.set('Positiv')
+            self.app.switch_prompt()
+        elif self.app.busy:
             self.status.set(tr('Bildauftrag läuft.'))
-        elif all(selected):
-            self.app.submit(False,prompts=selected)
+        else:
+            self.app.submit(False,prompts=prompts)
 
     def send(self):
         if self.working or not self.model_matches():return
@@ -298,10 +431,6 @@ class PromptAssistant(tk.Toplevel):
                 self.status.set(tr('Positivprompt oder Nachricht eingeben.'))
                 return
             instruction = tr('Den aktuellen Positivprompt ausarbeiten.')
-        folder,overrides=self.app.folder,dict(self.app.overrides)
-        missing=any(not available_path(spec,folder,overrides) for spec in CAT['assistant'])
-        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Qwen3.5-4B und die CPU-Laufzeit herunterladen (2,72 GB)?'),parent=self):
-            return
         context=dict(checkpoint=self.model,positive=self.app.prompt.get('1.0','end-1c'),
                      negative=self.app.negative.get('1.0','end-1c'),drafts=self.drafts,instruction=instruction)
         try:
@@ -316,41 +445,85 @@ class PromptAssistant(tk.Toplevel):
         messages=[*self.messages,message]
         self.pending_message=message
         self.pending_drafts=list(self.drafts)
-        self.entry.delete('1.0','end')
-        self.record_turn('Anfrage',instruction)
-        self.save_session()
+        if self.start_worker(messages,target):
+            self.entry.delete('1.0','end')
+            self.record_turn('Anfrage',instruction)
+            self.redraw_chat()
+            self.chat.see('end')
+            self.save_session()
+
+    def start_worker(self,messages,target,transfer=None):
+        folder,overrides=self.app.folder,dict(self.app.overrides)
+        device = 'cuda' if self.app.assistant_device=='NVIDIA (CUDA)' else 'cpu'
+        if device=='cuda' and self.app.busy:
+            self.status.set(tr('Die Bildgenerierung verwendet die GPU. Wähle CPU oder warte auf das Bild.'))
+            return False
+        key = 'assistant_cuda' if device=='cuda' else 'assistant'
+        missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec,folder,overrides))
+        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für HauhauCS und {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
+            return
+        self.transfer = transfer
+        self.started_at = monotonic()
+        self.phase = tr('Vorbereitung …')
         self.cancel.clear()
         self.working=True
         self.new_button.configure(state='disabled')
         self.send_button.configure(state='disabled')
         self.cancel_button.configure(state='normal')
+        self.selection_changed()
         def work():
             def status(text):self.events.put(('status',text))
             try:
-                model,archive=Store(status,self.cancel).ensure('assistant',folder,overrides)
-                exe=install_server(archive,self.cancel)
+                model,archive,*extra=Store(status,self.cancel).ensure(key,folder,overrides)
+                exe=install_server(archive,self.cancel,*extra)
                 with exclusive('prompt-assistant-inference', self.cancel):
-                    result=complete(exe,model,messages,self.cancel,status,edit_index=target,model_key=self.model_key)
+                    result=complete(exe,model,messages,self.cancel,status,edit_index=target,
+                                    model_key=self.model_key,runtime=self.app.assistant_runtime,device=device,
+                                    preview=lambda text:self.events.put(('preview',text)),
+                                    translations=transfer[2] if transfer else None)
                 self.events.put(('reply',result))
             except Cancelled:self.events.put(('error',tr('Abgebrochen')))
             except Exception as exc:self.events.put(('error',str(exc)))
         Thread(target=work,daemon=False).start()
+        return True
 
     def poll(self):
         try:
             while True:
                 kind,value=self.events.get_nowait()
                 if kind=='status':
-                    self.status.set(value)
+                    self.phase=value
                     continue
+                if kind=='preview':
+                    if value:
+                        self.phase=tr('Antwort wird erstellt …')
+                        self.draw_live(value)
+                    continue
+                self.draw_live('')
                 self.cancel_button.configure(state='disabled')
                 self.new_button.configure(state='normal')
                 self.send_button.configure(state='normal')
                 self.working=False
+                self.selection_changed()
+                transfer,self.transfer = self.transfer,None
                 if kind=='error':
                     self.status.set(value)
                     continue
                 self.commit_edit()
+                if transfer:
+                    generate,indices,original=transfer
+                    if original != [self.drafts[i][1] for i in indices]:
+                        self.status.set(tr('Entwurf inzwischen bearbeitet. Anfrage erneut senden.'))
+                        continue
+                    for i,prompt in zip(indices,value,strict=True):
+                        self.drafts[i]=(self.drafts[i][0],prompt)
+                    self.editor=None
+                    self.edit_index=None
+                    self.redraw_chat()
+                    self.save_session()
+                    self.status.set(tr('{} Entwürfe',len(self.drafts)))
+                    self.apply_prompts(generate,value)
+                    continue
                 try:
                     drafts=apply_reply(self.drafts,value)
                     if self.drafts != self.pending_drafts and value['action']!='answer':
@@ -365,18 +538,28 @@ class PromptAssistant(tk.Toplevel):
                 if value['action']!='answer':
                     self.edit_index=None
                     self.drafts=drafts
-                    self.list.delete(0,'end')
-                    for i,(title,_) in enumerate(drafts,1):self.list.insert('end',f'{i}. {title}')
-                    self.list.selection_set(0)
-                    self.select()
+                    self.editor=None
+                    self.selected={0} if drafts else set()
+                self.redraw_chat()
+                self.chat.see('end')
                 self.status.set(tr('{} Entwürfe', len(drafts)))
                 self.save_session()
         except Empty:pass
+        if self.working:
+            self.status.set(f'{self.phase} · {int(monotonic()-self.started_at)} s')
+        elif self.state()=='withdrawn':
+            self.release_if_idle()
         self.timer=self.after(70,self.poll)
 
     def close(self):
         self.save_session()
         self.withdraw()
+        self.release_if_idle()
+
+    def release_if_idle(self):
+        if self.app.assistant_runtime.process is not None and all(
+                not w.working and w.state()=='withdrawn' for w in self.app.assistant_windows.values()):
+            self.app.assistant_runtime.stop()
 
     def shutdown(self):
         self.save_session()

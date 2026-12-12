@@ -150,6 +150,16 @@ def check_interface():
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
     assistant = app.assistant
+    assistant.entry.focus_force()
+    assistant.entry.insert('1.0','Hallo')
+    assistant.entry.event_generate('<Shift-Return>')
+    win.update()
+    assert assistant.entry.get('1.0','end-1c')=='Hallo\n'
+    with patch.object(assistant,'send') as send:
+        assistant.entry.event_generate('<Return>')
+        win.update()
+        send.assert_called_once()
+    assistant.entry.delete('1.0','end')
     original = app.state()
     assistant.entry.insert('1.0', 'Sonnenaufgang am Meer')
     app.change_language('en')
@@ -211,6 +221,11 @@ def check_interface():
     assistant = app.assistant
     assert len(assistant.drafts) == 10 and instruction in assistant.transcript()
     assert assistant.messages[1]['content'].endswith(rows[-1]['prompt'])
+    assert not any(isinstance(w,tk.Listbox) for w in descendants(assistant))
+    assert len(assistant.chat.window_names()) == 10
+    assert assistant.chat.cget('fg') == '#c6a95e'
+    assert assistant.chat.get('1.0','end').count(rows[0]['prompt']) == 1
+    assistant.inline[0].winfo_children()[1].invoke()
     assistant.editor.insert('end',' Edited.')
     assistant.build_save_menu()
     txt = folder.parent/'assistant-test.txt'
@@ -222,6 +237,15 @@ def check_interface():
         assert instruction not in answer and all(row['prompt'] in answer for row in rows) and 'Edited.' not in answer
         assistant.save_menu.invoke(2)
         assert 'Edited.' in txt.read_text(encoding='utf-8')
+    assistant.edit_draft(None)
+    assistant.accept_button.invoke()
+    assert app.prompt.get('1.0','end-1c').endswith(' Edited.')
+    assistant.select_button.invoke()
+    assert len(assistant.selected)==10
+    with patch.object(app,'submit') as submit:
+        assistant.generate_button.invoke()
+        assert len(submit.call_args.kwargs['prompts'])==10
+    app.restore(original)
     with patch('prompt_assistant.messagebox.askyesno', return_value=True):
         assistant.new_chat()
         assert not assistant.turns and not assistant.drafts and not assistant.messages
@@ -260,12 +284,12 @@ def check_interface():
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
         app.run(lambda _:gate.wait(2),play_sound=True)
-        app.events.put(('node_status',('KSampler #6 · 3/8',37.5)))
+        app.events.put(('node_status',('Grundbild generieren · Schritt 3 von 8',37.5)))
         win.wait_variable(app.status)
-        assert app.status.get()=='KSampler #6 · 3/8' and app.progress.value==37.5
-        app.events.put(('node_status',('VAE Decode #7',None)))
+        assert app.status.get()=='Grundbild generieren · Schritt 3 von 8' and app.progress.value==37.5
+        app.events.put(('node_status',('Bild zusammensetzen',None)))
         win.wait_variable(app.status)
-        assert app.status.get()=='VAE Decode #7' and app.progress.value is None
+        assert app.status.get()=='Bild zusammensetzen' and app.progress.value is None
         for name,field in [('Positiv',app.prompt),('Negativ',app.negative)]:
             app.prompt_tabs[name].invoke()
             win.update()

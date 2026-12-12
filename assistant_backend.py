@@ -1,5 +1,7 @@
 """Local Qwen text generation using the CPU build of llama.cpp."""
 from language import tr
+from functools import lru_cache
+from langdetect import DetectorFactory, detect_langs, LangDetectException
 import json
 import os
 import re
@@ -7,6 +9,7 @@ from pathlib import Path
 from technical_logs import start_logged
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -19,13 +22,13 @@ from storage import ROOT, NO_WINDOW, check, exclusive
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
 Use the user’s message and the existing prompts as source material. Follow the user's explicit instructions.
-Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
+Use English exclusively in each english_prompt field, even when the user describes the image in German. Translate the visual description and keep requested lettering in quotes. Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
 For Pony or Illustrious use concise tags where appropriate. Preserve supplied weights, quality tags and
 exclusions. Never reinsert removed tags. For Z-Image or FLUX write natural visual prose. For other models
 write compact descriptive prompts. Respect the user's tone, imagery and intended genre.
 For a series create the requested number of distinct images, with consistent recurring motifs.
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
-(an array of objects with index starting at 1, title in the user's language, and prompt).
+(an array of objects with index starting at 1, title in the user's language, and english_prompt).
 For a question use answer and an empty array. For a new series use replace. For targeted edits use edit
 and return only the changed indices. Keep commentary out of the prompts."""
 
@@ -57,8 +60,8 @@ def clean_draft(text, checkpoint):
 SCHEMA = {'type':'object','properties':{
     'message':{'type':'string'}, 'action':{'type':'string','enum':['answer','replace','edit']},
     'drafts':{'type':'array','items':{'type':'object','properties':{
-        'index':{'type':'integer','minimum':1},'title':{'type':'string'},'prompt':{'type':'string'}},
-        'required':['index','title','prompt'],'additionalProperties':False}}},
+        'index':{'type':'integer','minimum':1},'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
+        'required':['index','title','english_prompt'],'additionalProperties':False}}},
     'required':['message','action','drafts'],'additionalProperties':False}
 
 CONTEXT_TOKENS = 16384
@@ -128,7 +131,19 @@ def apply_reply(previous, result):
     return drafts
 
 
-def install_server(archive, event):
+def cuda_available():
+    if sys.platform != 'win32':
+        return False
+    import ctypes
+    try:
+        driver = ctypes.WinDLL('nvcuda.dll')
+        count = ctypes.c_int()
+        return driver.cuInit(0)==0 and driver.cuDeviceGetCount(ctypes.byref(count))==0 and count.value>0
+    except (OSError, AttributeError):
+        return False
+
+
+def install_server(archive, event, cuda_archive=None):
     destination = ROOT / 'backend' / archive.stem
     with exclusive('prompt-assistant-runtime', event):
         if not destination.exists():
@@ -138,29 +153,142 @@ def install_server(archive, event):
                 with zipfile.ZipFile(archive) as source:
                     source.extractall(payload)
                 exe, = payload.rglob('llama-server.exe')
+                if cuda_archive is not None:
+                    with zipfile.ZipFile(cuda_archive) as source:
+                        source.extractall(exe.parent)
                 check(event)
                 exe.parent.rename(destination)
     return destination / 'llama-server.exe'
 
 
-def complete(executable, model, messages, event, status, *, edit_index=None, model_key=None):
+DetectorFactory.seed = 0
+
+
+@lru_cache(maxsize=256)
+def german_prompt(text):
+    # Exclude literal image lettering, resource tags and proper names in quotes.
+    plain = re.sub(r'"[^"]*"|„[^“]*“|“[^”]*”|<[^>]*>', ' ', text)
+    words = re.findall(r"[^\W\d_]+", plain.lower())
+    if not words:
+        return False
+    if set(words) & {'eine','einem','einer','einen','eines','und','steht','trägt','zwischen','beleuchtet'}:
+        return True
+    try:
+        best = detect_langs(' '.join(words))[0]
+        return best.lang == 'de' and best.prob >= .85
+    except LangDetectException:
+        return False
+
+
+def live_text(payload):
+    # Only public response fields are rendered, including the unfinished string.
+    pieces = []
+    for m in re.finditer(r'(?:^|[,{])\s*"(message|title|english_prompt)"\s*:\s*("(?:[^"\\]|\\.)*"?)(?=,|}|\s|$)', payload):
+        raw = m[2]
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            try:
+                value = json.loads(re.sub(r'\\(?:u[0-9a-fA-F]{0,3})?$','',raw) + '"')
+            except ValueError:
+                continue
+        if value:
+            pieces.append(value)
+    return '\n\n'.join(pieces)
+
+
+class AssistantRuntime:
+    """One local model server shared by the open assistant windows."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.process = None
+
+    def stop(self):
+        with self.lock:
+            proc, self.process = self.process, None
+            if proc and proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+
+    def start(self, executable, model, event, status, device):
+        with self.lock:
+            check(event)
+            if self.process is not None and self.process.poll() is None:
+                return self.process, self.address, self.token
+            self.token = token = uuid.uuid4().hex
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            self.address = f'http://127.0.0.1:{port}'
+            log = ROOT / 'logs/prompt-assistant.log'
+            args = [str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
+                    '--api-key', token, '-ngl', '99' if device=='cuda' else '0', '-c', str(CONTEXT_TOKENS), '-np', '1', '-t', str(min(8,max(1,(os.cpu_count() or 2)//2))),
+                    '--jinja', '--chat-template-kwargs', '{"enable_thinking":false}']
+            if device=='cuda':
+                args.extend(['--device','CUDA0'])
+            status(tr('Sprachmodell wird geladen …'))
+            self.process = start_logged(log, args, creationflags=NO_WINDOW)
+            return self.process, self.address, token
+
+
+def complete(executable, model, messages, event, status, *, edit_index=None, model_key=None,
+             preview=None, runtime=None, translations=None, device='cpu'):
+    private = runtime is None
+    runtime = runtime or AssistantRuntime()
     http = request.build_opener(request.ProxyHandler({}))
-    token = uuid.uuid4().hex
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        port = sock.getsockname()[1]
-    url = f'http://127.0.0.1:{port}'
-    log = ROOT / 'logs/prompt-assistant.log'
-    args = [str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
-            '--api-key', token, '-ngl', '0', '-c', str(CONTEXT_TOKENS), '-np', '1', '-t', str(min(8,max(1,(os.cpu_count() or 2)//2))),
-            '--jinja', '--chat-template-kwargs', '{"enable_thinking":false}']
-    def fetch(path, data=None, timeout=2):
+    proc, url, token = runtime.start(executable, model, event, status, device)
+    def open_request(path, data, timeout):
         req = request.Request(url+path, data=json.dumps(data).encode() if data else None,
                               headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
-        with http.open(req, timeout=timeout) as response:
+        return http.open(req, timeout=timeout)
+
+    def fetch(path, data=None, timeout=2):
+        with open_request(path,data,timeout) as response:
             return json.load(response)
-    status(tr('Sprachmodell wird geladen …'))
-    with start_logged(log, args, creationflags=NO_WINDOW) as proc:
+
+    def completion(data, preview):
+        content = ''
+        finish = None
+        last = 0.
+        with open_request('/v1/chat/completions', dict(data,stream=True), 900) as response:
+            for line in response:
+                check(event)
+                if not line.startswith(b'data:'):
+                    continue
+                chunk = line[5:].strip()
+                if chunk == b'[DONE]':
+                    break
+                choices = json.loads(chunk).get('choices', [])
+                if not choices:
+                    continue
+                choice = choices[0]
+                content += choice.get('delta',{}).get('content') or ''
+                finish = choice.get('finish_reason') or finish
+                now = time.monotonic()
+                if preview and now-last >= .14:
+                    preview(live_text(content))
+                    last = now
+        if finish == 'length':
+            raise ValueError(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
+        return json.loads(content)
+
+    def translate(text):
+        schema = {'type':'object','properties':{'english_prompt':{'type':'string'}},
+                  'required':['english_prompt'],'additionalProperties':False}
+        task = [{'role':'system','content':'Translate the image prompt into English. Preserve all visual details, syntax, weights, artist names, and quoted image lettering. Return only the translation in english_prompt.'},
+                {'role':'user','content':text}]
+        data = dict(messages=task,temperature=0,max_tokens=MAX_REPLY,
+                    response_format={'type':'json_schema','json_schema':{'name':'translation','schema':schema}})
+        result = completion(data,None)['english_prompt'].strip()
+        if not result or german_prompt(result):
+            raise ValueError(tr('Der Bildprompt enthält noch deutschen Text. Bitte erneut versuchen.'))
+        return result
+
+    try:
         finished = threading.Event()
         def cancel_on_close():
             while not finished.wait(.15):
@@ -174,20 +302,25 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             while time.monotonic()<deadline:
                 check(event)
                 if proc.poll() is not None:
+                    if device=='cuda':
+                        raise RuntimeError(tr('Der Assistent konnte NVIDIA CUDA nicht starten. Wähle CPU oder prüfe den NVIDIA-Treiber. Details in logs/prompt-assistant.log.'))
                     raise RuntimeError(tr('Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.'))
                 try:
                     if fetch('/health').get('status')=='ok': break
                 except (OSError,ValueError):
                     event.wait(.2)
             else: raise TimeoutError(tr('Zeitüberschreitung beim Laden des Sprachmodells.'))
-            status(tr('Antwort wird erstellt …'))
+            if translations is not None:
+                status(tr('Bildprompts werden ins Englische übersetzt …'))
+                return [translate(text) if german_prompt(text) else text for text in translations]
+            status(tr('Eingabe wird verarbeitet …'))
             instructions, schema = SYSTEM, SCHEMA
             if edit_index is not None:
                 instructions = SYSTEM.split('Reply as JSON:')[0] + (
                     'Rewrite the supplied single draft according to the final instruction. '
                     "Return its short title in the user's language and its complete edited English image prompt.")
-                schema = {'type':'object','properties':{'title':{'type':'string'},'prompt':{'type':'string'}},
-                          'required':['title','prompt'],'additionalProperties':False}
+                schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
+                          'required':['title','english_prompt'],'additionalProperties':False}
             if model_key is not None:
                 instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
                                  + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '
@@ -197,17 +330,20 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             data = dict(messages=context,temperature=.7,top_p=.8,top_k=20,
                         max_tokens=limit,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
             try:
-                reply = fetch('/v1/chat/completions',data,timeout=900)['choices'][0]
+                result = completion(data,preview)
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
-            if reply['finish_reason']=='length':
-                raise ValueError(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
-            result = json.loads(reply['message']['content'])
-            if model_key is not None:
-                rows = [result] if edit_index is not None else result['drafts']
-                for row in rows:
-                    row['prompt'] = clean_draft(row['prompt'], MODELS[model_key])
+            # HauhauCS can label a complete new draft series as a plain answer.
+            if edit_index is None and result['action']=='answer' and result['drafts']:
+                result['action']='replace'
+            rows = [result] if edit_index is not None else result['drafts']
+            for row in rows:
+                prompt = row.pop('english_prompt').strip()
+                if german_prompt(prompt):
+                    status(tr('Bildprompts werden ins Englische übersetzt …'))
+                    prompt = translate(prompt)
+                row['prompt'] = clean_draft(prompt, MODELS[model_key]) if model_key else prompt
             if edit_index is not None:
                 return {'message':tr('Entwurf {} überarbeitet.', edit_index), 'action':'edit',
                         'drafts':[dict(result,index=edit_index)]}
@@ -215,8 +351,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
         finally:
             finished.set()
             watcher.join()
-            if proc.poll() is None:
-                proc.terminate()
-                try: proc.wait(4)
-                except subprocess.TimeoutExpired: proc.kill()
             check(event)
+    finally:
+        if private or event.is_set():
+            runtime.stop()
