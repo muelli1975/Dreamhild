@@ -1,8 +1,8 @@
 """Local Qwen text generation using the CPU build of llama.cpp."""
 import json
 import os
+import re
 from pathlib import Path
-import shutil
 import socket
 import subprocess
 import tempfile
@@ -32,6 +32,20 @@ SCHEMA = {'type':'object','properties':{
         'index':{'type':'integer','minimum':1},'title':{'type':'string'},'prompt':{'type':'string'}},
         'required':['index','title','prompt'],'additionalProperties':False}}},
     'required':['message','action','drafts'],'additionalProperties':False}
+
+
+def revision_target(instruction, drafts):
+    """Recognize an explicit single-draft edit. Other requests use the full conversation."""
+    match = re.search(r'(?i)\b(?:ändere|ändere bitte|überarbeite|ersetze|rewrite|revise|change)\s+'
+                      r'(?:(?:bitte|ausschließlich|nur|only)\s+)*(?:bild|entwurf|prompt|draft|image)\s*#?\s*(\d+)\b',
+                      instruction)
+    if not match or re.match(r'\s*(?:[,/&+–-]|und|bis|and|to)\s*(?:(?:bild|entwurf|prompt|image)\s+)?\d',
+                             instruction[match.end():], flags=re.I):
+        return None
+    index = int(match[1])
+    if not 1 <= index <= len(drafts):
+        raise ValueError(f'Entwurf {index} ist in dieser Serie nicht vorhanden.')
+    return index
 
 
 def apply_reply(previous, result):
@@ -74,7 +88,7 @@ def install_server(archive, event):
     return destination / 'llama-server.exe'
 
 
-def complete(executable, model, messages, event, status):
+def complete(executable, model, messages, event, status, *, edit_index=None):
     http = request.build_opener(request.ProxyHandler({}))
     token = uuid.uuid4().hex
     with socket.socket() as sock:
@@ -113,8 +127,15 @@ def complete(executable, model, messages, event, status):
                     event.wait(.2)
             else: raise TimeoutError('Zeitüberschreitung beim Laden des Sprachmodells.')
             status('Antwort wird erstellt …')
-            data = dict(messages=[{'role':'system','content':SYSTEM},*messages],temperature=.7,top_p=.8,top_k=20,
-                        max_tokens=6144,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':SCHEMA}})
+            instructions, schema = SYSTEM, SCHEMA
+            if edit_index is not None:
+                instructions = SYSTEM.split('Reply as JSON:')[0] + (
+                    'Rewrite the supplied single draft according to the final instruction. '
+                    'Return its short German title and its complete edited English image prompt.')
+                schema = {'type':'object','properties':{'title':{'type':'string'},'prompt':{'type':'string'}},
+                          'required':['title','prompt'],'additionalProperties':False}
+            data = dict(messages=[{'role':'system','content':instructions},*messages],temperature=.7,top_p=.8,top_k=20,
+                        max_tokens=6144,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
             try:
                 reply = fetch('/v1/chat/completions',data,timeout=900)['choices'][0]
             except error.HTTPError as exc:
@@ -122,7 +143,11 @@ def complete(executable, model, messages, event, status):
                 raise RuntimeError('Sprachmodell: '+detail) from exc
             if reply['finish_reason']=='length':
                 raise ValueError('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.')
-            return json.loads(reply['message']['content'])
+            result = json.loads(reply['message']['content'])
+            if edit_index is not None:
+                return {'message':f'Entwurf {edit_index} überarbeitet.', 'action':'edit',
+                        'drafts':[dict(result,index=edit_index)]}
+            return result
         finally:
             finished.set()
             watcher.join()

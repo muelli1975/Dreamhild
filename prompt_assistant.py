@@ -5,7 +5,7 @@ from threading import Event, Thread
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from assistant_backend import complete, install_server, apply_reply
+from assistant_backend import complete, install_server, apply_reply, revision_target
 from storage import Store, CAT, Cancelled, available_path
 from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED
 
@@ -125,6 +125,14 @@ class PromptAssistant(tk.Toplevel):
             return
         context=dict(checkpoint=self.model,positive=self.app.prompt.get('1.0','end-1c'),
                      negative=self.app.negative.get('1.0','end-1c'),drafts=self.drafts,instruction=instruction)
+        try:
+            target=revision_target(instruction,self.drafts) if self.drafts else None
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        numbered=[{'index':i,'title':title,'prompt':prompt}
+                  for i,(title,prompt) in enumerate(self.drafts,1)]
+        context['drafts']=[numbered[target-1]] if target else numbered
         message={'role':'user','content':json.dumps(context,ensure_ascii=False)}
         messages=[*self.messages,message]
         self.pending_message=message
@@ -140,7 +148,7 @@ class PromptAssistant(tk.Toplevel):
             try:
                 model,archive=Store(status,self.cancel).ensure('assistant',folder,overrides)
                 exe=install_server(archive,self.cancel)
-                result=complete(exe,model,messages,self.cancel,status)
+                result=complete(exe,model,messages,self.cancel,status,edit_index=target)
                 self.events.put(('reply',result))
             except Cancelled:self.events.put(('error','Abgebrochen'))
             except Exception as exc:self.events.put(('error',str(exc)))

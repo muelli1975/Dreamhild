@@ -1,11 +1,19 @@
 import unittest
-from assistant_backend import apply_reply
+from assistant_backend import apply_reply, revision_target
 from dreamhild_workflows import (BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
 
 
 class TestUpdates(unittest.TestCase):
+    def test_explicit_revision_target(self):
+        drafts = [('Titel', 'Motiv')] * 10
+        self.assertEqual(revision_target('Ändere ausschließlich Entwurf 7.', drafts), 7)
+        self.assertIsNone(revision_target('Überarbeite Entwurf 2 und 7.', drafts))
+        self.assertIsNone(revision_target('Was passiert in Bild 7?', drafts))
+        with self.assertRaises(ValueError):
+            revision_target('Ändere Bild 11.', drafts)
+
     def test_partial_series_edit(self):
         rows=[dict(index=i,title=str(i),prompt='Motiv '+str(i)) for i in range(1,11)]
         drafts=apply_reply([],dict(action='replace',drafts=rows))
