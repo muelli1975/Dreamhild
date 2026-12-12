@@ -61,7 +61,9 @@ def snapshot(win, dest):
 
 
 def main():
-    with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)), patch('prompt_assistant.ROOT', Path(temp)):
+    with (TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)),
+          patch('prompt_assistant.ROOT', Path(temp)),
+          patch('tkinter.messagebox._show', side_effect=AssertionError('Unexpected modal dialog'))):
         check_interface()
 
 
@@ -622,6 +624,12 @@ def check_interface():
                 win.update()
                 assert app.state()==state
     app.seed.set('321')
+    app.put_text(app.prompt,'')
+    app.put_text(app.negative,'')
+    with patch('app.messagebox.showinfo') as notice:
+        app.save_profile(True)
+        notice.assert_called_once()
+    app.put_text(app.prompt,'a red kite above the sea')
     with patch('app.simpledialog.askstring',return_value='Test'):
         app.save_profile()
         app.save_profile(True)
