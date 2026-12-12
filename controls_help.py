@@ -22,6 +22,7 @@ GUIDE_COLUMNS = (
     ),
     (
         ('Prompt-Assistent', (
+            ('Bildmodell wechseln', 'Im selben Chat mit dem neuen Modell weiterarbeiten'),
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
             ('Strg + Enter im Entwurf', 'Bearbeitung abschließen'),

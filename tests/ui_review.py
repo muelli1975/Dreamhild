@@ -147,9 +147,22 @@ def check_interface():
         assert tuple(int(str(v)) for v in win.tk.splitlist(style.lookup(button_style,'padding')))==(5,2)
     assert not any(w.winfo_class() == 'TCheckbutton' for w in descendants(win))
     assert not hasattr(app,'open_output')
+    from app import ROOT
+    from dreamhild_workflows import MODELS
+    from storage import write_json
+    import os
+    legacy = ROOT / 'chats' / 'z.json'
+    older = legacy.with_name('real.json')
+    write_json(older, dict(turns=[], messages=[], drafts=[], entry='alt'))
+    os.utime(older, (1000000000, 1000000000))
+    write_json(legacy, dict(turns=[], messages=[], drafts=[], entry='zuletzt'))
+    legacy_content = legacy.read_bytes()
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
     assistant = app.assistant
+    assert assistant.entry.get('1.0','end-1c') == 'zuletzt'
+    assert assistant.session_path == ROOT / 'chats' / 'current.json'
+    assistant.entry.delete('1.0','end')
     assistant.entry.focus_force()
     assistant.entry.insert('1.0','Hallo')
     assistant.entry.event_generate('<Shift-Return>')
@@ -161,7 +174,6 @@ def check_interface():
         send.assert_called_once()
     assistant.entry.delete('1.0','end')
     # Select a local file, switch back to the default and recall the same file.
-    from app import ROOT
     from storage import CAT
     local_model=ROOT/'my model.gguf'
     local_model.write_bytes(b'GGUF'+(3).to_bytes(4,'little')+(1).to_bytes(8,'little')*2)
@@ -238,10 +250,26 @@ def check_interface():
         assert win.clipboard_get() == 'Anfrage'
     # A new assistant window reconstructs the session from disk after shutdown.
     assistant.shutdown()
-    del app.assistant_windows[app.model.get()]
     app.assistant = None
+    app.restore(dict(model=MODELS['z'],prompt='Shared scene'))
     app.open_assistant()
     assistant = app.assistant
+    assert assistant.title().endswith(MODELS['z'])
+    assistant.entry.insert('1.0','Neue Perspektive')
+    with patch.object(assistant, 'start_worker', return_value=False) as worker:
+        assistant.send()
+        history = worker.call_args.args[0]
+        assert history[:-1] == assistant.messages
+        task = json.loads(history[-1]['content'])
+        assert task['checkpoint'] == MODELS['z'] and task['positive'] == 'Shared scene'
+        assert task['negative'] == '' and len(task['drafts']) == 10
+    app.model.set(MODELS['ponyrealism'])
+    app.change_model()
+    app.open_assistant()
+    assert assistant is app.assistant and assistant.title().endswith(MODELS['ponyrealism'])
+    assert assistant.entry.get('1.0','end-1c') == 'Neue Perspektive'
+    assistant.entry.delete('1.0','end')
+    app.restore(original)
     assert len(assistant.drafts) == 10 and instruction in assistant.transcript()
     assert assistant.messages[1]['content'].endswith(rows[-1]['prompt'])
     assert not any(isinstance(w,tk.Listbox) for w in descendants(assistant))
@@ -306,6 +334,13 @@ def check_interface():
     with patch('prompt_assistant.messagebox.askyesno', return_value=True):
         assistant.new_chat()
         assert not assistant.turns and not assistant.drafts and not assistant.messages
+    assistant.shutdown()
+    app.assistant = None
+    app.open_assistant()
+    assistant = app.assistant
+    assert not assistant.entry.get('1.0','end-1c') and not assistant.turns
+    assert legacy.read_bytes() == legacy_content
+    assert set(legacy.parent.glob('*.json')) == {legacy, older, assistant.session_path}
     assistant.close()
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
@@ -451,7 +486,7 @@ def check_interface():
     next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
-    from dreamhild_workflows import MODELS, methods_for, sizes_for
+    from dreamhild_workflows import methods_for, sizes_for
     from dreamhild_workflows import LATENT
     for method,expected in [(LATENT,'1824 × 1248'),(PROCEDURES[2],'Zielgröße')]:
         app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))

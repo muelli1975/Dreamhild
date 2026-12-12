@@ -25,11 +25,9 @@ class PromptAssistant(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app.win, bg=APP_BG)
         self.app = app
-        self.model = app.model.get()
-        self.model_key = next(key for key, label in MODELS.items() if label == self.model)
-        self.session_path = ROOT / 'chats' / (self.model_key + '.json')
+        self.update_checkpoint(app.prompt_model)
+        self.session_path = ROOT / 'chats' / 'current.json'
         self.save_timer = None
-        self.title(tr('Prompt-Assistent · ')+self.model)
         self.geometry('820x680')
         self.minsize(480, 420)
         self.transient(app.win)
@@ -309,8 +307,12 @@ class PromptAssistant(tk.Toplevel):
         if follow:
             self.chat.see('end')
 
+    def update_checkpoint(self, key):
+        self.model_key = key
+        self.title(tr('Prompt-Assistent · ') + MODELS[key])
+
     def update_language(self):
-        self.title(tr('Prompt-Assistent · ') + self.model)
+        self.update_checkpoint(self.model_key)
         self.update_model_label()
         self.update_send_label()
         self.redraw_chat()
@@ -336,37 +338,43 @@ class PromptAssistant(tk.Toplevel):
         self.commit_edit()
         entry = self.entry.get('1.0','end-1c')
         try:
-            if self.turns or self.drafts or entry:
-                write_json(self.session_path, dict(turns=self.turns, messages=self.messages,
-                                                   drafts=self.drafts, entry=entry))
-            else:
-                self.session_path.unlink(missing_ok=True)
+            # An empty session prevents "New chat" from reviving a legacy chat.
+            write_json(self.session_path, dict(turns=self.turns, messages=self.messages,
+                                               drafts=self.drafts, entry=entry))
         except OSError as exc:
             self.status.set(tr('Chat konnte nicht gespeichert werden: {}', exc))
 
     def restore_session(self):
-        try:
-            state = json.loads(self.session_path.read_text(encoding='utf-8'))
-            turns = [(row['speaker'],row['body']) for row in state['turns']]
-            messages = state['messages']
-            drafts = [tuple(row) for row in state['drafts']]
-            entry = state['entry']
-            if (not isinstance(entry,str) or not all(isinstance(s,str) and isinstance(b,str) for s,b in turns)
-                    or not all(isinstance(t,str) and isinstance(p,str) for t,p in drafts)
-                    or not all(row['role'] in ('user','assistant') and isinstance(row['content'],str) for row in messages)):
-                raise ValueError(tr('Ungültiger Chatverlauf'))
-        except FileNotFoundError:
+        paths = [self.session_path]
+        if not self.session_path.exists():
+            legacy = [self.session_path.with_name(key + '.json') for key in MODELS]
+            paths = sorted((p for p in legacy if p.is_file()),
+                           key=lambda p: p.stat().st_mtime_ns, reverse=True)
+        for path in paths:
+            try:
+                state = json.loads(path.read_text(encoding='utf-8'))
+                turns = [(row['speaker'],row['body']) for row in state['turns']]
+                messages = state['messages']
+                drafts = [tuple(row) for row in state['drafts']]
+                entry = state['entry']
+                if (not isinstance(entry,str) or not all(isinstance(s,str) and isinstance(b,str) for s,b in turns)
+                        or not all(isinstance(t,str) and isinstance(p,str) for t,p in drafts)
+                        or not isinstance(messages, list)
+                        or not all(row['role'] in ('user','assistant') and isinstance(row['content'],str) for row in messages)):
+                    raise ValueError(tr('Ungültiger Chatverlauf'))
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                self.status.set(tr('Chat konnte nicht geladen werden: {}', exc))
+                continue
+            self.messages, self.drafts = messages, drafts
+            for speaker, body in turns:
+                self.record_turn(speaker, body)
+            self.entry.insert('1.0',entry)
+            if drafts:
+                self.selected = {0}
+            self.status.set(tr('{} Entwürfe', len(drafts)) if drafts else '')
+            if path != self.session_path:
+                self.save_session()
             return
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            self.status.set(tr('Chat konnte nicht geladen werden: {}', exc))
-            return
-        self.messages, self.drafts = messages, drafts
-        for speaker, body in turns:
-            self.record_turn(speaker, body)
-        self.entry.insert('1.0',entry)
-        if drafts:
-            self.selected = {0}
-            self.status.set(tr('{} Entwürfe', len(drafts)))
 
     @staticmethod
     def draft_text(rows):
@@ -417,7 +425,7 @@ class PromptAssistant(tk.Toplevel):
         if self.working:
             return
         if (self.turns or self.drafts or self.entry.get('1.0','end-1c')) and not messagebox.askyesno(
-                tr('Neuer Chat'), tr('Den bisherigen Chat und die Entwürfe dieses Bildmodells verwerfen?'), parent=self):
+                tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self):
             return
         self.turns.clear()
         self.messages.clear()
@@ -466,13 +474,8 @@ class PromptAssistant(tk.Toplevel):
             value.set(index in indices)
         self.selection_changed()
 
-    def model_matches(self):
-        if self.app.model.get()==self.model:return True
-        self.status.set(tr('Im Hauptfenster das zugehörige Bildmodell wählen.'))
-        return False
-
     def accept(self, index):
-        if self.working or not self.model_matches():
+        if self.working:
             return
         self.set_selection({index})
         self.use_drafts(False)
@@ -482,7 +485,7 @@ class PromptAssistant(tk.Toplevel):
 
     def use_drafts(self, generate):
         self.commit_edit()
-        if self.working or not self.model_matches():return
+        if self.working:return
         indices = sorted(self.selected)
         selected = [self.drafts[i][1] for i in indices]
         if not selected or not all(selected) or (not generate and len(selected)!=1):return
@@ -492,7 +495,6 @@ class PromptAssistant(tk.Toplevel):
         self.apply_prompts(generate,selected)
 
     def apply_prompts(self,generate,prompts):
-        if not self.model_matches():return
         if not generate:
             self.app.put_text(self.app.prompt,prompts[0])
             self.app.prompt_tab.set('Positiv')
@@ -503,7 +505,7 @@ class PromptAssistant(tk.Toplevel):
             self.app.submit(False,prompts=prompts)
 
     def send(self):
-        if self.working or not self.model_matches():return
+        if self.working:return
         self.commit_edit()
         instruction = self.entry.get('1.0','end-1c').strip()
         if not instruction:
@@ -511,8 +513,9 @@ class PromptAssistant(tk.Toplevel):
                 self.status.set(tr('Positivprompt oder Nachricht eingeben.'))
                 return
             instruction = tr('Den aktuellen Positivprompt ausarbeiten.')
-        context=dict(positive=self.app.prompt.get('1.0','end-1c'),
-                     negative=self.app.negative.get('1.0','end-1c'),drafts=self.drafts,instruction=instruction)
+        context=dict(checkpoint=MODELS[self.model_key], positive=self.app.prompt.get('1.0','end-1c'),
+                     negative='' if self.model_key in ('z','flux') else self.app.negative.get('1.0','end-1c'),
+                     instruction=instruction)
         try:
             target=revision_target(instruction,self.drafts) if self.drafts else None
         except ValueError as exc:
@@ -548,6 +551,8 @@ class PromptAssistant(tk.Toplevel):
         if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
             return
         self.transfer = transfer
+        model_key = self.model_key
+        self.request_checkpoint = model_key
         self.started_at = monotonic()
         self.phase = tr('Vorbereitung …')
         self.cancel.clear()
@@ -564,7 +569,7 @@ class PromptAssistant(tk.Toplevel):
                 gpu = self.app.gpu_for_inference(image=False, event=self.cancel, status=status) if device=='cuda' else nullcontext()
                 with exclusive('prompt-assistant-inference', self.cancel), gpu:
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,
-                                    model_key=self.model_key,runtime=self.app.assistant_runtime,device=device,
+                                    model_key=model_key,runtime=self.app.assistant_runtime,device=device,
                                     preview=lambda text:self.events.put(('preview',text)),
                                     translations=transfer[2] if transfer else None)
                 self.events.put(('reply',result))
@@ -598,6 +603,9 @@ class PromptAssistant(tk.Toplevel):
                     continue
                 self.commit_edit()
                 if transfer:
+                    if self.request_checkpoint != self.model_key:
+                        self.status.set(tr('Bildmodell gewechselt. Bitte die Auswahl erneut bestätigen.'))
+                        continue
                     generate,indices,original=transfer
                     if original != [self.drafts[i][1] for i in indices]:
                         self.status.set(tr('Entwurf inzwischen bearbeitet. Anfrage erneut senden.'))
@@ -645,8 +653,7 @@ class PromptAssistant(tk.Toplevel):
         self.release_if_idle()
 
     def release_if_idle(self):
-        if self.app.assistant_runtime.process is not None and all(
-                not w.working and w.state()=='withdrawn' for w in self.app.assistant_windows.values()):
+        if self.app.assistant_runtime.process is not None and not self.working and self.state()=='withdrawn':
             self.app.assistant_runtime.stop()
 
     def shutdown(self):

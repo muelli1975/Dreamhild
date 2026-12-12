@@ -1,7 +1,8 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from assistant_backend import local_gguf
+from assistant_backend import current_prefix, local_gguf
+from prompting import POSITIVE
 from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, creative_guidance
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
@@ -9,6 +10,19 @@ from test_workflows import FILES, RECIPE
 
 
 class TestUpdates(unittest.TestCase):
+    def test_shared_chat_uses_current_quality_tags(self):
+        body = 'a violin maker repairing a red violin, snow outside'
+        pony = POSITIVE['ponyrealism'] + body
+        self.assertEqual(current_prefix(pony, ''), body)
+        self.assertEqual(current_prefix(POSITIVE['pony'] + '\n' + body, ''), body)
+        self.assertEqual(current_prefix(body, POSITIVE['ponyrealism']), pony)
+        self.assertEqual(current_prefix(pony, POSITIVE['pony']), POSITIVE['pony'] + ', ' + body)
+        custom = '(score_8_up:0.7), score_9\nBREAK\n'
+        self.assertEqual(current_prefix(pony, custom + 'old scene'), custom + body)
+        self.assertEqual(current_prefix(pony, POSITIVE['ill']), POSITIVE['ill'] + ', ' + body)
+        sign = 'a sign reading "score_9 BREAK"'
+        self.assertEqual(current_prefix(sign, ''), sign)
+
     def test_local_gguf_validates_file_and_resolves_split_model(self):
         with TemporaryDirectory() as folder:
             first = Path(folder) / 'model-00001-of-00002.gguf'

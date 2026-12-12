@@ -49,6 +49,33 @@ PROMPT_STYLE = {
 }
 
 
+SCORE_PREFIX = re.compile(
+    r'^(?:(?:score_\d+(?:_up)?\b|\(score_\d+(?:_up)?(?::[+-]?[\d.]+)?\))[\s,]*)+'
+    r'(?:BREAK\b[\s,]*)?', re.I)
+
+
+def current_prefix(text, positive):
+    """Keep the editor's leading checkpoint tags when revising a shared draft."""
+    def split_prefix(prompt):
+        prompt = prompt.strip()
+        scores = SCORE_PREFIX.match(prompt)
+        if scores:
+            return scores.group().rstrip(', \n\r\t'), prompt[scores.end():]
+        for key in ('ill', 'semi11'):
+            prefix = POSITIVE[key]
+            rest = prompt[len(prefix):]
+            if prompt.casefold().startswith(prefix) and (not rest or rest[0] in ', \r\n\t'):
+                return prompt[:len(prefix)], rest.lstrip(', \n\r\t')
+        return '', prompt
+
+    prefix, _ = split_prefix(positive)
+    _, body = split_prefix(text)
+    if not prefix or not body:
+        return body or text
+    separator = '\n' if prefix.endswith('BREAK') else ', '
+    return prefix + separator + body
+
+
 def clean_draft(text, checkpoint):
     """Remove a checkpoint label echoed as a heading before the actual image description."""
     names = (checkpoint, checkpoint.partition(' · ')[0])
@@ -488,6 +515,13 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 return [translate(text) if german_prompt(text) else text for text in translations]
             status(tr('Eingabe wird verarbeitet …'))
             instructions, schema = SYSTEM, SCHEMA
+            raw = messages[-1]['content']
+            try:
+                task = json.loads(raw)
+            except ValueError:
+                task = {}
+            if not isinstance(task, dict):
+                task = {}
             if edit_index is not None:
                 instructions = SYSTEM.split('Reply as JSON:')[0] + (
                     'Rewrite the supplied single draft according to the final instruction. '
@@ -496,13 +530,6 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                           'required':['title','english_prompt'],'additionalProperties':False}
             creative = ''
             if edit_index is None:
-                raw = messages[-1]['content']
-                try:
-                    task = json.loads(raw)
-                except ValueError:
-                    task = {}
-                if not isinstance(task, dict):
-                    task = {}
                 brief = task.get('instruction', raw)
                 count = requested_drafts(brief)
                 creative = creative_guidance(brief, count)
@@ -516,7 +543,10 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
                                  + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '
                                  'The negative field lists exclusions. Do not copy those terms into the positive prompt. '
-                                 'Only keep quality tags present in the current positive field. Do not add generic quality suffixes.')
+                                 'Use the current checkpoint and its positive field for formatting, even when earlier '
+                                 'drafts used a different checkpoint. Never carry over score tags, BREAK or other '
+                                 'quality prefixes from history unless present in the current positive field. '
+                                 'Do not add generic quality suffixes.')
             context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch)
             data = dict(messages=context,temperature=.95 if creative else .7,
                         top_p=.95 if creative else .8,top_k=50 if creative else 20,
@@ -573,7 +603,11 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 if german_prompt(prompt):
                     status(tr('Bildprompts werden ins Englische übersetzt …'))
                     prompt = translate(prompt)
-                row['prompt'] = clean_draft(prompt, MODELS[model_key]) if model_key else prompt
+                if model_key:
+                    prompt = clean_draft(prompt, MODELS[model_key])
+                    if 'positive' in task:
+                        prompt = current_prefix(prompt, task['positive'])
+                row['prompt'] = prompt
             if edit_index is not None:
                 return {'message':tr('Entwurf {} überarbeitet.', edit_index), 'action':'edit',
                         'drafts':[dict(result,index=edit_index)]}

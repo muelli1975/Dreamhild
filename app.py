@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.8 – portable Windows front end."""
+"""Dreamhild 0.5.9 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -30,7 +30,7 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.8'
+VERSION = '0.5.9'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -59,7 +59,6 @@ class App:
         self.job_keys=()
         self.preloader=ModelDownloads(self)
         self.assistant=None
-        self.assistant_windows = {}
         self.assistant_runtime = AssistantRuntime()
         self.has_cuda = cuda_available()
         self.assistant_device = ('NVIDIA (CUDA)' if self.has_cuda and
@@ -420,8 +419,8 @@ class App:
         if self.controls_help is not None and self.controls_help.winfo_exists():
             self.controls_help.destroy()
             self.controls_help = controls_dialog(self.win)
-        for assistant in self.assistant_windows.values():
-            assistant.update_language()
+        if self.assistant is not None:
+            self.assistant.update_language()
         self.preloader.update_language()
         self.status.set(tr('Bereit'))
         self.persist()
@@ -450,6 +449,8 @@ class App:
 
     def sync_model(self):
         key=identity(MODELS,self.model.get())
+        if self.assistant is not None:
+            self.assistant.update_checkpoint(key)
         sizes=sizes_for(key)
         options=[f'{w} × {h}' for w,h in sizes]
         self.formatbox.configure(values=[SIZE_LABELS[size] for size in options])
@@ -474,7 +475,7 @@ class App:
         return ROOT / self.gguf_path if self.gguf_path else None
 
     def set_assistant_model(self, custom, path=None):
-        if any(w.working for w in self.assistant_windows.values()):
+        if self.assistant is not None and self.assistant.working:
             return False
         if path is not None:
             model_root = ROOT.resolve()
@@ -483,13 +484,13 @@ class App:
         self.use_custom_gguf=custom
         self.settings.update(assistant_custom=custom,assistant_gguf=self.gguf_path)
         self.persist()
-        for window in self.assistant_windows.values():
-            window.update_model_label()
+        if self.assistant is not None:
+            self.assistant.update_model_label()
         return True
 
     def change_assistant_device(self):
         choice=self.assistant_device_label.get()
-        if any(w.working for w in self.assistant_windows.values()):
+        if self.assistant is not None and self.assistant.working:
             self.assistant_device_label.set(self.assistant_device)
             return
         if choice != self.assistant_device:
@@ -499,12 +500,8 @@ class App:
             self.persist()
 
     def open_assistant(self):
-        model = self.model.get()
-        if self.assistant is not None and self.assistant.model != model:
-            self.assistant.close()
-        if model not in self.assistant_windows:
-            self.assistant_windows[model] = PromptAssistant(self)
-        self.assistant = self.assistant_windows[model]
+        if self.assistant is None:
+            self.assistant = PromptAssistant(self)
         self.assistant.deiconify()
         self.assistant.lift()
 
@@ -1056,8 +1053,8 @@ class App:
         self.finish_close()
 
     def finish_close(self):
-        for assistant in self.assistant_windows.values():
-            assistant.shutdown()
+        if self.assistant is not None:
+            self.assistant.shutdown()
         self.assistant_runtime.stop()
         self.persist()
         self.engine.stop()
