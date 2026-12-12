@@ -1,6 +1,7 @@
 """Private ComfyUI server with progress, intermediate images and isolated output."""
 from __future__ import annotations
 from language import tr
+from export_metadata import editable_workflow
 import io
 import json
 import os
@@ -13,24 +14,25 @@ import subprocess
 import time
 from urllib import error, request
 import uuid
-from PIL import Image, PngImagePlugin
+from PIL import Image
 import websocket
 from upscalers import UPSCALERS
 from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_json
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
+VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
     'CLIPLoader': 'Textencoder wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageCrop': 'Bildränder werden entfernt', 'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
-    'VOSR2Upscale': 'Bild wird entrauscht und hochskaliert', 'SaveImage': 'Bild wird gespeichert',
+    'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
-    'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'VOSR 2.0 wird geladen',
+    'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
 }
 
 
@@ -54,6 +56,7 @@ class Engine:
     def __init__(self):
         self.process = None
         self.signature = None
+        self.definitions = {}
         self.http = request.build_opener(request.ProxyHandler({}))
         self.input = ROOT/'work/input'
         self.tempout = ROOT/'work/render'
@@ -68,6 +71,7 @@ class Engine:
                 self.process.wait()
         self.process = None
         self.signature = None
+        self.definitions = {}
 
     def api(self, path, body=None, timeout=12):
         data = json.dumps(body).encode() if body is not None else None
@@ -160,8 +164,13 @@ class Engine:
         last_poll = started-2
         try:
             graph['99']['inputs']['filename_prefix']=client
+            for kind in dict.fromkeys(node['class_type'] for node in graph.values()):
+                if kind not in self.definitions:
+                    check(event)
+                    self.definitions.update(self.api('/object_info/'+kind))
+            workflow = editable_workflow(graph,self.definitions,recipe.get('source'))
             task = self.api('/prompt',{'prompt':graph,'client_id':client,'extra_data':{
-                'extra_pnginfo':{'dreamhild':recipe}}})['prompt_id']
+                'extra_pnginfo':{'workflow':workflow}}})['prompt_id']
             while result is None:
                 check(event)
                 if self.process.poll() is not None:
@@ -186,6 +195,11 @@ class Engine:
                             active_node = data.get('display_node') or data.get('node')
                             if active_node in titles:
                                 status(titles[active_node], None)
+                        elif kind == 'restorenate_vosr_phase':
+                            node = graph.get(str(data.get('node')), {})
+                            label = VOSR_PHASES.get(data.get('phase'))
+                            if label and node.get('class_type') == 'VOSR2Upscale':
+                                status(tr(label), None)
                         elif kind == 'progress':
                             node_id = data.get('node')
                             if node_id not in titles:

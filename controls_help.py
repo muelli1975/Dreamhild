@@ -14,27 +14,16 @@ GUIDE_COLUMNS = (
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
         )),
+    ),
+    (
         ('Navigation', (
-            ('Beispiele …', 'Bild anklicken, um den Prompt zu übernehmen'),
-            ('Strg + O', 'Gespeichertes Grundbild öffnen'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
-    ),
-    (
         ('Prompt-Assistent', (
-            ('Aktuellen Prompt einbeziehen', 'Motiv und Ausschlüsse aus dem Hauptfenster verwenden'),
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
             ('Strg + Enter im Entwurf', 'Bearbeitung abschließen'),
-            ('Prompt übernehmen', 'Diesen Entwurf als Positivprompt verwenden'),
-            ('Auswahl generieren', 'Bilder für die angehakten Entwürfe erstellen'),
-        )),
-        ('Bildvarianten', (
-            ('Hires Fix · Original', 'Modellspezifischer SD-1.5-Ablauf mit Siax und UltraSharp'),
-            ('Variante berechnen', 'Angezeigtes Grundbild mit dem gewählten Verfahren verarbeiten'),
-            ('Varianten pro Bild', 'Anzahl der Bilder für jeden Prompt festlegen'),
-            ('Nach Variante stoppen', 'Aktuelle Variante fertigstellen und anhalten'),
         )),
     ),
 )

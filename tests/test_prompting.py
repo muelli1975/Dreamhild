@@ -6,7 +6,9 @@ from dreamhild_workflows import DISTILLED, MODELS, base_graph
 
 class Prompts(unittest.TestCase):
     def test_selected_gallery_images(self):
-        self.assertEqual(set(GALLERY),set(MODELS)-{'rev','rv'})
+        self.assertEqual(set(GALLERY),set(MODELS))
+        self.assertEqual([it['id'] for it in GALLERY['rev']], [506097,506103,506110])
+        self.assertEqual([it['id'] for it in GALLERY['rv']], [1804580,46673993,66625434])
         for key, items in GALLERY.items():
             self.assertEqual(len(items),3)
             self.assertEqual(len({item['id'] for item in items}),3)

@@ -1,5 +1,6 @@
 """Verify the shipped setup, native Comfy API and real UltraSharp model on CPU."""
 from pathlib import Path
+import json
 import sys
 import threading
 import time
@@ -149,7 +150,7 @@ def check_sd15_hires(store,event,report):
             result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Latent_'+key,
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
-                assert image.size == (256,192) and 'dreamhild' in image.info
+                assert image.size == (256,192) and 'workflow' in image.info and 'prompt' in image.info
                 low,high = image.convert('L').getextrema()
                 assert low < high
                 image.resize((128,96)).save(engine.input/'sd15.png')
@@ -161,7 +162,7 @@ def check_sd15_hires(store,event,report):
             result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Pixel_'+key,
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
-                assert image.size==(384,288) and 'dreamhild' in image.info
+                assert image.size==(384,288) and 'workflow' in image.info and 'prompt' in image.info
                 low,high=image.convert('L').getextrema()
                 assert low < high
             print(f'{MODELS[key]}: UltraSharp + 20 steps (denoise 0.35) + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
@@ -217,7 +218,10 @@ def main():
         graph=output_graph(recipe,'test.png',{'ultra':ultra.name},'ultra',128,False)
         file,elapsed=engine.render(graph,recipe,storage.ROOT/'work/qa','UltraSharp',lambda msg,percent:report(msg),lambda im:None,event)
         with Image.open(file) as out:
-            assert out.size==(128,128) and 'dreamhild' in out.info and len(out.getcolors(128*128))>3
+            print('PNG text keys:', sorted(out.text),flush=True)
+            assert 'prompt' in out.text and 'workflow' in out.text and 'dreamhild' not in out.text
+            assert '99' in json.loads(out.text['prompt'])
+            assert out.size==(128,128) and len(out.getcolors(128*128))>3
         print(f'Actual 4x-UltraSharp CPU inference, resize to 128x128 and PNG metadata OK ({elapsed:.1f}s).')
     finally:
         engine.stop()
@@ -237,6 +241,10 @@ def main():
         result, _ = engine.render(graph, recipe, storage.ROOT/'work/qa', 'PonyRealism',
                                   lambda msg, percent: report(msg), lambda im: None, event)
         with Image.open(result) as image:
+            from seeds import png_values
+            for field in ('prompt','workflow'):
+                values=png_values({field:image.text[field]})
+                assert values['seed']==12 and values['positive'].split()==positive.split(), (field,values)
             low, high = image.convert('L').getextrema()
             assert image.size == (128, 128) and low < high
         print('Pony Realism v2.3 Main: real checkpoint, two separately encoded sections, two sampling steps.', flush=True)

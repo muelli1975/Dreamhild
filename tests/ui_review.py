@@ -169,6 +169,9 @@ def check_interface():
     win.update()
     assert assistant.entry.get('1.0','end-1c')=='Hallo\n'
     with patch.object(assistant,'send') as send:
+        assistant.entry.event_generate('<Control-Return>')
+        win.update()
+        send.assert_not_called()
         assistant.entry.event_generate('<Return>')
         win.update()
         send.assert_called_once()
@@ -205,7 +208,7 @@ def check_interface():
     assert assistant.entry.get('1.0', 'end-1c') == 'Sonnenaufgang am Meer'
     assert app.state() == original and app.methodbox.get() == 'Base'
     assert any(w.winfo_class() == 'TLabel' and w.cget('text') == 'Message' for w in descendants(assistant))
-    assert app.profilebox.get() == 'Model defaults'
+    assert app.profile_menu.entrycget(0,'label') == 'Model defaults'
     assert assistant.title().startswith('Prompt assistant')
     snapshot(assistant,folder/'Dreamhild-Prompt-Assistant-English.png')
     app.methodbox.current(1)
@@ -390,12 +393,20 @@ def check_interface():
         guide = app.controls_help
         panels = next(w for w in guide.winfo_children() if isinstance(w,GuidePanels))
         assert panels.columns == 2 and not panels.scrollbar.winfo_ismapped()
-        for heading in ('Vorschau','Navigation','Prompt-Assistent','Bildvarianten'):
+        assert not win.bind('<Control-o>')
+        opener = next(w for w in descendants(win) if w.winfo_class() == 'TButton'
+                      and w.cget('text') == tr('Grundbild öffnen …'))
+        assert opener.winfo_ismapped()
+        with patch('app.filedialog.askopenfilename', return_value='') as choose:
+            opener.invoke()
+            choose.assert_called_once()
+        for heading in ('Vorschau','Navigation','Prompt-Assistent'):
             assert any(label.cget('text') == tr(heading) for label,key in panels.labels if key == heading)
         snapshot(guide,folder/('Dreamhild-Bedienhilfe-'+code+'.png'))
         guide.geometry('460x350')
         win.update()
-        assert panels.columns == 1 and panels.scrollbar.winfo_ismapped()
+        assert panels.columns == 1
+        assert panels.scrollbar.winfo_ismapped() == (panels.body.winfo_reqheight() > panels.canvas.winfo_height())
         panels.canvas.yview_moveto(1)
         win.update()
         assert panels.canvas.yview()[1] >= .99
@@ -491,13 +502,13 @@ def check_interface():
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
     assert app.state()['negative']==''
-    app.examples()
-    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
+    with patch('example_gallery.load_preview',return_value=None):
+        dialog=app.examples()
     def widgets(root):
         for child in root.winfo_children():
             yield child
             yield from widgets(child)
-    next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
+    next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Prompt übernehmen').invoke()
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
@@ -538,7 +549,9 @@ def check_interface():
             app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
             assert app.method.get() == CLASSIC
             first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',rv='UltraSharp 4×')[key]
-            assert first in app.method_hint(CLASSIC)
+            assert app.methodbox['values'][-1] == 'Hires Fix · Ultimate'
+            assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
+            assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
             assert f'{first} → Siax → UltraSharp' in app.summary.get()
             for method in (SD15_LATENT,SD15_PIXEL):
                 app.method.set(method)
@@ -556,11 +569,10 @@ def check_interface():
                 if key=='dream' and ratio=='16:9':
                     win.geometry('980x670+0+0')
                     win.update()
-                    snapshot(win,folder/'Dreamhild-Original-Hires.png')
+                    snapshot(win,folder/'Dreamhild-Ultimate-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in DISTILLED)
         if key in SD15 or key=='jug':
-            app.profilebox.current(0)
-            app.profilebox.event_generate('<<ComboboxSelected>>')
+            app.profile_menu.invoke(0)
             win.update()
             assert app.state()==app.model_defaults()
             app.method.set(SD15_PIXEL if key in SD15 else PROCEDURES[1])
@@ -569,11 +581,17 @@ def check_interface():
             menu.invoke(index)
             win.update()
             assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
-            app.profilebox.current(0)
-            app.profilebox.event_generate('<<ComboboxSelected>>')
+            app.method.set(CLASSIC if key in SD15 else PROCEDURES[0])
+            app.persist()
+            win.update()
+            assert not app.scaling.winfo_ismapped()
+            app.profile_menu.invoke(0)
             win.update()
             assert app.state()==app.model_defaults() and app.profile.get()=='Modellvorgabe'
             assert app.up.get()==UPSCALERS['ultra'] and app.height.get()=='2160 px Höhe'
+            saved = json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
+            assert saved['last']==app.model_defaults()
+            assert saved['presets']==app.presets and saved['output']==str(app.output)
         if key in ('dream','rev'):
             from example_gallery import GALLERY
             state = app.state()
@@ -581,25 +599,53 @@ def check_interface():
                 dialog = app.examples()
                 win.update()
                 body = dialog.winfo_children()[0]
-                if key=='dream':
-                    boxes=body.children['gallery'].grid_slaves(row=0)
-                    slots=[box.winfo_children()[0] for box in reversed(boxes)]
-                    deadline=time.monotonic()+3
-                    while time.monotonic()<deadline and not all(s.cget('image') for s in slots):
-                        time.sleep(.02)
-                        win.update()
-                    assert len(slots)==3 and all(s.cget('image') for s in slots)
-                    slots[0].event_generate('<Button-1>')
+                gallery=next(w for w in widgets(body) if w.winfo_name()=='gallery')
+                slots=[gallery.grid_slaves(row=0,column=i)[0].winfo_children()[0] for i in range(3)]
+                deadline=time.monotonic()+3
+                while time.monotonic()<deadline and not all(s.cget('image') for s in slots):
+                    time.sleep(.02)
                     win.update()
-                    row=GALLERY['dream'][0]
-                    assert not dialog.winfo_exists()
-                    assert app.state()==dict(state,prompt=row['positive'],negative=row['negative'])
-                    app.restore(state)
-                else:
-                    assert 'gallery' not in body.children
-                    dialog.destroy()
+                assert all(s.cget('image') for s in slots)
+                slots[0].event_generate('<Button-1>')
+                win.update()
+                row=GALLERY[key][0]
+                assert dialog.winfo_exists() and app.state()==state
+                text=next(w for w in widgets(gallery.grid_slaves(row=2,column=0)[0]) if isinstance(w,tk.Text))
+                assert row['positive'] in text.get('1.0','end') and row['negative'] in text.get('1.0','end')
+                if key=='rev':
+                    snapshot(dialog,folder/'Dreamhild-Beispielprompts.png')
+                gallery.grid_slaves(row=3,column=0)[0].invoke()
+                win.update()
+                assert not dialog.winfo_exists()
+                assert app.state()==dict(state,prompt=row['positive'],negative=row['negative'])
+                app.restore(state)
                 win.update()
                 assert app.state()==state
+    app.seed.set('321')
+    with patch('app.simpledialog.askstring',return_value='Test'):
+        app.save_profile()
+        app.save_profile(True)
+    win.update()
+    assert app.profile.get()=='Test'
+    app.seed.set('99')
+    app.put_text(app.prompt,'temporary')
+    app.prompts_menu.invoke(0)
+    win.update()
+    assert app.seed.get()=='99' and app.state()['prompt']==app.presets['Test']['prompt']
+    app.profile_menu.invoke(1)
+    win.update()
+    assert app.seed.get()=='321' and app.profile.get()=='Test'
+    with patch('app.messagebox.askyesno',return_value=True):
+        app.delete_prompt_menu.invoke(0)
+        app.delete_menu.invoke(0)
+    assert 'Test' not in app.presets and 'Test' not in app.prompt_presets
+    dialog=app.import_values(dict(seed=0,positive='a red scarf',negative='blur',size=(768,512),
+                                  checkpoint='rev_1.2.2.safetensors'),Path('ComfyUI.png'),seed_only=False)
+    win.update()
+    snapshot(dialog,folder/'Dreamhild-PNG.png')
+    next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
+    win.update()
+    assert app.seed.get()=='0' and app.model.get()==MODELS['rev'] and app.state()['prompt']=='a red scarf'
     app.model.set(MODELS['ponyrealism'])
     app.change_model()
     app.put_text(app.prompt,'')
@@ -607,8 +653,7 @@ def check_interface():
     app.seed.set('42')
     win.update()
     assert app.profile.get() == 'Eigene Einstellungen'
-    app.profilebox.current(0)
-    app.profilebox.event_generate('<<ComboboxSelected>>')
+    app.profile_menu.invoke(0)
     win.update()
     assert app.state() == app.model_defaults() and app.profile.get() == 'Modellvorgabe'
     app.model.set(MODELS['pony'])

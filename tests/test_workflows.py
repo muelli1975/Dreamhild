@@ -105,7 +105,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
             files = dict(FILES, checkpoint=Path(spec['path']).name)
             self.assertEqual(sizes_for(key), SD15_SIZES)
-            self.assertEqual(methods_for(key), (PROCEDURES[0],CLASSIC,PROCEDURES[1],SD15_LATENT,SD15_PIXEL))
+            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,CLASSIC))
             recipe = dict(RECIPE,model=key,width=768,height=512)
             for w,h in SD15_SIZES:
                 recipe.update(width=w, height=h)
@@ -150,7 +150,7 @@ class Workflows(unittest.TestCase):
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
         for model,steps,cfg,sampler,strength,tile_steps,tile_strength in [
                 ('dream',15,9,'dpmpp_2m_sde',.5,15,.20), ('photon',10,6,'dpmpp_2m',.45,10,.20),
-                ('rev',36,8.5,'dpmpp_2m',.55,15,.20), ('rv',15,7,'dpmpp_sde',.35,10,.15)]:
+                ('rev',36,8.5,'dpmpp_2m',.55,15,.20), ('rv',15,7,'dpmpp_sde',.35,15,.20)]:
             recipe=dict(RECIPE,model=model,width=768,height=512)
             self.assertIn(CLASSIC,methods_for(model))
             g=output_graph(recipe,'saved.png',files,'vosr',1080,True,method=CLASSIC)

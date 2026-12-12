@@ -13,7 +13,7 @@ from tkinter import ttk
 from PIL import Image, ImageOps, ImageTk
 from language import tr
 from storage import RES
-from theme import APP_BG, MUTED, PREVIEW_BG
+from theme import APP_BG, MUTED, PREVIEW_BG, GOLD_LIGHT, TEXT, SECONDARY_BG
 
 GALLERY = json.loads((RES/'assets/examples.json').read_text(encoding='utf-8'))
 
@@ -53,14 +53,65 @@ def load_preview(root, model, item):
     return image
 
 
-def show_gallery(parent, root, model, apply):
-    items = GALLERY.get(model)
-    if not items:
-        return
-    frame = tk.Frame(parent,bg=APP_BG,name='gallery')
-    frame.pack(fill='x',pady=(0,8))
-    width = min(244, (parent.winfo_screenwidth()-80)//3)
-    height = min(292, max(140, parent.winfo_screenheight()-385))
+def prompt_column(frame, column, item, apply, *, caption=None):
+    frame.columnconfigure(column,weight=1,uniform='examples')
+    frame.rowconfigure(2,weight=1)
+    if caption:
+        ttk.Label(frame,text=caption,foreground=GOLD_LIGHT).grid(row=0,column=column,pady=5)
+    note = ('Nach Bild formuliert' if item.get('derived') else
+            'Ohne externes Embedding' if item.get('adapted') else
+            'Ohne Zusatzmodelle' if item.get('extras') else
+            'Positivprompt gekürzt' if item.get('shortened') else '')
+    if note:
+        ttk.Label(frame,text=tr(note),foreground=MUTED).grid(row=1,column=column)
+    pane=ttk.Frame(frame)
+    pane.grid(row=2,column=column,sticky='nsew',padx=4,pady=6)
+    field=tk.Text(pane,wrap='word',width=1,height=4,font=('Segoe UI',10),bg=SECONDARY_BG,
+                  fg=TEXT,relief='flat',bd=0,highlightthickness=0,padx=9,pady=6)
+    scroll=ttk.Scrollbar(pane,command=field.yview)
+    field.configure(yscrollcommand=scroll.set)
+    scroll.pack(side='right',fill='y')
+    field.pack(fill='both',expand=True)
+    field.tag_configure('heading',foreground=GOLD_LIGHT,font=('Segoe UI',10,'bold'))
+    for key,label in (('positive','Positiv'),('negative','Negativ')):
+        if item[key]:
+            if key=='negative':
+                field.insert('end','\n\n')
+            field.insert('end',tr(label)+'\n','heading')
+            field.insert('end',item[key])
+    field.configure(state='disabled')
+    ttk.Button(frame,text=tr('Prompt übernehmen'),style='Input.TButton',
+               command=lambda:apply(item['positive'],item['negative'])).grid(
+                   row=3,column=column,padx=4,sticky='ew')
+
+
+def show_gallery(parent, root, model, apply, groups):
+    items = GALLERY[model]
+    tabs=ttk.Frame(parent)
+    tabs.pack(fill='x',pady=(0,8))
+    pages=ttk.Frame(parent)
+    pages.pack(fill='both',expand=True)
+    pages.columnconfigure(0,weight=1)
+    pages.rowconfigure(0,weight=1)
+    active=tk.IntVar(parent,0)
+    tabs.active=active
+
+    def page(index,title):
+        panel=tk.Frame(pages,bg=APP_BG,name='gallery' if not index else f'group{index}')
+        panel.grid(row=0,column=0,sticky='nsew')
+        ttk.Radiobutton(tabs,style='Mode.TRadiobutton',text=tr(title),variable=active,
+                        value=index,command=panel.tkraise).pack(side='left',padx=3)
+        return panel
+
+    frame=page(0,'Beispielbilder')
+    for index,(source,entries) in enumerate(groups,1):
+        panel=page(index,source)
+        for column,(name,pos,neg,_,shortened) in enumerate(entries):
+            prompt_column(panel,column,dict(positive=pos,negative=neg,shortened=shortened),
+                          apply,caption=tr(name))
+    frame.tkraise()
+    width=min(320,(parent.winfo_screenwidth()-100)//3)
+    height=min(250,max(125,parent.winfo_screenheight()//4))
     results = SimpleQueue()
     slots = []
 
@@ -73,6 +124,8 @@ def show_gallery(parent, root, model, apply):
 
     pending = None
     def cancel(event):
+        for slot in slots:
+            slot.photo=None
         if pending is not None:
             frame.after_cancel(pending)
     frame.bind('<Destroy>',cancel)
@@ -89,28 +142,20 @@ def show_gallery(parent, root, model, apply):
             remaining -= 1
             slot = slots[index]
             if image is None:
-                slot.configure(text=items[index]['positive'][:140]+'…',wraplength=width-24)
+                slot.configure(text=tr('Vorschau nicht verfügbar'))
                 continue
             thumb = image.copy()
             thumb.thumbnail((width,height),Image.Resampling.LANCZOS)
             slot.photo = ImageTk.PhotoImage(thumb,master=slot)
-            slot.configure(image=slot.photo,text='',cursor='hand2')
+            slot.configure(image=slot.photo,text='')
 
     for i,item in enumerate(items):
         box = tk.Frame(frame,bg=PREVIEW_BG,width=width,height=height)
-        box.grid(row=0,column=i,padx=(0 if not i else 6,0))
+        box.grid(row=0,column=i,padx=4,sticky='ew')
         box.pack_propagate(False)
         slot = tk.Label(box,bg=PREVIEW_BG,fg=MUTED,bd=0,text=tr('Bild wird geladen …'))
         slot.pack(fill='both',expand=True)
         slots.append(slot)
-        def use(entry=item):
-            apply(entry['positive'],entry['negative'])
-        slot.bind('<Button-1>',lambda event,callback=use:callback())
-        slot.configure(cursor='hand2')
-        ttk.Button(frame,text=tr('Prompt übernehmen'),style='Input.TButton',command=use).grid(
-            row=1,column=i,padx=(0 if not i else 6,0),pady=(5,0),sticky='ew')
-        if item.get('derived') or item.get('adapted'):
-            note = 'Nach Bild formuliert' if item.get('derived') else 'Ohne externes Embedding'
-            ttk.Label(frame,text=tr(note),foreground=MUTED).grid(row=2,column=i,pady=(3,0))
+        prompt_column(frame,i,item,apply)
         Thread(target=fetch,args=(i,item),daemon=True).start()
     display(len(items))

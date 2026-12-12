@@ -1,11 +1,11 @@
-"""Dreamhild 0.5.15 – portable Windows front end."""
+"""Dreamhild 0.5.16 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
 from pathlib import Path
 from technical_logs import TechnicalLog, prepare_technical_logs
 import queue
-from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, seed_from_metadata, variation_seeds
+from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, png_values, variation_seeds
 import shutil
 import sys
 import threading
@@ -18,7 +18,7 @@ from preload_models import ModelDownloads, LABELS
 from controls_help import controls_dialog
 from PIL import Image
 from preview import Comparison
-from results import read_base
+from results import read_base, SettingsOnly, checkpoint_key
 from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
@@ -31,8 +31,8 @@ from engine import Engine
 from storage import original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.15'
-from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
+VERSION = '0.5.16'
+from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
@@ -56,6 +56,10 @@ class App:
     def __init__(self, win):
         self.win=win
         self.settings=load_json(ROOT/'settings.json',{})
+        if not isinstance(self.settings,dict):
+            self.settings={}
+        if not isinstance(self.settings.get('last'),dict):
+            self.settings['last']={}
         self.language = configure_language(self.settings.get('language'))
         self.engine=Engine()
         self.events=queue.Queue()
@@ -111,7 +115,17 @@ class App:
         for obsolete in ('model_folder', 'weights_folder', 'files'):
             self.settings.pop(obsolete, None)
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
-        self.presets=self.settings.get('presets',{})
+        def saved_entries(key):
+            entries=self.settings.get(key)
+            if not isinstance(entries,dict):
+                return {}
+            return {k:v for k,v in entries.items() if isinstance(v,dict)
+                    and all(isinstance(v.get(field,''),str) for field in ('prompt','negative'))}
+        self.presets=saved_entries('presets')
+        self.prompt_presets=saved_entries('prompt_presets')
+        active=self.settings.get('preset_selection')
+        if isinstance(active,str) and active in self.presets:
+            self.profile.set(active)
         self.prompt_drafts = {}
         for state in [self.settings.get('last',{}), *self.presets.values()]:
             label=state.get('model',MODELS['pony'])
@@ -121,7 +135,6 @@ class App:
         self.prompt_model = 'pony'
         self.controls = []
         self.destination = tk.StringVar(value=str(self.output))
-        win.bind('<Control-o>', lambda _: self.open_base())
         win.bind('<Control-Key-0>', lambda _: self.fit_view())
         win.bind('<Control-Key-1>', lambda _: self.canvas.set_zoom(True))
         win.bind('<Escape>', lambda _: self.fit_view())
@@ -136,13 +149,17 @@ class App:
                  font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
         self.subtitle = tk.Label(header, text=tr('Bildgenerierung'), bg=BG, fg=MUTED)
         self.subtitle.grid(row=0, column=1, sticky='w', padx=12, pady=(6,0))
-        tk.Label(header, text='Preset', bg=BG, fg=MUTED).grid(row=0, column=2, padx=(0,5))
-        self.profilebox = ttk.Combobox(header, textvariable=self.profile, values=['Modellvorgabe', *self.presets],
-                                       width=19, state='readonly')
-        self.profilebox.grid(row=0, column=3)
-        self.preset_choices = ChoiceLabels(self.profilebox, self.profile, ['Modellvorgabe', *self.presets], self.preset_label)
-        self.profilebox.bind('<<ComboboxSelected>>', lambda _: self.apply_profile(), add='+')
-        self.controls.append((self.profilebox, 'readonly'))
+        self.profilebox=ttk.Menubutton(header,text='Presets',style='Input.TMenubutton')
+        self.profilebox.grid(row=0,column=3)
+        options=dict(tearoff=False,background=PANEL,foreground=TEXT,
+                     activebackground=HOVER_BG,activeforeground=GOLD_LIGHT,disabledforeground=GOLD)
+        self.profile_menu=SelectionMenu(self.profilebox,self.profile,**options)
+        self.profilebox.configure(menu=self.profile_menu)
+        self.delete_menu=tk.Menu(self.profile_menu,**options)
+        self.prompts_menu=tk.Menu(self.profile_menu,**options)
+        self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
+        self.fill_profile_menu()
+        self.controls.append((self.profilebox,'normal'))
 
         def button(parent, text, callback, *, primary=False, lock=True):
             control = ttk.Button(parent, text=text, command=callback, width=-1,
@@ -151,7 +168,6 @@ class App:
                 self.controls.append((control, 'normal'))
             return control
 
-        button(header, tr('Preset speichern …'), self.save_profile).grid(row=0, column=4, padx=(5,0))
         self.language_button = ttk.Menubutton(header, text=LANGUAGES[self.language], style='Input.TMenubutton')
         language_menu = tk.Menu(self.language_button, tearoff=False)
         for code, name in LANGUAGES.items():
@@ -422,7 +438,7 @@ class App:
         self.fill_upscale_menu()
         relabel_controls(self.win)
         self.sync_model()
-        self.preset_choices.set_values(['Modellvorgabe', *self.presets])
+        self.fill_profile_menu()
         if self.results:
             index = self.history.current()
             self.history.configure(values=[self.result_label(base, variant, size) for (base, variant), size in zip(self.results, self.result_sizes)])
@@ -546,22 +562,12 @@ class App:
             self.prompt_tab.set('Positiv')
             self.switch_prompt()
             dialog.destroy()
-        show_gallery(body,ROOT,model,use)
+        width=min(1010,dialog.winfo_screenwidth()-48)
+        height=min(710,dialog.winfo_screenheight()-110)
+        dialog.geometry(f'{width}x{height}')
+        dialog.minsize(min(760,width),min(440,height))
+        show_gallery(body,ROOT,model,use,example_groups(model))
         dialog.bind('<Escape>',lambda _:dialog.destroy())
-        for source, entries in example_groups(model):
-            ttk.Label(body,text=tr(source),font=('Segoe UI',10,'bold')).pack(anchor='w',pady=(6,0))
-            for entry in entries:
-                name,pos,neg,image_id,shortened=entry
-                row=ttk.Frame(body)
-                row.pack(fill='x',pady=(4,0))
-                ttk.Label(row,text=tr(name)).pack(side='left')
-                if shortened:
-                    ttk.Label(row,text=tr('· Positivprompt gekürzt'),foreground=MUTED).pack(side='left',padx=4)
-                ttk.Button(row,text=tr('Übernehmen'),command=lambda p=pos,n=neg:use(p,n),style='Input.TButton').pack(side='right')
-                if image_id:
-                    attach_tooltip(row,lambda i=image_id: tr('Cyberdelia · Beispielbild {}', i))
-        if model == 'pony':
-            ttk.Label(body,text=tr('Die CoreShift-Beispiele des Autors wurden in Forge Neo mit FP32 erstellt.'),foreground=MUTED).pack(anchor='w',pady=(8,0))
         ttk.Button(body,text=tr('Schließen'),command=dialog.destroy,style='Input.TButton').pack(anchor='e',pady=(8,0))
         dialog.grab_set()
         dialog.focus_set()
@@ -611,26 +617,114 @@ class App:
             return
         self.profile.set('Modellvorgabe' if current==self.model_defaults() else 'Eigene Einstellungen')
 
-    def persist(self):
-        self.settings.pop('sound',None)
-        self.settings.update(last=self.state(),
-                             output=str(self.output),presets=self.presets)
-        write_json(ROOT/'settings.json',self.settings)
+    def fill_profile_menu(self):
+        menu=self.profile_menu
+        menu.clear_entries()
+        prompts=self.prompts_menu
+        for sub in (self.delete_menu,prompts,self.delete_prompt_menu):
+            sub.delete(0,'end')
+        for name in ('Modellvorgabe',*self.presets):
+            menu.add_choice(self.preset_label(name),name,self.apply_profile,menu=menu)
+        menu.add_separator()
+        menu.add_command(label=tr('Aktuelle Einstellungen speichern …'),command=self.save_profile)
+        if self.presets:
+            for name in self.presets:
+                self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
+            menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
+        menu.add_separator()
+        for name in self.prompt_presets:
+            prompts.add_command(label=name,command=lambda n=name:self.apply_prompt(n))
+            self.delete_prompt_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n,True))
+        if self.prompt_presets:
+            prompts.add_separator()
+        prompts.add_command(label=tr('Aktuellen Prompt speichern …'),command=lambda:self.save_profile(True))
+        if self.prompt_presets:
+            prompts.add_cascade(label=tr('Eigenen Prompt löschen'),menu=self.delete_prompt_menu)
+        menu.add_cascade(label='Prompts',menu=prompts)
+        menu.update_marks()
 
-    def save_profile(self):
+    def persist(self):
+        current=self.state()
+        active=self.profile.get()
+        if active not in self.presets or {'variants':1,**self.presets[active]}!=current:
+            active=''
+        settings=dict(self.settings,last=current,output=str(self.output),presets=self.presets,
+                      preset_selection=active,prompt_presets=self.prompt_presets)
+        settings.pop('sound',None)
+        try:
+            write_json(ROOT/'settings.json',settings)
+        except OSError as exc:
+            messagebox.showerror('Dreamhild',tr('Einstellungen konnten nicht gespeichert werden.\n{}',exc),parent=self.win)
+            return False
+        self.settings.update(settings)
+        self.settings.pop('sound',None)
+        return True
+
+    def save_profile(self,prompt_only=False):
         if self.busy:return
-        name=simpledialog.askstring(tr('Preset speichern'),tr('Name des Presets:'),parent=self.win)
-        if not name or not name.strip() or name.strip() in ('Modellvorgabe','Eigene Einstellungen'):return
-        name=name.strip()
-        if name in self.presets and not messagebox.askyesno('Preset',tr('Vorhandenes Preset ersetzen?')):return
-        self.presets[name]=self.state()
-        self.preset_choices.set_values(['Modellvorgabe',*self.presets])
-        self.profile.set(name);self.persist()
+        state=self.state()
+        title='Prompt' if prompt_only else 'Preset'
+        if prompt_only:
+            state={key:state[key] for key in ('prompt','negative')}
+            if not any(value.strip() for value in state.values()):
+                messagebox.showinfo(title,tr('Bitte einen Prompt eingeben.'),parent=self.win)
+                return
+        elif state['seed'] and parse_seed(state['seed']) is None:
+            messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.',MAX_SEED),parent=self.win)
+            return
+        label='Name für den Prompt' if prompt_only else 'Name für das Preset'
+        name=(simpledialog.askstring(title,tr(label),parent=self.win) or '').strip()
+        if not name:return
+        if not prompt_only and name in ('Modellvorgabe','Eigene Einstellungen','Model defaults','Custom settings'):
+            messagebox.showinfo(title,tr('Bitte einen eigenen Namen verwenden.'),parent=self.win)
+            return
+        entries=self.prompt_presets if prompt_only else self.presets
+        if name in entries and not messagebox.askyesno(title,tr('„{}“ ersetzen?',name),parent=self.win):
+            return
+        self.change_saved(entries,name,state)
+
+    def delete_profile(self,name,prompt_only=False):
+        if self.busy:return
+        if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win):
+            self.change_saved(self.prompt_presets if prompt_only else self.presets,name,None)
+
+    def change_saved(self,entries,name,state):
+        previous=entries.copy()
+        selected=self.profile.get()
+        if state is None:
+            del entries[name]
+            if entries is self.presets and selected==name:
+                self.match_preset()
+        else:
+            entries[name]=state
+            if entries is self.presets:
+                self.profile.set(name)
+        if not self.persist():
+            entries.clear()
+            entries.update(previous)
+            self.profile.set(selected)
+            return
+        self.fill_profile_menu()
+        self.status.set(tr('„{}“ gelöscht.' if state is None else '„{}“ gespeichert.',name))
+
+    def apply_prompt(self,name):
+        if self.busy:return
+        pair=self.prompt_presets[name]
+        self.put_text(self.prompt,pair.get('prompt',''))
+        self.put_text(self.negative,pair.get('negative',''))
+        self.prompt_tab.set('Positiv')
+        self.switch_prompt()
+        self.persist()
 
     def apply_profile(self):
-        if self.profile.get() in self.presets:self.restore(self.presets[self.profile.get()])
-        else:self.restore(self.model_defaults())
+        if self.busy:return
+        name=self.profile.get()
+        if name=='Modellvorgabe':
+            self.restore(self.model_defaults())
+        elif name in self.presets:
+            self.restore(self.presets[name])
         self.refresh()
+        self.persist()
 
     def fit_view(self):
         self.canvas.set_zoom(False)
@@ -650,13 +744,15 @@ class App:
     def open_base(self):
         if self.busy:
             return
-        fn = filedialog.askopenfilename(title=tr('Dreamhild-Grundbild öffnen'), initialdir=self.settings.get('input_folder',str(ROOT/'output')),
-                                        parent=self.win, filetypes=[(tr('Dreamhild-PNG'), '*.png')])
+        fn = filedialog.askopenfilename(title=tr('Grundbild öffnen'), initialdir=self.settings.get('input_folder',str(ROOT/'output')),
+                                        parent=self.win, filetypes=[('PNG', '*.png')])
         if not fn:
             return
         path = Path(fn)
         try:
             recipe, image = read_base(path)
+        except SettingsOnly as exc:
+            return self.import_values(exc.values,path,seed_only=False)
         except (OSError, ValueError, Image.DecompressionBombError) as exc:
             messagebox.showerror(tr('Grundbild öffnen'), str(exc))
             return
@@ -769,16 +865,102 @@ class App:
         self.soft_stop.configure(text=tr('Stopp vorgemerkt'),state='disabled')
 
     def import_seed(self):
-        path=filedialog.askopenfilename(parent=self.win,title=tr('Aus PNG übernehmen …'),filetypes=[('PNG','*.png')])
+        path=filedialog.askopenfilename(parent=self.win,title=tr('Aus PNG übernehmen …'),initialdir=self.settings.get('input_folder',str(ROOT/'output')),filetypes=[('PNG','*.png')])
         if not path:return
         try:
             with Image.open(path) as image:
                 if image.format!='PNG':raise ValueError(tr('Bitte eine PNG-Datei wählen.'))
-                seed=seed_from_metadata(image.info)
-                if seed is None:raise ValueError(tr('In dieser PNG-Datei wurde kein eindeutiger Seed gefunden.'))
-        except (OSError,ValueError,SyntaxError) as exc:
+                image.load()
+                values=png_values(image.info)
+        except (OSError,ValueError,SyntaxError,Image.DecompressionBombError) as exc:
             messagebox.showinfo(tr('Aus PNG übernehmen …'),str(exc),parent=self.win)
-        else:self.seed.set(str(seed))
+            return
+        return self.import_values(values,Path(path),seed_only=True)
+
+    def import_values(self,values,path,*,seed_only):
+        # Import supported values without executing any external graph.
+        filename=values.get('checkpoint','')
+        model=checkpoint_key(filename)
+        size=values.get('size')
+        if not (model or 'seed' in values or values.get('positive') or values.get('negative') or size):
+            messagebox.showinfo('ComfyUI',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
+            return
+        dialog=tk.Toplevel(self.win)
+        dialog.title(tr('Aus PNG übernehmen …')+' · '+path.name)
+        dialog.transient(self.win)
+        panel=tk.Frame(dialog,bg=PANEL,padx=14,pady=12)
+        panel.pack(fill='both',expand=True)
+        checks={}
+        def option(key,label):
+            var=tk.BooleanVar(dialog,value=not seed_only or key=='seed' or 'seed' not in values)
+            checks[key]=var
+            box=checkbox(panel,label,var)
+            box.pack(anchor='w',pady=3)
+            return box
+        if model:
+            option('model',MODELS[model])
+        elif filename:
+            tk.Label(panel,text=tr('Unbekannter Checkpoint · {}',filename[:100]),bg=PANEL,fg=MUTED,
+                     wraplength=480).pack(anchor='w')
+        if size:
+            size_label=tr('Grundgröße')+f' · {size[0]} × {size[1]}'
+            size_box=option('size',size_label)
+            def sync_size(*_):
+                key=model if model and checks['model'].get() else identity(MODELS,self.model.get())
+                allowed=size in sizes_for(key)
+                if not allowed:
+                    checks['size'].set(False)
+                set_control_state(size_box,'normal' if allowed else 'disabled')
+            if model:
+                checks['model'].trace_add('write',sync_size)
+            sync_size()
+        if 'seed' in values:
+            option('seed',f"Seed · {values['seed']}")
+        else:
+            tk.Label(panel,text=tr('Kein eindeutiger Seed'),bg=PANEL,fg=MUTED).pack(anchor='w')
+        for key,label in (('positive','Positiv'),('negative','Negativ')):
+            if key not in values:continue
+            text=values[key]
+            option(key,tr(label) if text else tr('{} · leer',tr(label)))
+            if text:
+                row=ttk.Frame(panel)
+                row.pack(fill='both',expand=True,pady=3)
+                field=tk.Text(row,bg=SECONDARY_BG,fg=TEXT,relief='flat',bd=0,highlightthickness=0,
+                              padx=8,pady=4,font=('Segoe UI',10),height=6 if key=='positive' else 4,
+                              width=68,wrap='word')
+                scroll=ttk.Scrollbar(row,command=field.yview)
+                scroll.pack(side='right',fill='y')
+                field.pack(fill='both',expand=True)
+                field.insert('1.0',text)
+                field.configure(state='disabled',yscrollcommand=scroll.set)
+        def apply():
+            selected={key for key,var in checks.items() if var.get()}
+            if not selected:return
+            if 'model' in selected:
+                self.model.set(MODELS[model])
+                self.prompt_model=model
+                self.sync_model()
+            if 'size' in selected:
+                self.format.set(f'{size[0]} × {size[1]}')
+            if 'seed' in selected:
+                self.seed.set(str(values['seed']))
+            for key,field in (('positive',self.prompt),('negative',self.negative)):
+                if key in selected:self.put_text(field,values[key])
+            if 'positive' in selected:
+                self.prompt_tab.set('Positiv')
+                self.switch_prompt()
+            self.settings['input_folder']=str(path.parent)
+            self.refresh()
+            self.status.set(tr('Einstellungen übernommen · {}',path.name))
+            dialog.destroy()
+        actions=tk.Frame(panel,bg=PANEL)
+        actions.pack(fill='x',pady=(10,0))
+        ttk.Button(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
+        ttk.Button(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
+        dialog.bind('<Escape>',lambda _:dialog.destroy())
+        dialog.grab_set()
+        dialog.focus_set()
+        return dialog
 
     def reuse_seed(self):
         if not self.busy and self.last_seed is not None:self.seed.set(str(self.last_seed))
@@ -840,8 +1022,9 @@ class App:
         output = selected_height(method, choice, width, height)
         target = '{} × {} px'.format(*target_size(width, height, output))
         if method == CLASSIC:
+            checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
-            return tr('{} vergrößert das Bild. Nach der Verfeinerung folgen Ultimate SD Upscale mit Siax und UltraSharp. Ausgabe · {}',first,target)
+            return tr('Auf {} abgestimmt. Mit {} auf die doppelte Grundgröße verfeinern, dann mit Ultimate SD Upscale (Siax) um 1,5× vergrößern. UltraSharp und Lanczos liefern {}.',checkpoint,first,target)
         if method == PROCEDURES[1]:
             if output <= height:
                 return tr('Lanczos passt das Bild auf {} an.',target)
@@ -1012,7 +1195,7 @@ class App:
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', METHOD_NAMES[method]))
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
-                        scaler = 'Original-HiRes' if method==CLASSIC else up if up in keys or method==SD15_PIXEL else 'Lanczos'
+                        scaler = 'Hires-Fix-Ultimate' if method==CLASSIC else up if up in keys or method==SD15_PIXEL else 'Lanczos'
                         filename = f'{scaler}_{height}px' + ('_refined' if refine else '')
                         variant=dict(current,source=base.name,method=method,upscaler=up if method!=CLASSIC and (up in keys or method==SD15_PIXEL) else None,height_output=height)
                         if method==SD15_PIXEL and height>current['height']*2:

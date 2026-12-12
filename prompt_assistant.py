@@ -84,7 +84,7 @@ class PromptAssistant(tk.Toplevel):
         for key in ('Return','KP_Enter'):
             self.entry.bind(f'<{key}>', self.submit_message)
             self.entry.bind(f'<Shift-{key}>', self.newline)
-            self.entry.bind(f'<Control-{key}>', self.submit_message)
+            self.entry.bind(f'<Control-{key}>', lambda _: 'break')
         actions = ttk.Frame(body)
         actions.grid(row=5,column=0,sticky='ew',pady=4)
         self.status = tk.StringVar()

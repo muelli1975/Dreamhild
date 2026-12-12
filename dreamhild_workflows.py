@@ -53,15 +53,18 @@ class OriginalHires(NamedTuple):
     first: str
     steps: int
     denoise: float
-    tile_steps: int
-    tile_denoise: float
+
+    @property
+    def tile_steps(self):
+        return min(self.steps, 15)
+
 
 # All four workflows keep the checkpoint's sampler, scheduler and CFG.
 ORIGINAL_HIRES = {
-    'dream': OriginalHires('NMKD 8×', 15, .50, 15, .20),
-    'photon': OriginalHires('RealESRGAN 4×', 10, .45, 10, .20),
-    'rev': OriginalHires('Remacri 4×', 36, .55, 15, .20),
-    'rv': OriginalHires('UltraSharp 4×', 15, .35, 10, .15),
+    'dream': OriginalHires('NMKD 8×', 15, .50),
+    'photon': OriginalHires('RealESRGAN 4×', 10, .45),
+    'rev': OriginalHires('Remacri 4×', 36, .55),
+    'rv': OriginalHires('UltraSharp 4×', 15, .35),
 }
 SD15 = tuple(ORIGINAL_HIRES)
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
@@ -90,7 +93,7 @@ METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',
     LATENT: 'Hires Fix · Latent', TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
-    CLASSIC: 'Hires Fix · Original',
+    CLASSIC: 'Hires Fix · Ultimate',
 }
 
 def sizes_for(key):
@@ -101,7 +104,7 @@ def methods_for(key):
     if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
-        return (PROCEDURES[0], CLASSIC, PROCEDURES[1], *SD15_HIRES)
+        return (*PROCEDURES[:2], *SD15_HIRES, CLASSIC)
     return (*PROCEDURES, LATENT, TURBO_BASE, TURBO)
 
 def conditioning(recipe, files, turbo=False):
@@ -204,7 +207,7 @@ def classic_graph(recipe,filename,files,*,fresh=False):
     """Model-specific 2× refinement, tiled Siax pass and final UltraSharp resize."""
     key=recipe['model']
     if key not in ORIGINAL_HIRES:
-        raise ValueError(tr('Hires Fix · Original ist nur für SD 1.5 verfügbar.'))
+        raise ValueError(tr('Hires Fix · Ultimate ist nur für SD 1.5 verfügbar.'))
     if fresh:
         graph=base_graph(recipe,files)
         del graph['99']
@@ -224,7 +227,7 @@ def classic_graph(recipe,filename,files,*,fresh=False):
     _,cfg,sampler,scheduler,_=BASE[key]
     graph['47']=node('UltimateSDUpscale',image=['20',0],model=['1',0],positive=['3',0],negative=['4',0],
                      vae=['1',2],upscale_model=['40',0],upscale_by=1.5,seed=recipe['seed'],steps=preset.tile_steps,cfg=cfg,
-                     sampler_name=sampler,scheduler=scheduler,denoise=preset.tile_denoise,mode_type='Linear',tile_width=768,
+                     sampler_name=sampler,scheduler=scheduler,denoise=.20,mode_type='Linear',tile_width=768,
                      tile_height=768,mask_blur=8,tile_padding=32,seam_fix_mode='None',seam_fix_denoise=1.,
                      seam_fix_width=64,seam_fix_mask_blur=8,seam_fix_padding=16,force_uniform_tiles=True,
                      tiled_decode=False,batch_size=1)

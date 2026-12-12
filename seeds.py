@@ -17,46 +17,186 @@ def parse_seed(value):
     return value if type(value) is int and 0 <= value <= MAX_SEED else None
 
 
-def seed_from_metadata(metadata):
+def _json_object(raw):
     try:
-        recipe=json.loads(metadata.get('dreamhild',''))
+        data=json.loads(raw)
     except (ValueError,TypeError,RecursionError):
-        recipe=None
-    if isinstance(recipe,dict) and parse_seed(recipe.get('seed')) is not None:
-        return parse_seed(recipe['seed'])
-    # The API graph preserves the exact seed, including values above 2**53.
-    for field in ('prompt', 'workflow'):
-        raw = metadata.get(field)
-        if not isinstance(raw, str):
+        return {}
+    return data if isinstance(data,dict) else {}
+
+
+def _workflow_graph(workflow):
+    """Use linked inputs before widgets. A connected widget often holds an old value."""
+    graph={}
+    links={}
+    for link in workflow.get('links',[]) if isinstance(workflow.get('links'),list) else []:
+        if isinstance(link,list) and len(link)>=3:
+            links[str(link[0])]=[str(link[1]),link[2]]
+        elif isinstance(link,dict) and 'id' in link and 'origin_id' in link:
+            links[str(link['id'])]=[str(link['origin_id']),link.get('origin_slot',0)]
+    nodes=workflow.get('nodes')
+    for node in nodes if isinstance(nodes,list) else []:
+        if not isinstance(node,dict) or not isinstance(node.get('type'),str) or node.get('mode') in (2,4):
             continue
-        try:
-            data = json.loads(raw)
-        except (ValueError, RecursionError):
-            continue
-        if not isinstance(data, dict):
-            continue
-        nodes = data.values() if field == 'prompt' else data.get('nodes', [])
-        if field == 'workflow' and not isinstance(nodes, list):
-            continue
-        seeds = set()
-        for node in nodes:
-            if not isinstance(node, dict):
+        kind=node['type']
+        inputs={}
+        widgets=node.get('widgets_values')
+        if isinstance(widgets,list) and widgets:
+            if kind=='KSamplerAdvanced' and len(widgets)>1:
+                inputs['noise_seed']=widgets[1]
+            elif kind in ('RandomNoise','SamplerCustom'):
+                inputs['noise_seed']=widgets[1 if kind=='SamplerCustom' and len(widgets)>1 else 0]
+            elif kind in ('KSampler','Seed (rgthree)'):
+                inputs['seed']=widgets[0]
+            elif kind in ('CLIPTextEncode','smZ CLIPTextEncode'):
+                inputs['text']=widgets[0]
+            elif kind in ('PrimitiveNode','PrimitiveInt','PrimitiveString','PrimitiveStringMultiline'):
+                inputs['value']=widgets[0]
+            elif kind in ('CheckpointLoaderSimple','UNETLoader'):
+                inputs['ckpt_name' if kind=='CheckpointLoaderSimple' else 'unet_name']=widgets[0]
+            elif kind.startswith('Empty') and 'Latent' in kind and len(widgets)>1:
+                inputs.update(width=widgets[0],height=widgets[1])
+        ports=node.get('inputs')
+        for port in ports if isinstance(ports,list) else []:
+            if isinstance(port,dict) and isinstance(port.get('name'),str) and port.get('link') is not None:
+                inputs[port['name']]=links.get(str(port['link']))
+        graph[str(node.get('id'))]=(kind,inputs)
+    return graph
+
+
+def _comfy_values(graph):
+    """Read data only. Trace the base pass, never run nodes or evaluate expressions."""
+    def source(edge):
+        if isinstance(edge,list) and len(edge)==2 and isinstance(edge[0],(int,str)):
+            return str(edge[0])
+        return None
+
+    def upstream(start):
+        pending=[start]
+        seen=set()
+        while pending:
+            key=pending.pop()
+            if key in seen or key not in graph:
                 continue
-            kind = node.get('class_type' if field == 'prompt' else 'type')
-            if kind not in ('KSampler', 'KSamplerAdvanced', 'RandomNoise'):
-                continue
-            if field == 'prompt':
-                inputs = node.get('inputs')
-                value = inputs.get('seed' if kind == 'KSampler' else 'noise_seed') if isinstance(inputs, dict) else None
-            else:
-                widgets = node.get('widgets_values')
-                slot = int(kind == 'KSamplerAdvanced')
-                value = widgets[slot] if isinstance(widgets, list) and len(widgets) > slot else None
-            seed = parse_seed(value)
-            if seed is not None:
-                seeds.add(seed)
-        if len(seeds) > 1:
+            seen.add(key)
+            pending.extend(source(edge) for edge in graph[key][1].values())
+        return seen
+
+    def value(edge,depth=0):
+        if depth>32:
             return None
-        if seeds:
-            return seeds.pop()
-    return None
+        if not isinstance(edge,list):
+            return edge
+        kind,inputs=graph.get(source(edge),('',{}))
+        if kind=='Reroute' and len(inputs)==1:
+            return value(next(iter(inputs.values())),depth+1)
+        if kind in ('Seed (rgthree)','PrimitiveNode','PrimitiveInt','PrimitiveString',
+                    'PrimitiveStringMultiline','INTConstant','String Literal','RandomNoise'):
+            for k in ('seed','value','noise_seed','string'):
+                if k in inputs:
+                    return value(inputs[k],depth+1)
+        return None
+
+    def text(edge):
+        # Limit the total work even for cyclic or highly branched metadata.
+        pending=[edge]
+        parts=[]
+        for _ in range(128):
+            if not pending:
+                return '\nBREAK\n'.join(parts)
+            link=pending.pop()
+            kind,inputs=graph.get(source(link),('',{}))
+            if kind=='ConditioningZeroOut':
+                return '' if not pending and not parts else None
+            if kind=='ConditioningConcat':
+                pending.extend([inputs.get('conditioning_from'),inputs.get('conditioning_to')])
+            elif kind in ('CLIPTextEncode','smZ CLIPTextEncode','CLIPTextEncodeSDXL','CLIPTextEncodeFlux'):
+                fields=[value(inputs[k]) for k in ('text','text_g','text_l','clip_l','t5xxl') if k in inputs]
+                if 'text' in inputs:
+                    fields=[value(inputs['text'])]
+                if not fields or not all(isinstance(t,str) and t==fields[0] for t in fields):
+                    return None
+                parts.append(fields[0])
+            elif 'conditioning' in inputs:
+                pending.append(inputs['conditioning'])
+            elif kind=='Reroute' and len(inputs)==1:
+                pending.extend(inputs.values())
+            else:
+                return None
+        return None
+
+    samplers={key for key,(kind,_) in graph.items()
+              if kind in ('KSampler','KSamplerAdvanced','SamplerCustom','SamplerCustomAdvanced')}
+    if not samplers or len(samplers)>128:
+        return {}
+    outputs=[key for key,(kind,_) in graph.items() if kind=='SaveImage']
+    if len(outputs)==1:
+        samplers &= upstream(outputs[0])
+    single_pass=len(samplers)==1
+    rows=[]
+    for key in samplers:
+        kind,inputs=graph[key]
+        latent=upstream(source(inputs.get('latent_image')))
+        if latent & samplers:
+            continue
+        seed=value(inputs.get('seed' if kind=='KSampler' else 'noise' if kind=='SamplerCustomAdvanced' else 'noise_seed'))
+        if kind=='SamplerCustomAdvanced':
+            _,inputs=graph.get(source(inputs.get('guider')),('',{}))
+        row={'seed':parse_seed(seed),'positive':text(inputs.get('positive',inputs.get('conditioning'))),
+             'negative':text(inputs.get('negative'))}
+        models=upstream(source(inputs.get('model')))
+        for name,ids in [('checkpoint',models),('size',latent)]:
+            candidates=set()
+            for node_id in ids:
+                node,params=graph[node_id]
+                if name=='checkpoint':
+                    filename=value(params.get('ckpt_name',params.get('unet_name')))
+                    if isinstance(filename,str):
+                        candidates.add(filename.replace('\\','/').split('/')[-1])
+                elif node.startswith('Empty') and 'Latent' in node:
+                    size=tuple(value(params.get(k)) for k in ('width','height'))
+                    if all(type(n) is int and 0<n<100000 for n in size):
+                        candidates.add(size)
+            if len(candidates)==1:
+                row[name]=candidates.pop()
+        if single_pass and len(outputs)==1 and 'size' in row:
+            # Only a direct decoded text-to-image pass (possibly cropped for Z-Image).
+            def child(node,port):
+                return source(graph.get(node,('',{}))[1].get(port))
+            decoder=child(outputs[0],'images')
+            if graph.get(decoder,('',{}))[0]=='ImageCrop':
+                crop=graph[decoder][1]
+                dims=tuple(crop.get(k) for k in ('width','height'))
+                if all(type(n) is int and n>0 for n in dims):
+                    row['size']=dims
+                decoder=child(decoder,'image')
+            if (graph.get(decoder,('',{}))[0] in ('VAEDecode','VAEDecodeTiled')
+                    and child(decoder,'samples')==key and not any(graph[n][0]=='LoadImage' for n in latent)):
+                row['base']=True
+                if any(graph[n][0]=='LoraLoader' and 'dmd' in str(graph[n][1].get('lora_name','')).lower() for n in models):
+                    row['base_pass']='dmd'
+        rows.append(row)
+    if not rows:
+        return {}
+    return {k:v for k,v in rows[0].items() if v is not None and all(row.get(k)==v for row in rows)}
+
+
+def png_values(metadata):
+    data=_json_object(metadata.get('prompt'))
+    graph={key:(node['class_type'],node['inputs']) for key,node in data.items()
+           if isinstance(node,dict) and isinstance(node.get('class_type'),str) and isinstance(node.get('inputs'),dict)}
+    if not graph:
+        graph=_workflow_graph(_json_object(metadata.get('workflow')))
+    values=_comfy_values(graph)
+    if values:
+        return values
+    # Compatibility with old upscale-only PNGs without a sampling node.
+    recipe=_json_object(metadata.get('dreamhild'))
+    if parse_seed(recipe.get('seed')) is not None:
+        return {'seed':parse_seed(recipe['seed']),**{k:recipe[k] for k in ('positive','negative')
+                                                     if isinstance(recipe.get(k),str)}}
+    return {}
+
+
+def seed_from_metadata(metadata):
+    return png_values(metadata).get('seed')

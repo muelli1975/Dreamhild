@@ -17,7 +17,7 @@ from assistant_backend import prepare_assistant
 
 
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL',
-          **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Original' for key in SD15},
+          **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
 GROUPS = (

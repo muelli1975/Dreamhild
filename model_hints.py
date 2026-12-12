@@ -133,7 +133,7 @@ DESCRIPTIONS = {
         "Traditional scaling without AI. Interpolates existing pixels and is useful for quick resizing."),
     '4× NickelbackFS': ('Für saubere Bilder und realistische Texturen.', 'For clean images and realistic textures.'),
     '4× NMKD Superscale SP': ('Für realistische Bilder mit Rauschen oder Kompressionsartefakten.', 'For realistic images with noise or compression artifacts.'),
-    '8× NMKD Superscale': ('Erster Upscaler im DreamShaper-Original.', 'First upscaler in the original DreamShaper workflow.'),
+    '8× NMKD Superscale': ('Erster Upscaler bei Hires Fix · Ultimate für DreamShaper 8.', 'First upscaler in Hires Fix · Ultimate for DreamShaper 8.'),
 }
 
 

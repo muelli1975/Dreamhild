@@ -347,5 +347,54 @@
       "positive": "[art by Kenji Mizoguchi and Takashi Miike and Jan Svankmajer:8], photograph, As the sun begins to set, a soothing man with thick-rimmed glasses and long blonde hair stares out at the world. He wears a bright red Bowler hat, the iconic bowtie, and a pair of round sunglasses, complete the spectacle as his piercing gazes straight towards him. His face is obscured by twisted gears and sharp teeth, Winter, Panorama, Moonlit, Orton effect, Fujifilm Neopan 100, pov, (key visual, cinematic brown Color grading)",
       "negative": ""
     }
+  ],
+  "rev": [
+    {
+      "id": 506097,
+      "author": "Zovya",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/6b14bf3f-b85e-453b-907c-ab1073a41700/width=640/6b14bf3f-b85e-453b-907c-ab1073a41700.jpeg",
+      "positive": "(digital painting),(best quality), serene Japanese garden, cherry blossoms in full bloom, koi pond, footbridge, pagoda, Ukiyo-e art style, Hokusai inspiration, Deviant Art popular, 8k ultra-realistic, pastel color scheme, soft lighting, golden hour, tranquil atmosphere, landscape orientation",
+      "negative": "(worst quality:1.2), (low quality:1.2), (lowres:1.1), (monochrome:1.1), (greyscale), multiple views, comic, sketch, (((bad anatomy))), (((deformed))), (((disfigured))), watermark, multiple_views, mutation hands, mutation fingers, extra fingers, missing fingers, watermark"
+    },
+    {
+      "id": 506103,
+      "author": "Zovya",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/b49f4c57-7387-4e0d-7796-49a91020b800/width=640/b49f4c57-7387-4e0d-7796-49a91020b800.jpeg",
+      "positive": "(masterpiece), (best quality), (incredible digital artwork), atmospheric scene inspired by a Peter Jackson fantasy movie, breathtaking landscape, towering mountains, lush forests, misty valleys, awe-inspiring structures, diverse and vibrant characters, engaging in a pivotal moment, dramatic lighting, vivid colors, intricate details, expertly capturing the essence of an epic cinematic experience",
+      "negative": "(worst quality:1.2), (low quality:1.2), (lowres:1.1), (monochrome:1.1), (greyscale), multiple views, comic, sketch, (((bad anatomy))), (((deformed))), (((disfigured))), watermark, multiple_views, mutation hands, mutation fingers, extra fingers, missing fingers, watermark",
+      "extras": true
+    },
+    {
+      "id": 506110,
+      "author": "Zovya",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/60dd0cf1-ac4a-4ee0-01ed-0c60cbcf1c00/width=640/60dd0cf1-ac4a-4ee0-01ed-0c60cbcf1c00.jpeg",
+      "positive": "best quality, ultra high res, photorealistic, sfw, armored wizard, magical tattoos, apprentice, 1girl, looking at viewer, upper body, slender, small breasts, purple hair with white stripes, white croptop, (dark and moody universe:1.3), (elden ring style:1.3), (warhammer style:1.1), floating rocks, glowing pebbles, fiery dust, concept artist, global illumination, depth of field, gloomy, unsettling, splash art, art by artgerm and greg rutkowski and viktoria gavrilenko, scary smile, purple light, rule of the thirds",
+      "negative": "(worst quality:1.2), (low quality:1.2), (lowres:1.1), (monochrome:1.1), (greyscale), multiple views, comic, sketch, (((bad anatomy))), (((deformed))), (((disfigured))), watermark, multiple_views, mutation hands, mutation fingers, extra fingers, missing fingers, watermark"
+    }
+  ],
+  "rv": [
+    {
+      "id": 1804580,
+      "author": "SG_161222",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/d26fd45e-147a-43a3-b95f-ba447c3cb1e0/width=640/d26fd45e-147a-43a3-b95f-ba447c3cb1e0.jpeg",
+      "positive": "instagram photo, closeup face photo of 18 y.o swedish woman in dress, beautiful face, makeup, night city street, bokeh, motion blur",
+      "negative": "(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime, mutated hands and fingers:1.4), (deformed, distorted, disfigured:1.3), poorly drawn, bad anatomy, wrong anatomy, extra limb, missing limb, floating limbs, disconnected limbs, mutation, mutated, ugly, disgusting, amputation"
+    },
+    {
+      "id": 46673993,
+      "author": "ericheisner650",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/d567d85e-5115-4108-8426-2eef9263cd8b/width=640/d567d85e-5115-4108-8426-2eef9263cd8b.jpeg",
+      "positive": "RAW photo, (masterpiece:1.3), subsurface scattering, heavy shadow, (high quality:1.4), (intricate, high detail:1.2), professional photography, HDR, High Dynamic Range, realistic, ultra realistic, photorealistic, high resolution, film photography, ambient lighting, atmospheric effects, lake, moon, no humans, outdoors, scenery, tree, water",
+      "negative": "blurry, noisy, cowboy hat, (face out of frame), (bad anatomy), watermark, wrong number of fingers, too many fingers, username, extra hands, moles",
+      "extras": true
+    },
+    {
+      "id": 66625434,
+      "author": "Vaela",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/2bb44160-631e-4635-b9f5-cca946c26fc2/width=640/2bb44160-631e-4635-b9f5-cca946c26fc2.jpeg",
+      "positive": "Image is a realistic fantasy artwork featuring a stone wizards tower set against a dramatic night sky. The tower, constructed from large, uneven stones, has a gothic like design with multiple pointed roofs and small, warmly lit windows. It stands on a grassy hill, surrounded by a low ruined stone wall. Snow-capped mountains are visible in the distance, adding depth to the landscape. A magnificent sunset illuminates the scene in a rainbow of colours. The overall atmosphere is mystical and enchanting.",
+      "negative": "bokeh, people, anime, cartoon",
+      "extras": true
+    }
   ]
 }
