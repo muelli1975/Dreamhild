@@ -210,12 +210,19 @@ def check_interface():
     win.update()
     assert not assistant.entry_scroll.winfo_ismapped()
     assistant.entry.focus_force()
+    win.update()
+    assert win.focus_get() is assistant.entry
+    # Win32 maps both Enter keys to VK_RETURN. Only X11 generates a
+    # separate KP_Enter keysym. Test each key Tk actually dispatches.
+    keys = ('Return',) if win.tk.call('tk','windowingsystem') == 'win32' else ('Return','KP_Enter')
     with patch.object(assistant,'send') as send:
-        for key in ('Return', 'KP_Enter'):
+        for key in keys:
             assistant.entry.delete('1.0','end')
             assistant.entry.event_generate(f'<{key}>')
             assistant.entry.insert('1.0','Hallo')
             assistant.entry.event_generate(f'<Shift-{key}>')
+            win.update()
+            assert assistant.entry.get('1.0','end-1c')=='Hallo\n', (key,'Shift',assistant.entry.get('1.0','end-1c'))
             assistant.entry.event_generate(f'<Control-{key}>')
             win.update()
             send.assert_not_called()
