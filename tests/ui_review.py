@@ -523,6 +523,10 @@ def check_interface():
             assert app.state()['size'] == '1920 × 1080'
         assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
         assert len(app.formatbox['values'])==len(sizes_for(key))
+        for method in app.method_choices.values:
+            assert app.method_hint(method), (key, method)
+        for choice in app.height_choices.values:
+            assert 'px' in app.height_hint(choice), (key, choice)
         if key in ('dream','photon'):
             from dreamhild_workflows import CLASSIC
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
