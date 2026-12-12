@@ -125,13 +125,14 @@ def check_classic_hires(store,event,report):
 
 def check_sd15_hires(store,event,report):
     """Run both SD 1.5 passes with the real checkpoint and its integrated VAE."""
-    from dreamhild_workflows import SD15_LATENT, MODELS
+    from dreamhild_workflows import SD15_LATENT, SD15_PIXEL, MODELS
+    ultra, = store.ensure("ultra")
     from prompting import example_groups
     for key in ('rev','rv'):
         checkpoint, = store.ensure(key)
         engine = Engine()
         try:
-            engine.start({'checkpoint':checkpoint},report,event,cpu=True)
+            engine.start({'checkpoint':checkpoint,'ultra':ultra},report,event,cpu=True)
             _, entries = next(example_groups(key))
             _, positive, negative, _, _ = entries[0]
             recipe = dict(model=key,width=128,height=96,seed=12,positive=positive,negative=negative)
@@ -145,7 +146,18 @@ def check_sd15_hires(store,event,report):
                 assert image.size == (256,192) and 'dreamhild' in image.info
                 low,high = image.convert('L').getextrema()
                 assert low < high
+                image.resize((128,96)).save(engine.input/'sd15.png')
             print(f'{MODELS[key]}: CPU base + latent 2x, two steps each, PNG verified ({elapsed:.1f}s).',flush=True)
+            graph = output_graph(recipe,'sd15.png',{'checkpoint':checkpoint.name,'ultra':ultra.name},
+                                 'ultra',288,True,method=SD15_PIXEL)
+            assert graph['52']['inputs']['steps']==14
+            result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Pixel_'+key,
+                                            lambda msg,percent:report(msg),lambda im:None,event)
+            with Image.open(result) as image:
+                assert image.size==(384,288) and 'dreamhild' in image.info
+                low,high=image.convert('L').getextrema()
+                assert low < high
+            print(f'{MODELS[key]}: UltraSharp + 14 steps + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
         finally:
             engine.stop()
 

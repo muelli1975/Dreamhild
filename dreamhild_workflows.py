@@ -67,7 +67,9 @@ BASE = {
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
-REFINE.update(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
+# Only the original two workflows include an additional Ultimate SD Upscale pass.
+ORIGINAL_REFINE = dict(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
+SD15_PASSES = {SD15_LATENT: (20, .50), SD15_PIXEL: (14, .50)}
 
 # Retain the saved workflow identifiers, including older user presets.
 METHOD_NAMES = {
@@ -125,13 +127,19 @@ def conditioning(recipe, files, turbo=False):
     graph['4'] = node('CLIPTextEncode', clip=clip, text=recipe['negative'])
     return graph
 
-def sample(recipe, latent, *, refine=False, turbo=False, latent_hires=False):
+def sample(recipe, latent, *, second_pass=None, turbo=False):
     key = recipe['model']
-    steps,cfg,sampler,scheduler,denoise = (REFINE if refine else BASE)[key]
-    if latent_hires:
-        denoise=.6
+    steps,cfg,sampler,scheduler,denoise = BASE[key]
+    if second_pass == CLASSIC:
+        steps,cfg,sampler,scheduler,denoise = ORIGINAL_REFINE[key]
+    elif second_pass in SD15_PASSES:
+        steps,denoise = SD15_PASSES[second_pass]
+    elif second_pass is not None:
+        steps,cfg,sampler,scheduler,denoise = REFINE[key]
+        if second_pass == LATENT:
+            denoise=.6
     if turbo:
-        steps,cfg,sampler,scheduler,denoise = (4 if refine else 8),1.5,'euler_ancestral','beta',(.6 if refine else 1)
+        steps,cfg,sampler,scheduler,denoise = (4 if second_pass is not None else 8),1.5,'euler_ancestral','beta',(.6 if second_pass is not None else 1)
     return node('KSampler',model=['10' if turbo or key in Z_MODELS else '1',0],positive=['3',0],negative=['4',0],
                 latent_image=latent,seed=recipe['seed'],steps=steps,cfg=cfg,sampler_name=sampler,
                 scheduler=scheduler,denoise=denoise)
@@ -195,10 +203,10 @@ def classic_graph(recipe,filename,files,*,fresh=False):
     graph['39']=node('ImageUpscaleWithModel',image=image,upscale_model=['45',0])
     graph['41']=resize(['39',0],0,recipe['height']*2)
     graph['42']=node('VAEEncode',pixels=['41',0],vae=['1',2])
-    graph['10']=sample(recipe,['42',0],refine=True)
+    graph['10']=sample(recipe,['42',0],second_pass=CLASSIC)
     graph['20']=node('VAEDecode',samples=['10',0],vae=['1',2])
     graph['40']=node('UpscaleModelLoader',model_name=files['siax'])
-    steps,cfg,sampler,scheduler,_=REFINE[key]
+    steps,cfg,sampler,scheduler,_=ORIGINAL_REFINE[key]
     graph['47']=node('UltimateSDUpscale',image=['20',0],model=['1',0],positive=['3',0],negative=['4',0],
                      vae=['1',2],upscale_model=['40',0],upscale_by=1.5,seed=recipe['seed'],steps=steps,cfg=cfg,
                      sampler_name=sampler,scheduler=scheduler,denoise=.2,mode_type='Linear',tile_width=768,
@@ -276,7 +284,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
             graph['14']=node('VAEEncode',pixels=image,vae=['1',2])
             latent=['14',0]
         graph['15']=node('LatentUpscaleBy',samples=latent,upscale_method='nearest-exact',scale_by=2.0 if method==SD15_LATENT else SDXL_HIRES_SCALE)
-        graph['16']=sample(recipe,['15',0],refine=True,turbo=turbo,latent_hires=method!=SD15_LATENT)
+        graph['16']=sample(recipe,['15',0],second_pass=method,turbo=turbo)
         graph['17']=node('VAEDecode',samples=['16',0],vae=['1',2])
         image=['17',0]
         input_width, input_height = ((input_width*2, input_height*2) if method == SD15_LATENT
@@ -288,9 +296,18 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['50'] = resize(image, *working)
         graph.update(conditioning(recipe, files))
         graph['51'] = node('VAEEncode', pixels=['50',0], vae=['1',2])
-        graph['52'] = sample(recipe, ['51',0], refine=True)
+        graph['52'] = sample(recipe, ['51',0], second_pass=SD15_PIXEL)
         graph['53'] = node('VAEDecode', samples=['52',0], vae=['1',2])
-        graph['54'] = resize(['53',0], w, h)
+        image = ['53',0]
+        if h > working[1]:
+            if upscaler == 'ultra':
+                loader = '20'
+            else:
+                loader = '55'
+                graph[loader] = node('UpscaleModelLoader',model_name=files['ultra'])
+            graph['56'] = node('ImageUpscaleWithModel',image=image,upscale_model=[loader,0])
+            image = ['56',0]
+        graph['54'] = resize(image, w, h)
         graph['99'] = save(['54',0], 'variant')
         return graph
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
@@ -301,7 +318,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph.update(conditioning(recipe, files))
         tiles = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
         graph['51'] = node('VAEEncodeTiled', pixels=image, vae=['1', 2], **tiles)
-        graph['52'] = sample(recipe, ['51', 0], refine=True)
+        graph['52'] = sample(recipe, ['51', 0], second_pass=PROCEDURES[2])
         graph['53'] = node('VAEDecodeTiled', samples=['52', 0], vae=['1', 2], **tiles)
         graph['54'] = resize(['53', 0], w, h)
         image = ['54', 0]

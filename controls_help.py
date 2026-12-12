@@ -15,6 +15,7 @@ GUIDE_COLUMNS = (
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
         )),
         ('Navigation', (
+            ('Beispiele …', 'Bild anklicken, um den Prompt zu übernehmen'),
             ('Strg + O', 'Gespeichertes Grundbild öffnen'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),

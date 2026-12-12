@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.12 – portable Windows front end."""
+"""Dreamhild 0.5.13 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -13,7 +13,6 @@ import tkinter as tk
 from tkinter import font, ttk, filedialog, messagebox, simpledialog
 import traceback
 import uuid
-import webbrowser
 from time import monotonic
 from preload_models import ModelDownloads, LABELS
 from controls_help import controls_dialog
@@ -26,12 +25,13 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
-from prompting import gallery_links, example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from example_gallery import show_gallery
+from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.12'
+VERSION = '0.5.13'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -370,7 +370,7 @@ class App:
         files.grid(row=4,column=0,sticky='ew',pady=(2,0))
         self.apply = button(files,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
         self.apply.pack(side='left')
-        attach_tooltip(self.apply,lambda:tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.'))
+        attach_tooltip(self.apply,lambda:tr('Das gewählte Hires-Ergebnis ohne erneutes Sampling vergrößern.') if self.scale_variant() else tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.'))
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
@@ -477,7 +477,7 @@ class App:
         methods=methods_for(key)
         self.method_choices.set_values(methods)
         if self.method.get() not in methods:
-            self.method.set(CLASSIC if CLASSIC in methods else methods[0])
+            self.method.set(methods[0])
         if key in DISTILLED:
             self.prompt_tabs['Negativ'].pack_forget()
             self.prompt_tab.set('Positiv')
@@ -540,16 +540,14 @@ class App:
         dialog.transient(self.win)
         body=ttk.Frame(dialog,padding=12)
         body.pack(fill='both',expand=True)
-        ttk.Label(body,text=tr('Übernimmt Positiv- und Negativprompt.')).pack(anchor='w')
-        gallery = ttk.Frame(body)
-        gallery.pack(fill='x', pady=(5,0))
-        provider, links = gallery_links(model)
-        if model in ('rev','rv'):
-            provider = tr('CivitAI · Vorschläge')
-        ttk.Label(gallery,text=provider).pack(side='left')
-        for n, url in enumerate(links, 1):
-            ttk.Button(gallery, text=tr('Bild {} ↗',n), style='Input.TButton',
-                       command=lambda link=url: webbrowser.open(link)).pack(side='left',padx=(5,0))
+        def use(positive,negative):
+            self.put_text(self.prompt,positive)
+            self.put_text(self.negative,negative)
+            self.prompt_tab.set('Positiv')
+            self.switch_prompt()
+            dialog.destroy()
+        show_gallery(body,ROOT,model,use)
+        dialog.bind('<Escape>',lambda _:dialog.destroy())
         for source, entries in example_groups(model):
             ttk.Label(body,text=tr(source),font=('Segoe UI',10,'bold')).pack(anchor='w',pady=(6,0))
             for entry in entries:
@@ -559,19 +557,15 @@ class App:
                 ttk.Label(row,text=tr(name)).pack(side='left')
                 if shortened:
                     ttk.Label(row,text=tr('· Positivprompt gekürzt'),foreground=MUTED).pack(side='left',padx=4)
-                def use(p=pos,n=neg):
-                    self.put_text(self.prompt,p)
-                    self.put_text(self.negative,n)
-                    self.prompt_tab.set('Positiv')
-                    self.switch_prompt()
-                    dialog.destroy()
-                ttk.Button(row,text=tr('Übernehmen'),command=use,style='Input.TButton').pack(side='right')
+                ttk.Button(row,text=tr('Übernehmen'),command=lambda p=pos,n=neg:use(p,n),style='Input.TButton').pack(side='right')
                 if image_id:
                     attach_tooltip(row,lambda i=image_id: tr('Cyberdelia · Beispielbild {}', i))
         if model == 'pony':
             ttk.Label(body,text=tr('Die CoreShift-Beispiele des Autors wurden in Forge Neo mit FP32 erstellt.'),foreground=MUTED).pack(anchor='w',pady=(8,0))
         ttk.Button(body,text=tr('Schließen'),command=dialog.destroy,style='Input.TButton').pack(anchor='e',pady=(8,0))
         dialog.grab_set()
+        dialog.focus_set()
+        return dialog
 
     def state(self):
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),
@@ -612,12 +606,10 @@ class App:
         self.preset_update=None
         current=self.state()
         saved=self.profile.get()
-        options={'Modellvorgabe':self.model_defaults(),**self.presets}
-        for name in dict.fromkeys((saved,*options)):
-            if name in options and ({'variants':1,**options[name]} == current):
-                self.profile.set(name)
-                return
-        self.profile.set('Eigene Einstellungen')
+        # Editing a setting must not silently activate a different named preset.
+        if saved in self.presets and {'variants':1,**self.presets[saved]} == current:
+            return
+        self.profile.set('Modellvorgabe' if current==self.model_defaults() else 'Eigene Einstellungen')
 
     def persist(self):
         self.settings.pop('sound',None)
@@ -710,6 +702,7 @@ class App:
         self.add_result(self.base, result, image.size)
         self.canvas.set_images(self.base_image, image)
         self.show_caption()
+        self.refresh()
 
     @staticmethod
     def result_label(base, variant, size):
@@ -760,6 +753,7 @@ class App:
         self.variant,self.variant_image=result,image
         self.canvas.set_images(self.base_image, image)
         self.show_caption()
+        self.refresh()
 
     def finish_count(self,_=None):
         if not self.count.get():self.count.set(str(self.variant_count))
@@ -855,6 +849,8 @@ class App:
         if method == PROCEDURES[2]:
             return tr('Zuerst auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.', target)
         if method == SD15_PIXEL:
+            if output > height*2:
+                return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern, dann mit UltraSharp auf {} vergrößern.',self.up.get(),width*2,height*2,target)
             return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern und mit Lanczos auf {} skalieren.',self.up.get(),width*2,height*2,target)
         if method == SD15_LATENT:
             w,h = width*2,height*2
@@ -873,6 +869,11 @@ class App:
     def output_height(self, size=None):
         width,height=size or map(int,self.format.get().split(' × '))
         return selected_height(self.method.get(),self.height.get(),width,height)
+
+    def scale_variant(self):
+        return (self.method.get()==PROCEDURES[1] and self.variant is not None
+                and self.variant[1]['method'] in (*SD15_HIRES,LATENT,TURBO,CLASSIC)
+                and self.output_height(self.variant_image.size)>self.variant_image.height)
 
     def refresh(self):
         self.formatbox.set(SIZE_LABELS[self.format.get()])
@@ -902,8 +903,10 @@ class App:
             summary+=f' · {chain} → Siax → UltraSharp'
         self.summary.set(summary)
         if self.base and target and self.method.get() in methods_for(self.base[1]['model']) and (self.method.get()!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())):
-            bw,bh=target_size(self.base[1]['width'],self.base[1]['height'],self.output_height((self.base[1]['width'],self.base[1]['height'])))
-            self.apply.configure(text=tr('Variante berechnen · {} × {}', bw, bh))
+            extend=self.scale_variant()
+            source_size=self.variant_image.size if extend else self.base_image.size
+            bw,bh=target_size(*source_size,self.output_height(source_size))
+            self.apply.configure(text=tr('Variante vergrößern · {} × {}' if extend else 'Variante berechnen · {} × {}', bw, bh))
             self.apply.pack(side='left')
         else:
             self.apply.pack_forget()
@@ -934,6 +937,10 @@ class App:
         if self.busy or self.closing or (reuse and not self.base):return
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
+            if self.scale_variant():
+                base_path=self.variant[0]
+                recipe.update(width=self.variant_image.width,height=self.variant_image.height,
+                              source_method=self.variant[1]['method'],original_base=self.base[0].name)
         else:
             subject=prompts[0] if prompts else self.prompt.get('1.0','end-1c')
             if not subject.strip():
@@ -962,6 +969,8 @@ class App:
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
         elif up!='lanczos' and (method==SD15_PIXEL or height > recipe['height']*(2 if method==SD15_LATENT else 1)):keys.append(up)
+        if method==SD15_PIXEL and height>recipe['height']*2 and 'ultra' not in keys:
+            keys.append('ultra')
         missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(spec) for spec in CAT[k]))]
         if self.preloader.active and set(missing).intersection(self.preloader.keys):
@@ -1006,6 +1015,8 @@ class App:
                         scaler = 'Original-HiRes' if method==CLASSIC else up if up in keys or method==SD15_PIXEL else 'Lanczos'
                         filename = f'{scaler}_{height}px' + ('_refined' if refine else '')
                         variant=dict(current,source=base.name,method=method,upscaler=up if method!=CLASSIC and (up in keys or method==SD15_PIXEL) else None,height_output=height)
+                        if method==SD15_PIXEL and height>current['height']*2:
+                            variant['final_upscaler']='ultra'
                         if method==CLASSIC:
                             variant['upscalers']=[names[k] for k in ('classic_first','siax','ultra')]
                         result,elapsed=self.engine.render(graph,variant,self.output,filename,node_status,preview,self.cancel)

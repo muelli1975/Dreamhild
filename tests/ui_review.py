@@ -527,26 +527,25 @@ def check_interface():
             assert app.method_hint(method), (key, method)
         for choice in app.height_choices.values:
             assert 'px' in app.height_hint(choice), (key, choice)
-        if key in ('rev','rv'):
-            from dreamhild_workflows import CLASSIC, SD15_LATENT, SD15_PIXEL
-            from dreamhild_workflows import UPSCALERS
-            assert CLASSIC not in app.method_choices.values
+        from dreamhild_workflows import CLASSIC, SD15_LATENT, SD15_PIXEL, SD15, UPSCALERS
+        if key in SD15:
             app.profile.set('Modellvorgabe')
             app.apply_profile()
             win.update()
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
             assert app.format.get()=='768 × 512' and app.up.get()==UPSCALERS['ultra']
-            app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
-            assert app.method.get() == PROCEDURES[0]
+            if key in ('rev','rv'):
+                assert CLASSIC not in app.method_choices.values
+                app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
+                assert app.method.get() == PROCEDURES[0]
             for method in (SD15_LATENT,SD15_PIXEL):
                 app.method.set(method)
                 app.refresh()
                 win.update()
-                assert app.scaling.winfo_ismapped()
+                assert app.scaling.winfo_ismapped() and app.up.get()==UPSCALERS['ultra']
             app.method.set(PROCEDURES[0])
             app.refresh()
         if key in ('dream','photon'):
-            from dreamhild_workflows import CLASSIC
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
             assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
@@ -560,6 +559,48 @@ def check_interface():
                     win.update()
                     snapshot(win,folder/'Dreamhild-Original-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in DISTILLED)
+        if key in SD15 or key=='jug':
+            app.profilebox.current(0)
+            app.profilebox.event_generate('<<ComboboxSelected>>')
+            win.update()
+            assert app.state()==app.model_defaults()
+            app.method.set(SD15_PIXEL if key in SD15 else PROCEDURES[1])
+            app.height.set('1080 px Höhe')
+            menu,index=app.up_menu.choices[UPSCALERS['remacri']]
+            menu.invoke(index)
+            win.update()
+            assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
+            app.profilebox.current(0)
+            app.profilebox.event_generate('<<ComboboxSelected>>')
+            win.update()
+            assert app.state()==app.model_defaults() and app.profile.get()=='Modellvorgabe'
+            assert app.up.get()==UPSCALERS['ultra'] and app.height.get()=='2160 px Höhe'
+        if key in ('dream','rev'):
+            from example_gallery import GALLERY
+            state = app.state()
+            with patch('example_gallery.load_preview',return_value=Image.new('RGB',(480,640),'gold')):
+                dialog = app.examples()
+                win.update()
+                body = dialog.winfo_children()[0]
+                if key=='dream':
+                    boxes=body.children['gallery'].grid_slaves(row=0)
+                    slots=[box.winfo_children()[0] for box in reversed(boxes)]
+                    deadline=time.monotonic()+3
+                    while time.monotonic()<deadline and not all(s.cget('image') for s in slots):
+                        time.sleep(.02)
+                        win.update()
+                    assert len(slots)==3 and all(s.cget('image') for s in slots)
+                    slots[0].event_generate('<Button-1>')
+                    win.update()
+                    row=GALLERY['dream'][0]
+                    assert not dialog.winfo_exists()
+                    assert app.state()==dict(state,prompt=row['positive'],negative=row['negative'])
+                    app.restore(state)
+                else:
+                    assert 'gallery' not in body.children
+                    dialog.destroy()
+                win.update()
+                assert app.state()==state
     app.model.set(MODELS['ponyrealism'])
     app.change_model()
     app.put_text(app.prompt,'')
@@ -668,6 +709,38 @@ def check_interface():
     app.methodbox.current(0); app.method.set(PROCEDURES[0])
     win.update()
     assert not app.apply.winfo_ismapped() and app.output_height()==0
+    # Pure Upscale uses the displayed Hires result, not a resampled base.
+    app.restore(dict(model=MODELS['dream'],method=PROCEDURES[1],size='768 × 512',height='2160 px Höhe'))
+    base_recipe=dict(model='dream',width=768,height=512,seed=12,subject='sky',positive='sky',negative='')
+    app.accept_base((Path('base.png'),base_recipe,1),Image.new('RGB',(768,512)))
+    hires=folder/'hires-test.png'
+    hires_image=Image.new('RGB',(1536,1024),'green')
+    hires_image.save(hires)
+    try:
+        app.accept_variant((hires,dict(base_recipe,method=SD15_PIXEL,upscaler='ultra'),1),hires_image)
+        win.update()
+        assert app.scale_variant() and '3240 × 2160' in app.apply.cget('text')
+        app.height.set('1080 px Höhe')
+        assert app.scale_variant()
+        app.method.set(SD15_LATENT)
+        assert not app.scale_variant()
+        app.method.set(PROCEDURES[1])
+        app.up.set(UPSCALERS['ultra'])
+        with TemporaryDirectory() as temp, ExitStack() as stack:
+            stack.enter_context(patch('app.runtime_ready',return_value=True))
+            stack.enter_context(patch('app.available_path',return_value=True))
+            stack.enter_context(patch.object(app,'prepare',return_value={'ultra':Path('ultra.pth')}))
+            stack.enter_context(patch.object(app.engine,'start'))
+            stack.enter_context(patch.object(app.engine,'input',Path(temp)))
+            render=stack.enter_context(patch.object(app.engine,'render',return_value=(Path('result.png'),1)))
+            stack.enter_context(patch.object(app,'run',side_effect=lambda fn,**kw:fn(SimpleNamespace(status=lambda msg:None))))
+            app.submit(True)
+            graph,metadata=render.call_args.args[:2]
+            assert metadata['source']==hires.name and (metadata['width'],metadata['height'])==hires_image.size
+            assert graph['20']['inputs']['model_name']=='ultra.pth'
+            assert all(v['class_type']!='KSampler' for v in graph.values())
+    finally:
+        hires.unlink(missing_ok=True)
     win.destroy()
 
 if __name__ == '__main__':

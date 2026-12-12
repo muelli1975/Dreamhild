@@ -1,19 +1,38 @@
 import unittest
-from prompting import gallery_links, example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from example_gallery import GALLERY, load_preview
+from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from dreamhild_workflows import DISTILLED, MODELS, base_graph
 
 
 class Prompts(unittest.TestCase):
-    def test_three_gallery_images_per_model(self):
-        for key in MODELS:
-            source, links = gallery_links(key)
-            self.assertEqual(len(links), 3)
-            self.assertEqual(len(set(links)), 3)
-            if key == 'zanime':
-                self.assertEqual(source, 'Hugging Face')
-                self.assertEqual([url.rsplit('/',1)[1] for url in links], ['1.png','3.png','7.png'])
-            else:
-                self.assertTrue(all(url.startswith('https://civitai.com/images/') for url in links))
+    def test_selected_gallery_images(self):
+        self.assertEqual(set(GALLERY),set(MODELS)-{'rev','rv'})
+        for key, items in GALLERY.items():
+            self.assertEqual(len(items),3)
+            self.assertEqual(len({item['id'] for item in items}),3)
+            for item in items:
+                self.assertTrue(item['positive'].strip())
+                self.assertNotIn('Steps:',item['positive']+item['negative'])
+                if key in DISTILLED:
+                    self.assertEqual(item['negative'],'')
+                self.assertTrue(item['url'].startswith('https://huggingface.co/SeeSee21/Z-Anime/' if key=='zanime'
+                                                       else 'https://image.civitai.com/'))
+        self.assertEqual([i['id'] for i in GALLERY['zanime']], [1,3,7])
+        self.assertEqual([i['id'] for i in GALLERY['dream']], [1777043,1778547,1778544])
+
+    def test_gallery_works_offline_after_first_load(self):
+        from io import BytesIO
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from PIL import Image
+        data = BytesIO()
+        Image.new('RGB',(800,1200),'green').save(data,format='PNG')
+        with TemporaryDirectory() as root, patch('example_gallery.urlopen',return_value=BytesIO(data.getvalue())) as get:
+            for _ in range(2):
+                image = load_preview(Path(root),'dream',GALLERY['dream'][0])
+                self.assertEqual(image.size,(640,960))
+            get.assert_called_once()
 
     def test_model_defaults_and_saved_tags(self):
         for key in MODELS:

@@ -103,11 +103,13 @@ class TestUpdates(unittest.TestCase):
 
     def test_sd15_working_size_and_weights(self):
         recipe=dict(RECIPE,model='photon',width=432,height=768)
-        files=dict(FILES,esrplus2='2x',esrplus4='4x')
+        files=dict(FILES,esrplus2='2x',esrplus4='4x',ultra='final.pth')
         target=selected_height(SD15_PIXEL,SHORT_EDGE,432,768)
         self.assertEqual(target_size(432,768,target),(2160,3840))
         graph=output_graph(recipe,'saved.png',files,'esrplus',target,True,method=SD15_PIXEL)
         self.assertEqual(graph['20']['inputs']['model_name'],'2x')
+        self.assertEqual(graph['55']['inputs']['model_name'],'final.pth')
+        self.assertEqual(graph['56']['inputs']['upscale_model'],['55',0])
         self.assertEqual(graph['50']['inputs']['width'],864)
         self.assertEqual(graph['54']['inputs']['width'],2160)
         graph=output_graph(recipe,'saved.png',files,'esrplus',target,True,method=SD15_LATENT)

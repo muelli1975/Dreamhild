@@ -121,15 +121,31 @@ class Workflows(unittest.TestCase):
                 params = g['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler']),
                                  (steps,cfg,sampler,'karras'))
+
+    def test_common_sd15_passes(self):
+        from dreamhild_workflows import BASE, SD15, SD15_LATENT, SD15_PIXEL, SD15_SIZES
+        for key in SD15:
+            for w,h in SD15_SIZES:
+                recipe = dict(RECIPE,model=key,width=w,height=h)
                 for method, fresh, node in [(SD15_LATENT,True,'16'),(SD15_LATENT,False,'16'),(SD15_PIXEL,False,'52')]:
-                    graph=output_graph(recipe,'saved.png',files,'ultra',2*h,True,method=method,fresh=fresh)
+                    graph=output_graph(recipe,'saved.png',FILES,'ultra',2160,True,method=method,fresh=fresh)
                     self.assert_connected(graph)
                     params=graph[node]['inputs']
-                    self.assertEqual((params['steps'],params['denoise'],params['cfg'],
-                                      params['sampler_name'],params['scheduler']),
-                                     (15,.30,cfg,sampler,'karras'))
-                    dest = graph[graph['99']['inputs']['images'][0]]['inputs']
-                    self.assertEqual((dest['width'],dest['height']),(2*w,2*h))
+                    self.assertEqual((params['steps'],params['denoise']), (20 if method==SD15_LATENT else 14, .50))
+                    self.assertEqual((params['cfg'],params['sampler_name'],params['scheduler']), BASE[key][1:4])
+                    self.assertEqual(graph['20']['inputs']['model_name'], FILES['ultra'])
+                    self.assertFalse(any(n['class_type']=='UltimateSDUpscale' for n in graph.values()))
+                    if method == SD15_PIXEL:
+                        self.assertEqual(graph['54']['inputs']['image'],['56',0])
+                        self.assertEqual(graph['56']['inputs']['upscale_model'],['20',0])
+                        self.assertEqual(graph['56']['inputs']['image'],['53',0])
+                        small=output_graph(recipe,'saved.png',FILES,'ultra',h*2,True,method=method)
+                        self.assertNotIn('56',small)
+                        size=graph['50']['inputs']
+                        self.assertEqual((size['width'],size['height'],size['image']),(w*2,h*2,['21',0]))
+                    else:
+                        self.assertEqual(graph['15']['inputs']['scale_by'],2)
+                        self.assertEqual(graph['21']['inputs']['image'],['17',0])
 
     def test_original_sd15_chains(self):
         from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for

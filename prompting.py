@@ -1,35 +1,6 @@
 """Model-specific prompt defaults and offline examples from Cyberdelia's release galleries."""
 import re
 
-GALLERY_IDS = {
-    'dream': (1777043, 1778547, 1778544),
-    'pony': (128392606, 128394093, 128394251),
-    'alb': (39093382, 39692269, 39700991),
-    'photon': (1044332, 1044353, 1044402),
-    'rev': (506097, 506107, 506111),
-    'rv': (2375288, 1804580, 1804583),
-    'real': (27027056, 27027055, 27027095),
-    'jug': (74821807, 74851030, 74821598),
-    'ponyrealism': (75043946, 75043952, 75043948),
-    'semi11': (109941975, 109942000, 113386687),
-    'ill': (125881106, 128529875, 128394483),
-    'z': (111679194, 111679198, 111679196),
-    'zanime': (1, 3, 7),
-    'flux': (119138982, 129694053, 128248032),
-    'art': (119700945, 119700935, 129876223),
-    'par': (10974524, 10974531, 10976111),
-    'night': (16068098, 16068101, 16068104),
-}
-
-
-def gallery_links(model):
-    ids = GALLERY_IDS[model]
-    if model == 'zanime':
-        base = 'https://huggingface.co/SeeSee21/Z-Anime/resolve/main/images'
-        return 'Hugging Face', tuple(f'{base}/{n}.png' for n in ids)
-    return 'CivitAI', tuple(f'https://civitai.com/images/{n}' for n in ids)
-
-
 POSITIVE = {
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
     'pony': 'score_9, score_8_up, score_7_up',
