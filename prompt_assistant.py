@@ -12,7 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from dreamhild_workflows import MODELS
 
-from assistant_backend import complete, install_server, apply_reply, revision_target, german_prompt
+from assistant_backend import complete, install_server, apply_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
 from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu, checkbox
 
@@ -48,9 +48,22 @@ class PromptAssistant(tk.Toplevel):
         body = ttk.Frame(self, padding=10)
         body.pack(fill='both', expand=True)
         body.columnconfigure(0, weight=1)
-        body.rowconfigure(0, weight=1)
+        body.rowconfigure(1, weight=1)
+        options = ttk.Frame(body)
+        options.grid(row=0,column=0,sticky='ew',pady=(0,6))
+        options.columnconfigure(1,weight=1)
+        ttk.Label(options,text=tr('Sprachmodell')).grid(row=0,column=0,sticky='w',padx=(0,5))
+        self.model_label = tk.StringVar(self)
+        self.model_button=ttk.Menubutton(options,textvariable=self.model_label,
+                                         width=12,style='Input.TMenubutton')
+        self.model_button.grid(row=0,column=1,sticky='ew')
+        self.model_menu=tk.Menu(self.model_button,tearoff=False,postcommand=self.build_model_menu,
+                                background=SECONDARY_BG,foreground=TEXT,activebackground=HOVER_BG,
+                                activeforeground=TEXT)
+        self.model_button.configure(menu=self.model_menu)
+        self.update_model_label()
         transcript = tk.Frame(body, bg=CONSOLE_BG)
-        transcript.grid(row=0, column=0, sticky='nsew')
+        transcript.grid(row=1, column=0, sticky='nsew')
         transcript.columnconfigure(0, weight=1)
         transcript.rowconfigure(0, weight=1)
         self.chat = self.text(transcript, 0, 8)
@@ -61,14 +74,14 @@ class PromptAssistant(tk.Toplevel):
         scroll.grid(row=0, column=1, sticky='ns')
         self.chat.configure(yscrollcommand=scroll.set)
         self.chat.configure(state='disabled')
-        ttk.Label(body,text=tr('Nachricht')).grid(row=2,column=0,sticky='w',pady=(8,2))
-        self.entry = self.text(body, 3, 3)
+        ttk.Label(body,text=tr('Nachricht')).grid(row=3,column=0,sticky='w',pady=(8,2))
+        self.entry = self.text(body, 4, 3)
         for key in ('Return','KP_Enter'):
             self.entry.bind(f'<{key}>', self.submit_message)
             self.entry.bind(f'<Shift-{key}>', self.newline)
             self.entry.bind(f'<Control-{key}>', self.submit_message)
         actions = ttk.Frame(body)
-        actions.grid(row=4,column=0,sticky='ew',pady=4)
+        actions.grid(row=5,column=0,sticky='ew',pady=4)
         self.status = tk.StringVar()
         ttk.Label(actions,textvariable=self.status,foreground=MUTED).pack(side='left')
         self.send_button=ttk.Button(actions,text=tr('Senden'),command=self.send)
@@ -77,7 +90,7 @@ class PromptAssistant(tk.Toplevel):
         self.cancel_button.pack(side='right',padx=5)
         footer=ttk.Frame(body)
         self.draft_actions = footer
-        footer.grid(row=1,column=0,sticky='ew',pady=(4,0))
+        footer.grid(row=2,column=0,sticky='ew',pady=(4,0))
         self.select_button = ttk.Button(footer,text=tr('Alle markieren'),command=self.select_all)
         self.select_button.pack(side='left')
         self.generate_button = ttk.Button(footer,text=tr('Auswahl generieren'),command=self.generate)
@@ -86,11 +99,11 @@ class PromptAssistant(tk.Toplevel):
         self.accept_button.pack(side='right',padx=5)
         toolbar = ttk.Frame(body)
         toolbar.grid(row=6, column=0, sticky='ew', pady=(3,0))
-        ttk.Label(toolbar,text=tr('Gerät')).pack(side='left',padx=(0,4))
+        ttk.Label(options,text=tr('Gerät')).grid(row=0,column=2,padx=(12,5))
         devices = ('NVIDIA (CUDA)','CPU') if app.has_cuda else ('CPU',)
-        self.device_box = ttk.Combobox(toolbar,textvariable=app.assistant_device_label,
+        self.device_box = ttk.Combobox(options,textvariable=app.assistant_device_label,
                                        values=devices,width=14,state='readonly')
-        self.device_box.pack(side='left',padx=(0,8))
+        self.device_box.grid(row=0,column=3)
         self.device_box.bind('<<ComboboxSelected>>',lambda _:app.change_assistant_device())
         self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')
@@ -110,6 +123,38 @@ class PromptAssistant(tk.Toplevel):
         self.update_send_label()
         self.entry.focus_set()
         self.timer=self.after(70,self.poll)
+
+    def update_model_label(self):
+        self.model_label.set(Path(self.app.gguf_path).name if self.app.use_custom_gguf else tr('Qwen3.5-4B · Standard'))
+
+    def build_model_menu(self):
+        self.model_menu.delete(0,'end')
+        self.model_choice=tk.BooleanVar(self,value=self.app.use_custom_gguf)
+        self.model_menu.add_radiobutton(label=tr('Qwen3.5-4B · Standard'),variable=self.model_choice,
+                                        value=False,command=lambda:self.choose_model(False))
+        if self.app.gguf_path:
+            self.model_menu.add_radiobutton(label=Path(self.app.gguf_path).name,variable=self.model_choice,
+                                            value=True,command=lambda:self.choose_model(True))
+        self.model_menu.add_separator()
+        self.model_menu.add_command(label=tr('GGUF-Datei öffnen …'),command=self.open_gguf)
+
+    def choose_model(self,custom,path=None):
+        if custom:
+            try:
+                path=local_gguf(path or self.app.custom_gguf_path())
+            except (OSError,ValueError) as exc:
+                messagebox.showerror(tr('Sprachmodell'),str(exc),parent=self)
+                return
+        if not self.app.set_assistant_model(custom,path):
+            self.status.set(tr('Sprachmodellwechsel nach der laufenden Antwort möglich.'))
+
+    def open_gguf(self):
+        current=self.app.custom_gguf_path()
+        file=filedialog.askopenfilename(parent=self,title=tr('GGUF-Datei öffnen …'),
+                                        initialdir=current.parent if current and current.parent.is_dir() else ROOT,
+                                        filetypes=[('GGUF','*.gguf'),(tr('Alle Dateien'),'*')])
+        if file:
+            self.choose_model(True,Path(file))
 
     def submit_message(self,_):
         if self.entry.get('1.0','end-1c').strip():
@@ -242,6 +287,7 @@ class PromptAssistant(tk.Toplevel):
 
     def update_language(self):
         self.title(tr('Prompt-Assistent · ') + self.model)
+        self.update_model_label()
         self.update_send_label()
         self.redraw_chat()
         if not self.working:
@@ -376,6 +422,7 @@ class PromptAssistant(tk.Toplevel):
         self.save_session()
 
     def selection_changed(self):
+        self.model_button.configure(state='disabled' if self.working else 'normal')
         self.device_box.configure(state='disabled' if self.working else 'readonly')
         if self.drafts:
             self.draft_actions.grid()
@@ -458,9 +505,16 @@ class PromptAssistant(tk.Toplevel):
         if device=='cuda' and self.app.busy:
             self.status.set(tr('Die Bildgenerierung verwendet die GPU. Wähle CPU oder warte auf das Bild.'))
             return False
-        key = 'assistant_cuda' if device=='cuda' else 'assistant'
+        key = self.app.assistant_bundle()
+        custom = self.app.custom_gguf_path() if self.app.use_custom_gguf else None
+        if custom is not None:
+            try:
+                custom=local_gguf(custom)
+            except (OSError,ValueError) as exc:
+                self.status.set(str(exc))
+                return False
         missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec,folder,overrides))
-        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für Qwen3.5-4B und {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
+        if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
             return
         self.transfer = transfer
         self.started_at = monotonic()
@@ -474,7 +528,12 @@ class PromptAssistant(tk.Toplevel):
         def work():
             def status(text):self.events.put(('status',text))
             try:
-                model,archive,*extra=Store(status,self.cancel).ensure(key,folder,overrides)
+                files=Store(status,self.cancel).ensure(key,folder,overrides)
+                if custom is None:
+                    model,archive,*extra=files
+                else:
+                    model=custom
+                    archive,*extra=files
                 exe=install_server(archive,self.cancel,*extra)
                 with exclusive('prompt-assistant-inference', self.cancel):
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,

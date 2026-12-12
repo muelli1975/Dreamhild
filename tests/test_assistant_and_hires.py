@@ -1,4 +1,7 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from assistant_backend import local_gguf
 from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
@@ -6,6 +9,20 @@ from test_workflows import FILES, RECIPE
 
 
 class TestUpdates(unittest.TestCase):
+    def test_local_gguf_validates_file_and_resolves_split_model(self):
+        with TemporaryDirectory() as folder:
+            first = Path(folder) / 'model-00001-of-00002.gguf'
+            second = Path(folder) / 'model-00002-of-00002.gguf'
+            first.write_bytes(b'GGUF' + (3).to_bytes(4, 'little') +
+                              (1).to_bytes(8, 'little') + bytes(8))
+            with self.assertRaises(ValueError):
+                local_gguf(first)
+            second.write_bytes(first.read_bytes())
+            self.assertEqual(local_gguf(second), first.resolve())
+            first.write_bytes(b'wrong format')
+            with self.assertRaises(ValueError):
+                local_gguf(second)
+
     def test_checkpoint_guidance_and_echo(self):
         self.assertEqual(MODELS.keys(), PROMPT_STYLE.keys())
         name = MODELS['ponyrealism']

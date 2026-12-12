@@ -160,6 +160,29 @@ def check_interface():
         win.update()
         send.assert_called_once()
     assistant.entry.delete('1.0','end')
+    # Select a local file, switch back to the default and recall the same file.
+    from app import ROOT
+    from storage import CAT
+    local_model=ROOT/'my model.gguf'
+    local_model.write_bytes(b'GGUF'+(3).to_bytes(4,'little')+(1).to_bytes(8,'little')*2)
+    assistant.build_model_menu()
+    with patch('prompt_assistant.filedialog.askopenfilename',return_value=str(local_model)):
+        assistant.model_menu.invoke('end')
+    assert app.use_custom_gguf and app.gguf_path=='my model.gguf'
+    assert assistant.model_label.get()==local_model.name
+    assert all(not spec['path'].endswith('.gguf') for spec in CAT[app.assistant_bundle()])
+    assistant.record_turn('Anfrage','Vorherige Nachricht')
+    assistant.build_model_menu()
+    assistant.model_menu.invoke(0)
+    assert not app.use_custom_gguf and app.custom_gguf_path()==local_model
+    assistant.model_menu.invoke(1)
+    assert app.use_custom_gguf and assistant.turns[-1]['body']=='Vorherige Nachricht'
+    local_model.unlink()
+    assert not assistant.start_worker([],None) and local_model.name in assistant.status.get()
+    assistant.choose_model(False)
+    with patch('prompt_assistant.messagebox.askyesno',return_value=True):
+        assistant.new_chat()
+    assert app.gguf_path=='my model.gguf' and not app.use_custom_gguf
     original = app.state()
     assistant.entry.insert('1.0', 'Sonnenaufgang am Meer')
     app.change_language('en')

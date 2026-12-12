@@ -132,6 +132,27 @@ def apply_reply(previous, result):
     return drafts
 
 
+def local_gguf(path):
+    path = Path(path)
+    shard = re.fullmatch(r'(.+)-(\d{5})-of-(\d{5})\.gguf',path.name,re.I)
+    if shard:
+        total=int(shard[3])
+        if not (1 <= int(shard[2]) <= total):
+            raise ValueError(tr('Ungültiger GGUF-Dateiname: {}',path.name))
+        for index in range(1,total+1):
+            part=path.with_name(f'{shard[1]}-{index:05d}-of-{total:05d}'+path.suffix)
+            if not part.is_file():
+                raise ValueError(tr('GGUF-Teil fehlt: {}',part))
+        path=path.with_name(f'{shard[1]}-00001-of-{total:05d}'+path.suffix)
+    if not path.is_file():
+        raise ValueError(tr('GGUF-Datei nicht gefunden: {}',path))
+    with path.open('rb') as src:
+        head=src.read(24)
+    if len(head)!=24 or head[:4]!=b'GGUF' or not any(head[8:16]):
+        raise ValueError(tr('Keine GGUF-Modelldatei: {}',path.name))
+    return path.resolve()
+
+
 def cuda_available():
     if sys.platform != 'win32':
         return False
@@ -392,9 +413,19 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
-            # A model can label a complete new draft series as a plain answer.
-            if edit_index is None and result['action']=='answer' and result['drafts']:
-                result['action']='replace'
+            # Indices identify existing drafts on edits. New series get their
+            # numbering from the returned array, including for small local models.
+            if edit_index is None and result['drafts']:
+                try:
+                    current_request=json.loads(messages[-1]['content'])
+                except ValueError:
+                    current_request=None
+                new_series=isinstance(current_request,dict) and current_request.get('drafts')==[]
+                if result['action']=='answer' or new_series:
+                    result['action']='replace'
+                if result['action']=='replace':
+                    for number,row in enumerate(result['drafts'],1):
+                        row['index']=number
             rows = [result] if edit_index is not None else result['drafts']
             if result.get('action')=='replace' and len(rows)>1:
                 raw = messages[-1]['content']

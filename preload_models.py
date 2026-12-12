@@ -75,9 +75,8 @@ class PreloadDialog(tk.Toplevel):
                 for key in keys:
                     display=LABELS[key]
                     if key=='assistant':
-                        display += ' · '+app.assistant_device
-                        if app.assistant_device=='NVIDIA (CUDA)':
-                            key='assistant_cuda'
+                        key=app.assistant_bundle()
+                        display = (tr('Sprachmodell-Laufzeit') if app.use_custom_gguf else display)+' · '+app.assistant_device
                     row=tk.Frame(panel,bg=PANEL_BG)
                     row.pack(fill='x',pady=(0,2))
                     value=tk.BooleanVar(self)
@@ -93,7 +92,9 @@ class PreloadDialog(tk.Toplevel):
                         self.values[key]=value
                         self.notes[key]=note
                         note.configure(text=NOTES.get(key,tr('Modellhinweise')),cursor='hand2')
-                        note.bind('<Button-1>',lambda _,k=key:webbrowser.open(CAT[k][0]['url'].split('/resolve/')[0]))
+                        url=('https://github.com/ggml-org/llama.cpp/releases/tag/b9000' if key.endswith('_custom')
+                             else CAT[key][0]['url'].split('/resolve/')[0])
+                        note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=10)
         footer.pack(fill='x')
         sources=tk.Frame(footer,bg=APP_BG)
@@ -211,7 +212,7 @@ class PreloadDialog(tk.Toplevel):
 
     def update_total(self):
         selected=[k for k,v in self.values.items() if v.get()]
-        needs_comfy=any(k not in ('assistant','assistant_cuda') for k in selected)
+        needs_comfy=any(not k.startswith('assistant') for k in selected)
         required=(['runtime'] if needs_comfy else [])+selected
         issue=next((self.errors[k] for k in required if k in self.errors),None)
         ready=bool(selected) and all(k in self.plans for k in required)
@@ -297,14 +298,17 @@ class ModelDownloads:
             try:
                 for k in keys:
                     check(self.cancel)
-                    label = LABELS['assistant'] if k=='assistant_cuda' else LABELS[k]
+                    if k.endswith('_custom'):
+                        label=tr('Sprachmodell-Laufzeit')
+                    else:
+                        label = LABELS['assistant'] if k=='assistant_cuda' else LABELS[k]
                     self.events.put(('name',label))
                     try:
                         store.ensure(k,folder,overrides)
                     except (OSError,ValueError,RuntimeError) as exc:
                         failures.append(f'{label} · {exc}')
                 check(self.cancel)
-                if any(k not in ('assistant','assistant_cuda') for k in keys):
+                if any(not k.startswith('assistant') for k in keys):
                     self.events.put(('name',LABELS['runtime']))
                     store.runtime()
             except Cancelled:

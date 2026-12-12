@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.5 – portable Windows front end."""
+"""Dreamhild 0.5.6 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from math import ceil, gcd
 from pathlib import Path
@@ -29,7 +29,7 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.5'
+VERSION = '0.5.6'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -64,6 +64,8 @@ class App:
         self.assistant_device = ('NVIDIA (CUDA)' if self.has_cuda and
                                  self.settings.get('assistant_device') != 'CPU' else 'CPU')
         self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
+        self.gguf_path = self.settings.get('assistant_gguf','')
+        self.use_custom_gguf = bool(self.gguf_path and self.settings.get('assistant_custom',False))
         self.controls_help=None
         self.started_at=None
         self.base=None
@@ -462,6 +464,26 @@ class App:
             self.switch_prompt()
         elif not self.prompt_tabs['Negativ'].winfo_manager():
             self.prompt_tabs['Negativ'].pack(side='left',padx=(0,2),after=self.prompt_tabs['Positiv'])
+
+    def assistant_bundle(self):
+        key='assistant_cuda' if self.assistant_device=='NVIDIA (CUDA)' else 'assistant'
+        return key+'_custom' if self.use_custom_gguf else key
+
+    def custom_gguf_path(self):
+        return ROOT / self.gguf_path if self.gguf_path else None
+
+    def set_assistant_model(self, custom, path=None):
+        if any(w.working for w in self.assistant_windows.values()):
+            return False
+        if path is not None:
+            self.gguf_path = str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
+        self.assistant_runtime.stop()
+        self.use_custom_gguf=custom
+        self.settings.update(assistant_custom=custom,assistant_gguf=self.gguf_path)
+        self.persist()
+        for window in self.assistant_windows.values():
+            window.update_model_label()
+        return True
 
     def change_assistant_device(self):
         choice=self.assistant_device_label.get()

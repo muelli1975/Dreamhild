@@ -22,6 +22,8 @@ ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) el
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
 # Both assistant backends use the same verified GGUF.
 CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
+CAT['assistant_custom'] = CAT['assistant'][1:]
+CAT['assistant_cuda_custom'] = CAT['assistant_cuda'][1:]
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 COMFY = ROOT / 'backend/ComfyUI_windows_portable'
 PYTHON = COMFY / 'python_embeded/python.exe'

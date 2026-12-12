@@ -1,10 +1,14 @@
-# Dreamhild 0.5.5
+# Dreamhild 0.5.6
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
 Die Sprache lässt sich oben rechts zwischen Deutsch und English umschalten. Dreamhild merkt sich die Auswahl. Neue Grundbilder tragen im Dateinamen die Bezeichnung `base`.
 
 **English** · Dreamhild is a portable Windows app for local image generation. Choose English at the top right. Use the Prompt Assistant to describe a scene, revise a prompt or request several drafts. Select the drafts you want to generate with the current checkpoint.
+
+**Eigene GGUF-Datei / Custom GGUF** · Im Assistenten unter „Sprachmodell → GGUF-Datei öffnen …“ ein lokales, mit llama.cpp kompatibles Chat- oder Instruct-Modell auswählen. Dreamhild merkt sich die zuletzt ausgewählte Datei und verwendet sie am vorhandenen Speicherort. Bei geteilten Modellen müssen alle Teile im selben Ordner liegen. Der Chat bleibt beim Modellwechsel erhalten.
+
+Choose **Language model → Open GGUF file …** to use a local chat or instruction model. Switch between the default and the last selected file in the same menu.
 
 ## Prompt-Assistent und HiRes
 
