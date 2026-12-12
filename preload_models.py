@@ -4,7 +4,7 @@ from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import ttk
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
@@ -30,14 +30,14 @@ def amount(size):
     return f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{size / 1e6:.1f} MB'
 
 
-def inspect_files(key, store, folder, overrides):
+def inspect_files(key, store):
     """Report only network bytes still needed. A complete row requires verified files."""
     if key=='runtime' and runtime_ready():
         return {}
     missing={}
     for spec in CAT[key]:
         check(store.event)
-        path=available_path(spec,folder,overrides)
+        path=available_path(spec)
         if path:
             if store.verify(path,spec):
                 continue
@@ -97,10 +97,6 @@ class PreloadDialog(tk.Toplevel):
                         note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=10)
         footer.pack(fill='x')
-        sources=tk.Frame(footer,bg=APP_BG)
-        sources.pack(fill='x',pady=(0,8))
-        ttk.Button(sources,text=tr('Modellordner wählen …'),command=self.folder).pack(side='left')
-        ttk.Button(sources,text=tr('Datei zuordnen …'),command=self.assign).pack(side='left',padx=6)
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
         for variable in (self.total,self.runtime):
@@ -118,20 +114,7 @@ class PreloadDialog(tk.Toplevel):
         self.grab_set()
         self.focus_set()
 
-    def folder(self):
-        path=filedialog.askdirectory(parent=self,initialdir=self.app.folder or storage.ROOT,title=tr('Modellordner wählen'))
-        if path:
-            self.app.folder=path
-            self.app.persist()
-            self.scan()
-
-    def assign(self):
-        path=filedialog.askopenfilename(parent=self,initialdir=self.app.settings.get('weights_folder',self.app.folder or storage.ROOT),
-                                       title=tr('Originaldatei auswählen'),filetypes=[(tr('Modell'),'*.safetensors *.pth *.gguf'),(tr('Alle Dateien'),'*')])
-        if path:
-            self.scan(Path(path))
-
-    def scan(self, assign=None):
+    def scan(self):
         if self.timer is not None:
             self.after_cancel(self.timer)
         if hasattr(self,'cancel'):
@@ -140,30 +123,19 @@ class PreloadDialog(tk.Toplevel):
         self.queue=events=Queue()
         self.plans.clear()
         self.errors.clear()
-        folder,overrides=self.app.folder,dict(self.app.overrides)
         keys=tuple(self.values)
         for k in keys:
             if k not in self.touched:self.values[k].set(False)
         def work():
             store=Store(lambda _:None,cancel)
             try:
-                if assign:
-                    candidates=[s for k in keys for s in CAT[k] if s['size']==assign.stat().st_size]
-                    match=next((s for s in candidates if store.verify(assign,s)),None)
-                    if match:
-                        overrides[match['sha256']]=str(assign)
-                        events.put(('assigned',(match['sha256'],assign)))
-                    else:
-                        events.put(('notice',tr('Die Datei gehört zu keiner der angebotenen Modellversionen.')))
                 for k in ('runtime',*keys):
                     try:
-                        events.put(('plan',(k,inspect_files(k,store,folder,overrides))))
+                        events.put(('plan',(k,inspect_files(k,store))))
                     except (OSError,ValueError) as exc:
                         events.put(('error',(k,str(exc))))
             except Cancelled:
                 return
-            except OSError as exc:
-                events.put(('notice',str(exc)))
             finally:
                 events.put(('done',None))
         self.update_total()
@@ -185,13 +157,6 @@ class PreloadDialog(tk.Toplevel):
                         self.notes[k].configure(text=amount(sum(missing.values())) if missing else tr('Vorhanden'))
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
-                elif kind=='assigned':
-                    sha,path=data
-                    self.app.overrides[sha]=str(path)
-                    self.app.settings['weights_folder']=str(path.parent)
-                    self.app.persist()
-                elif kind=='notice':
-                    messagebox.showinfo(tr('Datei zuordnen'),data,parent=self)
                 elif kind=='error':
                     k,msg=data
                     self.errors[k]=msg
@@ -291,7 +256,6 @@ class ModelDownloads:
         self.stop=ttk.Button(actions,text=tr('Abbrechen'),command=self.abort)
         self.stop.pack(side='right',padx=6)
         self.app.preload_button.configure(text=tr('Modelldownloads …'))
-        folder,overrides=self.app.folder,dict(self.app.overrides)
         def work():
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
             failures=[]
@@ -304,7 +268,7 @@ class ModelDownloads:
                         label = LABELS['assistant'] if k=='assistant_cuda' else LABELS[k]
                     self.events.put(('name',label))
                     try:
-                        store.ensure(k,folder,overrides)
+                        store.ensure(k)
                     except (OSError,ValueError,RuntimeError) as exc:
                         failures.append(f'{label} · {exc}')
                 check(self.cancel)

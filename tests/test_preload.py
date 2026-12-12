@@ -32,12 +32,12 @@ class Preloads(unittest.TestCase):
                 with patch.object(storage,'ROOT',Path(d)),patch.dict(storage.CAT,test=[spec]):
                     Path(str(path)+'.part').write_bytes(data[:1234])
                     store=storage.Store(lambda _:None,Event())
-                    self.assertEqual(inspect_files('test',store,'',{}),{path.name:len(data)-1234})
+                    self.assertEqual(inspect_files('test',store),{path.name:len(data)-1234})
                     store.ensure('test')
                     self.assertEqual(ranges,[1234])
-                    self.assertEqual(inspect_files('test',store,'',{}),{})
+                    self.assertEqual(inspect_files('test',store),{})
                     path.write_bytes(b'X'*len(data))
-                    with self.assertRaises(ValueError):inspect_files('test',store,'',{})
+                    with self.assertRaises(ValueError):inspect_files('test',store)
             finally:server.shutdown()
 
     def test_variation_sequence_and_png(self):

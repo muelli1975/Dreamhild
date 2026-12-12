@@ -1,4 +1,4 @@
-# Dreamhild 0.5.6
+# Dreamhild 0.5.7
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -26,7 +26,7 @@ Quellen: [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), [GGUF](https://hu
 
 1. Das Windows-ZIP vollständig in einen kurzen, beschreibbaren Ordner entpacken, etwa D:\Dreamhild. Dreamhild.exe starten.
 2. Unter **Modelle vorab laden …** die gewünschten Modelle wählen. Dreamhild berücksichtigt die gemeinsame ComfyUI-Laufzeit automatisch. CyberRealistic Pony v18.0 CoreShift und CyberIllustrious Semi-Realistic V1.1 werden aus den Hugging-Face-Repositories des Autors geladen. Auch RealVisXL V5.0, Juggernaut XL Ragnarok, CyberIllustrious V10, DreamShaper 8, Photon V1 und Z-Image Turbo lassen sich einzeln wählen. Z-Image Turbo lädt drei Dateien (zusammen 20,7 GB) zusätzlich zur Laufzeit. Fehlende Downloads lassen sich auch vor dem ersten Auftrag bestätigen.
-3. Vorhandene Gewichte über **Modelle vorab laden … → Modellordner wählen …** oder über **Datei zuordnen …** einbinden. Dreamhild prüft SHA-256 und verwendet passende Gewichte am vorhandenen Speicherort.
+3. Dreamhild speichert seine verwalteten Modelle automatisch im Unterordner **models** des Programmordners und prüft vorhandene Dateien anhand ihrer SHA-256-Prüfsumme.
    Der Dialog prüft vorhandene Dateien und zeigt die verbleibende Downloadmenge. **Ausblenden** lässt die Übertragung im Hintergrund laufen. Mit einem bereits vorhandenen Modell und eingerichteter Laufzeit lässt sich dabei generieren. **Modelldownloads …** öffnet den Fortschritt erneut. Ein abgebrochener Transfer wird bei der nächsten Auswahl fortgesetzt.
 4. Prompt eingeben und **Generieren** wählen. Ein leeres Seed-Feld erzeugt einen Zufallsseed. **Letzten übernehmen** setzt den Seed des letzten Grundbilds. **Aus PNG übernehmen …** liest einen eindeutigen Seed aus einer Dreamhild- oder ComfyUI-PNG. **Varianten pro Bild** erzeugt 1 bis 100 Bilder. Bei festem Seed zählt jede Variante um eins weiter, bei leerem Feld erhält jede einen eigenen Zufallsseed. **Nach Variante stoppen** stellt die aktuelle Variante samt Hires fertig. Eigene Presets lassen sich mit Modell, Prompt, Seed, Größe, Verfahren und Upscaler speichern.
 

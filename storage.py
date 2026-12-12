@@ -48,26 +48,9 @@ def write_json(path, data):
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
     tmp.replace(path)
 
-def external_paths(spec, folder):
-    rel = Path(spec['path'])
-    if rel.parts[0] != 'models':
-        return []
-    choices = []
-    if folder:
-        folder = Path(folder)
-        bases = [folder / Path(*rel.parts[1:-1]), folder]
-        for base in bases:
-            choices.extend(base / n for n in [rel.name, *spec.get('aliases', [])])
-    return choices
-
-def available_path(spec, folder, overrides):
-    explicit = overrides.get(spec['sha256'])
-    candidates = [Path(explicit)] if explicit else []
-    candidates.extend([ROOT / spec['path'], *external_paths(spec, folder)])
-    for path in candidates:
-        if path.is_file():
-            return path
-    return None
+def available_path(spec):
+    path = ROOT / spec['path']
+    return path if path.is_file() else None
 
 def runtime_ready():
     return PYTHON.is_file() and MAIN.is_file() and (COMFY / '.dreamhild-v1').is_file()
@@ -184,16 +167,16 @@ class Store:
         self.record(str(path.resolve()),self.verified[key],previous=key)
         return path
 
-    def ensure(self, key, folder='', overrides=None):
+    def ensure(self, key):
         paths = []
         for spec in CAT[key]:
             check(self.event)
             with exclusive(spec['sha256'],self.event):
-                existing = available_path(spec, folder, overrides or {})
+                existing = available_path(spec)
                 if existing and self.verify(existing, spec):
                     paths.append(existing)
                 elif existing:
-                    raise ValueError(tr('{} passt nicht zur gewählten Modellversion. Bitte Dateizuordnung oder Modellordner prüfen.', existing.name))
+                    raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', existing.name))
                 else:
                     self.status(tr('Lade ') + Path(spec['path']).name + ' …')
                     try:

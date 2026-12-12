@@ -500,7 +500,6 @@ class PromptAssistant(tk.Toplevel):
             self.save_session()
 
     def start_worker(self,messages,target,transfer=None):
-        folder,overrides=self.app.folder,dict(self.app.overrides)
         device = 'cuda' if self.app.assistant_device=='NVIDIA (CUDA)' else 'cpu'
         if device=='cuda' and self.app.busy:
             self.status.set(tr('Die Bildgenerierung verwendet die GPU. Wähle CPU oder warte auf das Bild.'))
@@ -513,7 +512,7 @@ class PromptAssistant(tk.Toplevel):
             except (OSError,ValueError) as exc:
                 self.status.set(str(exc))
                 return False
-        missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec,folder,overrides))
+        missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec))
         if missing and not messagebox.askyesno(tr('Prompt-Assistent'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
             return
         self.transfer = transfer
@@ -528,7 +527,7 @@ class PromptAssistant(tk.Toplevel):
         def work():
             def status(text):self.events.put(('status',text))
             try:
-                files=Store(status,self.cancel).ensure(key,folder,overrides)
+                files=Store(status,self.cancel).ensure(key)
                 if custom is None:
                     model,archive,*extra=files
                 else:

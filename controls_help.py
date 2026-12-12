@@ -20,7 +20,7 @@ GUIDE_COLUMNS = (
         ('Aus PNG übernehmen …', 'Einen eindeutigen Seed aus der PNG lesen.'),
         ('Strg + O', 'Gespeichertes Dreamhild-Grundbild öffnen.'),
     )), ('Modelldownloads', (
-        ('Vorab laden', 'Die markierten Modelle und die erforderliche ComfyUI-Laufzeit vorbereiten.'),
+        ('Vorab laden', 'Die ausgewählten Modelle im Unterordner models des Programmordners vorbereiten.'),
         ('Ausblenden', 'Der Download läuft weiter. Mit einem vorhandenen Modell kannst du generieren.'),
         ('Abbrechen', 'Teil-Downloads werden beim nächsten Laden fortgesetzt.'),
     ))),

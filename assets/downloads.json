@@ -18,10 +18,7 @@
       "path": "models/checkpoints/CyberRealisticPony_V18.0_F16.safetensors",
       "url": "https://huggingface.co/cyberdelia/CyberRealisticPony/resolve/bf85880a58614199d0391c93151211be2832bb8c/CyberRealisticPony_V18.0_F16.safetensors?download=true",
       "sha256": "1d580c1c3f3612fa4db88af65372255582d5509ca0b28f85387273368301941b",
-      "size": 6938041288,
-      "aliases": [
-        "cyberrealisticPony_v180Coreshift.safetensors"
-      ]
+      "size": 6938041288
     }
   ],
   "ultra": [
@@ -120,10 +117,7 @@
       "path": "models/checkpoints/RealVisXL_V5.0_fp16.safetensors",
       "url": "https://huggingface.co/SG161222/RealVisXL_V5.0/resolve/ac93e0dda1f6d448cae19bbfab8c5e720a5e48bc/RealVisXL_V5.0_fp16.safetensors?download=true",
       "sha256": "6a35a7855770ae9820a3c931d4964c3817b6d9e3c6f9c4dabb5b3a94e5643b80",
-      "size": 6938065488,
-      "aliases": [
-        "realvisxlV50.safetensors"
-      ]
+      "size": 6938065488
     }
   ],
   "jug": [
@@ -131,11 +125,7 @@
       "path": "models/checkpoints/juggernautXL_ragnarok.safetensors",
       "url": "https://huggingface.co/Kandoo/Juggernaut-XL-Ragnarok/resolve/aa701fd414bf7810d7403342d645c404cd307459/juggernautXL_ragnarok.safetensors?download=true",
       "sha256": "dd08fa32f98d05a2443ca1419e46df1575a0811f6e3b246d9dd47ff20f5eb66a",
-      "size": 7105350162,
-      "aliases": [
-        "juggernautXL_ragnarokBy.safetensors",
-        "JuggernautXL_Ragnarok_ByRunDiffusion.safetensors"
-      ]
+      "size": 7105350162
     }
   ],
   "ill": [
@@ -151,10 +141,7 @@
       "path": "models/checkpoints/DreamShaper_8_pruned.safetensors",
       "url": "https://huggingface.co/Lykon/DreamShaper/resolve/228d79cb20811466f5c5710aa91f05dabd0b8a14/DreamShaper_8_pruned.safetensors?download=true",
       "sha256": "879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd",
-      "size": 2132625894,
-      "aliases": [
-        "dreamshaper_8.safetensors"
-      ]
+      "size": 2132625894
     }
   ],
   "photon": [
@@ -470,10 +457,7 @@
       "path": "models/checkpoints/ponyRealism_V23.safetensors",
       "url": "https://huggingface.co/minaiosu/ZyloO/resolve/2e6b90b07b62b507ef84ad8efdffdb7a88a1f333/ponyRealism_V23.safetensors?download=true",
       "sha256": "b4d6dee26ff8ca183983e42e174eac919b047c0a26b3490da67ccc3b708782f2",
-      "size": 6938040706,
-      "aliases": [
-        "PonyRealism_v2.3_VAE.safetensors"
-      ]
+      "size": 6938040706
     }
   ],
   "assistant_cuda": [

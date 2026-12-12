@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.6 – portable Windows front end."""
+"""Dreamhild 0.5.7 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from math import ceil, gcd
 from pathlib import Path
@@ -29,7 +29,7 @@ from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.6'
+VERSION = '0.5.7'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -98,8 +98,8 @@ class App:
         self.up=tk.StringVar(value=UPSCALERS['ultra'])
         self.seed=tk.StringVar()
         self.profile=tk.StringVar(value='Modellvorgabe')
-        self.folder=self.settings.get('model_folder','')
-        self.overrides=self.settings.get('files',{})
+        for obsolete in ('model_folder', 'weights_folder', 'files'):
+            self.settings.pop(obsolete, None)
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         self.presets=self.settings.get('presets',{})
         self.prompt_drafts = {}
@@ -587,7 +587,7 @@ class App:
 
     def persist(self):
         self.settings.pop('sound',None)
-        self.settings.update(last=self.state(),model_folder=self.folder,files=self.overrides,
+        self.settings.update(last=self.state(),
                              output=str(self.output),presets=self.presets)
         write_json(ROOT/'settings.json',self.settings)
 
@@ -768,7 +768,7 @@ class App:
         files={}
         for k in keys:
             if k=='runtime':store.runtime();continue
-            paths=store.ensure(k,self.folder,self.overrides)
+            paths=store.ensure(k)
             if k in ('z','flux'):
                 files.update(zip((k+'_model',k+'_text',k+'_vae'),paths,strict=True))
             elif k in ('dream_hires','photon_hires'):
@@ -893,7 +893,7 @@ class App:
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
         elif up!='lanczos' and (method==SD15_PIXEL or height > recipe['height']*(2 if method==SD15_LATENT else 1)):keys.append(up)
         missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
-                 any(not available_path(spec,self.folder,self.overrides) for spec in CAT[k]))]
+                 any(not available_path(spec) for spec in CAT[k]))]
         if self.preloader.active and set(missing).intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return

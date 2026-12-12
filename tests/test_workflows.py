@@ -142,16 +142,16 @@ class Workflows(unittest.TestCase):
     def test_file_verification_and_reuse(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp, patch.object(storage,'ROOT',Path(tmp)):
-            model=Path(tmp)/'external'/'checkpoints'/'Pony_alt.safetensors'
+            model=Path(tmp)/'models'/'checkpoints'/'Pony.safetensors'
             model.parent.mkdir(parents=True)
             model.write_bytes(b'correct')
-            spec=dict(path='models/checkpoints/Pony.safetensors',aliases=[model.name],size=7,
+            spec=dict(path='models/checkpoints/Pony.safetensors',size=7,
                       sha256=hashlib.sha256(b'correct').hexdigest())
             store=storage.Store(lambda _:None,threading.Event())
             with patch.dict(storage.CAT,test=[spec]):
-                self.assertEqual(store.ensure('test',model.parents[1]),[model])
+                self.assertEqual(store.ensure('test'),[model])
                 model.write_bytes(b'WRONG!!')
-                with self.assertRaises(ValueError):store.ensure('test',model.parents[1])
+                with self.assertRaises(ValueError):store.ensure('test')
 
     def test_manifests(self):
         for key in ('runtime','ultra','vosr','seedvr','pony','semi11'):

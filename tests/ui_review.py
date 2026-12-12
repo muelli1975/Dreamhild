@@ -277,6 +277,8 @@ def check_interface():
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
     from app import LABELS
     assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)-1
+    labels = {str(w.cget('text')) for w in descendants(dialog) if w.winfo_class() == 'TButton'}
+    assert labels == {'Alle auswählen', 'Auswahl leeren', 'Vorab laden', 'Abbrechen'}, labels
     tag_box=next(w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox))
     assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
     win.update()
