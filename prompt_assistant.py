@@ -26,7 +26,7 @@ class PromptAssistant(tk.Toplevel):
         super().__init__(app.win, bg=APP_BG)
         self.app = app
         self.update_checkpoint(app.prompt_model)
-        self.session_path = ROOT / 'chats' / 'current.json'
+        self.session_path = ROOT / 'chat.json'
         self.save_timer = None
         self.geometry('820x680')
         self.minsize(480, 420)

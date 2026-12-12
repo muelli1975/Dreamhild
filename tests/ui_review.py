@@ -152,13 +152,13 @@ def check_interface():
     from app import ROOT
     from dreamhild_workflows import MODELS
     from storage import write_json
-    shared=ROOT/'chats'/'current.json'
+    shared=ROOT/'chat.json'
     write_json(shared,dict(turns=[],messages=[],drafts=[],entry='zuletzt'))
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
     assistant = app.assistant
     assert assistant.entry.get('1.0','end-1c') == 'zuletzt'
-    assert assistant.session_path == ROOT / 'chats' / 'current.json'
+    assert assistant.session_path == shared
     assistant.entry.delete('1.0','end')
     assistant.entry.focus_force()
     assistant.entry.insert('1.0','Hallo')
@@ -354,7 +354,11 @@ def check_interface():
     app.open_assistant()
     assistant = app.assistant
     assert not assistant.entry.get('1.0','end-1c') and not assistant.turns
-    assert set(shared.parent.glob('*.json')) == {shared}
+    assert set(ROOT.rglob('chat*.json')) == {shared}
+    assert not (ROOT/'chats').exists()
+    assert not (ROOT/'chat.tmp').exists()
+    saved = json.loads(shared.read_text(encoding='utf-8'))
+    assert not any(saved[name] for name in ('turns','messages','drafts','entry'))
     assistant.close()
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
