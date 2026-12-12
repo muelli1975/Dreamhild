@@ -248,6 +248,28 @@ def check_interface():
     assert len(assistant.chat.window_names()) == 10
     assert assistant.chat.cget('fg') == '#c6a95e'
     assert assistant.chat.get('1.0','end').count(rows[0]['prompt']) == 1
+    # Scroll on a button embedded in the transcript. Both wheel targets must
+    # move the same viewport, while streaming preserves an earlier reading position.
+    assistant.chat.yview_moveto(0)
+    win.update()
+    child = assistant.inline[0].winfo_children()[1]
+    child.event_generate('<MouseWheel>', delta=-120)
+    win.update()
+    assert assistant.chat.yview()[0] > 0
+    child.event_generate('<MouseWheel>', delta=120)
+    win.update()
+    assert assistant.chat.yview()[0] == 0
+    assistant.draw_live('Ein Anfang')
+    assistant.draw_live('Ein Anfang und seine Fortsetzung')
+    assert assistant.chat.get('live_start','end-1c').count('Ein Anfang') == 1
+    assert assistant.chat.yview()[0] == 0
+    assistant.pending_message = {'content': json.dumps({'instruction':'Was geschieht an der Brücke?'})}
+    assistant.pending_drafts = list(assistant.drafts)
+    assistant.events.put(('reply',dict(action='answer', message='Ein Zug überquert den Kanal.',drafts=[])))
+    win.after(90,win.quit)
+    win.mainloop()
+    assert assistant.chat.yview()[0] == 0
+    assert assistant.turns[-1]['body'] == 'Ein Zug überquert den Kanal.'
     assistant.inline[0].winfo_children()[1].invoke()
     assistant.editor.insert('end',' Edited.')
     assistant.build_save_menu()

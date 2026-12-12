@@ -119,6 +119,10 @@ class PromptAssistant(tk.Toplevel):
         self.entry.bind('<<Modified>>', self.text_changed)
         self.redraw_chat()
         self.chat.bind('<Configure>', self.resize_editor, add='+')
+        self.bind('<MouseWheel>', self.scroll_inline, add='+')
+        if self.tk.call('tk','windowingsystem') == 'x11':
+            for key in ('<Button-4>', '<Button-5>'):
+                self.bind(key,self.scroll_inline,add='+')
         self.update_send_label()
         self.entry.focus_set()
         self.timer=self.after(70,self.poll)
@@ -172,16 +176,22 @@ class PromptAssistant(tk.Toplevel):
         attach_text_menu(widget)
         return widget
 
-    def append_chat(self,name,text):
-        self.chat.configure(state='normal')
-        self.chat.insert('end',tr(name)+'\n','speaker')
-        self.chat.insert('end',text+'\n\n')
-        self.chat.configure(state='disabled')
-        self.chat.see('end')
+    def scroll_inline(self, event):
+        # The Text class already scrolls text and editors. Embedded controls
+        # are separate Tk windows and do not inherit that wheel binding.
+        widget = event.widget
+        if widget is self.editor or not str(widget).startswith(str(self.chat) + '.'):
+            return
+        if event.num in (4, 5):
+            self.chat.event_generate(f'<Button-{event.num}>', state=event.state)
+        else:
+            self.chat.event_generate('<MouseWheel>', delta=event.delta, state=event.state)
+        return 'break'
 
     def redraw_chat(self, focus_draft=None):
         self.commit_edit()
-        previous = self.chat.yview()[0]
+        top = self.chat.index('@0,0')
+        line = self.chat.dlineinfo(top)
         self.editor = None
         for widget in self.inline:
             widget.destroy()
@@ -220,14 +230,17 @@ class PromptAssistant(tk.Toplevel):
         self.chat.mark_set('live_start','end-1c')
         self.chat.mark_gravity('live_start','left')
         self.chat.configure(state='disabled')
-        self.draw_live(self.live)
+        live, self.live = self.live, ''
+        self.draw_live(live)
         self.selection_changed()
         if focus_draft is not None:
             self.chat.see(f'draft_{focus_draft}')
             if self.editor is not None:
                 self.editor.focus_set()
         else:
-            self.chat.yview_moveto(previous)
+            self.chat.yview(top)
+            if line and line[1] < 0:
+                self.chat.yview_scroll(-line[1], 'pixels')
 
     def inline_draft(self,index):
         title,prompt = self.drafts[index]
@@ -278,13 +291,19 @@ class PromptAssistant(tk.Toplevel):
             self.editor.configure(width=max(20,(self.chat.winfo_width()-52)//max(1,unit)))
 
     def draw_live(self,text):
+        previous = self.live
+        if text == previous:
+            return
+        follow = self.chat.yview()[1] >= 1.0
         self.live = text
-        follow = self.chat.yview()[1] >= .98
         self.chat.configure(state='normal')
-        self.chat.delete('live_start','end-1c')
-        if text:
-            self.chat.insert('end',tr('Prompt-Assistent')+'\n','speaker')
-            self.chat.insert('end',text)
+        if previous and text.startswith(previous):
+            self.chat.insert('end', text[len(previous):])
+        else:
+            self.chat.delete('live_start','end-1c')
+            if text:
+                self.chat.insert('end',tr('Prompt-Assistent')+'\n','speaker')
+                self.chat.insert('end',text)
         self.chat.configure(state='disabled')
         if follow:
             self.chat.see('end')
@@ -357,7 +376,6 @@ class PromptAssistant(tk.Toplevel):
 
     def record_turn(self, speaker, body):
         self.turns.append(dict(speaker=speaker, body=body))
-        self.append_chat(speaker, body)
 
     def build_save_menu(self):
         self.commit_edit()
@@ -499,6 +517,8 @@ class PromptAssistant(tk.Toplevel):
         except ValueError as exc:
             self.status.set(str(exc))
             return
+        if self.selected:
+            context['selected_draft_indices'] = [i+1 for i in sorted(self.selected)]
         numbered=[{'index':i,'title':title,'prompt':prompt}
                   for i,(title,prompt) in enumerate(self.drafts,1)]
         context['drafts']=[numbered[target-1]] if target else numbered
@@ -566,6 +586,7 @@ class PromptAssistant(tk.Toplevel):
                         self.phase=tr('Antwort wird erstellt …')
                         self.draw_live(value)
                     continue
+                follow_end = self.chat.yview()[1] >= 1.0
                 self.draw_live('')
                 self.cancel_button.configure(state='disabled')
                 self.new_button.configure(state='normal')
@@ -608,7 +629,8 @@ class PromptAssistant(tk.Toplevel):
                     self.editor=None
                     self.selected={0} if drafts else set()
                 self.redraw_chat()
-                self.chat.see('end')
+                if follow_end:
+                    self.chat.see('end')
                 self.status.set(tr('{} Entwürfe', len(drafts)))
                 self.save_session()
         except Empty:pass

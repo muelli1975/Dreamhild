@@ -19,11 +19,14 @@ import uuid
 import zipfile
 
 from dreamhild_workflows import MODELS
+from prompting import POSITIVE
 from storage import ROOT, NO_WINDOW, check, exclusive
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
 Follow the latest user request. When asked for new ideas, prior conversation and the positive prompt are context, not a template to repeat. Preserve a specified subject, medium or constraint when the request calls for it.
 Use English exclusively in each english_prompt field, even when the user describes the image in German. Translate the visual description and keep requested lettering in quotes. Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
+Ground follow-ups in the scene the user is discussing. Resolve subjects and pronouns from the latest instruction, referenced draft numbers or the selected draft when the user says "this one". The positive field is the image currently in the editor. If two interpretations would reverse who acts on whom and the conversation does not resolve them, ask one short question.
+Compose a single legible instant: the actors occupy specific positions, their gestures have targets, and a visible consequence follows from what is happening. Keep roles, object ownership, eyelines, viewing side and occlusion consistent. When the request describes a sequence, choose a revealing instant or divide it over the requested frames. In deliberate surrealism, make the impossible relationship visually clear. Do not recite these instructions.
 Use the supplied writing guide. Quality tags are formatting, never subjects. Preserve supplied weights and exclusions. Never reinsert removed tags. Respect the user's tone, imagery and intended genre.
 For multiple ideas, invent the requested number of distinct visual scenes. With an open brief, change the central subject, what happens and the setting from one idea to the next. Diversify the kinds of images as well: an open collection can contain an object, an architectural impossibility, an event without a central figure, a scientific curiosity, or an unexpected relationship. Avoid building the whole series around one character type or around ten professions. Give each a concrete, surprising visual detail. Vary composition and phrasing. Do not copy one sentence and swap its ending. For a linked story or variations on one subject, keep the requested continuity and show different events or perspectives. Avoid generic camera or quality suffixes.
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
@@ -223,7 +226,7 @@ def creative_guidance(brief, count):
             "Treat the following as optional, distinct ways into the brief, one per idea. "
             "Use them only where appropriate. Never quote them or describe the planning process. "
             "Avoid stock fantasy imagery unless requested. A surprising image can be entirely realistic. "
-            "For variations, keep the requested subject and details recognizable in EVERY draft. "
+            "For variations, keep the requested subject and details recognizable in EVERY draft. Compose each prompt from scratch around the changed event. Do not paste the source sentence as an opening and append a clause. "
             "Vary the depicted event, its consequences or the relation between elements. "
             "When the user specifies a single variable such as colour or camera angle, vary only that. "
             "For additional suggestions, choose premises different from earlier drafts. "
@@ -231,11 +234,49 @@ def creative_guidance(brief, count):
             + "\n- ".join(directions))
 
 
+def review_scene(brief):
+    return re.search(r'\b(?:vari(?:ation|ant)\w*|szene\w*|scenes?|storyboard|'
+                     r'zuvor|weitererzählen|continuity|same scene|gleiche[rsnm]? (?:szene|motiv))\b',
+                     brief, re.I) is not None
+
+
+def check_scene_continuity(brief, task, rows, history, data, fetch, completion):
+    references = task.get('drafts', [])
+    chosen = set(task.get('selected_draft_indices', []))
+    review = dict(instruction=brief, positive=task.get('positive',''), negative=task.get('negative',''),
+                  selected_draft_indices=sorted(chosen), reference_drafts=references,
+                  proposed=rows)
+    system = ("You are the continuity editor for image prompts. Compare each proposal, "
+              "including its title, with the user's brief and the proposed image. "
+              "Check who is where, who holds what, who can see whom, which side of a barrier, "
+              "and whether all actions can be pictured in one instant from one viewpoint. "
+              "A title must describe that same instant. Keep deliberate surrealism, any "
+              "requested exact text, quality tags, visual style and the distinct idea of each draft. "
+              "Return only the rows that need a concrete correction, with the original index, "
+              "title in the user's language and corrected full English prompt. For consistent "
+              "rows make no entry. If all rows are consistent return an empty array of corrections.")
+    review_chat, budget = fit_chat([{'role':'system','content':system}, *history,
+                                    {'role':'user','content':json.dumps(review,ensure_ascii=False)}], fetch)
+    review_schema = {'type':'object','properties':{'corrections':SCHEMA['properties']['drafts']},
+                     'required':['corrections'],'additionalProperties':False}
+    review_data = dict(data, messages=review_chat, temperature=.25, top_p=.85,
+                       max_tokens=budget, response_format={'type':'json_schema',
+                       'json_schema':{'name':'scene_review','schema':review_schema}})
+    corrections = completion(review_data,None)['corrections']
+    by_index = {r['index']:r for r in corrections if r['title'].strip() and r['english_prompt'].strip()}
+    return [by_index.get(r['index'],r) for r in rows]
+
+
 def repeated_scenes(rows, prefix=''):
     """Identify drafts that mostly repeat another prompt. Ignore the checkpoint's shared tags."""
+    # Strip only model formatting. Removing an entire source scene used to hide
+    # verbatim repetitions when a user asked for variations on an image.
+    prefix = prefix.strip().casefold()
+    shared_tags = next((p.strip().casefold() for p in POSITIVE.values()
+                        if p.strip() and prefix.startswith(p.strip().casefold())), '')
     seen, repeated = [], []
     for row in rows:
-        prompt = row['english_prompt'].casefold().removeprefix(prefix.strip().casefold())
+        prompt = row['english_prompt'].casefold().removeprefix(shared_tags)
         words = re.findall(r"[^\W_]+", re.sub(r'\bscore_\d(?:_up)?\b','',prompt))
         phrases = set(zip(words,words[1:],words[2:]))
         duplicate = False
@@ -243,7 +284,7 @@ def repeated_scenes(rows, prefix=''):
             shorter = min(len(words),len(other))
             common = next((i for i,(a,b) in enumerate(zip(words,other)) if a!=b),shorter)
             shared = len(phrases & other_phrases) / max(1,min(len(phrases),len(other_phrases)))
-            if words==other or (shorter>=7 and (shared>=.70 or common>=max(7,.55*shorter))):
+            if words==other or (shorter>=7 and (shared>=.70 or common>=min(10,max(7,.55*shorter)))):
                 duplicate = True
                 break
         if duplicate:
@@ -515,6 +556,13 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                             rows=result['drafts']=candidate
                     if repeated_scenes(rows,prefix):
                         result['message']+=' '+tr('Einige Entwürfe ähneln sich weiterhin.')
+            if edit_index is None and rows and review_scene(brief):
+                status(tr('Szenenzusammenhang wird geprüft …'))
+                try:
+                    rows = result['drafts'] = check_scene_continuity(brief,task,rows,messages[:-1],data,fetch,completion)
+                except (ValueError, KeyError, OSError):
+                    check(event)
+                    result['message'] += ' ' + tr('Die zusätzliche Szenenprüfung konnte nicht abgeschlossen werden.')
             for row in rows:
                 prompt = row.pop('english_prompt').strip()
                 if german_prompt(prompt):

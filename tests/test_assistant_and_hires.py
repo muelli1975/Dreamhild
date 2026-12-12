@@ -46,6 +46,13 @@ class TestUpdates(unittest.TestCase):
         rows=[dict(index=i,english_prompt=prefix+', '+scene) for i,scene in enumerate(scenes,1)]
         self.assertEqual(repeated_scenes(rows,prefix),[2])
 
+    def test_repeated_scene_openings_survive_source_prompt_filter(self):
+        source = 'A lighthouse keeper folds paper cranes on the stairs of a lighthouse'
+        rows = [dict(index=i, english_prompt=source+ending) for i,ending in enumerate(
+            (' while waves strike the beach under a bank of thick fog.',
+             ' and the long wings twitch as the sound of the bell echoes below.'),1)]
+        self.assertEqual(repeated_scenes(rows,source),[2])
+
     def test_requested_number_of_drafts(self):
         self.assertEqual(requested_drafts('Ein einzelner Bildprompt für eine surreale Szene.'),1)
         self.assertEqual(requested_drafts('Gib mir zehn phantasievolle Prompts.'),10)

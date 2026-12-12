@@ -8,6 +8,7 @@ GUIDE_COLUMNS = (
     (('Bild und Varianten', (
         ('Grundbild', 'Ohne HiRes generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
         ('Prompt-Assistent', 'Enter sendet, Umschalt+Enter beginnt eine neue Zeile. „Prompt übernehmen“ verwendet nur diesen Entwurf. Für eine Serie mehrere Entwürfe anhaken und „Auswahl generieren“ wählen. Text speichern exportiert den Verlauf, eine Antwort oder die aktuellen Entwürfe.'),
+        ('Chatverlauf', 'Mit dem Mausrad auch über den Entwürfen blättern. Am unteren Rand folgt der Verlauf der Antwort. Beim Zurückscrollen bleibt die Leseposition erhalten.'),
         ('Sprachmodell', 'Unter Sprachmodell kannst du eine lokale GGUF-Datei öffnen. Dreamhild merkt sich diese Datei. Über dasselbe Menü wechselst du zurück zu Qwen3.5-4B.'),
         ('Zielgröße', '2160 px kurze Seite ergibt bei 9:16 eine Ausgabe von 2160 × 3840 px. Die Original-HiRes-Workflows enden bei 2160 px Höhe.'),
         ('Modellvorgabe', 'Unter „Preset“ erneut auswählen. Setzt beide Prompts, Grundgröße, Verfahren, Zielgröße, Upscaler, Seed und Varianten auf die Modellvorgabe.'),
