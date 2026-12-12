@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from assistant_backend import local_gguf
-from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts
+from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, creative_guidance
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
@@ -51,6 +51,17 @@ class TestUpdates(unittest.TestCase):
         self.assertEqual(requested_drafts('Gib mir zehn phantasievolle Prompts.'),10)
         self.assertEqual(requested_drafts('Give me 4 creative image prompts.'),4)
         self.assertIsNone(requested_drafts('Warum hast du drei Prompts erstellt?'))
+        self.assertEqual(requested_drafts('Gib mir fünf phantasievolle Variationen meines Motivs.'),5)
+        self.assertEqual(requested_drafts('Give me 4 more ideas.'),4)
+
+    def test_creative_brief_directions(self):
+        guide = creative_guidance('Gib mir zehn Bildideen.', 10)
+        cues = guide.split('\n- ')[1:]
+        self.assertEqual(len(set(cues)),10)
+        self.assertFalse(creative_guidance('Übersetze diese drei Ideen.', 3))
+        self.assertFalse(creative_guidance('Warum ähneln sich die Variationen?', None))
+        self.assertFalse(creative_guidance('Entferne das rote Schild.', None))
+
 
     def test_explicit_revision_target(self):
         drafts = [('Titel', 'Motiv')] * 10

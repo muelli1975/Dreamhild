@@ -261,6 +261,7 @@
   "Ungültiger GGUF-Dateiname: {}": "Invalid GGUF filename: {}",
   "Unter Sprachmodell kannst du eine lokale GGUF-Datei öffnen. Dreamhild merkt sich diese Datei. Über dasselbe Menü wechselst du zurück zu Qwen3.5-4B.": "Open a local GGUF file under Language model. Dreamhild remembers the file. Use the same menu to switch back to Qwen3.5-4B.",
   "Unter „Preset“ erneut auswählen. Setzt beide Prompts, Grundgröße, Verfahren, Zielgröße, Upscaler, Seed und Varianten auf die Modellvorgabe.": "Select again under Preset to reset both prompts, base size, method, target size, upscaler, seed and variations to the model defaults.",
+  "Unvollständige Antwort. Neuer Versuch …": "Incomplete reply. Trying again …",
   "Unvollständiger Prompt im Entwurf.": "Incomplete prompt in draft.",
   "Upscaler laden": "Load upscaler",
   "Variante": "Variant",

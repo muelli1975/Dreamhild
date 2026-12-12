@@ -4,6 +4,7 @@ from functools import lru_cache
 from langdetect import DetectorFactory, detect_langs, LangDetectException
 import json
 import os
+import random
 import re
 from pathlib import Path
 from technical_logs import start_logged
@@ -174,24 +175,60 @@ COUNT_WORDS = {
 }
 
 
-def requested_drafts(message):
+def requested_drafts(brief):
     """Recognize an explicit number attached to a request for new prompts."""
-    try:
-        envelope=json.loads(message)
-    except ValueError:
-        envelope=None
-    brief=envelope.get('instruction','') if isinstance(envelope,dict) else message
     brief=brief.strip().casefold()
     if re.search(r'\b(?:warum|wieso|weshalb|why|instead of|statt|nicht|not)\b',brief.partition(':')[0]):
         return None
     numbers='|'.join(COUNT_WORDS)
-    adjectives=r'(?:einzeln\w*|phantasie\w*|fantasie\w*|kreativ\w*|unterschiedlich\w*|verschieden\w*|neu[e-n]*|englisch\w*|single|different|creative|imaginative|new|english|image)'
-    match=re.search(rf'\b(\d+|{numbers})\s+(?:{adjectives}\s+){{0,3}}(?:bildprompts?|prompts?|entwürfe?|drafts?)\b',brief)
+    adjectives=r'(?:einzeln\w*|phantasie\w*|fantasie\w*|kreativ\w*|unterschiedlich\w*|verschieden\w*|neu[e-n]*|weitere\w*|other|more|englisch\w*|single|different|creative|imaginative|new|english|image)'
+    match=re.search(rf'\b(\d+|{numbers})\s+(?:{adjectives}\s+){{0,3}}(?:bildprompts?|prompts?|entwürfe?|drafts?|bildideen|ideen|ideas?|vorschläge|varianten|variationen|variations?|variants?)\b',brief)
     if not match:
         return None
     value=match[1]
     number=int(value) if value.isdecimal() else COUNT_WORDS[value]
     return number if 1<=number<=100 else None
+
+
+# These are ways to construct an image, not motifs to paste into prompts.
+CREATIVE_DIRECTIONS = (
+    "Let a small physical clue in the foreground reveal an event outside the frame.",
+    "Give an ordinary material a surprising use; show the marks left by that use.",
+    "Catch an action at the one instant when its outcome is still uncertain.",
+    "Put two things with wildly different lifespans into visible contact.",
+    "Build the composition around an absence; show what used to occupy that space.",
+    "Reverse an expected relationship of scale or power and show its consequence.",
+    "Use the same shape twice at different scales to connect two parts of the scene.",
+    "Let something at the edge contradict what initially seems true at the centre.",
+    "Make the viewer discover a second event through a reflection or a cast shadow.",
+    "Show something usually hidden, underground, inside an object or behind a facade.",
+    "Stage an encounter between two processes that rarely share a place.",
+    "Make a repair, a seam or a worn patch the evidence of a larger story.",
+    "Show a private ritual through the arrangement of objects it requires.",
+    "Make the setting react physically to what the subject is doing.",
+    "Let the background reveal the future or past of an object in the foreground.",
+    "Invent a mundane task in unusual circumstances, including one practical detail.",
+)
+
+
+def creative_guidance(brief, count):
+    if re.match(r'^\s*(?:warum|wieso|weshalb|why|what is|was ist|korrigiere|correct|übersetze|translate)\b',brief,re.I):
+        return ''
+    if not re.search(r'fantas|phantas|kreativ|creativ|imaginativ|einfallsreich|'
+                     r'vorschl[aä]g|suggestion|vari(?:ant|ation)|bildidee|\b(?:ideen|ideas)\b', brief, re.I):
+        if not count or count < 2:
+            return ''
+    directions = random.sample(CREATIVE_DIRECTIONS, min(count or 5, len(CREATIVE_DIRECTIONS)))
+    return ("Creative brief: give each new draft a visual premise someone could sketch. "
+            "Treat the following as optional, distinct ways into the brief, one per idea. "
+            "Use them only where appropriate. Never quote them or describe the planning process. "
+            "Avoid stock fantasy imagery unless requested. A surprising image can be entirely realistic. "
+            "For variations, keep the requested subject and details recognizable in EVERY draft. "
+            "Vary the depicted event, its consequences or the relation between elements. "
+            "When the user specifies a single variable such as colour or camera angle, vary only that. "
+            "For additional suggestions, choose premises different from earlier drafts. "
+            "For questions and precise revisions, follow the request directly.\n- "
+            + "\n- ".join(directions))
 
 
 def repeated_scenes(rows, prefix=''):
@@ -411,8 +448,20 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
+            creative = ''
             if edit_index is None:
-                count=requested_drafts(messages[-1]['content'])
+                raw = messages[-1]['content']
+                try:
+                    task = json.loads(raw)
+                except ValueError:
+                    task = {}
+                if not isinstance(task, dict):
+                    task = {}
+                brief = task.get('instruction', raw)
+                count = requested_drafts(brief)
+                creative = creative_guidance(brief, count)
+                if creative:
+                    instructions += '\n' + creative
                 if count:
                     instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
                     array=dict(SCHEMA['properties']['drafts'],maxItems=count)
@@ -423,21 +472,23 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                                  'The negative field lists exclusions. Do not copy those terms into the positive prompt. '
                                  'Only keep quality tags present in the current positive field. Do not add generic quality suffixes.')
             context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch)
-            data = dict(messages=context,temperature=.7,top_p=.8,top_k=20,
+            data = dict(messages=context,temperature=.95 if creative else .7,
+                        top_p=.95 if creative else .8,top_k=50 if creative else 20,
                         max_tokens=limit,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
             try:
-                result = completion(data,preview)
+                try:
+                    result = completion(data,preview)
+                except json.JSONDecodeError:
+                    check(event)
+                    status(tr('Unvollständige Antwort. Neuer Versuch …'))
+                    result = completion(dict(data, temperature=.65, top_p=.85), preview)
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
             # Indices identify existing drafts on edits. New series get their
             # numbering from the returned array, including for small local models.
             if edit_index is None and result['drafts']:
-                try:
-                    current_request=json.loads(messages[-1]['content'])
-                except ValueError:
-                    current_request=None
-                new_series=isinstance(current_request,dict) and current_request.get('drafts')==[]
+                new_series = task.get('drafts') == []
                 if result['action']=='answer' or new_series:
                     result['action']='replace'
                 if result['action']=='replace':
@@ -445,14 +496,6 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                         row['index']=number
             rows = [result] if edit_index is not None else result['drafts']
             if result.get('action')=='replace' and len(rows)>1:
-                raw = messages[-1]['content']
-                try:
-                    task=json.loads(raw)
-                except ValueError:
-                    task={}
-                if not isinstance(task,dict):
-                    task={}
-                brief=task.get('instruction',raw)
                 prefix=task.get('positive','')
                 repeated = repeated_scenes(rows,prefix)
                 if repeated and not re.search(r'gleichen Satzanfang|identische[nr]? (?:Satz|Anfang)|same (?:opening|sentence)|identical wording',brief,re.I):
@@ -461,7 +504,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     request_data = dict(request=brief, positive=prefix, negative=task.get('negative',''),
                                         retained=keep, rewrite_indices=repeated)
                     revision = dict(data,messages=[{'role':'system','content':instructions+
-                        '\nRewrite only rewrite_indices. Each replacement must depict a genuinely new event or scene for the brief, with its own subject and opening. Preserve any explicitly requested common theme. Return action edit and the original indices.'},
+                        '\nRewrite only rewrite_indices. Change the underlying visual idea within the brief. Preserve every recurring subject, named detail and requested constraint. If only one property should vary, change only that property. Return action edit and the original indices.'},
                         {'role':'user','content':json.dumps(request_data,ensure_ascii=False)}],
                         temperature=.9,top_p=.95)
                     replacements=completion(revision,None)['drafts']
