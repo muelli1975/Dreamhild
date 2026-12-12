@@ -144,6 +144,35 @@ def cuda_available():
         return False
 
 
+COUNT_WORDS = {
+    **dict.fromkeys(('ein','einen','eine','one','a','an'),1),
+    **{word: n for n,pair in enumerate((
+        ('zwei','two'),('drei','three'),('vier','four'),('fünf','five'),('sechs','six'),
+        ('sieben','seven'),('acht','eight'),('neun','nine'),('zehn','ten'),
+        ('elf','eleven'),('zwölf','twelve')),2) for word in pair},
+}
+
+
+def requested_drafts(message):
+    """Recognize an explicit number attached to a request for new prompts."""
+    try:
+        envelope=json.loads(message)
+    except ValueError:
+        envelope=None
+    brief=envelope.get('instruction','') if isinstance(envelope,dict) else message
+    brief=brief.strip().casefold()
+    if re.search(r'\b(?:warum|wieso|weshalb|why|instead of|statt|nicht|not)\b',brief.partition(':')[0]):
+        return None
+    numbers='|'.join(COUNT_WORDS)
+    adjectives=r'(?:einzeln\w*|phantasie\w*|fantasie\w*|kreativ\w*|unterschiedlich\w*|verschieden\w*|neu[e-n]*|englisch\w*|single|different|creative|imaginative|new|english|image)'
+    match=re.search(rf'\b(\d+|{numbers})\s+(?:{adjectives}\s+){{0,3}}(?:bildprompts?|prompts?|entwürfe?|drafts?)\b',brief)
+    if not match:
+        return None
+    value=match[1]
+    number=int(value) if value.isdecimal() else COUNT_WORDS[value]
+    return number if 1<=number<=100 else None
+
+
 def repeated_scenes(rows, prefix=''):
     """Identify drafts that mostly repeat another prompt. Ignore the checkpoint's shared tags."""
     seen, repeated = [], []
@@ -344,6 +373,12 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
+            if edit_index is None:
+                count=requested_drafts(messages[-1]['content'])
+                if count:
+                    instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
+                    array=dict(SCHEMA['properties']['drafts'],maxItems=count)
+                    schema=dict(SCHEMA,properties=dict(SCHEMA['properties'],drafts=array))
             if model_key is not None:
                 instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
                                  + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '

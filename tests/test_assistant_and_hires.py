@@ -1,5 +1,5 @@
 import unittest
-from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes
+from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
@@ -28,6 +28,12 @@ class TestUpdates(unittest.TestCase):
                 'a translucent whale swims above the houses']
         rows=[dict(index=i,english_prompt=prefix+', '+scene) for i,scene in enumerate(scenes,1)]
         self.assertEqual(repeated_scenes(rows,prefix),[2])
+
+    def test_requested_number_of_drafts(self):
+        self.assertEqual(requested_drafts('Ein einzelner Bildprompt für eine surreale Szene.'),1)
+        self.assertEqual(requested_drafts('Gib mir zehn phantasievolle Prompts.'),10)
+        self.assertEqual(requested_drafts('Give me 4 creative image prompts.'),4)
+        self.assertIsNone(requested_drafts('Warum hast du drei Prompts erstellt?'))
 
     def test_explicit_revision_target(self):
         drafts = [('Titel', 'Motiv')] * 10
