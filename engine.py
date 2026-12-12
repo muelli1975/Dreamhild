@@ -20,23 +20,34 @@ from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 STAGES = {
-    'LoadImage':'Grundbild öffnen', 'CLIPTextEncode':'Prompt verarbeiten',
-    'ImageScale':'Bildgröße anpassen', 'ImageCrop':'Bild zuschneiden',
-    'LatentUpscaleBy':'Bild vergrößern', 'ImageUpscaleWithModel':'Bild hochskalieren',
-    'UltimateSDUpscale':'Bilddetails kachelweise verfeinern',
-    'VOSR2Upscale':'Bild entrauschen und skalieren', 'SaveImage':'Bild speichern',
-    'VAEDecode':'Bild zusammensetzen', 'VAEDecodeTiled':'Bild zusammensetzen',
-    'VAEEncode':'Bild für die Verfeinerung vorbereiten', 'VAEEncodeTiled':'Bild für die Verfeinerung vorbereiten',
-    'SeedVR2Preprocess':'Bild für SeedVR2 vorbereiten', 'SeedVR2PostProcessing':'Skalierung abschließen',
+    'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
+    'CLIPLoader': 'Textencoder wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
+    'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
+    'ImageCrop': 'Bildränder werden entfernt', 'ImageUpscaleWithModel': 'Bild wird hochskaliert',
+    'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
+    'VOSR2Upscale': 'Bild wird entrauscht und hochskaliert', 'SaveImage': 'Bild wird gespeichert',
+    'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
+    'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
+    'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
+    'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
+    'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'VOSR 2.0 wird geladen',
 }
 
 
-def stage_label(node_id, kind):
+def stage_label(node_id, node, recipe):
+    kind = node['class_type']
     if kind in SAMPLERS:
-        return tr('Grundbild generieren' if node_id=='6' else 'Bilddetails verfeinern')
-    if 'Loader' in kind:
-        return tr('Upscaler laden' if kind in ('UpscaleModelLoader','VOSR2ModelLoader') else 'Modell laden')
-    return tr(STAGES.get(kind,'Bildverarbeitung vorbereiten'))
+        return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
+    if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
+        name = 'SeedVR2' if node_id == '43' else recipe.get('checkpoint', tr('Bildmodell'))
+        return tr('{} wird geladen', name)
+    if kind == 'LatentUpscaleBy':
+        scale = node['inputs']['scale_by']
+        width, height = (round(recipe[edge] / 8 * scale) * 8 for edge in ('width', 'height'))
+        return tr('Bild wird auf {} × {} px vergrößert', width, height)
+    if kind == 'UpscaleModelLoader':
+        return tr('{} wird geladen', Path(node['inputs']['model_name']).stem)
+    return tr(STAGES.get(kind, 'Bearbeitung wird vorbereitet'))
 
 
 class Engine:
@@ -88,7 +99,7 @@ class Engine:
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
-        status(tr('Starte ComfyUI …'))
+        status(tr('Bildgenerierung wird vorbereitet …'))
         work = ROOT/'work'
         static = work/'frontend'
         for path in (static,self.input,self.tempout,work/'temp',work/'user',ROOT/'models'):
@@ -137,7 +148,7 @@ class Engine:
             raise
 
     def render(self, graph, recipe, outdir, name, status, preview, event):
-        titles = {n:stage_label(n,node['class_type']) for n,node in graph.items()}
+        titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
         tile_number, last_tile_step = 0, None
         active_node = None
         client = uuid.uuid4().hex
@@ -187,10 +198,10 @@ class Engine:
                                     if last_tile_step is None or value<=last_tile_step:
                                         tile_number+=1
                                     last_tile_step=value
-                                    message=tr('Kachel {} verfeinern · Schritt {:g} von {:g}',tile_number,value,total)
+                                    message=tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',tile_number,value,total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
-                                elif stage=='VOSR2Upscale':
+                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel'):
                                     message=tr('{} · Kachel {:g} von {:g}',title,value,total)
                                 else:
                                     message=tr('{} · {:g} von {:g}',title,value,total)
@@ -205,6 +216,8 @@ class Engine:
                 raise RuntimeError(tr('Berechnung fehlgeschlagen. Details: logs/backend.log'))
             desc=result['outputs']['99']['images'][0]
             source=self.tempout/desc.get('subfolder','')/desc['filename']
+            with Image.open(source) as image:
+                status(tr('Bild wird gespeichert · {} × {} px', *image.size), None)
             elapsed=time.monotonic()-started
             outdir.mkdir(parents=True,exist_ok=True)
             out=outdir/(time.strftime('%Y%m%d-%H%M%S')+'_'+name+'_'+client[:7]+'.png')

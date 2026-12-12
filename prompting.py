@@ -1,6 +1,24 @@
 """Model-specific prompt defaults and offline examples from Cyberdelia's release galleries."""
 import re
 
+GALLERY_IDS = {
+    'dream': (1777043, 1778547, 1778544),
+    'pony': (128392606, 128394093, 128394251),
+    'alb': (39093382, 39692269, 39700991),
+    'photon': (1044332, 1044353, 1044402),
+    'real': (27027056, 27027055, 27027095),
+    'jug': (74821807, 74851030, 74821598),
+    'ponyrealism': (75043946, 75043952, 75043948),
+    'semi11': (109941975, 109942000, 113386687),
+    'ill': (125881106, 128529875, 128394483),
+    'z': (111679194, 111679198, 111679196),
+    'flux': (119138979, 119138982, 119138999),
+    'art': (119700945, 119700922, 119700943),
+    'par': (10974527, 10974520, 10974531),
+    'night': (16068096, 16068093, 16068094),
+    'zavy': (32530756, 32530792, 32530786),
+}
+
 POSITIVE = {
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
     'pony': 'score_9, score_8_up, score_7_up',
@@ -15,6 +33,10 @@ NEGATIVE = {
     'pony': 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, watermark',
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
+
+for key in ('alb','art','night','par','zavy','zanime'):
+    POSITIVE[key] = ''
+    NEGATIVE[key] = ''
 
 # These two general negative prompts recur in the version-specific gallery.
 PONY_EXAMPLE_NEG = 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored'
@@ -67,6 +89,24 @@ EXAMPLES['flux'] = [('Igel mit Partyhut',
 
 # Original Dreamhild motifs. Named gallery examples retain their own attribution.
 MOTIFS = {
+    'alb': [
+        ('Raumstation', 'An astronaut looks through a circular station window at the blue curve of Earth, light reflected in the glass.'),
+        ('Baumbibliothek', 'A reading room carved inside a colossal tree, spiralling wooden galleries, warm lamplight, detailed fantasy illustration.')],
+    'art': [
+        ('Fahrt durchs All', 'An old motorcycle races across a bridge of stardust between two moons, retro screen print, indigo and coral.'),
+        ('Roboter im Frühling', 'A small brass robot collecting fallen petals under a flowering cherry tree, soft gouache washes.')],
+    'par': [
+        ('Wäscheberg', 'A sleeping tabby cat nestled between folded towels, one ear poking out, soft morning light.'),
+        ('Versunkenes Raumschiff', 'A diver shines a narrow beam into the submerged wreck of a spaceship covered in coral.')],
+    'night': [
+        ('Neonplakat', 'Rainy midnight street, reflected neon advertisement of a robot in a puddle, low-angle urban photograph.'),
+        ('Im Türrahmen', 'A figure silhouetted against the open door of a dimly lit train carriage, candid night photography.')],
+    'zavy': [
+        ('Inseln von oben', 'Aerial view of Indonesian islands after a rainstorm, sunlight crossing deep turquoise channels.'),
+        ('Reiter im Nebel', 'A bearded rider on a black horse crossing a misty meadow at sunrise, amber rim light.')],
+    'zanime': [
+        ('Nachtflug', 'Anime illustration of a young witch flying across a full moon on her broom. Her cloak billows behind her in bold indigo shapes.'),
+        ('Die Wolkenstadt', 'A hand-painted anime panorama shows a floating city at dawn. A tiny green airship slips between its towers.')],
     'ponyrealism': [
         ('Die letzte Fähre', 'adult female ferry pilot, raincoat, profile, wheelhouse, wet glass, harbor lights, blue hour, candid photograph'),
         ('Werkstatt im Morgengrauen', 'elderly male violin maker, apron, wood shavings, workbench, tall window, rim lighting, documentary photography'),

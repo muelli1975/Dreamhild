@@ -1,6 +1,6 @@
 import unittest
 from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
-from dreamhild_workflows import MODELS, base_graph
+from dreamhild_workflows import DISTILLED, MODELS, base_graph
 
 
 class Prompts(unittest.TestCase):
@@ -30,7 +30,7 @@ class Prompts(unittest.TestCase):
                         self.assertEqual(graph['2']['inputs']['stop_at_clip_layer'], -2)
                     else:
                         self.assertEqual(graph['3']['inputs']['text'],pos)
-                    if model in ('z','flux'):
+                    if model in DISTILLED:
                         self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
                     else:
                         self.assertEqual(graph['4']['inputs']['text'],negative)

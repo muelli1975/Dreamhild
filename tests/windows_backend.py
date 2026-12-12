@@ -51,7 +51,7 @@ def generate_during_download():
     app.engine.start=partial(app.engine.start,cpu=True)
     app.output=storage.ROOT/'work/qa'
     sampler_updates=[]
-    app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if tr('Grundbild generieren') in app.status.get() else None)
+    app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if tr('Bild wird generiert') in app.status.get() else None)
     with ThreadingHTTPServer(('127.0.0.1',0),Transfer) as server:
         Thread=threading.Thread
         Thread(target=server.serve_forever,daemon=True).start()
@@ -68,7 +68,7 @@ def generate_during_download():
                 app.start.invoke()
                 assert app.busy and app.preloader.active
                 pump(lambda:not app.busy,360)
-                assert all(tr('{} · Schritt {:g} von {:g}',tr('Grundbild generieren'),n,30) in sampler_updates for n in (1,30)),sampler_updates
+                assert all(tr('{} · Schritt {:g} von {:g}',tr('Bild wird generiert'),n,30) in sampler_updates for n in (1,30)),sampler_updates
                 assert app.preloader.active and app.base and app.base[1]['seed']==12
                 assert app.base_image.size==(192,128) and app.base_image.convert('L').getextrema()[0]<app.base_image.convert('L').getextrema()[1]
                 release.set()
@@ -110,13 +110,13 @@ def check_classic_hires(store,event,report):
             def preview(image):
                 if nodes:
                     latest=nodes[-1][0]
-                    assert latest != tr('Bilddetails kachelweise verfeinern')
-                    assert not latest.startswith(tr('Kachel {} verfeinern · Schritt {:g} von {:g}',1,1,1).split('1')[0])
+                    assert latest != tr('Bilddetails werden kachelweise verfeinert')
+                    assert not latest.startswith(tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',1,1,1).split('1')[0])
             result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,node_status,preview,event)
-            assert (tr('{} · Schritt {:g} von {:g}',tr('Bilddetails verfeinern'),1,2),50) in nodes,nodes
-            assert any(title == tr('Bilddetails kachelweise verfeinern') for title,_ in nodes),nodes
-            assert any(title.startswith(tr('Bild hochskalieren')) and percent is not None for title,percent in nodes),nodes
-            assert any(title == tr('Bild speichern') and percent is None for title,percent in nodes),nodes
+            assert (tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,2),50) in nodes,nodes
+            assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
+            assert any(title.startswith(tr('Bild wird hochskaliert')) and percent is not None for title,percent in nodes),nodes
+            assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')
             with Image.open(result) as image:
                 assert image.size==(output_width,2160) and image.convert('L').getextrema()[0]<image.convert('L').getextrema()[1]

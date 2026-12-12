@@ -20,7 +20,10 @@ from urllib.request import Request, urlopen
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
-# Both assistant backends use the same verified GGUF.
+# Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
+CAT['zanime'].extend(CAT['z'][1:])
+CAT['assistant_gemma_cuda'] = CAT['assistant_gemma'] + CAT['assistant_cuda']
+CAT['assistant_gemma'].extend(CAT['assistant'][1:])
 CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
 CAT['assistant_custom'] = CAT['assistant'][1:]
 CAT['assistant_cuda_custom'] = CAT['assistant_cuda'][1:]
@@ -107,7 +110,7 @@ class Store:
                 return True
         if spec.get('size') and stat.st_size != spec['size']:
             return False
-        self.status(tr('Prüfe ') + path.name + ' …')
+        self.status(tr('{} wird geprüft …', path.name))
         digest = hashlib.sha256()
         with path.open('rb') as f:
             while block := f.read(8 * 1024**2):
@@ -157,7 +160,7 @@ class Store:
                     offset += len(block)
                     if time.monotonic() - last > 0.3:
                         amount = f'{offset/1e6:.0f} / {total/1e6:.0f} MB' if total else f'{offset/1e6:.0f} MB'
-                        self.status(f'{path.name} · {amount}')
+                        self.status(tr('{} wird heruntergeladen · {}',path.name,amount))
                         self.progress(100 * offset / total if total else None)
                         last = time.monotonic()
         if spec.get('size') and offset < spec['size']:
@@ -181,7 +184,7 @@ class Store:
                 elif existing:
                     raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', existing.name))
                 else:
-                    self.status(tr('Lade ') + Path(spec['path']).name + ' …')
+                    self.status(tr('{} wird heruntergeladen …', Path(spec['path']).name))
                     try:
                         paths.append(self.download(spec))
                     except (OSError, ValueError) as exc:

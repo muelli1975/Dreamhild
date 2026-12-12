@@ -14,7 +14,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
-from dreamhild_workflows import PROCEDURES, SIZES
+from dreamhild_workflows import DISTILLED, METHOD_NAMES, PROCEDURES, SIZES
 
 
 def snapshot(win, dest):
@@ -82,7 +82,7 @@ def check_interface():
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
-        ratios = ('19:13','13:19','9:7','7:9','1:1','7:4','4:7')
+        ratios = ('~3:2','~2:3','~5:4','~4:5','1:1','~16:9','~9:16','2.40:1','1:2.40')
         for index, ((w,h),ratio) in enumerate(zip(SIZES,ratios,strict=True)):
             pixels = f'{w} × {h}'
             app.restore({'size':pixels})
@@ -188,10 +188,13 @@ def check_interface():
     assistant.model_menu.invoke(0)
     assert not app.use_custom_gguf and app.custom_gguf_path()==local_model
     assistant.model_menu.invoke(1)
+    assert app.assistant_model == 'gemma' and 'gemma' in app.assistant_bundle()
+    assert CAT[app.assistant_bundle()][0]['path'].endswith('q4_0-it.gguf')
+    assistant.model_menu.invoke(2)
     assert app.use_custom_gguf and assistant.turns[-1]['body']=='Vorherige Nachricht'
     local_model.unlink()
     assert not assistant.start_worker([],None) and local_model.name in assistant.status.get()
-    assistant.choose_model(False)
+    assistant.choose_model('qwen')
     with patch('prompt_assistant.messagebox.askyesno',return_value=True):
         assistant.new_chat()
     assert app.gguf_path=='my model.gguf' and not app.use_custom_gguf
@@ -200,7 +203,7 @@ def check_interface():
     app.change_language('en')
     win.update()
     assert assistant.entry.get('1.0', 'end-1c') == 'Sonnenaufgang am Meer'
-    assert app.state() == original and app.methodbox.get() == 'Base image only'
+    assert app.state() == original and app.methodbox.get() == 'Base'
     assert any(w.winfo_class() == 'TLabel' and w.cget('text') == 'Message' for w in descendants(assistant))
     assert app.profilebox.get() == 'Model defaults'
     assert assistant.title().startswith('Prompt assistant')
@@ -261,8 +264,19 @@ def check_interface():
         history = worker.call_args.args[0]
         assert history[:-1] == assistant.messages
         task = json.loads(history[-1]['content'])
-        assert task['checkpoint'] == MODELS['z'] and task['positive'] == 'Shared scene'
+        assert task['checkpoint'] == MODELS['z'] and task['positive'] == ''
+        assistant.include_box.toggle()
+        assistant.send()
+        task = json.loads(worker.call_args.args[0][-1]['content'])
+        assert task['positive'] == 'Shared scene'
+        assistant.include_box.toggle()
         assert task['negative'] == '' and len(task['drafts']) == 10
+        assert not task['improve_current']
+        assistant.entry.delete('1.0','end')
+        assistant.send()
+        task = json.loads(worker.call_args.args[0][-1]['content'])
+        assert task['improve_current'] and task['positive'] == 'Shared scene'
+        assistant.entry.insert('1.0','Neue Perspektive')
     app.model.set(MODELS['ponyrealism'])
     app.change_model()
     app.open_assistant()
@@ -448,9 +462,9 @@ def check_interface():
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
         app.run(lambda _:gate.wait(2),play_sound=True)
-        app.events.put(('node_status',('Grundbild generieren · Schritt 3 von 8',37.5)))
+        app.events.put(('node_status',('Bild wird generiert · Schritt 3 von 8',37.5)))
         win.wait_variable(app.status)
-        assert app.status.get()=='Grundbild generieren · Schritt 3 von 8' and app.progress.value==37.5
+        assert app.status.get()=='Bild wird generiert · Schritt 3 von 8' and app.progress.value==37.5
         app.events.put(('node_status',('Bild zusammensetzen',None)))
         win.wait_variable(app.status)
         assert app.status.get()=='Bild zusammensetzen' and app.progress.value is None
@@ -505,13 +519,15 @@ def check_interface():
         app.model.set(label)
         app.change_model()
         win.update()
-        assert tuple(app.methodbox['values'])==methods_for(key)
+        if key == 'z':
+            assert app.state()['size'] == '1920 × 1080'
+        assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
         assert len(app.formatbox['values'])==len(sizes_for(key))
         if key in ('dream','photon'):
             from dreamhild_workflows import CLASSIC
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
-            assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==methods_for(key)
+            assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
             assert app.model_defaults()['size']=='768 × 512'
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
                 app.restore(dict(model=label,size=size,method=CLASSIC))
@@ -521,7 +537,7 @@ def check_interface():
                     win.geometry('980x670+0+0')
                     win.update()
                     snapshot(win,folder/'Dreamhild-Original-Hires.png')
-        assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in ('z','flux'))
+        assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in DISTILLED)
     app.model.set(MODELS['ponyrealism'])
     app.change_model()
     app.put_text(app.prompt,'')

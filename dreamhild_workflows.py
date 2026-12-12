@@ -8,11 +8,16 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'semi11': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok', 'dream': 'DreamShaper 8 · SD 1.5',
-          'photon': 'Photon V1 · SD 1.5', 'z': 'Z-Image Turbo', 'flux': 'FLUX.2 [klein] 4B'}
+          'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
+          'par': 'Paradox 3 · SDXL', 'night': 'NightVision XL · V900', 'zavy': 'ZavyChromaXL · v10',
+          'photon': 'Photon V1 · SD 1.5', 'z': 'Z-Image Turbo',
+          'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B'}
+Z_MODELS = ('z','zanime')
+DISTILLED = (*Z_MODELS,'flux')
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
-         (1344, 768), (768, 1344)]
+         (1344, 768), (768, 1344), (1536, 640), (640, 1536)]
 SHORT_EDGE = '2160 px kurze Seite'
 WORK_SIZE = '2× Grundgröße'
 HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160, SHORT_EDGE: 2160}
@@ -39,8 +44,8 @@ SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
 SD15 = ('dream', 'photon')
-SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768)]
-Z_SIZES = [(1024,1024), (1920,1080), (1080,1920), (1920,1088), (1088,1920),
+SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
+Z_SIZES = [(1920,1080), (1080,1920), (1024,1024), (1024,1536), (1536,1024), (1920,1088), (1088,1920),
            (1152,896), (896,1152), (1152,864), (864,1152), (1248,832), (832,1248),
            (1280,720), (720,1280), (1344,576), (576,1344),
            (1216,832), (832,1216), (1344,768), (768,1344)]
@@ -51,17 +56,29 @@ BASE = {
     'pony': (30,5,'dpmpp_sde','karras',1), 'semi11': (30,5,'dpmpp_sde','beta',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
+    'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde','karras',1),
+    'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
+    'zavy': (40,6,'dpmpp_3m_sde','exponential',1),
+    'zanime': (8,1,'euler_ancestral','beta',1),
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 REFINE.update(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
 
+# Retain the saved workflow identifiers, including older user presets.
+METHOD_NAMES = {
+    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',
+    LATENT: 'Hires Fix · Latent', TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
+    SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
+    CLASSIC: 'Hires Fix · Original',
+}
+
 def sizes_for(key):
     if key == "flux": return FLUX_SIZES
-    return SD15_SIZES if key in SD15 else Z_SIZES if key=='z' else SIZES
+    return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in ('z','flux'):
+    if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
         return (PROCEDURES[0],CLASSIC,PROCEDURES[1],*SD15_HIRES)
@@ -69,7 +86,7 @@ def methods_for(key):
 
 def conditioning(recipe, files, turbo=False):
     key = recipe['model']
-    if key=='z':
+    if key in Z_MODELS:
         return {'1':node('UNETLoader',unet_name=files['z_model'],weight_dtype='default'),
                 '2':node('CLIPLoader',clip_name=files['z_text'],type='lumina2',device='default'),
                 '3':node('CLIPTextEncode',clip=['2',0],text=recipe['positive']),
@@ -110,7 +127,7 @@ def sample(recipe, latent, *, refine=False, turbo=False, latent_hires=False):
         denoise=.6
     if turbo:
         steps,cfg,sampler,scheduler,denoise = (4 if refine else 8),1.5,'euler_ancestral','beta',(.6 if refine else 1)
-    return node('KSampler',model=['10' if turbo or key=='z' else '1',0],positive=['3',0],negative=['4',0],
+    return node('KSampler',model=['10' if turbo or key in Z_MODELS else '1',0],positive=['3',0],negative=['4',0],
                 latent_image=latent,seed=recipe['seed'],steps=steps,cfg=cfg,sampler_name=sampler,
                 scheduler=scheduler,denoise=denoise)
 
@@ -139,7 +156,7 @@ def base_graph(recipe, files):
             '99':save(['7',0],'base')}
     turbo=recipe.get('base_pass')=='dmd'
     graph = conditioning(recipe, files, turbo)
-    z = recipe['model']=='z'
+    z = recipe['model'] in Z_MODELS
     width,height=recipe['width'],recipe['height']
     graph['5'] = node('EmptySD3LatentImage' if z else 'EmptyLatentImage',
                       width=ceil(width/16)*16 if z else width, height=ceil(height/16)*16 if z else height,batch_size=1)

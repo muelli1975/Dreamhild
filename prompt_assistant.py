@@ -11,11 +11,11 @@ from threading import Event, Thread
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from dreamhild_workflows import MODELS
+from dreamhild_workflows import DISTILLED, MODELS
 
-from assistant_backend import complete, prepare_assistant, apply_reply, revision_target, german_prompt, local_gguf
+from assistant_backend import split_prefix, complete, prepare_assistant, apply_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
-from theme import APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu, checkbox
+from theme import attach_tooltip, APP_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT, MUTED, attach_text_menu, checkbox
 
 
 CONSOLE_BG = '#0c0c0c'
@@ -74,7 +74,12 @@ class PromptAssistant(tk.Toplevel):
         scroll.grid(row=0, column=1, sticky='ns')
         self.chat.configure(yscrollcommand=scroll.set)
         self.chat.configure(state='disabled')
-        ttk.Label(body,text=tr('Nachricht')).grid(row=3,column=0,sticky='w',pady=(8,2))
+        message_bar = ttk.Frame(body)
+        message_bar.grid(row=3,column=0,sticky='ew',pady=(8,3))
+        ttk.Label(message_bar,text=tr('Nachricht')).pack(side='left')
+        self.include_prompt = tk.BooleanVar(self, value=False)
+        self.include_box = checkbox(message_bar, tr('Aktuellen Prompt einbeziehen'), self.include_prompt)
+        self.include_box.pack(side='right')
         self.entry = self.text(body, 4, 3)
         for key in ('Return','KP_Enter'):
             self.entry.bind(f'<{key}>', self.submit_message)
@@ -102,6 +107,7 @@ class PromptAssistant(tk.Toplevel):
         self.device_box = ttk.Combobox(options,textvariable=app.assistant_device_label,
                                        values=devices,width=14,state='readonly')
         self.device_box.grid(row=0,column=3)
+        attach_tooltip(self.device_box, lambda: tr('CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nCUDA nutzt die Grafikkarte im Wechsel mit der Bildgenerierung.'))
         self.device_box.bind('<<ComboboxSelected>>',lambda _:app.change_assistant_device())
         self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')
@@ -127,27 +133,35 @@ class PromptAssistant(tk.Toplevel):
         self.timer=self.after(70,self.poll)
 
     def update_model_label(self):
-        self.model_label.set(Path(self.app.gguf_path).name if self.app.use_custom_gguf else tr('Qwen3.5-4B · Standard'))
+        if self.app.use_custom_gguf:
+            label = Path(self.app.gguf_path).name
+        elif self.app.assistant_model == 'gemma':
+            label = 'Gemma 4 E4B'
+        else:
+            label = tr('Qwen3.5-4B · Standard')
+        self.model_label.set(label)
 
     def build_model_menu(self):
         self.model_menu.delete(0,'end')
-        self.model_choice=tk.BooleanVar(self,value=self.app.use_custom_gguf)
+        self.model_choice=tk.StringVar(self,value=self.app.assistant_model)
         self.model_menu.add_radiobutton(label=tr('Qwen3.5-4B · Standard'),variable=self.model_choice,
-                                        value=False,command=lambda:self.choose_model(False))
+                                        value='qwen',command=lambda:self.choose_model('qwen'))
+        self.model_menu.add_radiobutton(label='Gemma 4 E4B',variable=self.model_choice,
+                                        value='gemma',command=lambda:self.choose_model('gemma'))
         if self.app.gguf_path:
             self.model_menu.add_radiobutton(label=Path(self.app.gguf_path).name,variable=self.model_choice,
-                                            value=True,command=lambda:self.choose_model(True))
+                                            value='custom',command=lambda:self.choose_model('custom'))
         self.model_menu.add_separator()
         self.model_menu.add_command(label=tr('GGUF-Datei öffnen …'),command=self.open_gguf)
 
-    def choose_model(self,custom,path=None):
-        if custom:
+    def choose_model(self,choice,path=None):
+        if choice == 'custom':
             try:
                 path=local_gguf(path or self.app.custom_gguf_path())
             except (OSError,ValueError) as exc:
                 messagebox.showerror(tr('Sprachmodell'),str(exc),parent=self)
                 return
-        if not self.app.set_assistant_model(custom,path):
+        if not self.app.set_assistant_model(choice,path):
             self.status.set(tr('Sprachmodellwechsel nach der laufenden Antwort möglich.'))
 
     def open_gguf(self):
@@ -156,7 +170,7 @@ class PromptAssistant(tk.Toplevel):
                                         initialdir=current.parent if current and current.parent.is_dir() else ROOT,
                                         filetypes=[('GGUF','*.gguf'),(tr('Alle Dateien'),'*')])
         if file:
-            self.choose_model(True,Path(file))
+            self.choose_model('custom',Path(file))
 
     def submit_message(self,_):
         if self.entry.get('1.0','end-1c').strip():
@@ -313,6 +327,7 @@ class PromptAssistant(tk.Toplevel):
 
     def update_language(self):
         self.update_checkpoint(self.model_key)
+        self.include_box.configure(text=tr('Aktuellen Prompt einbeziehen'))
         self.update_model_label()
         self.update_send_label()
         self.redraw_chat()
@@ -427,6 +442,7 @@ class PromptAssistant(tk.Toplevel):
         if (self.turns or self.drafts or self.entry.get('1.0','end-1c')) and not messagebox.askyesno(
                 tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self):
             return
+        self.include_prompt.set(False)
         self.turns.clear()
         self.messages.clear()
         self.drafts.clear()
@@ -508,14 +524,18 @@ class PromptAssistant(tk.Toplevel):
         if self.working:return
         self.commit_edit()
         instruction = self.entry.get('1.0','end-1c').strip()
-        if not instruction:
-            if not self.app.prompt.get('1.0','end-1c').strip():
+        improve = not instruction
+        positive = self.app.prompt.get('1.0','end-1c')
+        prefix, subject = split_prefix(positive)
+        if improve:
+            if not subject:
                 self.status.set(tr('Positivprompt oder Nachricht eingeben.'))
                 return
             instruction = tr('Den aktuellen Positivprompt ausarbeiten.')
-        context=dict(checkpoint=MODELS[self.model_key], positive=self.app.prompt.get('1.0','end-1c'),
-                     negative='' if self.model_key in ('z','flux') else self.app.negative.get('1.0','end-1c'),
-                     instruction=instruction)
+        include = improve or self.include_prompt.get()
+        negative = self.app.negative.get('1.0','end-1c') if include and self.model_key not in DISTILLED else ''
+        context = dict(checkpoint=MODELS[self.model_key], positive=positive if include else prefix,
+                       negative=negative, instruction=instruction, improve_current=improve)
         try:
             target=revision_target(instruction,self.drafts) if self.drafts else None
         except ValueError as exc:
@@ -638,7 +658,12 @@ class PromptAssistant(tk.Toplevel):
                 self.redraw_chat()
                 if follow_end:
                     self.chat.see('end')
-                self.status.set(tr('{} Entwürfe', len(drafts)))
+                if value['drafts']:
+                    duration = monotonic() - self.started_at
+                    count = len(value['drafts'])
+                    self.status.set(tr('1 Entwurf · {:.1f} s', duration) if count == 1 else tr('{} Entwürfe · {:.1f} s', count, duration))
+                else:
+                    self.status.set('')
                 self.save_session()
         except Empty:pass
         if self.working:

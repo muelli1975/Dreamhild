@@ -16,13 +16,17 @@ from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2',
-          'dream_hires':'DreamShaper 8 · Original-HiRes','photon_hires':'Photon V1 · Original-HiRes',
+LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL',
+          'dream_hires':'DreamShaper 8 · Hires Fix · Original','photon_hires':'Photon V1 · Hires Fix · Original',
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
-          'assistant':'Qwen3.5-4B · Q4_K_M'}
-GROUPS = ((('SDXL', ('pony','ponyrealism','semi11','ill','real','jug')), ('SD 1.5', ('dream','photon')),
-           ('Bildmodelle', ('z','flux')), ('HiRes', ('dmd','dream_hires','photon_hires')),
-           ('Prompt-Assistent', ('assistant',))), UPSCALER_GROUPS[:2], UPSCALER_GROUPS[2:])
+          'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
+GROUPS = (
+    (('SDXL', ('pony','ponyrealism','semi11','ill','real','jug','alb','art','par','night','zavy')),
+     ('SD 1.5', ('dream','photon'))),
+    (*UPSCALER_GROUPS[:2], ('Prompt-Assistent', ('assistant','assistant_gemma'))),
+    (('Bildmodelle', ('z','zanime','flux')), *UPSCALER_GROUPS[2:],
+     ('Hires Fix', ('dmd','dream_hires','photon_hires'))),
+)
 NOTES = {'assistant':'Apache 2.0','nickel':'GPL-3.0-only','supersp':'WTFPL','real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
          'dmd':'CC BY-NC 4.0','ultra':'CC BY-NC-SA 4.0','photon':'OpenRAIL-M'}
 
@@ -75,9 +79,9 @@ class PreloadDialog(tk.Toplevel):
                 ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(7 if idx else 0,4))
                 for key in keys:
                     display=LABELS[key]
-                    if key=='assistant':
-                        key=app.assistant_bundle()
-                        display = (tr('Sprachmodell-Laufzeit') if app.use_custom_gguf else display)+' · '+app.assistant_device
+                    if key.startswith('assistant'):
+                        key = app.assistant_bundle('gemma' if key == 'assistant_gemma' else 'qwen')
+                        display += ' · ' + app.assistant_device
                     row=tk.Frame(panel,bg=PANEL_BG)
                     row.pack(fill='x',pady=(0,2))
                     value=tk.BooleanVar(self)
@@ -266,7 +270,7 @@ class ModelDownloads:
                     if k.endswith('_custom'):
                         label=tr('Sprachmodell-Laufzeit')
                     else:
-                        label = LABELS['assistant'] if k=='assistant_cuda' else LABELS[k]
+                        label = LABELS[k.removesuffix('_cuda')]
                     self.events.put(('name',label))
                     try:
                         if k.startswith('assistant'):

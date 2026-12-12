@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.9 – portable Windows front end."""
+"""Dreamhild 0.5.10 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import font, ttk, filedialog, messagebox, simpledialog
 import traceback
 import uuid
+import webbrowser
 from time import monotonic
 from preload_models import ModelDownloads, LABELS
 from controls_help import controls_dialog
@@ -24,13 +25,13 @@ from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height
-from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from dreamhild_workflows import METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height
+from prompting import GALLERY_IDS, example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.9'
+VERSION = '0.5.10'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -38,7 +39,12 @@ from progress_track import ProgressTrack
 # Presets store just the pixel dimensions. Ratios belong to the display label.
 def size_label(width, height):
     divisor = gcd(width, height)
-    return f'{width} × {height} ({width // divisor}:{height // divisor})'
+    ratio = (width // divisor, height // divisor)
+    familiar = {(19,13): '~3:2', (13,19): '~2:3', (9,7): '~5:4', (7,9): '~4:5',
+                (7,4): '~16:9', (4,7): '~9:16', (30,17): '~16:9', (17,30): '~9:16',
+                (12,5): '2.40:1', (5,12): '1:2.40', (7,3): '21:9', (3,7): '9:21'}
+    label = familiar.get(ratio, f'{ratio[0]}:{ratio[1]}')
+    return f'{width} × {height} ({label})'
 
 
 SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES, *FLUX_SIZES)}
@@ -65,7 +71,11 @@ class App:
                                  self.settings.get('assistant_device') != 'CPU' else 'CPU')
         self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
         self.gguf_path = self.settings.get('assistant_gguf','')
-        self.use_custom_gguf = bool(self.gguf_path and self.settings.get('assistant_custom',False))
+        self.assistant_model = self.settings.get('assistant_model','qwen')
+        if self.gguf_path and self.settings.get('assistant_custom'):
+            self.assistant_model = 'custom'
+        if self.assistant_model not in ('qwen', 'gemma') and not (self.assistant_model == 'custom' and self.gguf_path):
+            self.assistant_model = 'qwen'
         self.controls_help=None
         self.started_at=None
         self.base=None
@@ -212,6 +222,8 @@ class App:
         self.preload_button.pack(side='right')
         self.modelbox = choices(form,self.model,list(MODELS.values()),37)
         self.modelbox.grid(row=1,column=0,sticky='ew')
+        self.model_hints = ModelHints(self.modelbox, self.model.get, lambda: self.language)
+        self.model_hints.bind_choices(lambda: tuple(MODELS.values()))
         prompt_head = ttk.Frame(form)
         prompt_head.grid(row=2,column=0,sticky='ew',pady=(9,3))
         label(prompt_head,'Prompt',True).pack(side='left',padx=(0,8))
@@ -269,7 +281,7 @@ class App:
         label(base_fields,'Seed').grid(row=2,column=0,sticky='w',pady=(4,0))
         entry=ttk.Entry(seed_fields,textvariable=self.seed,width=1,style='Seed.TEntry')
         entry.pack(side='left',fill='x',expand=True,padx=(0,4))
-        attach_tooltip(entry,lambda:tr('Leer lassen für Zufalls-Seed.'))
+        attach_tooltip(entry,lambda:tr('Leer lassen für zufällige Seeds. Bei festem Seed zählt jede Variante um eins weiter.'))
         self.controls.append((entry,'normal'))
         self.clear_seed=button(seed_fields,tr('Leeren'),lambda:self.seed.set(''))
         self.clear_seed.pack(side='right')
@@ -287,9 +299,10 @@ class App:
         method_row.columnconfigure(1, weight=1)
         label(method_row,tr('Verfahren')).grid(row=0,column=0,sticky='w')
         self.methodbox = choices(method_row,self.method,methods_for('pony'),1)
-        self.method_choices = ChoiceLabels(self.methodbox, self.method, methods_for('pony'))
+        self.method_choices = ChoiceLabels(self.methodbox, self.method, methods_for('pony'), METHOD_NAMES.__getitem__)
         self.methodbox.grid(row=0,column=1,sticky='ew')
-        attach_tooltip(self.methodbox, self.method_hint)
+        self.method_hints = ModelHints(self.methodbox, self.method.get, lambda: self.language, self.method_hint)
+        self.method_hints.bind_choices(lambda: self.method_choices.values)
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,minsize=label_width)
@@ -309,6 +322,8 @@ class App:
         self.height_box = choices(scaling,self.height,list(HEIGHTS),17)
         self.height_choices = ChoiceLabels(self.height_box, self.height, HEIGHTS)
         self.height_box.grid(row=1,column=1,sticky='ew',pady=(4,0))
+        self.target_hints = ModelHints(self.height_box, self.height.get, lambda: self.language, self.height_hint)
+        self.target_hints.bind_choices(lambda: self.height_choices.values)
 
         actions = ttk.Frame(sidebar)
         actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
@@ -337,7 +352,7 @@ class App:
         nav.columnconfigure(0,weight=1)
         self.history = ttk.Combobox(nav,state='disabled',width=6)
         self.history.grid(row=0,column=0,sticky='ew')
-        self.history.set(tr('Grundbild'))
+        self.history.set('Base')
         self.history.bind('<<ComboboxSelected>>',self.select_variant)
         self.zoom_button = button(nav,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
         self.zoom_button.grid(row=0,column=1,padx=(6,0))
@@ -402,7 +417,8 @@ class App:
         self.language = configure_language(code)
         self.settings['language'] = self.language
         self.language_button.configure(text=LANGUAGES[self.language])
-        self.up_hints.hide()
+        for hint in (self.up_hints, self.model_hints, self.method_hints, self.target_hints):
+            hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
         self.sync_model()
@@ -412,7 +428,7 @@ class App:
             self.history.configure(values=[self.result_label(base, variant, size) for (base, variant), size in zip(self.results, self.result_sizes)])
             self.history.current(index)
         else:
-            self.history.set(tr('Grundbild'))
+            self.history.set('Base')
         self.show_caption()
         self.refresh()
         self.update_seed_controls()
@@ -444,6 +460,8 @@ class App:
         self.put_text(self.negative,neg)
         self.profile.set('Modellvorgabe')
         self.prompt_model = model
+        if model in Z_MODELS:
+            self.format.set(self.model_defaults()['size'])
         self.sync_model()
         self.refresh()
 
@@ -460,29 +478,37 @@ class App:
         self.method_choices.set_values(methods)
         if self.method.get() not in methods:
             self.method.set(CLASSIC if key in SD15 and self.method.get()!=PROCEDURES[0] else methods[0])
-        if key in ('z','flux'):
+        if key in DISTILLED:
             self.prompt_tabs['Negativ'].pack_forget()
             self.prompt_tab.set('Positiv')
             self.switch_prompt()
         elif not self.prompt_tabs['Negativ'].winfo_manager():
             self.prompt_tabs['Negativ'].pack(side='left',padx=(0,2),after=self.prompt_tabs['Positiv'])
 
-    def assistant_bundle(self):
-        key='assistant_cuda' if self.assistant_device=='NVIDIA (CUDA)' else 'assistant'
-        return key+'_custom' if self.use_custom_gguf else key
+    @property
+    def use_custom_gguf(self):
+        return self.assistant_model == 'custom'
+
+    def assistant_bundle(self, model=None):
+        choice = model or self.assistant_model
+        key = 'assistant_gemma' if choice == 'gemma' else 'assistant'
+        if self.assistant_device == 'NVIDIA (CUDA)':
+            key += '_cuda'
+        return key + '_custom' if choice == 'custom' else key
 
     def custom_gguf_path(self):
         return ROOT / self.gguf_path if self.gguf_path else None
 
-    def set_assistant_model(self, custom, path=None):
+    def set_assistant_model(self, choice, path=None):
         if self.assistant is not None and self.assistant.working:
             return False
         if path is not None:
             model_root = ROOT.resolve()
             self.gguf_path = str(path.relative_to(model_root) if path.is_relative_to(model_root) else path)
         self.assistant_runtime.stop()
-        self.use_custom_gguf=custom
-        self.settings.update(assistant_custom=custom,assistant_gguf=self.gguf_path)
+        self.assistant_model = choice
+        self.settings.pop('assistant_custom', None)
+        self.settings.update(assistant_model=choice, assistant_gguf=self.gguf_path)
         self.persist()
         if self.assistant is not None:
             self.assistant.update_model_label()
@@ -515,6 +541,18 @@ class App:
         body=ttk.Frame(dialog,padding=12)
         body.pack(fill='both',expand=True)
         ttk.Label(body,text=tr('Übernimmt Positiv- und Negativprompt.')).pack(anchor='w')
+        gallery = ttk.Frame(body)
+        gallery.pack(fill='x', pady=(5,0))
+        if model in GALLERY_IDS:
+            ttk.Label(gallery,text='CivitAI').pack(side='left')
+            for n, image_id in enumerate(GALLERY_IDS[model], 1):
+                url = f'https://civitai.com/images/{image_id}'
+                ttk.Button(gallery, text=tr('Bild {} ↗',n), style='Input.TButton',
+                           command=lambda link=url: webbrowser.open(link)).pack(side='left',padx=(5,0))
+        else:
+            url = CAT[model][0]['url'].split('/resolve/')[0]
+            ttk.Button(gallery,text=tr('Bildbeispiele auf Hugging Face ↗'),style='Input.TButton',
+                       command=lambda: webbrowser.open(url)).pack(side='left')
         for source, entries in example_groups(model):
             ttk.Label(body,text=tr(source),font=('Segoe UI',10,'bold')).pack(anchor='w',pady=(6,0))
             for entry in entries:
@@ -558,7 +596,8 @@ class App:
 
     def model_defaults(self):
         key=identity(MODELS,self.model.get())
-        w,h=(896,1152) if key in ('ill','jug') else sizes_for(key)[0]
+        defaults = {'ill': (896,1152), 'jug': (896,1152), 'zanime': (1024,1536)}
+        w,h = defaults.get(key, sizes_for(key)[0])
         return dict(model=self.model.get(),size=f'{w} × {h}',method=PROCEDURES[0],
                     height='2160 px Höhe',up=UPSCALERS['ultra'],seed='',variants=1,
                     prompt=POSITIVE[key],negative=NEGATIVE[key])
@@ -681,13 +720,15 @@ class App:
             recipe = base[1]
             total = recipe.get('variation_count', 1)
             prefix = f"Prompt {recipe['prompt_index']} · " if 'prompt_index' in recipe else ''
-            return prefix + (tr('Grundbild {}/{} · Seed {}', recipe['variation'], total, recipe['seed'])
-                             if total > 1 else tr('Grundbild'))
+            label = 'DMD2 · Base' if recipe.get('base_pass') == 'dmd' else 'Base'
+            if total > 1:
+                label += f" {recipe['variation']}/{total} · Seed {recipe['seed']}"
+            return prefix + label
         recipe = variant[1]
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
-        label = tr('{} · verfeinert', up) if recipe["method"] == PROCEDURES[2] else (f'{up} · SDXL Turbo' if recipe['method']==TURBO else f'{up} · latent' if recipe['method']==LATENT else up)
-        if recipe['method']==CLASSIC:label='Original-HiRes'
-        elif recipe['method'] in SD15_HIRES:label=tr(recipe['method'])+' · '+up
+        label = METHOD_NAMES.get(recipe['method'], recipe['method'])
+        if recipe['method'] != CLASSIC:
+            label += ' · ' + up
         prefix=tr('Bild {} · ', recipe.get('variation', 1)) if recipe.get('variation_count',1)>1 else ''
         width, height = size
         return f'{prefix}{label} · {width} × {height} · {variant[2]:.1f} s'
@@ -767,8 +808,9 @@ class App:
         for k in keys:
             if k=='runtime':store.runtime();continue
             paths=store.ensure(k)
-            if k in ('z','flux'):
-                files.update(zip((k+'_model',k+'_text',k+'_vae'),paths,strict=True))
+            if k in DISTILLED:
+                family = 'z' if k in Z_MODELS else 'flux'
+                files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k in ('dream_hires','photon_hires'):
                 files.update(zip(('classic_first','siax','ultra'),paths,strict=True))
             elif k=='dmd':files['dmd']=paths[0]
@@ -785,21 +827,47 @@ class App:
             elif k in UPSCALERS:files[k]=paths[0]
         return files
 
-    def method_hint(self):
-        method = self.method.get()
-        if method==TURBO_BASE:return tr('DMD2 · Grundbild in acht Schritten.')
-        if method not in (LATENT,TURBO, PROCEDURES[2],*SD15_HIRES):return ''
+    def height_hint(self, choice):
         width, height = map(int, self.format.get().split(' × '))
-        target_w, target_h = target_size(width, height, self.output_height())
-        target = f'{target_w} × {target_h} px'
-        if method in SD15_HIRES:
-            first=tr('Latent vergrößern') if method==SD15_LATENT else tr('Mit dem gewählten Upscaler vergrößern')
-            last=tr('gewählter Upscaler') if method==SD15_LATENT and target_h>height*2 else 'Lanczos'
-            return tr('{} und bei {} × {} px verfeinern. Ausgabe: {} ({}).', first, width * 2, height * 2, target, last)
-        if method in (LATENT,TURBO):
-            intermediate_w, intermediate_h = sdxl_hires_size(width,height)
-            return (tr('{} · Zuerst auf {} × {} px vergrößern (1,5×).\nAuf dieser Zwischengröße verfeinern, dann auf {} skalieren.', tr('SDXL Turbo · 8 + 4 Schritte' if method == TURBO else 'SDXL HiRes'), intermediate_w, intermediate_h, target))
-        return (tr('Zuerst das Grundbild auf {} skalieren.\nAuf dieser Zielgröße die Details verfeinern.', target))
+        target = selected_height(self.method.get(), choice, width, height)
+        size = '{} × {} px'.format(*target_size(width, height, target))
+        if choice == WORK_SIZE:
+            return tr('Breite und Höhe des Grundbilds verdoppeln · {}', size)
+        if choice == SHORT_EDGE:
+            return tr('Die kürzere Seite erhält 2160 Pixel. Das Seitenverhältnis bleibt erhalten · {}',size)
+        return tr('Die Höhe ist fest. Die Breite ergibt sich aus dem Seitenverhältnis · {}', size)
+
+    def method_hint(self, method):
+        width, height = map(int, self.format.get().split(' × '))
+        if method == TURBO_BASE:
+            return tr('DMD2 beschleunigt die Generierung. Das Grundbild entsteht in 8 Schritten.')
+        if method == PROCEDURES[0]:
+            return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
+        choice = self.height.get()
+        if choice == WORK_SIZE and method not in SD15_HIRES:
+            choice = '2160 px Höhe'
+        output = selected_height(method, choice, width, height)
+        target = '{} × {} px'.format(*target_size(width, height, output))
+        if method == CLASSIC:
+            first = 'NMKD 8×' if self.prompt_model == 'dream' else 'RealESRGAN 4×'
+            return tr('{} vergrößert das Bild. Nach der Verfeinerung folgen Ultimate SD Upscale mit Siax und UltraSharp. Ausgabe · {}',first,target)
+        if method == PROCEDURES[1]:
+            if output <= height:
+                return tr('Lanczos passt das Bild auf {} an.',target)
+            return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
+        if method == PROCEDURES[2]:
+            return tr('Zuerst auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.', target)
+        if method == SD15_PIXEL:
+            return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern und mit Lanczos auf {} skalieren.',self.up.get(),width*2,height*2,target)
+        if method == SD15_LATENT:
+            w,h = width*2,height*2
+        else:
+            w,h = sdxl_hires_size(width,height)
+        threshold = h if method == SD15_LATENT else height
+        final = self.up.get() if output > threshold else 'Lanczos'
+        if method == TURBO:
+            return tr('DMD2 generiert in 8 Schritten. Latent auf {} × {} px vergrößern und in 4 Schritten verfeinern. Ausgabe mit {} · {}', w,h,final,target)
+        return tr('Im Latentraum auf {} × {} px vergrößern und dort verfeinern. Ausgabe mit {} · {}',w,h,final,target)
 
     def select_size(self, _event):
         w, h = sizes_for(identity(MODELS,self.model.get()))[self.formatbox.current()]
@@ -880,7 +948,7 @@ class App:
                 messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.', MAX_SEED),parent=self.win)
                 return
             w,h=map(int,self.format.get().split(' × '))
-            neg='' if key in ('z','flux') else self.negative.get('1.0','end-1c')
+            neg='' if key in DISTILLED else self.negative.get('1.0','end-1c')
             recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=subject,negative=neg)
             base_path=None
         seeds=[recipe['seed']] if reuse else variation_seeds(seed,self.variant_count)
@@ -936,7 +1004,7 @@ class App:
                     try:
                         if reuse or method not in (CLASSIC,LATENT,TURBO,SD15_LATENT):
                             shutil.copyfile(base,inputfile)
-                        report(tr('Variante wird berechnet …'))
+                        report(tr('{} wird vorbereitet …', METHOD_NAMES[method]))
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
                         scaler = 'Original-HiRes' if method==CLASSIC else up if up in keys or method==SD15_PIXEL else 'Lanczos'
                         filename = f'{scaler}_{height}px' + ('_refined' if refine else '')
@@ -960,7 +1028,7 @@ class App:
         self.start.configure(text=tr('Abbrechen'))
         for widget,_ in self.controls:set_control_state(widget,'disabled')
         self.apply.configure(state='disabled')
-        self.status.set(tr('Vorbereitung …'))
+        self.status.set(tr('Modelldateien werden geprüft …'))
         self.progress.set(None)
         def worker():
             try:
@@ -1006,7 +1074,10 @@ class App:
                 last_preview=None;self.busy=False
                 for widget,state in self.controls:set_control_state(widget,state)
                 self.start.configure(text=tr('Generieren'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
-                self.status.set(tr(value))
+                if value == 'Fertig':
+                    self.status.set(tr('Fertig · {:.1f} s', monotonic() - self.started_at))
+                else:
+                    self.status.set(tr(value))
                 self.progress.set(100 if value == 'Fertig' else 0)
                 self.canvas.set_images(self.base_image, self.variant_image)
                 if self.closing:
@@ -1032,10 +1103,10 @@ class App:
 
     def show_caption(self):
         if not self.base:return
-        self.view_title.configure(text=tr('Grundbild'))
+        self.view_title.configure(text='Base')
         self.compare_title.configure(text=tr('Variante') if self.variant else '')
         recipe = self.base[1]
-        parts = [tr('Grundbild {} × {}', recipe['width'], recipe['height']), f"Seed {recipe['seed']}"]
+        parts = [f"Base {recipe['width']} × {recipe['height']}", f"Seed {recipe['seed']}"]
         if self.base[2] is not None:
             parts.append(f'{self.base[2]:.1f} s')
         self.caption.set(' · '.join(parts))

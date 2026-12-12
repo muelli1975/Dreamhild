@@ -32,7 +32,7 @@ For multiple ideas, invent the requested number of distinct visual scenes. With 
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
 (an array of objects with index starting at 1, title in the user's language, and english_prompt).
 For a question use answer and an empty array. For a new series use replace. For targeted edits use edit
-and return only the changed indices. Keep commentary out of the prompts."""
+and return only the changed indices. Keep commentary out of the prompts. When returning drafts, leave message empty unless the user asked for an explanation. Avoid generic claims about improving quality."""
 
 # Writing guidance for Dreamhild, informed by the editable model presets.
 PROMPT_STYLE = {
@@ -44,6 +44,12 @@ PROMPT_STYLE = {
     'jug': 'Use a compact visual description. Name the requested medium, composition and lighting; allow painting as well as photography.',
     'dream': 'Use compact SD 1.5 phrasing. Lead with the subject, then medium, setting and light. Honor the requested artistic style.',
     'photon': 'Use a short photographic description. Lead with the subject and framing, then describe visible light and texture.',
+    'alb': 'Describe the subject, materials, light and camera position in concise SDXL phrases.',
+    'art': 'Give a visual art direction with a clear subject, palette, composition and medium.',
+    'par': 'Use concrete SDXL phrases for the subject, setting, composition and lighting.',
+    'night': 'Use photographic descriptions with a distinct light source, lens and framing.',
+    'zavy': 'Describe the subject in its environment, using expressive lighting and texture.',
+    'zanime': 'Use full sentences for an anime illustration. Specify pose, expression, line work, color and setting.',
     'z': 'Write one or more complete English sentences with verbs. Describe visible spatial relationships and light.',
     'flux': 'Write complete English sentences with verbs. Describe the subject in relation to its setting, followed by light or material. Keep quoted lettering exact.',
 }
@@ -54,20 +60,21 @@ SCORE_PREFIX = re.compile(
     r'(?:BREAK\b[\s,]*)?', re.I)
 
 
+def split_prefix(prompt):
+    prompt = prompt.strip()
+    scores = SCORE_PREFIX.match(prompt)
+    if scores:
+        return scores.group().rstrip(', \n\r\t'), prompt[scores.end():]
+    for key in ('ill', 'semi11'):
+        prefix = POSITIVE[key]
+        rest = prompt[len(prefix):]
+        if prompt.casefold().startswith(prefix) and (not rest or rest[0] in ', \r\n\t'):
+            return prompt[:len(prefix)], rest.lstrip(', \n\r\t')
+    return '', prompt
+
+
 def current_prefix(text, positive):
     """Keep the editor's leading checkpoint tags when revising a shared draft."""
-    def split_prefix(prompt):
-        prompt = prompt.strip()
-        scores = SCORE_PREFIX.match(prompt)
-        if scores:
-            return scores.group().rstrip(', \n\r\t'), prompt[scores.end():]
-        for key in ('ill', 'semi11'):
-            prefix = POSITIVE[key]
-            rest = prompt[len(prefix):]
-            if prompt.casefold().startswith(prefix) and (not rest or rest[0] in ', \r\n\t'):
-                return prompt[:len(prefix)], rest.lstrip(', \n\r\t')
-        return '', prompt
-
     prefix, _ = split_prefix(positive)
     _, body = split_prefix(text)
     if not prefix or not body:
@@ -528,6 +535,9 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
+            if task.get('improve_current'):
+                instructions += '\nReturn a single improved draft of the positive field. Leave message empty unless a question is essential.'
+                preview = None
             creative = ''
             if edit_index is None:
                 brief = task.get('instruction', raw)
@@ -571,6 +581,8 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     for number,row in enumerate(result['drafts'],1):
                         row['index']=number
             rows = [result] if edit_index is not None else result['drafts']
+            if task.get('improve_current') and rows:
+                result['message'] = ''
             if result.get('action')=='replace' and len(rows)>1:
                 prefix=task.get('positive','')
                 repeated = repeated_scenes(rows,prefix)

@@ -1,8 +1,58 @@
 """Bilingual descriptions for the upscaler menu."""
 import tkinter as tk
+from dreamhild_workflows import MODELS
 
 # Match Scalerina’s wording for models available in both applications.
 DESCRIPTIONS = {
+    MODELS['pony']: (
+        'Fotorealistische Motive. Kurze englische Tags zu Motiv, Pose und Licht.',
+        'Photorealism. Use short tags for subject, pose and lighting.'),
+    MODELS['ponyrealism']: (
+        'Fotografie. Score-Tags und Motiv mit BREAK trennen.',
+        'Photography. Separate score tags and subject with BREAK.'),
+    MODELS['semi11']: (
+        'Halbrealistische Illustrationen. Pose, Kleidung und Licht als Tags angeben.',
+        'Semi-realistic illustration. Use tags for pose, clothing and light.'),
+    MODELS['ill']: (
+        'Anime und Illustration. Kurze Tags für Motiv, Stil und Komposition.',
+        'Anime and illustration. Use concise subject, style and composition tags.'),
+    MODELS['real']: (
+        'Realistische Fotografie. Perspektive, Licht und Bildausschnitt beschreiben.',
+        'Realistic photography. Describe viewpoint, lighting and framing.'),
+    MODELS['jug']: (
+        'Fotografie und filmische Szenen. Medium und Lichtstimmung angeben.',
+        'Photography and cinematic scenes. Specify medium and lighting.'),
+    MODELS['alb']: (
+        'SDXL für Fotos und Illustration. Material, Licht und Perspektive beschreiben.',
+        'SDXL for photos and illustrations. Describe materials, lighting and perspective.'),
+    MODELS['par']: (
+        'Fantasie und surreale Szenen. Motiv und Umgebung präzise beschreiben.',
+        'Fantasy and surreal scenes. Specify the subject and setting.'),
+    MODELS['art']: (
+        'Künstlerische SDXL-Motive. Technik und Farbpalette angeben.',
+        'Artistic SDXL images. Name the technique and palette.'),
+    MODELS['night']: (
+        'Fotografie und Porträts. Lichtquelle und Kameraposition angeben.',
+        'Photography and portraits. Specify light source and camera position.'),
+    MODELS['zavy']: (
+        'Atmosphärische Motive. Licht, Farben und Oberflächen beschreiben.',
+        'Atmospheric images. Describe light, color and textures.'),
+    MODELS['dream']: (
+        'SD 1.5 für Illustrationen und Fantasie. Mit dem Hauptmotiv beginnen.',
+        'SD 1.5 illustration and fantasy. Start with the main subject.'),
+    MODELS['photon']: (
+        'SD 1.5 für Fotografie. Bildausschnitt und Licht kurz beschreiben.',
+        'SD 1.5 photography. Briefly describe framing and light.'),
+    MODELS['z']: (
+        'Schnelle Generierung in 9 Schritten. Die Szene in ganzen Sätzen beschreiben.',
+        'Fast generation in 9 steps. Describe the scene in full sentences.'),
+    MODELS['zanime']: (
+        'Anime in 8 Schritten. Pose, Gesichtsausdruck und Farben beschreiben.',
+        'Anime in 8 steps. Describe pose, expression and colors.'),
+    MODELS['flux']: (
+        'Generierung in 4 Schritten. Räumliche Zusammenhänge in ganzen Sätzen beschreiben.',
+        'Generation in 4 steps. Describe spatial relationships in full sentences.'),
+
     # https://openmodeldb.info/models/4x-ClearRealityV1
     '4× ClearRealityV1': (
         "Für relativ klare Aufnahmen mit wenig Korn, besonders Gesichter, Haare und Naturmotive. Ziel ist ein weiches, natürliches Ergebnis. Bei geringer Schärfentiefe oder Bokeh können Artefakte entstehen.",
@@ -107,10 +157,11 @@ def pointer_work_area(widget, x, y):
 
 class ModelHints:
     """Show a non-focusable hint beside the highlighted row or selected control."""
-    def __init__(self, control, selected, language):
+    def __init__(self, control, selected, language, describe=None):
         self.control = control
         self.selected = selected
         self.language = language
+        self.describe = describe
         self.timer = self.window = self.key = None
         control.bind("<Enter>", lambda e: self.schedule(self.selected()), add="+")
         for event in ("<Leave>", "<ButtonPress>", "<Unmap>", "<Destroy>"):
@@ -120,7 +171,7 @@ class ModelHints:
         if key == self.key:
             return
         self.hide()
-        if key in DESCRIPTIONS:
+        if key is not None and (self.describe or key in DESCRIPTIONS):
             self.key = key
             self.timer = self.control.after(450, self.show)
 
@@ -140,7 +191,7 @@ class ModelHints:
         window.withdraw()
         window.overrideredirect(True)
         window.attributes("-topmost", True)
-        text = DESCRIPTIONS[self.key][int(self.language() == "en")]
+        text = self.describe(self.key) if self.describe else DESCRIPTIONS[self.key][int(self.language() == "en")]
         tk.Label(window, text=text, fg="#eee9df", bg="#25231f", padx=10, pady=7,
                  wraplength=325, justify="left").pack()
         window.update_idletasks()
@@ -156,6 +207,28 @@ class ModelHints:
         y = max(top, min(y, bottom - height))
         window.geometry(f"+{x}+{y}")
         window.deiconify()
+
+    def bind_choices(self, values):
+        # The ttk dropdown is a Tcl listbox, without a Python widget wrapper.
+        combo = self.control
+        tkapp = combo.tk
+        popup = tkapp.call('ttk::combobox::PopdownWindow', combo)
+        rows = str(popup) + '.f.l'
+        if not tkapp.call('winfo', 'exists', rows):
+            return
+
+        def hover(y):
+            index = tkapp.call(rows, 'nearest', y)
+            options = values()
+            if index != '' and 0 <= int(index) < len(options):
+                self.schedule(options[int(index)])
+            else:
+                self.hide()
+
+        tkapp.call('bind', rows, '<Motion>', '+' + combo.register(hover) + ' %y')
+        dismiss = combo.register(self.hide)
+        for event in ('<Leave>', '<Unmap>', '<ButtonRelease-1>', '<Escape>'):
+            tkapp.call('bind', rows, event, '+' + dismiss)
 
     def bind_menu(self, menu):
         def active(_event):
