@@ -123,6 +123,33 @@ def check_classic_hires(store,event,report):
             print(f'{key}: all three real upscalers and UltimateSDUpscale executed; reduced intermediate test, final {output_width}x2160 ({duration:.1f}s).')
         finally:engine.stop()
 
+def check_sd15_hires(store,event,report):
+    """Run both SD 1.5 passes with the real checkpoint and its integrated VAE."""
+    from dreamhild_workflows import SD15_LATENT, MODELS
+    from prompting import example_groups
+    for key in ('rev','rv'):
+        checkpoint, = store.ensure(key)
+        engine = Engine()
+        try:
+            engine.start({'checkpoint':checkpoint},report,event,cpu=True)
+            _, entries = next(example_groups(key))
+            _, positive, negative, _, _ = entries[0]
+            recipe = dict(model=key,width=128,height=96,seed=12,positive=positive,negative=negative)
+            graph = output_graph(recipe,'unused.png',{'checkpoint':checkpoint.name},'lanczos',
+                                 192,True,method=SD15_LATENT,fresh=True)
+            for node in ('6','16'):
+                graph[node]['inputs']['steps'] = 2
+            result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Latent_'+key,
+                                            lambda msg,percent:report(msg),lambda im:None,event)
+            with Image.open(result) as image:
+                assert image.size == (256,192) and 'dreamhild' in image.info
+                low,high = image.convert('L').getextrema()
+                assert low < high
+            print(f'{MODELS[key]}: CPU base + latent 2x, two steps each, PNG verified ({elapsed:.1f}s).',flush=True)
+        finally:
+            engine.stop()
+
+
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -131,6 +158,8 @@ def main():
             print(msg,flush=True)
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
+    store.runtime()
+    check_sd15_hires(store,event,report)
     from assistant_backend import complete, prepare_assistant
     import ctypes
     import os
@@ -153,7 +182,6 @@ def main():
     draft, = reply['drafts']
     assert draft['index'] == 7 and 'umbrella' in draft['prompt'].lower(), reply
     print('Local Qwen prompt revision on the Windows CPU runtime passed.', flush=True)
-    store.runtime()
     ultra,=store.ensure('ultra')
     engine=Engine()
     try:

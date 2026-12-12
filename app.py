@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.10 – portable Windows front end."""
+"""Dreamhild 0.5.11 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -26,12 +26,12 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
-from prompting import GALLERY_IDS, example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from prompting import gallery_links, example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
+from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.10'
+VERSION = '0.5.11'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -477,7 +477,7 @@ class App:
         methods=methods_for(key)
         self.method_choices.set_values(methods)
         if self.method.get() not in methods:
-            self.method.set(CLASSIC if key in SD15 and self.method.get()!=PROCEDURES[0] else methods[0])
+            self.method.set(CLASSIC if CLASSIC in methods else methods[0])
         if key in DISTILLED:
             self.prompt_tabs['Negativ'].pack_forget()
             self.prompt_tab.set('Positiv')
@@ -543,16 +543,13 @@ class App:
         ttk.Label(body,text=tr('Übernimmt Positiv- und Negativprompt.')).pack(anchor='w')
         gallery = ttk.Frame(body)
         gallery.pack(fill='x', pady=(5,0))
-        if model in GALLERY_IDS:
-            ttk.Label(gallery,text='CivitAI').pack(side='left')
-            for n, image_id in enumerate(GALLERY_IDS[model], 1):
-                url = f'https://civitai.com/images/{image_id}'
-                ttk.Button(gallery, text=tr('Bild {} ↗',n), style='Input.TButton',
-                           command=lambda link=url: webbrowser.open(link)).pack(side='left',padx=(5,0))
-        else:
-            url = CAT[model][0]['url'].split('/resolve/')[0]
-            ttk.Button(gallery,text=tr('Bildbeispiele auf Hugging Face ↗'),style='Input.TButton',
-                       command=lambda: webbrowser.open(url)).pack(side='left')
+        provider, links = gallery_links(model)
+        if model in ('rev','rv'):
+            provider = tr('CivitAI · Vorschläge')
+        ttk.Label(gallery,text=provider).pack(side='left')
+        for n, url in enumerate(links, 1):
+            ttk.Button(gallery, text=tr('Bild {} ↗',n), style='Input.TButton',
+                       command=lambda link=url: webbrowser.open(link)).pack(side='left',padx=(5,0))
         for source, entries in example_groups(model):
             ttk.Label(body,text=tr(source),font=('Segoe UI',10,'bold')).pack(anchor='w',pady=(6,0))
             for entry in entries:

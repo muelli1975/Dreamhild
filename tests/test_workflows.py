@@ -95,6 +95,40 @@ class Workflows(unittest.TestCase):
                         self.assertEqual((graph['50']['inputs']['width'],graph['50']['inputs']['height']),
                                          target_size(width,height,target))
 
+    def test_new_sd15_checkpoints_and_hires(self):
+        from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
+                                         SD15_SIZES, methods_for, sizes_for)
+        for key, steps, cfg, sampler, hires, denoise in (
+                ('rev',30,8.5,'dpmpp_2m',36,.55), ('rv',25,6,'dpmpp_sde',15,.35)):
+            spec, = storage.CAT[key]
+            self.assertTrue(spec['path'].endswith('.safetensors'))
+            self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
+            files = dict(FILES, checkpoint=Path(spec['path']).name)
+            self.assertEqual(sizes_for(key), SD15_SIZES)
+            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL))
+            recipe = dict(RECIPE,model=key,width=768,height=512)
+            with self.assertRaises(ValueError):
+                output_graph(recipe,'saved.png',files,'ultra',2160,True,method=CLASSIC)
+            for w,h in SD15_SIZES:
+                recipe.update(width=w, height=h)
+                g = base_graph(recipe,files)
+                self.assert_connected(g)
+                self.assertEqual(g['1']['inputs']['ckpt_name'],files['checkpoint'])
+                self.assertEqual(g['7']['inputs']['vae'],['1',2])
+                self.assertEqual(g['3']['inputs']['clip'], ['2',0] if key=='rev' else ['1',1])
+                if key=='rev':
+                    self.assertEqual(g['2']['inputs']['stop_at_clip_layer'],-2)
+                params = g['6']['inputs']
+                self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler']),
+                                 (steps,cfg,sampler,'karras'))
+                for method, fresh, node in [(SD15_LATENT,True,'16'),(SD15_LATENT,False,'16'),(SD15_PIXEL,False,'52')]:
+                    graph=output_graph(recipe,'saved.png',files,'ultra',2*h,True,method=method,fresh=fresh)
+                    self.assert_connected(graph)
+                    params=graph[node]['inputs']
+                    self.assertEqual((params['steps'],params['denoise']),(hires,denoise))
+                    dest = graph[graph['99']['inputs']['images'][0]]['inputs']
+                    self.assertEqual((dest['width'],dest['height']),(2*w,2*h))
+
     def test_original_sd15_chains(self):
         from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')

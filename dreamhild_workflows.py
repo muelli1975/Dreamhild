@@ -7,10 +7,13 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponyrealism': 'Pony Realism · v2.3 Main',
           'semi11': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
-          'jug': 'Juggernaut XL · Ragnarok', 'dream': 'DreamShaper 8 · SD 1.5',
+          'jug': 'Juggernaut XL · Ragnarok',
           'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
-          'par': 'Paradox 3 · SDXL', 'night': 'NightVision XL · V900', 'zavy': 'ZavyChromaXL · v10',
-          'photon': 'Photon V1 · SD 1.5', 'z': 'Z-Image Turbo',
+          'par': 'Paradox 3 · SDXL', 'night': 'NightVision XL · V900',
+          'dream': 'DreamShaper 8 · SD 1.5', 'photon': 'Photon V1 · SD 1.5',
+          'rev': 'ReV Animated 1.2.2 · SD 1.5',
+          'rv': 'Realistic Vision V5.1 · SD 1.5',
+          'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B'}
 Z_MODELS = ('z','zanime')
 DISTILLED = (*Z_MODELS,'flux')
@@ -43,7 +46,8 @@ TURBO_BASE = 'SDXL Turbo · 8 Schritte'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
-SD15 = ('dream', 'photon')
+SD15_ORIGINAL = ('dream', 'photon')
+SD15 = (*SD15_ORIGINAL, 'rev', 'rv')
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
 Z_SIZES = [(1920,1080), (1080,1920), (1024,1024), (1024,1536), (1536,1024), (1920,1088), (1088,1920),
            (1152,896), (896,1152), (1152,864), (864,1152), (1248,832), (832,1248),
@@ -58,11 +62,12 @@ BASE = {
     'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
     'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde','karras',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
-    'zavy': (40,6,'dpmpp_3m_sde','exponential',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
+    'rev': (30,8.5,'dpmpp_2m','karras',1), 'rv': (25,6,'dpmpp_sde','karras',1),
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
+REFINE.update(rev=(36,8.5,'dpmpp_2m','karras',.55), rv=(15,6,'dpmpp_sde','karras',.35))
 REFINE.update(dream=(15,9,'dpmpp_2m_sde','karras',.50), photon=(10,6,'dpmpp_2m','karras',.45))
 
 # Retain the saved workflow identifiers, including older user presets.
@@ -81,7 +86,8 @@ def methods_for(key):
     if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
-        return (PROCEDURES[0],CLASSIC,PROCEDURES[1],*SD15_HIRES)
+        original = (CLASSIC,) if key in SD15_ORIGINAL else ()
+        return (PROCEDURES[0], *original, PROCEDURES[1], *SD15_HIRES)
     return (*PROCEDURES, LATENT, TURBO_BASE, TURBO)
 
 def conditioning(recipe, files, turbo=False):
@@ -99,7 +105,7 @@ def conditioning(recipe, files, turbo=False):
         graph['10'] = node('LoraLoader',model=['1',0],clip=clip,lora_name=files['dmd'],
                            strength_model=.5,strength_clip=.5)
         clip = ['10',1]
-    if key in ('pony', 'ponyrealism'):
+    if key in ('pony', 'ponyrealism', 'rev'):
         graph['2'] = node('CLIPSetLastLayer', clip=clip, stop_at_clip_layer=-2)
         clip = ['2', 0]
     text = recipe['positive']
@@ -176,7 +182,7 @@ def resize(image, width, height):
 def classic_graph(recipe,filename,files,*,fresh=False):
     """Dreamshaper.json / Photon.json, with the connected rgthree sampler values."""
     key=recipe['model']
-    if key not in SD15:
+    if key not in SD15_ORIGINAL:
         raise ValueError(tr('Das Original-Hires-Verfahren gehört zu DreamShaper 8 oder Photon V1.'))
     if fresh:
         graph=base_graph(recipe,files)
@@ -252,7 +258,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
-        raise ValueError(tr('Für dieses Modell ist der Original-Hires-Workflow festgelegt.'))
+        raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     input_width, input_height = recipe['width'], recipe['height']

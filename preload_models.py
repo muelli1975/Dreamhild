@@ -8,7 +8,7 @@ from tkinter import ttk
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
-from dreamhild_workflows import MODELS, UPSCALERS
+from dreamhild_workflows import MODELS, SD15, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, BORDER, checkbox, set_control_state
@@ -21,8 +21,8 @@ LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL',
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
 GROUPS = (
-    (('SDXL', ('pony','ponyrealism','semi11','ill','real','jug','alb','art','par','night','zavy')),
-     ('SD 1.5', ('dream','photon'))),
+    (('SDXL', ('pony','ponyrealism','semi11','ill','real','jug','alb','art','par','night')),
+     ('SD 1.5', SD15)),
     (*UPSCALER_GROUPS[:2], ('Prompt-Assistent', ('assistant','assistant_gemma'))),
     (('Bildmodelle', ('z','zanime','flux')), *UPSCALER_GROUPS[2:],
      ('Hires Fix', ('dmd','dream_hires','photon_hires'))),

@@ -30,6 +30,7 @@ GUIDE_COLUMNS = (
             ('Auswahl generieren', 'Bilder für die angehakten Entwürfe erstellen'),
         )),
         ('Bildvarianten', (
+            ('Hires Fix · Original', 'Originalablauf für DreamShaper 8 und Photon V1'),
             ('Variante berechnen', 'Angezeigtes Grundbild mit dem gewählten Verfahren verarbeiten'),
             ('Varianten pro Bild', 'Anzahl der Bilder für jeden Prompt festlegen'),
             ('Nach Variante stoppen', 'Aktuelle Variante fertigstellen und anhalten'),

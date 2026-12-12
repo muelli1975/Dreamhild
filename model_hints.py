@@ -34,15 +34,18 @@ DESCRIPTIONS = {
     MODELS['night']: (
         'Fotografie und Porträts. Lichtquelle und Kameraposition angeben.',
         'Photography and portraits. Specify light source and camera position.'),
-    MODELS['zavy']: (
-        'Atmosphärische Motive. Licht, Farben und Oberflächen beschreiben.',
-        'Atmospheric images. Describe light, color and textures.'),
     MODELS['dream']: (
         'SD 1.5 für Illustrationen und Fantasie. Mit dem Hauptmotiv beginnen.',
         'SD 1.5 illustration and fantasy. Start with the main subject.'),
     MODELS['photon']: (
         'SD 1.5 für Fotografie. Bildausschnitt und Licht kurz beschreiben.',
         'SD 1.5 photography. Briefly describe framing and light.'),
+    MODELS['rev']: (
+        'SD 1.5 für Fantasy und stilisierte Illustrationen. Motiv und Handlung zuerst, danach Stil und Bildaufbau.',
+        'SD 1.5 for fantasy and stylized illustration. Start with the subject and action, then describe style and composition.'),
+    MODELS['rv']: (
+        'SD 1.5 für realistische Fotos. Perspektive, Licht und Material kurz beschreiben. Der VAE ist enthalten.',
+        'SD 1.5 for realistic photographs. Briefly describe perspective, light and materials. Includes the VAE.'),
     MODELS['z']: (
         'Schnelle Generierung in 9 Schritten. Die Szene in ganzen Sätzen beschreiben.',
         'Fast generation in 9 steps. Describe the scene in full sentences.'),

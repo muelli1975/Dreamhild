@@ -6,35 +6,48 @@ GALLERY_IDS = {
     'pony': (128392606, 128394093, 128394251),
     'alb': (39093382, 39692269, 39700991),
     'photon': (1044332, 1044353, 1044402),
+    'rev': (506097, 506107, 506111),
+    'rv': (2375288, 1804580, 1804583),
     'real': (27027056, 27027055, 27027095),
     'jug': (74821807, 74851030, 74821598),
     'ponyrealism': (75043946, 75043952, 75043948),
     'semi11': (109941975, 109942000, 113386687),
     'ill': (125881106, 128529875, 128394483),
     'z': (111679194, 111679198, 111679196),
-    'flux': (119138979, 119138982, 119138999),
-    'art': (119700945, 119700922, 119700943),
-    'par': (10974527, 10974520, 10974531),
-    'night': (16068096, 16068093, 16068094),
-    'zavy': (32530756, 32530792, 32530786),
+    'zanime': (1, 3, 7),
+    'flux': (119138982, 129694053, 128248032),
+    'art': (119700945, 119700935, 129876223),
+    'par': (10974524, 10974531, 10976111),
+    'night': (16068098, 16068101, 16068104),
 }
+
+
+def gallery_links(model):
+    ids = GALLERY_IDS[model]
+    if model == 'zanime':
+        base = 'https://huggingface.co/SeeSee21/Z-Anime/resolve/main/images'
+        return 'Hugging Face', tuple(f'{base}/{n}.png' for n in ids)
+    return 'CivitAI', tuple(f'https://civitai.com/images/{n}' for n in ids)
+
 
 POSITIVE = {
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
     'pony': 'score_9, score_8_up, score_7_up',
     'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
-    'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'z': '',
+    'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'z': '',
 }
 NEGATIVE = {
     'real': 'bad hands, bad anatomy, ugly, deformed',
+    'rev': 'low quality, bad anatomy, extra limbs, watermark',
+    'rv': 'cartoon, illustration, 3d render, distorted anatomy, blurry, watermark',
     'flux': '', 'jug': '', 'ill': '', 'z': '', 'dream': '', 'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'ponyrealism': 'score_4, score_5, score_6',
     'pony': 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, watermark',
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 
-for key in ('alb','art','night','par','zavy','zanime'):
+for key in ('alb','art','night','par','zanime'):
     POSITIVE[key] = ''
     NEGATIVE[key] = ''
 
@@ -101,9 +114,6 @@ MOTIFS = {
     'night': [
         ('Neonplakat', 'Rainy midnight street, reflected neon advertisement of a robot in a puddle, low-angle urban photograph.'),
         ('Im Türrahmen', 'A figure silhouetted against the open door of a dimly lit train carriage, candid night photography.')],
-    'zavy': [
-        ('Inseln von oben', 'Aerial view of Indonesian islands after a rainstorm, sunlight crossing deep turquoise channels.'),
-        ('Reiter im Nebel', 'A bearded rider on a black horse crossing a misty meadow at sunrise, amber rim light.')],
     'zanime': [
         ('Nachtflug', 'Anime illustration of a young witch flying across a full moon on her broom. Her cloak billows behind her in bold indigo shapes.'),
         ('Die Wolkenstadt', 'A hand-painted anime panorama shows a floating city at dawn. A tiny green airship slips between its towers.')],
@@ -115,6 +125,14 @@ MOTIFS = {
     'dream': [
         ('Mechanischer Kranich', 'A brass clockwork crane unfolds its wings on a mapmaker’s desk, amber lamplight, detailed oil painting.'),
         ('Das wandernde Haus', 'A crooked house on long wooden legs crosses a field of pale reeds, storm clouds, storybook gouache.'),
+    ],
+    'rev': [
+        ('Die Mondfähre', 'A ferryman poles a slender boat through a sea of clouds, passengers holding paper moons, wide fantasy illustration, indigo shadows and amber lanterns.'),
+        ('Die letzte Seite', 'A paper dragon climbs out of an open book on a library table, its folded wings casting a huge shadow across the shelves, low angle, hand-painted animation still.'),
+    ],
+    'rv': [
+        ('Vor dem ersten Zug', 'Documentary photo of a railway worker adjusting the hands of a station clock from a ladder, empty platform, cold dawn light, eye-level view.'),
+        ('Im Spiegel der Scheibe', 'Close portrait of an elderly woman looking through a rain-streaked café window, reflected streetlights on the glass, warm side light, shallow depth of field.'),
     ],
     'photon': [
         ('Porzellanwerkstatt', 'Documentary photograph of a potter trimming the foot of a porcelain bowl, soft window light, clay dust on worn sleeves.'),

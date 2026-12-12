@@ -1,9 +1,20 @@
 import unittest
-from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from prompting import gallery_links, example_groups, NEGATIVE, POSITIVE, expose_saved_tags
 from dreamhild_workflows import DISTILLED, MODELS, base_graph
 
 
 class Prompts(unittest.TestCase):
+    def test_three_gallery_images_per_model(self):
+        for key in MODELS:
+            source, links = gallery_links(key)
+            self.assertEqual(len(links), 3)
+            self.assertEqual(len(set(links)), 3)
+            if key == 'zanime':
+                self.assertEqual(source, 'Hugging Face')
+                self.assertEqual([url.rsplit('/',1)[1] for url in links], ['1.png','3.png','7.png'])
+            else:
+                self.assertTrue(all(url.startswith('https://civitai.com/images/') for url in links))
+
     def test_model_defaults_and_saved_tags(self):
         for key in MODELS:
             self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism'))

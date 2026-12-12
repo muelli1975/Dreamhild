@@ -506,12 +506,20 @@
       "sha256": "b3cbfd20ebebd91e91acf8f603280a1546f11368616811a9ca2f83faa6cfa591"
     }
   ],
-  "zavy": [
+  "rev": [
     {
-      "path": "models/checkpoints/zavychromaxl_v100.safetensors",
-      "url": "https://huggingface.co/misri/zavychromaxl_v100/resolve/d4533917f15dd868ef82a48e3037b2a68866e552/zavychromaxl_v100.safetensors?download=true",
-      "size": 6938040682,
-      "sha256": "ff5b69c9a197ee7e577d72e0e73c826c8dd8b83d88289f93bb78b53a258acc7c"
+      "path": "models/checkpoints/rev_1.2.2.safetensors",
+      "sha256": "4199bcdd147e11328d5f3560301d5a7ab4ac7eeefbf49dc3eb663cb3e772b9ac",
+      "url": "https://huggingface.co/s6yx/ReV_Animated/resolve/e77d9937e1d3772579eb9f94f415f2a69b517e49/rev_1.2.2/rev_1.2.2.safetensors",
+      "size": 5505437736
+    }
+  ],
+  "rv": [
+    {
+      "path": "models/checkpoints/Realistic_Vision_V5.1_fp16-no-ema.safetensors",
+      "sha256": "15012c538f503ce2ebfc2c8547b268c75ccdaff7a281db55399940ff1d70e21d",
+      "url": "https://civitai.com/api/download/models/130072?fileId=94298",
+      "size": 2132625894
     }
   ],
   "zanime": [

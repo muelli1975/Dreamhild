@@ -527,6 +527,19 @@ def check_interface():
             assert app.method_hint(method), (key, method)
         for choice in app.height_choices.values:
             assert 'px' in app.height_hint(choice), (key, choice)
+        if key in ('rev','rv'):
+            from dreamhild_workflows import CLASSIC, SD15_LATENT, SD15_PIXEL
+            assert CLASSIC not in app.method_choices.values
+            assert app.method.get() in app.method_choices.values
+            app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
+            assert app.method.get() == PROCEDURES[0]
+            for method in (SD15_LATENT,SD15_PIXEL):
+                app.method.set(method)
+                app.refresh()
+                win.update()
+                assert app.scaling.winfo_ismapped()
+            app.method.set(PROCEDURES[0])
+            app.refresh()
         if key in ('dream','photon'):
             from dreamhild_workflows import CLASSIC
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
