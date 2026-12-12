@@ -1,4 +1,4 @@
-"""Dreamhild 0.4.3 – portable Windows front end."""
+"""Dreamhild 0.5.0 – portable Windows front end."""
 from math import ceil, gcd
 from pathlib import Path
 import queue
@@ -16,12 +16,17 @@ from controls_help import controls_dialog
 from PIL import Image
 from preview import Comparison
 from results import read_base
+from prompt_assistant import PromptAssistant
+from selection_menu import SelectionMenu
+from model_hints import ModelHints
+from upscalers import GROUPS as UPSCALE_GROUPS
+from dreamhild_workflows import TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height
 from prompting import EXAMPLE_SOURCES, EXAMPLES, NEGATIVE, POSITIVE, expose_saved_tags
 from engine import Engine
 from storage import ROOT, RES, CAT, Store, Cancelled, check, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, SD15, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.4.3'
+VERSION = '0.5.0'
 from theme import (APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -32,7 +37,7 @@ def size_label(width, height):
     return f'{width} × {height} ({width // divisor}:{height // divisor})'
 
 
-SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES)}
+SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES, *FLUX_SIZES)}
 
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
@@ -48,6 +53,7 @@ class App:
         self.closing=False
         self.job_keys=()
         self.preloader=ModelDownloads(self)
+        self.assistant=None
         self.controls_help=None
         self.started_at=None
         self.base=None
@@ -193,6 +199,7 @@ class App:
                             style='Mode.TRadiobutton',command=self.switch_prompt)
             opt.pack(side='left',padx=(0,2))
         button(prompt_head,'Beispiele …',self.examples).pack(side='right')
+        button(prompt_head,'Prompt-Assistent …',self.open_assistant,lock=False).pack(side='right',padx=(0,3))
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
         editor.rowconfigure(0,weight=1)
@@ -254,11 +261,25 @@ class App:
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,weight=1)
         label(scaling,'Upscaler').grid(row=0,column=0,sticky='w')
-        label(scaling,'Ausgabehöhe').grid(row=0,column=1,sticky='w')
-        self.upbox = choices(scaling,self.up,list(UPSCALERS.values()))
+        label(scaling,'Zielgröße').grid(row=0,column=1,sticky='w')
+        self.upbox = ttk.Menubutton(scaling,textvariable=self.up,style='Input.TMenubutton',width=18)
+        self.controls.append((self.upbox,'normal'))
+        menu=SelectionMenu(self.upbox,self.up,tearoff=False,background=PANEL,foreground=TEXT,
+                           activebackground=HOVER_BG,activeforeground=GOLD_LIGHT,disabledforeground=GOLD)
+        self.upbox.configure(menu=menu)
+        for group,keys in UPSCALE_GROUPS:
+            menu.add_heading(group)
+            for key in keys:
+                name=UPSCALERS[key]
+                menu.add_choice(name,name,self.refresh,menu=menu)
+        menu.add_separator()
+        menu.add_choice('Lanczos','Lanczos',self.refresh,menu=menu)
+        menu.update_marks()
+        self.up_hints=ModelHints(self.upbox,self.up.get,lambda:'de')
+        self.up_hints.bind_menu(menu)
         self.upbox.grid(row=1,column=0,sticky='ew',padx=(0,6))
-        height_box = choices(scaling,self.height,list(HEIGHTS),14)
-        height_box.grid(row=1,column=1,sticky='ew')
+        self.height_box = choices(scaling,self.height,list(HEIGHTS),17)
+        self.height_box.grid(row=1,column=1,sticky='ew')
 
         actions = ttk.Frame(sidebar)
         actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
@@ -360,12 +381,18 @@ class App:
         self.methodbox.configure(values=methods)
         if self.method.get() not in methods:
             self.method.set(CLASSIC if key in SD15 and self.method.get()!=PROCEDURES[0] else methods[0])
-        if key=='z':
+        if key in ('z','flux'):
             self.prompt_tabs['Negativ'].pack_forget()
             self.prompt_tab.set('Positiv')
             self.switch_prompt()
         elif not self.prompt_tabs['Negativ'].winfo_manager():
             self.prompt_tabs['Negativ'].pack(side='left',padx=(0,2),after=self.prompt_tabs['Positiv'])
+
+    def open_assistant(self):
+        if self.assistant is None or not self.assistant.winfo_exists():
+            self.assistant=PromptAssistant(self)
+        else:
+            self.assistant.lift()
 
     def examples(self):
         if self.busy:
@@ -405,8 +432,10 @@ class App:
                     negative=self.negative.get('1.0','end-1c'))
 
     def restore(self, d):
+        if d.get('method') == 'Original-Hires · 2160 px':
+            d = dict(d, method=CLASSIC)
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,(*PROCEDURES,LATENT,TURBO,CLASSIC)),('height',self.height,HEIGHTS),('up',self.up,UPSCALERS.values())]:
+                                ('method',self.method,(*PROCEDURES,LATENT,TURBO_BASE,TURBO,CLASSIC,*SD15_HIRES)),('height',self.height,(*HEIGHTS,WORK_SIZE)),('up',self.up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
         self.sync_model()
@@ -516,7 +545,8 @@ class App:
             self.results.clear()
             self.history.configure(values=())
         self.variant = self.variant_image = None
-        self.add_result(result,None,f'Grundbild {n}/{total} · Seed {self.last_seed}' if total>1 else 'Grundbild')
+        series=f"Prompt {result[1]['prompt_index']} · " if 'prompt_index' in result[1] else ''
+        self.add_result(result,None,series+(f'Grundbild {n}/{total} · Seed {self.last_seed}' if total>1 else 'Grundbild'))
         self.canvas.set_images(image, reset=True)
         self.show_caption()
         self.refresh()
@@ -531,7 +561,8 @@ class App:
         recipe = result[1]
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
         label = f"{up} · verfeinert" if recipe["method"] == PROCEDURES[2] else (f'{up} · SDXL Turbo' if recipe['method']==TURBO else f'{up} · latent' if recipe['method']==LATENT else up)
-        if recipe['method']==CLASSIC:label='Original-Hires'
+        if recipe['method']==CLASSIC:label='Original-HiRes'
+        elif recipe['method'] in SD15_HIRES:label=recipe['method']+' · '+up
         prefix=f"Bild {recipe.get('variation',1)} · " if recipe.get('variation_count',1)>1 else ''
         self.add_result(self.base,result,f'{prefix}{label} · {image.width} × {image.height} · {result[2]:.1f} s')
         self.canvas.set_images(self.base_image, image)
@@ -612,13 +643,13 @@ class App:
         for k in keys:
             if k=='runtime':store.runtime();continue
             paths=store.ensure(k,self.folder,self.overrides)
-            if k=='z':
-                files.update(zip(('z_model','z_text','z_vae'),paths,strict=True))
+            if k in ('z','flux'):
+                files.update(zip((k+'_model',k+'_text',k+'_vae'),paths,strict=True))
             elif k in ('dream_hires','photon_hires'):
                 files.update(zip(('classic_first','siax','ultra'),paths,strict=True))
             elif k=='dmd':files['dmd']=paths[0]
             elif k in MODELS:files['checkpoint']=paths[0]
-            elif k=='ultra':files['ultra']=paths[0]
+            elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
             elif k=='vosr':
                 # Store resolves individual files. Keep the upstream bundle together.
                 root=paths[0].parents[2]
@@ -627,33 +658,42 @@ class App:
                 files['vosr_root']=root
             elif k=='seedvr':
                 for p in paths:files['seed_vae' if 'vae' in p.name else 'seed_model']=p
+            elif k in UPSCALERS:files[k]=paths[0]
         return files
 
     def method_hint(self):
         method = self.method.get()
-        if method not in (LATENT, PROCEDURES[2]):
-            return ''
+        if method==TURBO_BASE:return 'DMD2 · Grundbild in acht Schritten.'
+        if method not in (LATENT,TURBO, PROCEDURES[2],*SD15_HIRES):return ''
         width, height = map(int, self.format.get().split(' × '))
         target_w, target_h = target_size(width, height, self.output_height())
         target = f'{target_w} × {target_h} px'
-        if method == LATENT:
+        if method in SD15_HIRES:
+            first='Latent vergrößern' if method==SD15_LATENT else 'Mit dem gewählten Upscaler vergrößern'
+            last='gewählter Upscaler' if method==SD15_LATENT and target_h>height*2 else 'Lanczos'
+            return f'{first} und bei {width*2} × {height*2} px verfeinern. Ausgabe: {target} ({last}).'
+        if method in (LATENT,TURBO):
             intermediate_w, intermediate_h = sdxl_hires_size(width,height)
-            return (f'SDXL HiRes · Zuerst auf {intermediate_w} × {intermediate_h} px vergrößern (1,5×).\n'
+            return (f'{"SDXL Turbo · 8 + 4 Schritte" if method==TURBO else "SDXL HiRes"} · Zuerst auf {intermediate_w} × {intermediate_h} px vergrößern (1,5×).\n'
                     f'Auf dieser Zwischengröße verfeinern, dann auf {target} skalieren.')
-        return (f'SDXL Test · Zuerst das Grundbild auf {target} skalieren.\n'
+        return (f'Zuerst das Grundbild auf {target} skalieren.\n'
                 'Auf dieser Zielgröße die Details verfeinern.')
 
     def select_size(self, _event):
         w, h = sizes_for(identity(MODELS,self.model.get()))[self.formatbox.current()]
         self.format.set(f'{w} × {h}')
 
-    def output_height(self):
-        if self.method.get()==CLASSIC:return 2160
-        return 0 if self.method.get() == PROCEDURES[0] else HEIGHTS[self.height.get()]
+    def output_height(self, size=None):
+        width,height=size or map(int,self.format.get().split(' × '))
+        return selected_height(self.method.get(),self.height.get(),width,height)
 
     def refresh(self):
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
+        heights=list(HEIGHTS)
+        if self.method.get() in SD15_HIRES:heights.append(WORK_SIZE)
+        if self.height.get() not in heights:self.height.set('2160 px Höhe')
+        self.height_box.configure(values=heights)
         target=self.output_height()
         if target and self.method.get()!=CLASSIC:
             self.scaling.grid()
@@ -674,25 +714,25 @@ class App:
             summary+=f' · {chain} → Siax → UltraSharp'
         self.summary.set(summary)
         if self.base and target and self.method.get() in methods_for(self.base[1]['model']) and (self.method.get()!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())):
-            bw,bh=target_size(self.base[1]['width'],self.base[1]['height'],target)
+            bw,bh=target_size(self.base[1]['width'],self.base[1]['height'],self.output_height((self.base[1]['width'],self.base[1]['height'])))
             self.apply.configure(text=f'Variante berechnen · {bw} × {bh}')
             self.apply.pack(side='left')
         else:
             self.apply.pack_forget()
         base_h = self.base[1]['height'] if self.base else h
-        self.upbox.configure(state='readonly' if target>min(h,base_h) and not self.busy else 'disabled')
+        self.upbox.configure(state='normal' if (target>min(h,base_h) or self.method.get()==SD15_PIXEL) and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
         for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base else 'disabled')
         self.history.configure(state='readonly' if len(self.results)>1 and not self.busy else 'disabled')
         self.apply.configure(state='normal' if self.base and not self.busy and target and self.method.get() in methods_for(self.base[1]['model']) else 'disabled')
 
-    def submit(self,reuse):
+    def submit(self,reuse,*,prompts=None):
         if self.busy or self.closing or (reuse and not self.base):return
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
         else:
-            subject=self.prompt.get('1.0','end-1c')
+            subject=prompts[0] if prompts else self.prompt.get('1.0','end-1c')
             if not subject.strip():
                 self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set();self.status.set('Bitte einen positiven Prompt eingeben.');return
             key=identity(MODELS,self.model.get())
@@ -702,21 +742,23 @@ class App:
                 messagebox.showerror('Seed',f'Der Seed muss eine ganze Zahl von 0 bis {MAX_SEED} sein.',parent=self.win)
                 return
             w,h=map(int,self.format.get().split(' × '))
-            neg='' if key=='z' else self.negative.get('1.0','end-1c')
+            neg='' if key in ('z','flux') else self.negative.get('1.0','end-1c')
             recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=subject,negative=neg)
             base_path=None
         seeds=[recipe['seed']] if reuse else variation_seeds(seed,self.variant_count)
-        height=self.output_height()
+        subjects=tuple(prompts or [recipe['positive']])
+        jobs=[(i,subject,current_seed) for i,subject in enumerate(subjects,1) for current_seed in (variation_seeds(None,self.variant_count) if prompts and seed is None else seeds)]
+        height=self.output_height((recipe['width'],recipe['height']))
         method=self.method.get()
         if method not in methods_for(recipe['model']):return
-        refine=method in (PROCEDURES[2],LATENT,TURBO,CLASSIC)
-        if method==TURBO and not reuse:recipe['base_pass']='dmd'
+        refine=method in (PROCEDURES[2],LATENT,TURBO,CLASSIC,*SD15_HIRES)
+        if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         up=identity(UPSCALERS,self.up.get())
         keys=['runtime']
         if not reuse or refine:keys.append(recipe['model'])
-        if method==TURBO:keys.append('dmd')
+        if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
-        elif height>recipe['height']:keys.append(up)
+        elif up!='lanczos' and (method==SD15_PIXEL or height > recipe['height']*(2 if method==SD15_LATENT else 1)):keys.append(up)
         missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(spec,self.folder,self.overrides) for spec in CAT[k]))]
         if self.preloader.active and set(missing).intersection(self.preloader.keys):
@@ -731,12 +773,13 @@ class App:
             self.engine.start(files,store.status,self.cancel)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',im))
-            for n,current_seed in enumerate(seeds,1):
+            for n,(index,subject,current_seed) in enumerate(jobs,1):
                 check(self.cancel)
                 if n>1 and self.stop_after.is_set():break
-                current=dict(recipe,seed=current_seed)
-                if not reuse:current.update(variation=n,variation_count=len(seeds))
-                prefix=f'Variante {n}/{len(seeds)} · ' if len(seeds)>1 else ''
+                current=dict(recipe,seed=current_seed,subject=subject,positive=subject)
+                if prompts:current.update(prompt_index=index, prompt_count=len(subjects),prompt_variation=(n-1)%len(seeds)+1)
+                if not reuse:current.update(variation=n,variation_count=len(jobs))
+                prefix=f'Bild {n}/{len(jobs)} · ' if len(jobs)>1 else ''
                 def report(msg):store.status(prefix+msg)
                 def node_status(msg,percent):self.events.put(('node_status',(prefix+msg,percent)))
                 base=base_path
@@ -749,13 +792,13 @@ class App:
                     check(self.cancel)
                     inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
                     try:
-                        if reuse or method not in (CLASSIC,LATENT,TURBO):
+                        if reuse or method not in (CLASSIC,LATENT,TURBO,SD15_LATENT):
                             shutil.copyfile(base,inputfile)
                         report('Variante wird berechnet …')
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse)
-                        scaler = 'Original-Hires' if method==CLASSIC else up if height > current['height'] else 'Lanczos'
+                        scaler = 'Original-HiRes' if method==CLASSIC else up if up in keys or method==SD15_PIXEL else 'Lanczos'
                         filename = f'{scaler}_{height}px' + ('_verfeinert' if refine else '')
-                        variant=dict(current,source=base.name,method=method,upscaler=up if method!=CLASSIC and height>current['height'] else None,height_output=height)
+                        variant=dict(current,source=base.name,method=method,upscaler=up if method!=CLASSIC and (up in keys or method==SD15_PIXEL) else None,height_output=height)
                         if method==CLASSIC:
                             variant['upscalers']=[names[k] for k in ('classic_first','siax','ultra')]
                         result,elapsed=self.engine.render(graph,variant,self.output,filename,node_status,preview,self.cancel)
@@ -869,6 +912,7 @@ class App:
         self.finish_close()
 
     def finish_close(self):
+        if self.assistant is not None and self.assistant.winfo_exists():self.assistant.close()
         self.persist()
         self.engine.stop()
         self.win.destroy()

@@ -1,6 +1,18 @@
-# Dreamhild 0.4.3
+# Dreamhild 0.5.0
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richtet sich an Windows x64 mit NVIDIA-Grafikkarte. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
+
+## Prompt-Assistent und HiRes
+
+Der lokale Prompt-Assistent verwendet das reguläre Qwen3.5-4B in Q4_K_M und llama.cpp auf der CPU. Beide Dateien stehen gemeinsam unter „Modelle vorab laden …“. Der Assistent öffnet neben den Beispielen ein eigenes Fenster. Nachrichten können ein Gedicht und die gewünschte Anzahl Bildprompts enthalten. Markierte Entwürfe werden mit dem aktuellen Bildmodell und den Varianten pro Bild generiert. Prompts lassen sich vor der Übernahme bearbeiten. Eine laufende Bildgenerierung verwendet ihre beim Start erfassten Einstellungen.
+
+DreamShaper und Photon bieten zusätzlich reine Skalierung sowie eine latente oder pixelbasierte Verfeinerung bei 2× Grundgröße. Bei der Pixelvariante arbeitet der gewählte Upscaler vor dem zweiten Sampling, bei der latenten Variante danach. Lanczos passt die Ausgabe auf das ausgewählte Format ein. Neben fester Höhe ist „2160 px kurze Seite“ wählbar. Bei den SDXL-Varianten stammen HiRes-Sampler, Scheduler und CFG aus der Modellvorgabe. DMD2 kennt das Grundbild in acht Schritten und den vollständigen Durchgang mit acht plus vier Schritten.
+
+Der Upscaler-Katalog übernimmt Menü und Beschreibungen aus RestoRenate und ergänzt NickelbackFS sowie NMKD Superscale SP und 8× NMKD Superscale. Bei Real-ESRGAN Plus entscheidet die tatsächliche Zwischengröße zwischen 2× und 4×. Das feste RealESRGAN-x4-Gewicht im Photon-Original ist separat hinterlegt.
+
+FLUX.2 [klein] 4B verwendet den destillierten Text-zu-Bild-Graphen (Euler, Flux2Scheduler, vier Schritte, CFG 1). 1024 × 1024 ist die Vorgabe. Bei Z-Image stehen native Seitenformate und die bisherigen 1920 × 1080 mit mittigem Beschnitt neben 1920 × 1088 ohne Beschnitt zur Wahl.
+
+Quellen: [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), [GGUF](https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF), [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b9000), [FLUX.2 Comfy-Vorlage](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_flux2_klein_text_to_image.json), [Z-Image-Formate](https://huggingface.co/spaces/Tongyi-MAI/Z-Image-Turbo/blob/15079c6f802f6615ddcc294c3479b6c80c0953ba/app.py).
 
 ## Erster Start
 
@@ -14,7 +26,7 @@ Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie richte
 
 VOSR berechnet den Vergrößerungsfaktor aus dem Bild, das der Knoten erhält. Bei SDXL HiRes und SDXL Turbo ist das die bereits um 1,5× vergrößerte Zwischenstufe. Danach passt Lanczos das Ergebnis auf die gewählten Pixelmaße ein.
 
-**SD 1.5.** DreamShaper 8 und Photon V1 bieten „Nur Grundbild“ und „Original-Hires · 2160 px“. 768 × 512 (3:2) ist die Originalvorgabe. Bei 768 × 432 (16:9) entsteht mit Hires ein Bild mit 3840 × 2160 px, bei 432 × 768 (9:16) mit 1215 × 2160 px. DreamShaper startet mit NMKD Superscale 8×, Photon mit RealESRGAN 4×. Beide skalieren auf 1024 px Höhe und verfeinern erneut (DreamShaper 15 Schritte, CFG 9, Denoise 0,50; Photon 10 Schritte, CFG 6, Denoise 0,45). Ultimate SD Upscale verarbeitet anschließend mit Siax, Faktor 1,5, 768er Kacheln und Denoise 0,20. UltraSharp und Lanczos liefern das Endbild mit 2160 px Höhe. Die Hires-Gewichte lassen sich im Voraus laden. Der mitgelieferte [Ultimate-SD-Upscale-Knoten](https://github.com/ssitu/ComfyUI_UltimateSDUpscale/tree/a5547db9e1d07d3318bb21e9e9c474f4c1e9c8df) verwendet das [zugehörige Upscale-Skript](https://github.com/Coyote-A/ultimate-upscale-for-automatic1111/tree/2322caa480535b1011a1f9c18126d85ea444f146).
+**SD 1.5.** DreamShaper 8 und Photon V1 bieten unter anderem „Nur Grundbild“ und „Original-HiRes · 2160 px“. 768 × 512 (3:2) ist die Originalvorgabe. Bei 768 × 432 (16:9) entsteht mit Hires ein Bild mit 3840 × 2160 px, bei 432 × 768 (9:16) mit 1215 × 2160 px. DreamShaper startet mit NMKD Superscale 8×, Photon mit RealESRGAN 4×. Beide skalieren auf die doppelte Grundgröße (im Original 1536 × 1024) und verfeinern erneut (DreamShaper 15 Schritte, CFG 9, Denoise 0,50; Photon 10 Schritte, CFG 6, Denoise 0,45). Ultimate SD Upscale verarbeitet anschließend mit Siax, Faktor 1,5, 768er Kacheln und Denoise 0,20. UltraSharp und Lanczos liefern das Endbild mit 2160 px Höhe. Die Hires-Gewichte lassen sich im Voraus laden. Der mitgelieferte [Ultimate-SD-Upscale-Knoten](https://github.com/ssitu/ComfyUI_UltimateSDUpscale/tree/a5547db9e1d07d3318bb21e9e9c474f4c1e9c8df) verwendet das [zugehörige Upscale-Skript](https://github.com/Coyote-A/ultimate-upscale-for-automatic1111/tree/2322caa480535b1011a1f9c18126d85ea444f146).
 
 Die Auswahl **2160 px Höhe** erhält das Seitenverhältnis. Bei 1216 × 832 entstehen 3157 × 2160 Pixel. Links vom Vergleichsschieber steht das Grundbild, rechts die unter der Vorschau gewählte Variante des aktuellen Grundbildes. **100 %** zeigt Details in Ausgabepixeln. Das Mausrad zoomt am Mauszeiger. Die mittlere Maustaste verschiebt den Ausschnitt. Die linke Maustaste und bei fokussierter Vorschau die Pfeiltasten bewegen die Trennlinie. Ein Doppelklick passt die Ansicht wieder ein. Die Zeiten unter der Vorschau messen den Comfy-Auftrag einschließlich im Auftrag anfallender Modellladezeit und PNG-Speicherung, ohne Download und Start des Servers. Die PNG-Dateien enthalten die tatsächlich verwendeten Parameter. **Grundbild öffnen …** (Strg+O) übernimmt Grundbilder der unterstützten Modelle mit Prompt und Seed für weitere Varianten. Alle Dateien bleiben im gewählten Ausgabeordner.
 

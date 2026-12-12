@@ -19,9 +19,9 @@ class Prompts(unittest.TestCase):
                 for negative in (neg, ''):
                     recipe = dict(width=1216,height=832,model=model,seed=12,
                                   positive=pos,negative=negative)
-                    graph = base_graph(recipe,dict(checkpoint='local.safetensors',z_model='z',z_text='qwen',z_vae='ae'))
+                    graph = base_graph(recipe,dict(flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',z_model='z',z_text='qwen',z_vae='ae'))
                     self.assertEqual(graph['3']['inputs']['text'],pos)
-                    if model=='z':
+                    if model in ('z','flux'):
                         self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
                     else:
                         self.assertEqual(graph['4']['inputs']['text'],negative)

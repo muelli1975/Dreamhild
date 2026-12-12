@@ -94,7 +94,10 @@ def apply_theme(window):
               bordercolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
               darkcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
               lightcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)])
-    for input_style in ('Input.TButton', 'Input.Primary.TButton'):
+    style.configure('TMenubutton', background=SECONDARY_BG, foreground=TEXT, arrowcolor=GOLD_LIGHT)
+    style.map('TMenubutton', background=[('active', HOVER_BG)], foreground=[('disabled', DISABLED)],
+              bordercolor=[('active', GOLD)])
+    for input_style in ('Input.TButton', 'Input.Primary.TButton', 'Input.TMenubutton'):
         style.configure(input_style, padding=(5, 2))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],

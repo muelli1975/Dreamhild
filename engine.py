@@ -13,6 +13,7 @@ from urllib import error, request
 import uuid
 from PIL import Image, PngImagePlugin
 import websocket
+from upscalers import UPSCALERS
 from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_json
 
 class Engine:
@@ -63,10 +64,14 @@ class Engine:
         config = {}
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
+                               ('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),
                                ('seed_vae','vae'),('seed_model','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}
+        for role in (*UPSCALERS,'esrplus2','esrplus4'):
+            if role in files:
+                config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
         if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         signature = (str(model_root),json.dumps(config,sort_keys=True),cpu)

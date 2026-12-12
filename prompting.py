@@ -5,11 +5,11 @@ POSITIVE = {
     'pony': 'score_9, score_8_up, score_7_up',
     'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
-    'real': '', 'jug': '', 'dream': '', 'photon': '', 'z': '',
+    'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'z': '',
 }
 NEGATIVE = {
     'real': 'bad hands, bad anatomy, ugly, deformed',
-    'jug': '', 'ill': '', 'z': '', 'dream': '', 'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
+    'flux': '', 'jug': '', 'ill': '', 'z': '', 'dream': '', 'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'pony': 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, watermark',
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
@@ -84,6 +84,13 @@ EXAMPLE_SOURCES = {
     'z':'Aus deinem Z-Image-Workflow', 'dream':'Aus deinem DreamShaper-Workflow',
     'real':'Aus deinem RealVisXL-Workflow', 'photon':'Aus deinem Photon-Workflow',
 }
+
+
+# Distilled text-to-image template from Comfy-Org/workflow_templates.
+EXAMPLE_SOURCES['flux'] = 'ComfyUI · FLUX.2 [klein] Text to Image'
+EXAMPLES['flux'] = [('Igel mit Partyhut',
+    'A hedgehog wearing a tiny party hat surrounded by confetti, early digital camera style, slight noise',
+    '', None, True)]
 
 
 def expose_saved_tags(state, model):

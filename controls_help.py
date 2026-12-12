@@ -5,13 +5,15 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 
 GUIDE_COLUMNS = (
     (('Bild und Varianten', (
-        ('Grundbild', 'Ohne Hires generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
+        ('Grundbild', 'Ohne HiRes generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
+        ('Prompt-Assistent', 'Text oder Gedicht eingeben. Entwürfe im Chat überarbeiten, einzeln übernehmen oder die markierte Serie generieren. Strg + Eingabe sendet die Anfrage.'),
+        ('Zielgröße', '2160 px kurze Seite ergibt bei 9:16 eine Ausgabe von 2160 × 3840 px. Die Original-HiRes-Workflows enden bei 2160 px Höhe.'),
         ('Modellvorgabe', 'Lädt die bearbeitbaren Positiv- und Negativprompts des Modells.'),
         ('Generieren', 'Übernimmt den aktuellen Text. Während der Berechnung kannst du den nächsten Prompt schreiben.'),
         ('Statuszeile', 'Zeigt den aktiven ComfyUI-Knoten mit seiner Nummer. Zähler und Balken folgen dem Fortschritt dieses Knotens.'),
         ('Variante berechnen', 'Verwendet das angezeigte Grundbild und dessen gespeicherte Prompts und Seed.'),
         ('Varianten pro Bild', '1 bis 100 Bilder. Ein fester Seed zählt weiter, ein leeres Feld ergibt verschiedene Zufalls-Seeds.'),
-        ('Nach Variante stoppen', 'Die laufende Variante einschließlich Hires beenden und die übrigen auslassen.'),
+        ('Nach Variante stoppen', 'Die laufende Variante einschließlich HiRes beenden und die übrigen auslassen.'),
         ('Aus PNG übernehmen …', 'Einen eindeutigen Seed aus der PNG lesen.'),
         ('Strg + O', 'Gespeichertes Dreamhild-Grundbild öffnen.'),
     )), ('Modelldownloads', (

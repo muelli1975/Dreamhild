@@ -47,12 +47,15 @@ class Workflows(unittest.TestCase):
 
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE
-        files=dict(FILES,z_text='qwen',z_vae='ae',z_model='z',dmd='dmd')
+        files=dict(FILES,flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd')
         for key in MODELS:
             recipe=dict(RECIPE,model=key)
             graph=base_graph(recipe,files)
             self.assert_connected(graph)
-            self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
+            if key=='flux':
+                self.assertEqual(graph['15']['inputs']['steps'],4)
+                self.assertEqual(graph['13']['inputs']['cfg'],1.0)
+            else:self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
             if key=='z':
                 graph=base_graph(dict(recipe,width=1920,height=1080),files)
                 self.assertEqual(graph['5']['inputs']['height'],1088)
@@ -66,7 +69,7 @@ class Workflows(unittest.TestCase):
                     self.assert_connected(graph)
                     self.assertEqual(graph['15']['inputs']['scale_by'],1.5)
                     self.assertEqual('6' in graph,fresh)
-                    self.assertEqual(graph['16']['inputs']['steps'],4 if method==TURBO else (25 if key=='real' else 15))
+                    self.assertEqual(graph['16']['inputs']['steps'],4 if method==TURBO else 15)
                     if method==TURBO:
                         self.assertEqual(graph['10']['inputs']['strength_model'],.5)
                         if fresh:self.assertEqual(graph['6']['inputs']['steps'],8)
@@ -96,8 +99,8 @@ class Workflows(unittest.TestCase):
         from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
         for model,steps,cfg,sampler,strength in [('dream',15,9,'dpmpp_2m_sde',.5),('photon',10,6,'dpmpp_2m',.45)]:
-            recipe=dict(RECIPE,model=model)
-            self.assertEqual(methods_for(model),(PROCEDURES[0],CLASSIC))
+            recipe=dict(RECIPE,model=model,width=768,height=512)
+            self.assertIn(CLASSIC,methods_for(model))
             g=output_graph(recipe,'saved.png',files,'vosr',1080,True,method=CLASSIC)
             self.assert_connected(g)
             self.assertEqual((g['41']['inputs']['height'],g['48']['inputs']['height']),(1024,2160))

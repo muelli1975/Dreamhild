@@ -1,0 +1,28 @@
+"""Upscaler choices for graphs, controls and downloads."""
+UPSCALERS = {'clear': '4× ClearRealityV1',
+ 'pure': '4× PurePhoto SPAN',
+ 'multi': '4× NomosUni SPAN MultiJPG',
+ 'nomos8': '4× Nomos8kDAT',
+ 'lite': '4× UltraSharp V2 Lite',
+ 'animeplus': 'Real-ESRGAN 4× Plus Anime 6B',
+ 'anime': '4× AnimeSharp',
+ 'remacri': '4× Foolhardy Remacri',
+ 'webphoto': '4× RealWebPhoto v4 DAT2',
+ 'siax': '4× NMKD Siax',
+ 'nomos2': '4× Nomos2 HQ MoSR',
+ 'face': '4× FaceUpDAT',
+ 'swin': 'SwinIR-S 4×',
+ 'sharpv2': '4× UltraSharp V2',
+ 'esrplus': 'Real-ESRGAN 2×/4× Plus',
+ 'vosr': 'VOSR 2.0',
+ 'seedvr': 'SeedVR2 3B INT8',
+ 'ultra': '4× UltraSharp',
+ 'lanczos': 'Lanczos',
+ 'nickel': '4× NickelbackFS',
+ 'supersp': '4× NMKD Superscale SP',
+ 'nmkd8': '8× NMKD Superscale'}
+
+GROUPS = (('Klassische Upscaler', ('ultra', 'esrplus', 'siax', 'remacri', 'nmkd8', 'supersp', 'nickel')),
+ ('Realistische Motive', ('clear', 'pure', 'face', 'nomos2', 'webphoto', 'multi', 'nomos8')),
+ ('Illustration und Allround', ('anime', 'animeplus', 'sharpv2', 'lite', 'swin')),
+ ('Detailrekonstruktion', ('vosr', 'seedvr')))

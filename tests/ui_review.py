@@ -107,6 +107,9 @@ def main():
         assert tuple(int(str(v)) for v in win.tk.splitlist(style.lookup(button_style,'padding')))==(5,2)
     assert not any(w.winfo_class() == 'TCheckbutton' for w in descendants(win))
     assert not hasattr(app,'open_output')
+    app.open_assistant();win.update()
+    assert app.assistant.winfo_exists() and not win.grab_current()
+    app.assistant.close()
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel))
     from app import LABELS
@@ -181,7 +184,7 @@ def main():
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import MODELS, methods_for, sizes_for
     from dreamhild_workflows import LATENT
-    for method,expected in [(LATENT,'1824 × 1248'),(PROCEDURES[2],'SDXL Test')]:
+    for method,expected in [(LATENT,'1824 × 1248'),(PROCEDURES[2],'Zielgröße')]:
         app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
         win.update()
         app.methodbox.event_generate('<Enter>')
@@ -204,7 +207,7 @@ def main():
             from dreamhild_workflows import CLASSIC
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
-            assert not app.upbox.winfo_ismapped() and app.methodbox['values']==(PROCEDURES[0],CLASSIC)
+            assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==methods_for(key)
             assert app.model_defaults()['size']=='768 × 512'
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
                 app.restore(dict(model=label,size=size,method=CLASSIC))
@@ -214,7 +217,7 @@ def main():
                     win.geometry('980x670+0+0')
                     win.update()
                     snapshot(win,folder/'Dreamhild-Original-Hires.png')
-        assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key!='z')
+        assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in ('z','flux'))
     app.model.set(MODELS['pony'])
     app.change_model()
     app.profile.set('Modellvorgabe')

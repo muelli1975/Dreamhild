@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
+from upscalers import GROUPS as UPSCALER_GROUPS
 from dreamhild_workflows import MODELS, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
@@ -14,10 +15,13 @@ from progress_track import ProgressTrack
 
 
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'SDXL Turbo · DMD2',
-          'dream_hires':'DreamShaper 8 · Original-Hires','photon_hires':'Photon V1 · Original-Hires', **UPSCALERS}
-GROUPS = ((('SDXL', ('pony','semi11','ill','real','jug')), ('SD 1.5', ('dream','photon'))),
-          (('Bildmodell', ('z',)), ('Hires', ('dmd','dream_hires','photon_hires')), ('Upscaler', tuple(UPSCALERS))))
-NOTES = {'real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
+          'dream_hires':'DreamShaper 8 · Original-HiRes','photon_hires':'Photon V1 · Original-HiRes',
+          **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
+          'assistant':'Qwen3.5-4B · Q4_K_M'}
+GROUPS = ((('SDXL', ('pony','semi11','ill','real','jug')), ('SD 1.5', ('dream','photon')),
+           ('Bildmodelle', ('z','flux')), ('HiRes', ('dmd','dream_hires','photon_hires')),
+           ('Prompt-Assistent', ('assistant',))), UPSCALER_GROUPS[:2], UPSCALER_GROUPS[2:])
+NOTES = {'assistant':'Apache 2.0','nickel':'GPL-3.0-only','supersp':'WTFPL','real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
          'dmd':'CC BY-NC 4.0','ultra':'CC BY-NC-SA 4.0','photon':'OpenRAIL-M'}
 
 
@@ -56,6 +60,7 @@ class PreloadDialog(tk.Toplevel):
         self.title('Modelle vorab laden …')
         self.transient(app.win)
         self.protocol('WM_DELETE_WINDOW',self.destroy)
+        self.file_labels={}
         self.values, self.notes, self.plans, self.errors = {}, {}, {}, {}
         self.touched=set()
         self.timer=None
@@ -74,6 +79,7 @@ class PreloadDialog(tk.Toplevel):
                     control.pack(side='left')
                     note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=5)
                     note.pack(side='right')
+                    self.file_labels[key]=note
                     if key in excluded:
                         set_control_state(control,'disabled')
                         note.configure(text='Im Bildauftrag')
@@ -114,7 +120,7 @@ class PreloadDialog(tk.Toplevel):
 
     def assign(self):
         path=filedialog.askopenfilename(parent=self,initialdir=self.app.settings.get('weights_folder',self.app.folder or storage.ROOT),
-                                       title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth'),('Alle Dateien','*')])
+                                       title='Originaldatei auswählen',filetypes=[('Modell','*.safetensors *.pth *.gguf'),('Alle Dateien','*')])
         if path:
             self.scan(Path(path))
 
@@ -168,6 +174,8 @@ class PreloadDialog(tk.Toplevel):
                 if kind=='plan':
                     k,missing=data
                     self.plans[k]=missing
+                    if k in self.notes:
+                        self.notes[k].configure(text=amount(sum(missing.values())) if missing else 'Vorhanden')
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
                 elif kind=='assigned':
@@ -197,7 +205,8 @@ class PreloadDialog(tk.Toplevel):
 
     def update_total(self):
         selected=[k for k,v in self.values.items() if v.get()]
-        required=['runtime',*selected]
+        needs_comfy=any(k!='assistant' for k in selected)
+        required=(['runtime'] if needs_comfy else [])+selected
         issue=next((self.errors[k] for k in required if k in self.errors),None)
         ready=bool(selected) and all(k in self.plans for k in required)
         missing={p:n for k in required for p,n in self.plans.get(k,{}).items()}
@@ -210,9 +219,9 @@ class PreloadDialog(tk.Toplevel):
         else:
             size=sum(missing.values())
             msg=f'Noch etwa {amount(size)} Download' if size else 'Keine Downloads erforderlich'
-        self.total.set('Berechnung: NVIDIA · '+msg)
+        self.total.set(msg)
         self.runtime.set(('ComfyUI · bereits eingerichtet' if runtime_ready() else
-                          'ComfyUI · wird mitgeladen' if self.plans.get('runtime') else 'ComfyUI · wird eingerichtet') if selected else '')
+                          'ComfyUI · wird mitgeladen' if self.plans.get('runtime') else 'ComfyUI · wird eingerichtet') if needs_comfy else '')
         self.submit.configure(state='normal' if ready else 'disabled')
 
     def apply(self):
@@ -281,8 +290,9 @@ class ModelDownloads:
                     except (OSError,ValueError,RuntimeError) as exc:
                         failures.append(f'{LABELS[k]} · {exc}')
                 check(self.cancel)
-                self.events.put(('name',LABELS['runtime']))
-                store.runtime()
+                if any(k!='assistant' for k in keys):
+                    self.events.put(('name',LABELS['runtime']))
+                    store.runtime()
             except Cancelled:
                 pass
             except Exception as exc:
