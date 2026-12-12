@@ -44,6 +44,7 @@ PROMPT_STYLE = {
     'jug': 'Use a compact visual description. Name the requested medium, composition and lighting; allow painting as well as photography.',
     'dream': 'Use compact SD 1.5 phrasing. Lead with the subject, then medium, setting and light. Honor the requested artistic style.',
     'rev': 'Write a concise SD 1.5 illustration prompt. Lead with subject and action, then composition, palette and lighting. Keep spatial relationships clear.',
+    'cyber': 'Use concise photographic language. Start with the subject and scene, then camera position, light and visible textures. Avoid score tags and external embeddings.',
     'rv': 'Describe a plausible photograph in compact English. Preserve the subject and action, then give viewpoint, light direction and visible textures. Avoid generic camera settings.',
     'photon': 'Use a short photographic description. Lead with the subject and framing, then describe visible light and texture.',
     'alb': 'Describe the subject, materials, light and camera position in concise SDXL phrases.',

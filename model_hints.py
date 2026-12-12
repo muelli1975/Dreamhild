@@ -46,6 +46,9 @@ DESCRIPTIONS = {
     MODELS['rv']: (
         'SD 1.5 für realistische Fotos. Perspektive, Licht und Material kurz beschreiben. Der VAE ist enthalten.',
         'SD 1.5 for realistic photographs. Briefly describe perspective, light and materials. Includes the VAE.'),
+    MODELS['cyber']: (
+        'SD 1.5 für fotorealistische Porträts und Szenen. Motiv, Umgebung und Licht zuerst beschreiben. Der VAE ist enthalten.',
+        'SD 1.5 for photorealistic portraits and scenes. Describe the subject, setting and light first. Includes the VAE.'),
     MODELS['z']: (
         'Schnelle Generierung in 9 Schritten. Die Szene in ganzen Sätzen beschreiben.',
         'Fast generation in 9 steps. Describe the scene in full sentences.'),

@@ -23,6 +23,7 @@ CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
 # Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
 CAT['zanime'].extend(CAT['z'][1:])
 # Each bundle contains unique files. Realistic Vision uses UltraSharp twice.
+CAT['cyber_hires'] = CAT['nickel'] + CAT['siax'] + CAT['ultra']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax'] + CAT['ultra']
 CAT['rv_hires'] = CAT['ultra'] + CAT['siax']
 CAT['assistant_gemma_cuda'] = CAT['assistant_gemma'] + CAT['assistant_cuda']

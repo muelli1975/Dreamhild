@@ -90,7 +90,8 @@ def check_classic_hires(store,event,report):
     # Reduce the intermediate canvas, tile size and sampling steps for this smoke image.
     from dreamhild_workflows import CLASSIC
     for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
-                                          ('rev',128,72,3840),('rv',72,128,1215)]:
+                                          ('rev',128,72,3840),('rv',72,128,1215),
+                                          ('cyber',72,128,1215)]:
         checkpoint,=store.ensure(key)
         paths=storage.original_hires_files(key+'_hires',store.ensure(key+'_hires'))
         paths['checkpoint']=checkpoint
@@ -104,7 +105,7 @@ def check_classic_hires(store,event,report):
             recipe=dict(model=key,width=width,height=height,seed=12,positive='a red apple',negative='')
             graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC)
             graph['41']['inputs']['height']=64
-            if key not in ('rev','rv'):
+            if key not in ('rev','rv','cyber'):
                 graph['10']['inputs']['steps']=2
             hires_steps = graph['10']['inputs']['steps']
             graph['47']['inputs'].update(steps=2,tile_width=96,tile_height=96,tile_padding=8)
@@ -133,7 +134,7 @@ def check_sd15_hires(store,event,report):
     from dreamhild_workflows import SD15_LATENT, SD15_PIXEL, MODELS
     ultra, = store.ensure("ultra")
     from prompting import example_groups
-    for key in ('rev','rv'):
+    for key in ('rev','rv','cyber'):
         checkpoint, = store.ensure(key)
         engine = Engine()
         try:
@@ -158,14 +159,14 @@ def check_sd15_hires(store,event,report):
             graph = output_graph(recipe,'sd15.png',{'checkpoint':checkpoint.name,'ultra':ultra.name},
                                  'ultra',288,True,method=SD15_PIXEL)
             pixel = graph['52']['inputs']
-            assert (pixel['steps'],pixel['denoise']) == (20,.35)
+            assert (pixel['steps'],pixel['denoise']) == (15,.35)
             result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Pixel_'+key,
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
                 assert image.size==(384,288) and 'workflow' in image.info and 'prompt' in image.info
                 low,high=image.convert('L').getextrema()
                 assert low < high
-            print(f'{MODELS[key]}: UltraSharp + 20 steps (denoise 0.35) + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
+            print(f'{MODELS[key]}: UltraSharp + 15 steps (denoise 0.35) + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
         finally:
             engine.stop()
 

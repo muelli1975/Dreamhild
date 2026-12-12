@@ -555,11 +555,12 @@ def check_interface():
             app.apply_profile()
             win.update()
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
-            assert app.format.get()=='768 × 512' and app.up.get()==UPSCALERS['ultra']
+            default_size='512 × 768' if key=='cyber' else '768 × 512'
+            assert app.format.get()==default_size and app.up.get()==UPSCALERS['ultra']
             assert CLASSIC in app.method_choices.values
             app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
             assert app.method.get() == CLASSIC
-            first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',rv='UltraSharp 4×')[key]
+            first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',rv='UltraSharp 4×',cyber='NickelbackFS 4×')[key]
             assert app.methodbox['values'][-1] == 'Hires Fix · Ultimate'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
@@ -572,7 +573,7 @@ def check_interface():
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
             assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
-            assert app.model_defaults()['size']=='768 × 512'
+            assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
                 app.restore(dict(model=label,size=size,method=CLASSIC))
                 win.update()

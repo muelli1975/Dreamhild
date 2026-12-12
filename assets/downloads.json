@@ -537,5 +537,13 @@
       "size": 5154941280,
       "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee"
     }
+  ],
+  "cyber": [
+    {
+      "path": "models/checkpoints/CyberRealistic_FINAL_FP16.safetensors",
+      "url": "https://huggingface.co/cyberdelia/CyberRealistic/resolve/99827f96edd717dacb28c68560680c201c55df05/CyberRealistic_FINAL_FP16.safetensors",
+      "size": 2132651162,
+      "sha256": "2209c07b331a06cb28cf7c830ec758ae5b49eb97fab21f5de6b18c7be8b41554"
+    }
   ]
 }

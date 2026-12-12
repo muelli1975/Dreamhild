@@ -99,7 +99,7 @@ class Workflows(unittest.TestCase):
         from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
                                          SD15_SIZES, methods_for, sizes_for)
         for key, steps, cfg, sampler in (
-                ('rev',30,8.5,'dpmpp_2m'), ('rv',25,7,'dpmpp_sde')):
+                ('rev',30,8.5,'dpmpp_2m'), ('rv',25,7,'dpmpp_sde'), ('cyber',30,5,'dpmpp_sde')):
             spec, = storage.CAT[key]
             self.assertTrue(spec['path'].endswith('.safetensors'))
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
@@ -129,7 +129,7 @@ class Workflows(unittest.TestCase):
                     graph=output_graph(recipe,'saved.png',FILES,'ultra',2160,True,method=method,fresh=fresh)
                     self.assert_connected(graph)
                     params=graph[node]['inputs']
-                    self.assertEqual((params['steps'],params['denoise']), (20, .55 if method==SD15_LATENT else .35))
+                    self.assertEqual((params['steps'],params['denoise']), (20, .55) if method==SD15_LATENT else (15, .35))
                     self.assertEqual((params['cfg'],params['sampler_name'],params['scheduler']), BASE[key][1:4])
                     self.assertEqual(graph['20']['inputs']['model_name'], FILES['ultra'])
                     self.assertFalse(any(n['class_type']=='UltimateSDUpscale' for n in graph.values()))
@@ -150,7 +150,8 @@ class Workflows(unittest.TestCase):
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
         for model,steps,cfg,sampler,strength,tile_steps,tile_strength in [
                 ('dream',15,9,'dpmpp_2m_sde',.5,15,.20), ('photon',10,6,'dpmpp_2m',.45,10,.20),
-                ('rev',36,8.5,'dpmpp_2m',.55,15,.20), ('rv',15,7,'dpmpp_sde',.35,15,.20)]:
+                ('rev',36,8.5,'dpmpp_2m',.55,15,.20), ('rv',15,7,'dpmpp_sde',.35,15,.20),
+                ('cyber',12,5,'dpmpp_sde',.30,12,.20)]:
             recipe=dict(RECIPE,model=model,width=768,height=512)
             self.assertIn(CLASSIC,methods_for(model))
             g=output_graph(recipe,'saved.png',files,'vosr',1080,True,method=CLASSIC)
@@ -186,7 +187,7 @@ class Workflows(unittest.TestCase):
     def test_sd15_aspect_ratios(self):
         from dreamhild_workflows import CLASSIC, sizes_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
-        for model in ('dream','photon','rev','rv'):
+        for model in ('dream','photon','rev','rv','cyber'):
             self.assertEqual(sizes_for(model)[0],(768,512))
             for w,h,output_w in [(768,512,3240),(768,432,3840),(432,768,1215)]:
                 self.assertIn((w,h),sizes_for(model))

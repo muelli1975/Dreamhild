@@ -14,6 +14,7 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'dream': 'DreamShaper 8 · SD 1.5', 'photon': 'Photon V1 · SD 1.5',
           'rev': 'ReV Animated 1.2.2 · SD 1.5',
           'rv': 'Realistic Vision V5.1 · SD 1.5',
+          'cyber': 'CyberRealistic Final · SD 1.5',
           'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B'}
 Z_MODELS = ('z','zanime')
@@ -59,12 +60,13 @@ class OriginalHires(NamedTuple):
         return min(self.steps, 15)
 
 
-# All four workflows keep the checkpoint's sampler, scheduler and CFG.
+# Individual workflows keep the checkpoint's sampler, scheduler and CFG.
 ORIGINAL_HIRES = {
     'dream': OriginalHires('NMKD 8×', 15, .50),
     'photon': OriginalHires('RealESRGAN 4×', 10, .45),
     'rev': OriginalHires('Remacri 4×', 36, .55),
     'rv': OriginalHires('UltraSharp 4×', 15, .35),
+    'cyber': OriginalHires('NickelbackFS 4×', 12, .30),
 }
 SD15 = tuple(ORIGINAL_HIRES)
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
@@ -82,11 +84,12 @@ BASE = {
     'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde','karras',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
+    'cyber': (30,5,'dpmpp_sde','karras',1),
     'rev': (30,8.5,'dpmpp_2m','karras',1), 'rv': (25,7,'dpmpp_sde','karras',1),
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
-SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (20, .35)}
+SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',

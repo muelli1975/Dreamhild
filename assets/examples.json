@@ -396,5 +396,31 @@
       "negative": "bokeh, people, anime, cartoon",
       "extras": true
     }
+  ],
+  "cyber": [
+    {
+      "id": 120750649,
+      "author": "Cyberdelia",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/ab672c48-df2a-4d6f-9202-d8fe9f309dc5/width=640/120750649.jpeg",
+      "positive": "(masterpiece, best quality), high resolution, ultra detailed\nblack and white vintage photography, medium format film aesthetic, Kodak Tri-X 400\nold abandoned 1960s Mercedes-Benz 300 SE, centered in frame, rear view facing away from viewer, strict symmetrical composition\nonce-proud silhouette now decaying, faded peeling paint revealing oxidized metal, deep rust blooms along chrome trim and wheel wells, rear windshield completely shattered, spiderweb cracks radiating from central impact point, missing glass shards, deflated tires sagging onto heavily rusted steel rims, thick dried mud and dust coating lower panels and bumpers\ndeeply embedded in vast overgrown grassy field, tall dry unkempt grass reaching window height, gently swaying\nmid-ground dilapidated rural farmhouse, weathered gray wooden siding, broken windows, sagging partially collapsed roof, distant skeletal trees with gnarled branches, leaning utility poles silhouetted against sky\nuniform heavy overcast sky, flat diffused lighting, no harsh shadows, strong tonal contrast, pronounced film grain, detailed texture emphasis, deep depth of field, sharp focus throughout, melancholic desolate atmosphere, profound loneliness, time-worn stillness",
+      "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry",
+      "adapted": true
+    },
+    {
+      "id": 120750648,
+      "author": "Cyberdelia",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/58133923-e9bb-4333-896a-fd99b7c5f184/width=640/120750648.jpeg",
+      "positive": "red fox, animal, standing alert, full body, symmetrical composition, detailed fur texture, snowflakes on fur, snowy forest, pine trees, winter landscape, falling snow, soft sunlight, ambient twilight glow, cinematic lighting, shallow depth of field, magical bokeh, glowing particles, soft focus, photorealistic, ultra-detailed textures, realistic wildlife photography, natural lighting, peaceful atmosphere, magical realism, serene mood, high detail, masterpiece, best quality",
+      "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry",
+      "adapted": true
+    },
+    {
+      "id": 120750631,
+      "author": "Cyberdelia",
+      "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/52a2543b-1f3e-4bc8-b271-b4b4ced486fb/width=640/120750631.jpeg",
+      "positive": "photorealistic fantasy landscape set within a vast canyon, towering cliffs rising on both sides, dramatic sense of scale and deep perspective\nglowing waterfall cascading into a luminescent river winding through the canyon floor, soft blue-green bioluminescent light illuminating the environment\nlarge cave openings carved into weathered rock walls, intricate rock formations shaped by time\nlush vegetation thriving along the waterâs edge, bioluminescent plants emitting a gentle ethereal glow\nnarrow stone bridge spanning the glowing river in the distance\nthree small human silhouettes in long-shot scale, standing still and observing the scene, emphasizing vast scale\nreflections shimmering across the water surface, drifting mist catching light beams\ndramatic cinematic lighting balanced with soft ambient glow, volumetric light rays, immersive fantasy world grounded in realism, serene awe-filled atmosphere, adventure setting suggesting exploration and discovery, cinematic wide composition, epic environmental storytelling",
+      "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry",
+      "adapted": true
+    }
   ]
 }

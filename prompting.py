@@ -5,9 +5,10 @@ POSITIVE = {
     'pony': 'score_9, score_8_up, score_7_up',
     'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
-    'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'z': '',
+    'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
 }
 NEGATIVE = {
+    'cyber': 'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry',
     'real': 'bad hands, bad anatomy, ugly, deformed',
     'rev': 'low quality, bad anatomy, extra limbs, watermark',
     'rv': 'cartoon, illustration, 3d render, distorted anatomy, blurry, watermark',
@@ -99,6 +100,10 @@ MOTIFS = {
     'rev': [
         ('Die Mondfähre', 'A ferryman poles a slender boat through a sea of clouds, passengers holding paper moons, wide fantasy illustration, indigo shadows and amber lanterns.'),
         ('Die letzte Seite', 'A paper dragon climbs out of an open book on a library table, its folded wings casting a huge shadow across the shelves, low angle, hand-painted animation still.'),
+    ],
+    'cyber': [
+        ('Die Uhrmacherin', 'A watchmaker in her sixties studies a pocket watch through a loupe, elbows resting on a worn oak bench, soft north window light, close documentary portrait, natural skin texture.'),
+        ('Nachtfähre', 'An empty car ferry approaches an island jetty in blue twilight, a single deckhand coiling a wet rope, amber cabin lights reflected in the dark water, wide photographic composition.'),
     ],
     'rv': [
         ('Vor dem ersten Zug', 'Documentary photo of a railway worker adjusting the hands of a station clock from a ladder, empty platform, cold dawn light, eye-level view.'),

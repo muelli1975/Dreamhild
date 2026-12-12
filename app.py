@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.16 – portable Windows front end."""
+"""Dreamhild 0.5.17 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -31,7 +31,8 @@ from engine import Engine
 from storage import original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.16'
+VERSION = '0.5.17'
+SERIES_PREVIEW_SECONDS = 2.0
 from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -63,6 +64,8 @@ class App:
         self.language = configure_language(self.settings.get('language'))
         self.engine=Engine()
         self.events=queue.Queue()
+        self.preview_after=0.0
+        self.pending_preview=None
         self.cancel=threading.Event()
         self.busy=False
         self.closing=False
@@ -467,7 +470,7 @@ class App:
         self.put_text(self.negative,neg)
         self.profile.set('Modellvorgabe')
         self.prompt_model = model
-        if model in Z_MODELS:
+        if model in Z_MODELS or model=='cyber':
             self.format.set(self.model_defaults()['size'])
         self.sync_model()
         self.refresh()
@@ -582,7 +585,7 @@ class App:
 
     def model_defaults(self):
         key=identity(MODELS,self.model.get())
-        defaults = {'ill': (896,1152), 'jug': (896,1152), 'zanime': (1024,1536)}
+        defaults = {'ill': (896,1152), 'jug': (896,1152), 'zanime': (1024,1536), 'cyber': (512,768)}
         w,h = defaults.get(key, sizes_for(key)[0])
         return dict(model=self.model.get(),size=f'{w} × {h}',method=PROCEDURES[0],
                     height='2160 px Höhe',up=UPSCALERS['ultra'],seed='',variants=1,
@@ -1166,7 +1169,9 @@ class App:
             def preview(im):self.events.put(('preview',im))
             for n,(index,subject,current_seed) in enumerate(jobs,1):
                 check(self.cancel)
-                if n>1 and self.stop_after.is_set():break
+                if n>1:
+                    if self.stop_after.is_set():break
+                    self.events.put(('next_image',None))
                 current=dict(recipe,seed=current_seed,subject=subject,positive=subject)
                 if prompts:current.update(prompt_index=index, prompt_count=len(subjects),prompt_variation=(n-1)%len(seeds)+1)
                 if not reuse:current.update(variation=n,variation_count=len(jobs))
@@ -1228,7 +1233,6 @@ class App:
         if self.busy and self.started_at is not None:
             seconds=int(monotonic()-self.started_at)
             self.elapsed.set(f'{seconds//60:02d}:{seconds%60:02d}')
-        last_preview=None
         while not self.events.empty():
             kind,value=self.events.get_nowait()
             if kind=='status':
@@ -1240,9 +1244,14 @@ class App:
                 self.progress.set(percent)
             elif kind=='progress':
                 self.progress.set(value)
-            elif kind=='preview':last_preview=value
+            elif kind=='next_image':
+                # Only defer intermediate frames. The renderer and progress never wait.
+                self.preview_after=monotonic()+SERIES_PREVIEW_SECONDS
+            elif kind=='preview':
+                self.pending_preview=value
             elif kind in ('base','variant'):
-                last_preview=None
+                self.pending_preview=None
+                self.preview_after=0.0
                 try:
                     with Image.open(value[0]) as source:
                         picture = source.convert('RGB')
@@ -1254,7 +1263,9 @@ class App:
                 else:
                     self.accept_variant(value, picture)
             elif kind in ('done','error'):
-                last_preview=None;self.busy=False
+                self.pending_preview=None
+                self.preview_after=0.0
+                self.busy=False
                 for widget,state in self.controls:set_control_state(widget,state)
                 self.start.configure(text=tr('Generieren'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
                 if value == 'Fertig':
@@ -1270,8 +1281,9 @@ class App:
                     self.after_work()
                 elif value=='Fertig' and self.play_on_finish and not self.cancel.is_set():
                     self.play_ready_sound()
-        if last_preview is not None:
-            self.canvas.set_images(last_preview)
+        if self.pending_preview is not None and monotonic()>=self.preview_after:
+            self.canvas.set_images(self.pending_preview)
+            self.pending_preview=None
         if self.closing and not self.busy and not self.preloader.active:
             self.finish_close()
             return

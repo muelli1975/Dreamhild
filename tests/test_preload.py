@@ -28,7 +28,7 @@ class Preloads(unittest.TestCase):
         from unittest.mock import Mock
         store = Mock()
         store.ensure.side_effect = lambda key: [Path(spec['path']) for spec in storage.CAT[key]]
-        for key,first in [('rev','remacri'),('rv','ultra')]:
+        for key,first in [('rev','remacri'),('rv','ultra'),('cyber','nickel')]:
             bundle = key+'_hires'
             self.assertIn(bundle,LABELS)
             paths = App.prepare(None,store,[key,bundle])
