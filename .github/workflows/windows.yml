@@ -42,6 +42,12 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
           Get-FileHash dist/Dreamhild_0.5.8_Windows_x64.zip -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_0.5.8_Windows_x64
+          path: dist/Dreamhild_0.5.8_Windows_x64.zip
+          retention-days: 7
+          compression-level: 0
       - name: Exercise automatic installation and real Comfy inference on Windows CPU
         run: python tests/windows_backend.py
       - name: Show backend failure details
@@ -51,9 +57,3 @@ jobs:
           foreach ($file in @('logs/setup.log','logs/backend.log','logs/application.log','logs/launcher_error.log','logs/prompt-assistant.log')) {
             if (Test-Path $file) { Get-Content $file -Tail 80 }
           }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Dreamhild_0.5.8_Windows_x64
-          path: dist/Dreamhild_0.5.8_Windows_x64.zip
-          retention-days: 7
-          compression-level: 0

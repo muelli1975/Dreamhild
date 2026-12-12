@@ -37,9 +37,16 @@ def generate_during_download():
         deadline=time.monotonic()+seconds
         while not until() and time.monotonic()<deadline:
             root.update()
+            if callback_errors:
+                raise callback_errors[0]
             time.sleep(.025)
         assert until(),app.status.get()
     root=tk.Tk()
+    # Report dialogs as test failures on headless runners instead of waiting
+    # for a user to dismiss one inside Tk's nested event loop.
+    root.tk.eval('proc tk_messageBox {args} {error "Unexpected test dialog: $args"}')
+    callback_errors = []
+    root.report_callback_exception = lambda kind, value, tb: callback_errors.append(value)
     app=App(root)
     app.engine.start=partial(app.engine.start,cpu=True)
     app.output=storage.ROOT/'work/qa'
