@@ -332,8 +332,29 @@ def check_interface():
     from tkinter import ttk
     assert ttk.Style(win).lookup('TSpinbox','fieldbackground')=='#181818'
     dialog.destroy()
-    app.help();win.update();assert app.controls_help.winfo_exists()
-    app.help();assert not app.controls_help.winfo_exists()
+    from controls_help import GuidePanels
+    from language import tr
+    app.help()
+    for code in ('de', 'en'):
+        app.change_language(code)
+        win.update()
+        guide = app.controls_help
+        panels = next(w for w in guide.winfo_children() if isinstance(w,GuidePanels))
+        assert panels.columns == 2 and not panels.scrollbar.winfo_ismapped()
+        for heading in ('Vorschau','Navigation','Prompt-Assistent','Bildvarianten'):
+            assert any(label.cget('text') == tr(heading) for label,key in panels.labels if key == heading)
+        snapshot(guide,folder/('Dreamhild-Bedienhilfe-'+code+'.png'))
+        guide.geometry('460x350')
+        win.update()
+        assert panels.columns == 1 and panels.scrollbar.winfo_ismapped()
+        panels.canvas.yview_moveto(1)
+        win.update()
+        assert panels.canvas.yview()[1] >= .99
+        if code == 'de':
+            snapshot(guide,folder/'Dreamhild-Bedienhilfe-kompakt.png')
+    app.help()
+    assert not app.controls_help.winfo_exists()
+    app.change_language('de')
     def finish_job():
         deadline=time.monotonic()+3
         while app.busy and time.monotonic()<deadline:

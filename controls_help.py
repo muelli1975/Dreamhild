@@ -5,37 +5,37 @@ from tkinter import font, ttk
 from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 
 GUIDE_COLUMNS = (
-    (('Bild und Varianten', (
-        ('Grundbild', 'Ohne HiRes generieren. Ein leeres Seed-Feld wählt einen Zufallsseed.'),
-        ('Prompt-Assistent', 'Enter sendet, Umschalt+Enter beginnt eine neue Zeile. „Prompt übernehmen“ verwendet nur diesen Entwurf. Für eine Serie mehrere Entwürfe anhaken und „Auswahl generieren“ wählen. Text speichern exportiert den Verlauf, eine Antwort oder die aktuellen Entwürfe.'),
-        ('Chatverlauf', 'Mit dem Mausrad auch über den Entwürfen blättern. Am unteren Rand folgt der Verlauf der Antwort. Beim Zurückscrollen bleibt die Leseposition erhalten.'),
-        ('Sprachmodell', 'Unter Sprachmodell kannst du eine lokale GGUF-Datei öffnen. Dreamhild merkt sich diese Datei. Über dasselbe Menü wechselst du zurück zu Qwen3.5-4B.'),
-        ('Zielgröße', '2160 px kurze Seite ergibt bei 9:16 eine Ausgabe von 2160 × 3840 px. Die Original-HiRes-Workflows enden bei 2160 px Höhe.'),
-        ('Modellvorgabe', 'Unter „Preset“ erneut auswählen. Setzt beide Prompts, Grundgröße, Verfahren, Zielgröße, Upscaler, Seed und Varianten auf die Modellvorgabe.'),
-        ('Rechtsklick im Text', 'Textmenü mit Ausschneiden, Kopieren, Einfügen und Alles auswählen. Umschalt + F10 öffnet es an der Einfügemarke.'),
-        ('Generieren', 'Übernimmt den aktuellen Text. Während der Berechnung kannst du den nächsten Prompt schreiben.'),
-        ('Statuszeile', 'Zeigt den aktuellen Arbeitsschritt und seinen Fortschritt. Bei der Kachelverfeinerung bleibt das ganze Bild in der Vorschau.'),
-        ('Variante berechnen', 'Verwendet das angezeigte Grundbild und dessen gespeicherte Prompts und Seed.'),
-        ('Varianten pro Bild', '1 bis 100 Bilder. Ein fester Seed zählt weiter, ein leeres Feld ergibt verschiedene Zufalls-Seeds.'),
-        ('Nach Variante stoppen', 'Die laufende Variante einschließlich HiRes beenden und die übrigen auslassen.'),
-        ('Aus PNG übernehmen …', 'Einen eindeutigen Seed aus der PNG lesen.'),
-        ('Strg + O', 'Gespeichertes Dreamhild-Grundbild öffnen.'),
-    )), ('Modelldownloads', (
-        ('Vorab laden', 'Die ausgewählten Modelle im Unterordner models des Programmordners vorbereiten.'),
-        ('Ausblenden', 'Der Download läuft weiter. Mit einem vorhandenen Modell kannst du generieren.'),
-        ('Abbrechen', 'Teil-Downloads werden beim nächsten Laden fortgesetzt.'),
-    ))),
-    (('Vorschau', (
-        ('Linke Maustaste', 'Trennlinie ziehen.'),
-        ('← / →', 'Nach einem Klick in die Vorschau die Trennlinie versetzen.'),
-        ('Mausrad', 'Am Mauszeiger zoomen.'),
-        ('Mitteltaste + Ziehen', 'Den vergrößerten Ausschnitt verschieben.'),
-        ('Strg + 1', '100-%-Ansicht.'),
-        ('Strg + 0 / Esc / Doppelklick', 'Ansicht einpassen.'),
-        ('Bild auf / Bild ab', 'Vorheriges oder nächstes Ergebnis.'),
-        ('F1', 'Bedienhilfe öffnen oder schließen.'),
-    )),),
+    (
+        ('Vorschau', (
+            ('Linke Maustaste + Ziehen', 'Trennlinie verschieben'),
+            ('← / →', 'Trennlinie nach Klick ins Bild fein verschieben'),
+            ('Mausrad', 'Am Mauszeiger zoomen'),
+            ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
+            ('Strg + 1', '100-%-Ansicht'),
+            ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
+        )),
+        ('Navigation', (
+            ('Strg + O', 'Gespeichertes Grundbild öffnen'),
+            ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
+            ('F1', 'Bedienhilfe öffnen oder schließen'),
+        )),
+    ),
+    (
+        ('Prompt-Assistent', (
+            ('Enter', 'Nachricht senden'),
+            ('Umschalt + Enter', 'Neue Zeile beginnen'),
+            ('Strg + Enter im Entwurf', 'Bearbeitung abschließen'),
+            ('Prompt übernehmen', 'Diesen Entwurf als Positivprompt verwenden'),
+            ('Auswahl generieren', 'Bilder für die angehakten Entwürfe erstellen'),
+        )),
+        ('Bildvarianten', (
+            ('Variante berechnen', 'Angezeigtes Grundbild mit dem gewählten Verfahren verarbeiten'),
+            ('Varianten pro Bild', 'Anzahl der Bilder für jeden Prompt festlegen'),
+            ('Nach Variante stoppen', 'Aktuelle Variante fertigstellen und anhalten'),
+        )),
+    ),
 )
+
 
 class GuidePanels(tk.Frame):
     def __init__(self, parent):
