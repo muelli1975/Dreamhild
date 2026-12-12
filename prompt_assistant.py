@@ -24,8 +24,8 @@ class PromptAssistant(tk.Toplevel):
         super().__init__(app.win, bg=APP_BG)
         self.app = app
         self.model = app.model.get()
-        model_key = next(key for key, label in MODELS.items() if label == self.model)
-        self.session_path = ROOT / 'chats' / (model_key + '.json')
+        self.model_key = next(key for key, label in MODELS.items() if label == self.model)
+        self.session_path = ROOT / 'chats' / (self.model_key + '.json')
         self.save_timer = None
         self.title('Prompt-Assistent · '+self.model)
         self.geometry('820x680')
@@ -318,7 +318,7 @@ class PromptAssistant(tk.Toplevel):
                 model,archive=Store(status,self.cancel).ensure('assistant',folder,overrides)
                 exe=install_server(archive,self.cancel)
                 with exclusive('prompt-assistant-inference', self.cancel):
-                    result=complete(exe,model,messages,self.cancel,status,edit_index=target)
+                    result=complete(exe,model,messages,self.cancel,status,edit_index=target,model_key=self.model_key)
                 self.events.put(('reply',result))
             except Cancelled:self.events.put(('error','Abgebrochen'))
             except Exception as exc:self.events.put(('error',str(exc)))

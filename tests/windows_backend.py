@@ -122,7 +122,7 @@ def main():
     model, archive = store.ensure('assistant')
     assistant = install_server(archive, event)
     reply = complete(assistant, model, [{'role':'user','content':
-        'Edit draft 7: "A moonlit forest." Include a red umbrella.'}], event, report, edit_index=7)
+        'Edit draft 7: "A moonlit forest." Include a red umbrella.'}], event, report, edit_index=7, model_key='z')
     draft, = reply['drafts']
     assert draft['index'] == 7 and 'umbrella' in draft['prompt'].lower(), reply
     print('Local Qwen prompt revision on the Windows CPU runtime passed.', flush=True)

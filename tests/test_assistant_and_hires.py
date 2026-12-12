@@ -1,11 +1,19 @@
 import unittest
-from assistant_backend import apply_reply, revision_target
-from dreamhild_workflows import (BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
+from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE
+from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
 
 
 class TestUpdates(unittest.TestCase):
+    def test_checkpoint_guidance_and_echo(self):
+        self.assertEqual(MODELS.keys(), PROMPT_STYLE.keys())
+        name = MODELS['ponyrealism']
+        body = 'score_9\nBREAK\nrain, wet platform'
+        for prefix in (name + ', ', 'Pony Realism: ', ''):
+            self.assertEqual(clean_draft(prefix + body, name), body)
+        self.assertEqual(clean_draft('A sign reads "Pony Realism".', name), 'A sign reads "Pony Realism".')
+
     def test_explicit_revision_target(self):
         drafts = [('Titel', 'Motiv')] * 10
         self.assertEqual(revision_target('Ändere ausschließlich Entwurf 7.', drafts), 7)

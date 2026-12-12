@@ -13,6 +13,7 @@ from urllib import error, request
 import uuid
 import zipfile
 
+from dreamhild_workflows import MODELS
 from storage import ROOT, NO_WINDOW, check, exclusive
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
@@ -26,6 +27,31 @@ Reply as JSON: message (short answer in the user's language), action (answer, re
 (an array of objects with index starting at 1, title in the user's language, and prompt).
 For a question use answer and an empty array. For a new series use replace. For targeted edits use edit
 and return only the changed indices. Keep commentary out of the prompts."""
+
+# Writing guidance for Dreamhild, informed by the editable model presets.
+PROMPT_STYLE = {
+    'pony': 'Use concise subject, pose, scene and lighting tags. Keep the existing Pony score prefix if present.',
+    'ponyrealism': 'Use concise photographic tags. Copy existing score tags exactly; if the positive field contains BREAK, preserve it as a separate line between prefix and subject.',
+    'semi11': 'Use concise illustrated or semi-realistic subject, clothing, pose and lighting tags. Preserve the active quality prefix.',
+    'ill': 'Use short visual tags for subject, medium, composition and lighting. Keep any existing weighted tags.',
+    'real': 'Use a compact photographic description of a visible subject, viewpoint and light, unless the user requests another medium.',
+    'jug': 'Use a compact visual description. Name the requested medium, composition and lighting; allow painting as well as photography.',
+    'dream': 'Use compact SD 1.5 phrasing. Lead with the subject, then medium, setting and light. Honor the requested artistic style.',
+    'photon': 'Use a short photographic description. Lead with the subject and framing, then describe visible light and texture.',
+    'z': 'Write one or more complete English sentences with verbs. Describe visible spatial relationships and light. Example of form: A lamp hangs above an empty chair. Its light catches the edge of the seat.',
+    'flux': 'Write complete English sentences with verbs. Describe the subject in relation to its setting, followed by light or material. Keep quoted lettering exact.',
+}
+
+
+def clean_draft(text, checkpoint):
+    """Remove a checkpoint label echoed as a heading before the actual image description."""
+    names = (checkpoint, checkpoint.partition(' · ')[0])
+    for name in names:
+        if name:
+            pattern = r'^\s*' + re.escape(name) + r'\s*[,;:\n]\s*'
+            text = re.sub(pattern, '', text, count=1, flags=re.IGNORECASE)
+    return text
+
 
 SCHEMA = {'type':'object','properties':{
     'message':{'type':'string'}, 'action':{'type':'string','enum':['answer','replace','edit']},
@@ -116,7 +142,7 @@ def install_server(archive, event):
     return destination / 'llama-server.exe'
 
 
-def complete(executable, model, messages, event, status, *, edit_index=None):
+def complete(executable, model, messages, event, status, *, edit_index=None, model_key=None):
     http = request.build_opener(request.ProxyHandler({}))
     token = uuid.uuid4().hex
     with socket.socket() as sock:
@@ -161,6 +187,11 @@ def complete(executable, model, messages, event, status, *, edit_index=None):
                     'Return its short German title and its complete edited English image prompt.')
                 schema = {'type':'object','properties':{'title':{'type':'string'},'prompt':{'type':'string'}},
                           'required':['title','prompt'],'additionalProperties':False}
+            if model_key is not None:
+                instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
+                                 + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '
+                                 'The negative field lists exclusions. Do not copy those terms into the positive prompt. '
+                                 'Only keep quality tags present in the current positive field. Do not add generic quality suffixes.')
             context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch)
             data = dict(messages=context,temperature=.7,top_p=.8,top_k=20,
                         max_tokens=limit,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
@@ -172,6 +203,10 @@ def complete(executable, model, messages, event, status, *, edit_index=None):
             if reply['finish_reason']=='length':
                 raise ValueError('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.')
             result = json.loads(reply['message']['content'])
+            if model_key is not None:
+                rows = [result] if edit_index is not None else result['drafts']
+                for row in rows:
+                    row['prompt'] = clean_draft(row['prompt'], MODELS[model_key])
             if edit_index is not None:
                 return {'message':f'Entwurf {edit_index} überarbeitet.', 'action':'edit',
                         'drafts':[dict(result,index=edit_index)]}
