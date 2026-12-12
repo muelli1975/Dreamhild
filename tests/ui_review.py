@@ -517,8 +517,7 @@ def check_interface():
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
     assert app.state()['negative']==''
-    with patch('example_gallery.load_preview',return_value=None):
-        dialog=app.examples()
+    dialog=app.examples()
     def widgets(root):
         for child in root.winfo_children():
             yield child
@@ -608,35 +607,30 @@ def check_interface():
             saved = json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
             assert saved['last']==app.model_defaults()
             assert saved['presets']==app.presets and saved['output']==str(app.output)
-        if key in ('dream','rev'):
-            from example_gallery import GALLERY
-            state = app.state()
-            with patch('example_gallery.load_preview',return_value=Image.new('RGB',(480,640),'gold')):
-                dialog = app.examples()
-                win.update()
-                body = dialog.winfo_children()[0]
-                gallery=next(w for w in widgets(body) if w.winfo_name()=='gallery')
-                slots=[gallery.grid_slaves(row=0,column=i)[0].winfo_children()[0] for i in range(3)]
-                deadline=time.monotonic()+3
-                while time.monotonic()<deadline and not all(s.cget('image') for s in slots):
-                    time.sleep(.02)
-                    win.update()
-                assert all(s.cget('image') for s in slots)
-                slots[0].event_generate('<Button-1>')
-                win.update()
-                row=GALLERY[key][0]
-                assert dialog.winfo_exists() and app.state()==state
-                text=next(w for w in widgets(gallery.grid_slaves(row=2,column=0)[0]) if isinstance(w,tk.Text))
-                assert row['positive'] in text.get('1.0','end') and row['negative'] in text.get('1.0','end')
-                if key=='rev':
-                    snapshot(dialog,folder/'Dreamhild-Beispielprompts.png')
-                gallery.grid_slaves(row=3,column=0)[0].invoke()
-                win.update()
-                assert not dialog.winfo_exists()
-                assert app.state()==dict(state,prompt=row['positive'],negative=row['negative'])
-                app.restore(state)
-                win.update()
-                assert app.state()==state
+        from prompting import EXAMPLES
+        state = app.state()
+        with patch('socket.socket.connect',side_effect=AssertionError('Examples must be offline')):
+            dialog = app.examples()
+            win.update()
+            assert app.state()==state
+            fields=[w for w in widgets(dialog) if isinstance(w,tk.Text)]
+            buttons=[w for w in widgets(dialog) if isinstance(w,ttk.Button) and w.cget('text')=='Prompt übernehmen']
+            assert len(fields)==len(buttons)==3
+            assert not any(isinstance(w,ttk.Radiobutton) for w in widgets(dialog))
+            assert not any(w.cget('image') for w in widgets(dialog) if isinstance(w,(tk.Label,ttk.Label)))
+            for field, row in zip(fields, EXAMPLES[key], strict=True):
+                text=field.get('1.0','end-1c')
+                assert row['positive'] in text and row['negative'] in text
+            if key=='rev':
+                snapshot(dialog,folder/'Dreamhild-Beispielprompts.png')
+            row=EXAMPLES[key][0]
+            buttons[0].invoke()
+            win.update()
+            assert not dialog.winfo_exists()
+            assert app.state()==dict(state,prompt=row['positive'],negative=row['negative']),key
+            app.restore(state)
+            win.update()
+            assert app.state()==state
     app.seed.set('321')
     app.put_text(app.prompt,'')
     app.put_text(app.negative,'')

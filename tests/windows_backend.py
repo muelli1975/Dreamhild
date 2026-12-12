@@ -133,14 +133,14 @@ def check_sd15_hires(store,event,report):
     """Run both SD 1.5 passes with the real checkpoint and its integrated VAE."""
     from dreamhild_workflows import SD15_LATENT, SD15_PIXEL, MODELS
     ultra, = store.ensure("ultra")
-    from prompting import example_groups
+    from prompting import EXAMPLES
     for key in ('rev','rv','cyber'):
         checkpoint, = store.ensure(key)
         engine = Engine()
         try:
             engine.start({'checkpoint':checkpoint,'ultra':ultra},report,event,cpu=True)
-            _, entries = next(example_groups(key))
-            _, positive, negative, _, _ = entries[0]
+            item = EXAMPLES[key][0]
+            positive, negative = item['positive'], item['negative']
             recipe = dict(model=key,width=128,height=96,seed=12,positive=positive,negative=negative)
             graph = output_graph(recipe,'unused.png',{'checkpoint':checkpoint.name},'lanczos',
                                  192,True,method=SD15_LATENT,fresh=True)
@@ -229,10 +229,10 @@ def main():
     store.ensure('dream')
     generate_during_download()
     check_classic_hires(store,event,report)
-    from prompting import example_groups
+    from prompting import EXAMPLES, POSITIVE
     checkpoint, = store.ensure('ponyrealism')
-    _, entries = next(example_groups('ponyrealism'))
-    _, positive, negative, _, _ = entries[0]
+    positive = POSITIVE['ponyrealism'] + 'a clock on a wooden table'
+    negative = EXAMPLES['ponyrealism'][0]['negative']
     recipe = dict(model='ponyrealism', seed=12, width=128, height=128, positive=positive, negative=negative)
     try:
         engine.start({'checkpoint': checkpoint}, report, event, cpu=True)

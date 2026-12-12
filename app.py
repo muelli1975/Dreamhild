@@ -1,4 +1,4 @@
-"""Dreamhild 0.5.18 – portable Windows front end."""
+"""Dreamhild 0.5.19 – portable Windows front end."""
 from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -25,13 +25,13 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
-from example_gallery import show_gallery
-from prompting import example_groups, NEGATIVE, POSITIVE
+from example_gallery import show_examples
+from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from storage import original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
 
-VERSION = '0.5.18'
+VERSION = '0.5.19'
 SERIES_PREVIEW_SECONDS = 2.0
 from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, attach_text_menu, attach_tooltip, set_control_state)
@@ -555,10 +555,10 @@ class App:
             self.switch_prompt()
             dialog.destroy()
         width=min(1010,dialog.winfo_screenwidth()-48)
-        height=min(710,dialog.winfo_screenheight()-110)
+        height=min(510,dialog.winfo_screenheight()-110)
         dialog.geometry(f'{width}x{height}')
-        dialog.minsize(min(760,width),min(440,height))
-        show_gallery(body,ROOT,model,use,example_groups(model))
+        dialog.minsize(min(760,width),min(320,height))
+        show_examples(body,EXAMPLES[model],use)
         dialog.bind('<Escape>',lambda _:dialog.destroy())
         ttk.Button(body,text=tr('Schließen'),command=dialog.destroy,style='Input.TButton').pack(anchor='e',pady=(8,0))
         dialog.grab_set()
