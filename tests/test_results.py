@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from PIL import Image, PngImagePlugin
-from results import read_base
+from results import read_base, SettingsOnly
 from preview import viewport
 
 
@@ -16,17 +16,13 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(size,(800,547))
         self.assertEqual(tuple(round(x) for x in box),(0,0,1216,832))
 
-    def test_reopen_old_base_and_reject_variant(self):
+    def test_does_not_infer_a_base_from_an_unrelated_png_field(self):
         with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp)/'base.png'
-            recipe = dict(width=1216,height=832,seed=0,model='pony',subject='Porträt',positive='p',negative='n')
-            image = Image.new('RGB',(1216,832))
-            info = PngImagePlugin.PngInfo()
-            info.add_text('dreamhild',json.dumps(recipe))
-            image.save(path,pnginfo=info)
-            read,pixels = read_base(path)
-            self.assertEqual((read,pixels.size),(recipe,image.size))
-            info.add_text('dreamhild',json.dumps(dict(recipe,source='base.png')))
-            image.save(path,pnginfo=info)
-            with self.assertRaisesRegex(ValueError,'Grundbild'):
+            path=Path(temp)/'sample.png'
+            info=PngImagePlugin.PngInfo()
+            info.add_text('dreamhild',json.dumps(dict(width=1216,height=832,seed=0,model='pony',
+                                                       subject='sky',positive='sky',negative='')))
+            Image.new('RGB',(1216,832)).save(path,pnginfo=info)
+            with self.assertRaises(SettingsOnly) as result:
                 read_base(path)
+            self.assertEqual(result.exception.values,{})

@@ -187,15 +187,7 @@ def png_values(metadata):
            if isinstance(node,dict) and isinstance(node.get('class_type'),str) and isinstance(node.get('inputs'),dict)}
     if not graph:
         graph=_workflow_graph(_json_object(metadata.get('workflow')))
-    values=_comfy_values(graph)
-    if values:
-        return values
-    # Compatibility with old upscale-only PNGs without a sampling node.
-    recipe=_json_object(metadata.get('dreamhild'))
-    if parse_seed(recipe.get('seed')) is not None:
-        return {'seed':parse_seed(recipe['seed']),**{k:recipe[k] for k in ('positive','negative')
-                                                     if isinstance(recipe.get(k),str)}}
-    return {}
+    return _comfy_values(graph)
 
 
 def seed_from_metadata(metadata):

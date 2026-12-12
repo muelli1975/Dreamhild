@@ -536,9 +536,6 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
-            if task.get('improve_current'):
-                instructions += '\nReturn a single improved draft of the positive field. Leave message empty unless a question is essential.'
-                preview = None
             creative = ''
             if edit_index is None:
                 brief = task.get('instruction', raw)
@@ -582,8 +579,6 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     for number,row in enumerate(result['drafts'],1):
                         row['index']=number
             rows = [result] if edit_index is not None else result['drafts']
-            if task.get('improve_current') and rows:
-                result['message'] = ''
             if result.get('action')=='replace' and len(rows)>1:
                 prefix=task.get('positive','')
                 repeated = repeated_scenes(rows,prefix)

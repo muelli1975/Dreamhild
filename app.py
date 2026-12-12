@@ -26,7 +26,7 @@ from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
 from example_gallery import show_gallery
-from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from prompting import example_groups, NEGATIVE, POSITIVE
 from engine import Engine
 from storage import original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, sdxl_hires_size
@@ -76,8 +76,6 @@ class App:
         self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
         self.gguf_path = self.settings.get('assistant_gguf','')
         self.assistant_model = self.settings.get('assistant_model','qwen')
-        if self.gguf_path and self.settings.get('assistant_custom'):
-            self.assistant_model = 'custom'
         if self.assistant_model not in ('qwen', 'gemma') and not (self.assistant_model == 'custom' and self.gguf_path):
             self.assistant_model = 'qwen'
         self.controls_help=None
@@ -112,8 +110,6 @@ class App:
         self.up=tk.StringVar(value=UPSCALERS['ultra'])
         self.seed=tk.StringVar()
         self.profile=tk.StringVar(value='Modellvorgabe')
-        for obsolete in ('model_folder', 'weights_folder', 'files'):
-            self.settings.pop(obsolete, None)
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         def saved_entries(key):
             entries=self.settings.get(key)
@@ -127,10 +123,6 @@ class App:
         if isinstance(active,str) and active in self.presets:
             self.profile.set(active)
         self.prompt_drafts = {}
-        for state in [self.settings.get('last',{}), *self.presets.values()]:
-            label=state.get('model',MODELS['pony'])
-            if label in MODELS.values():
-                expose_saved_tags(state,identity(MODELS,label))
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.prompt_model = 'pony'
         self.controls = []
@@ -431,7 +423,6 @@ class App:
         if code == self.language or self.busy or self.closing:
             return
         self.language = configure_language(code)
-        self.settings['language'] = self.language
         self.language_button.configure(text=LANGUAGES[self.language])
         for hint in (self.up_hints, self.model_hints, self.method_hints, self.target_hints):
             hint.hide()
@@ -523,8 +514,6 @@ class App:
             self.gguf_path = str(path.relative_to(model_root) if path.is_relative_to(model_root) else path)
         self.assistant_runtime.stop()
         self.assistant_model = choice
-        self.settings.pop('assistant_custom', None)
-        self.settings.update(assistant_model=choice, assistant_gguf=self.gguf_path)
         self.persist()
         if self.assistant is not None:
             self.assistant.update_model_label()
@@ -579,10 +568,10 @@ class App:
                     negative=self.negative.get('1.0','end-1c'))
 
     def restore(self, d):
-        if d.get('method') == 'Original-Hires · 2160 px':
-            d = dict(d, method=CLASSIC)
+        if 'method' in d and d['method'] not in METHOD_NAMES:
+            self.method.set(PROCEDURES[0])
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,(*PROCEDURES,LATENT,TURBO_BASE,TURBO,CLASSIC,*SD15_HIRES)),('height',self.height,(*HEIGHTS,WORK_SIZE)),('up',self.up,UPSCALERS.values())]:
+                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE)),('up',self.up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
         self.sync_model()
@@ -613,7 +602,7 @@ class App:
         current=self.state()
         saved=self.profile.get()
         # Editing a setting must not silently activate a different named preset.
-        if saved in self.presets and {'variants':1,**self.presets[saved]} == current:
+        if saved in self.presets and self.presets[saved] == current:
             return
         self.profile.set('Modellvorgabe' if current==self.model_defaults() else 'Eigene Einstellungen')
 
@@ -646,18 +635,21 @@ class App:
     def persist(self):
         current=self.state()
         active=self.profile.get()
-        if active not in self.presets or {'variants':1,**self.presets[active]}!=current:
+        if active not in self.presets or self.presets[active]!=current:
             active=''
-        settings=dict(self.settings,last=current,output=str(self.output),presets=self.presets,
+        settings=dict(language=self.language,assistant_model=self.assistant_model,
+                      assistant_gguf=self.gguf_path,
+                      last=current,output=str(self.output),presets=self.presets,
                       preset_selection=active,prompt_presets=self.prompt_presets)
-        settings.pop('sound',None)
+        for key in ('input_folder','assistant_device'):
+            if key in self.settings:
+                settings[key]=self.settings[key]
         try:
             write_json(ROOT/'settings.json',settings)
         except OSError as exc:
             messagebox.showerror('Dreamhild',tr('Einstellungen konnten nicht gespeichert werden.\n{}',exc),parent=self.win)
             return False
-        self.settings.update(settings)
-        self.settings.pop('sound',None)
+        self.settings=settings
         return True
 
     def save_profile(self,prompt_only=False):

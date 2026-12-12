@@ -8,10 +8,10 @@ from tkinter import ttk
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
-from dreamhild_workflows import MODELS, SD15, UPSCALERS
+from dreamhild_workflows import MODELS, SD15, Z_MODELS, DISTILLED, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
-from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, BORDER, checkbox, set_control_state
+from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state
 from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
 
@@ -20,13 +20,14 @@ LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
-GROUPS = (
-    (('SDXL', ('pony','ponyrealism','semi11','ill','real','jug','alb','art','par','night')),
-     ('SD 1.5', SD15)),
-    (*UPSCALER_GROUPS[:2], ('Prompt-Assistent', ('assistant','assistant_gemma'))),
-    (('Bildmodelle', ('z','zanime','flux')), *UPSCALER_GROUPS[2:],
-     ('Hires Fix', ('dmd', *(key+'_hires' for key in SD15)))),
+IMAGE_GROUPS = (
+    ('SDXL', tuple(k for k in MODELS if k not in SD15 and k not in DISTILLED)),
+    ('SD 1.5', SD15),
+    ('Z-Image', Z_MODELS),
+    ('FLUX', ('flux',)),
 )
+HIRES = ('dmd', *(key+'_hires' for key in SD15))
+ASSISTANTS = ('assistant','assistant_gemma')
 NOTES = {'assistant':'Apache 2.0','nickel':'GPL-3.0-only','supersp':'WTFPL','real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
          'dmd':'CC BY-NC 4.0','ultra':'CC BY-NC-SA 4.0','photon':'OpenRAIL-M'}
 
@@ -70,42 +71,70 @@ class PreloadDialog(tk.Toplevel):
         self.values, self.notes, self.plans, self.errors = {}, {}, {}, {}
         self.touched=set()
         self.timer=None
-        body=tk.Frame(self,bg=APP_BG,padx=14,pady=12)
+        compact=min(self.maxsize()[1],self.winfo_screenheight())<830
+        body=tk.Frame(self,bg=APP_BG,padx=14,pady=8 if compact else 12)
         body.pack(fill='both',expand=True)
-        for col,sections in enumerate(GROUPS):
-            panel=tk.Frame(body,bg=PANEL_BG,padx=12,pady=8)
-            panel.grid(row=0,column=col,sticky='nsew',padx=(8 if col else 0,0))
+        for column in range(3):
+            body.columnconfigure(column,weight=1)
+        body.rowconfigure(0,weight=1)
+
+        def section(title,col,top,*,columns=1,rows=1):
+            box=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
+            box.grid(row=top,column=col,columnspan=columns,rowspan=rows,sticky='nsew',
+                     padx=(8 if col else 0,0),pady=(8 if top else 0,0))
+            tk.Label(box,text=tr(title),bg=PANEL_BG,fg=GOLD_LIGHT,
+                     font=('Segoe UI',10,'bold'),padx=0,pady=0).pack(anchor='w',pady=(0,3))
+            return box
+
+        def options(panel,keys):
+            for key in keys:
+                display=LABELS[key]
+                if key.startswith('assistant'):
+                    key = app.assistant_bundle('gemma' if key == 'assistant_gemma' else 'qwen')
+                    display += ' · ' + app.assistant_device
+                row=tk.Frame(panel,bg=PANEL_BG)
+                row.pack(fill='x',pady=(0,0 if compact else 2))
+                value=tk.BooleanVar(self)
+                control=checkbox(row,display,value,lambda k=key:self.changed(k))
+                control.pack(side='left')
+                note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=5)
+                note.pack(side='right')
+                self.file_labels[key]=note
+                if key in excluded:
+                    set_control_state(control,'disabled')
+                    note.configure(text=tr('Im Bildauftrag'))
+                else:
+                    self.values[key]=value
+                    self.notes[key]=note
+                    note.configure(text=NOTES.get(key,tr('Modellhinweise')),cursor='hand2')
+                    url=('https://github.com/ggml-org/llama.cpp/releases/tag/b9000' if key.endswith('_custom')
+                         else CAT[key][0]['url'].split('/resolve/')[0])
+                    note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
+
+        def groups(panel,sections):
             for idx,(title,keys) in enumerate(sections):
-                ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(7 if idx else 0,4))
-                for key in keys:
-                    display=LABELS[key]
-                    if key.startswith('assistant'):
-                        key = app.assistant_bundle('gemma' if key == 'assistant_gemma' else 'qwen')
-                        display += ' · ' + app.assistant_device
-                    row=tk.Frame(panel,bg=PANEL_BG)
-                    row.pack(fill='x',pady=(0,2))
-                    value=tk.BooleanVar(self)
-                    control=checkbox(row,display,value,lambda k=key:self.changed(k))
-                    control.pack(side='left')
-                    note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=5)
-                    note.pack(side='right')
-                    self.file_labels[key]=note
-                    if key in excluded:
-                        set_control_state(control,'disabled')
-                        note.configure(text=tr('Im Bildauftrag'))
-                    else:
-                        self.values[key]=value
-                        self.notes[key]=note
-                        note.configure(text=NOTES.get(key,tr('Modellhinweise')),cursor='hand2')
-                        url=('https://github.com/ggml-org/llama.cpp/releases/tag/b9000' if key.endswith('_custom')
-                             else CAT[key][0]['url'].split('/resolve/')[0])
-                        note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
-        footer=tk.Frame(self,bg=APP_BG,padx=14,pady=10)
+                tk.Label(panel,text=tr(title),bg=PANEL_BG,fg=TEXT,padx=0,pady=0).pack(
+                    anchor='w',pady=((4 if compact else 8) if idx else 0,2))
+                options(panel,keys)
+
+        self.images=section('Bildmodelle',0,0,rows=2)
+        groups(self.images,IMAGE_GROUPS)
+        upscalers=section('Upscaler',1,0,columns=2)
+        for col,sections in enumerate(((('Klassisch',UPSCALER_GROUPS[0][1]),UPSCALER_GROUPS[2]),
+                                       (UPSCALER_GROUPS[1],UPSCALER_GROUPS[3]))):
+            panel=tk.Frame(upscalers,bg=PANEL_BG)
+            panel.pack(side='left',fill='both',expand=True,padx=(12 if col else 0,0 if col else 12))
+            groups(panel,sections)
+        options(section('Prompt-Assistent',1,1),ASSISTANTS)
+        options(section('Hires Fix',2,1),HIRES)
+        footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
         footer.pack(fill='x')
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
-        for variable in (self.total,self.runtime):
-            tk.Label(footer,textvariable=variable,bg=APP_BG,fg=MUTED,anchor='w',wraplength=620).pack(fill='x',pady=(0,5))
+        info=tk.Frame(footer,bg=APP_BG)
+        info.pack(fill='x',pady=(0,5))
+        tk.Label(info,textvariable=self.total,bg=APP_BG,fg=MUTED,anchor='w',wraplength=620).pack(side='left')
+        tk.Label(info,textvariable=self.runtime,bg=APP_BG,fg=MUTED).pack(side='right')
         actions=tk.Frame(footer,bg=APP_BG)
         actions.pack(fill='x')
         ttk.Button(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')

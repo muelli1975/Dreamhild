@@ -11,6 +11,16 @@ from seeds import MAX_SEED, parse_seed, seed_from_metadata, variation_seeds
 
 
 class Preloads(unittest.TestCase):
+    def test_image_group_coverage(self):
+        from preload_models import IMAGE_GROUPS, ASSISTANTS, HIRES, UPSCALER_GROUPS, LABELS
+        from dreamhild_workflows import MODELS
+        images=[k for _,keys in IMAGE_GROUPS for k in keys]
+        self.assertCountEqual(images,list(MODELS))
+        self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('z','zanime'))
+        self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('flux',))
+        all_keys=images+[k for _,keys in UPSCALER_GROUPS for k in keys]+list(ASSISTANTS)+list(HIRES)
+        self.assertCountEqual(all_keys,list(set(LABELS)-{'runtime'}))
+
     def test_original_hires_bundles(self):
         from app import App
         from dreamhild_workflows import CLASSIC, output_graph

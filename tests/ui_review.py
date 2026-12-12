@@ -152,13 +152,8 @@ def check_interface():
     from app import ROOT
     from dreamhild_workflows import MODELS
     from storage import write_json
-    import os
-    legacy = ROOT / 'chats' / 'z.json'
-    older = legacy.with_name('real.json')
-    write_json(older, dict(turns=[], messages=[], drafts=[], entry='alt'))
-    os.utime(older, (1000000000, 1000000000))
-    write_json(legacy, dict(turns=[], messages=[], drafts=[], entry='zuletzt'))
-    legacy_content = legacy.read_bytes()
+    shared=ROOT/'chats'/'current.json'
+    write_json(shared,dict(turns=[],messages=[],drafts=[],entry='zuletzt'))
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
     assistant = app.assistant
@@ -276,11 +271,12 @@ def check_interface():
         assert task['positive'] == 'Shared scene'
         assistant.include_box.toggle()
         assert task['negative'] == '' and len(task['drafts']) == 10
-        assert not task['improve_current']
         assistant.entry.delete('1.0','end')
+        win.update()
+        assert assistant.send_button.instate(['disabled'])
+        worker.reset_mock()
         assistant.send()
-        task = json.loads(worker.call_args.args[0][-1]['content'])
-        assert task['improve_current'] and task['positive'] == 'Shared scene'
+        worker.assert_not_called()
         assistant.entry.insert('1.0','Neue Perspektive')
     app.model.set(MODELS['ponyrealism'])
     app.change_model()
@@ -358,8 +354,7 @@ def check_interface():
     app.open_assistant()
     assistant = app.assistant
     assert not assistant.entry.get('1.0','end-1c') and not assistant.turns
-    assert legacy.read_bytes() == legacy_content
-    assert set(legacy.parent.glob('*.json')) == {legacy, older, assistant.session_path}
+    assert set(shared.parent.glob('*.json')) == {shared}
     assistant.close()
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
@@ -375,6 +370,20 @@ def check_interface():
         win.update();time.sleep(.02)
     assert len(dialog.plans)==len(LABELS),dialog.errors
     assert 'runtime' not in dialog.values
+    from preload_models import IMAGE_GROUPS, amount
+    from dreamhild_workflows import MODELS as catalog
+    assert [w.cget('text') for w in dialog.images.winfo_children() if isinstance(w,tk.Label)] == [
+        'Bildmodelle','SDXL','SD 1.5','Z-Image','FLUX']
+    assert [w.cget('text') for w in descendants(dialog.images) if isinstance(w,ctk.CTkCheckBox)] == [
+        catalog[key] for _,keys in IMAGE_GROUPS for key in keys]
+    assert dialog.submit.winfo_rooty()+dialog.submit.winfo_height()-dialog.winfo_rooty() <= dialog.winfo_height()
+    dialog.select_all(False)
+    for k in ('z','zanime'):
+        dialog.values[k].set(True)
+        dialog.changed(k)
+    shared={p:n for key in ('runtime','z','zanime') for p,n in dialog.plans[key].items()}
+    assert len(shared)<sum(len(dialog.plans[key]) for key in ('runtime','z','zanime'))
+    assert amount(sum(shared.values())) in dialog.total.get()
     dialog.select_all(True)
     assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.total.get()
     dialog.select_all(False)

@@ -1,5 +1,4 @@
 """Model-specific prompt defaults and offline examples from Cyberdelia's release galleries."""
-import re
 
 POSITIVE = {
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
@@ -131,14 +130,3 @@ def example_groups(model):
         yield 'Dreamhild · eigene Beispielprompts', [
             (name, prefix + text, NEGATIVE[model], None, False) for name, text in MOTIFS[model]
         ]
-
-
-def expose_saved_tags(state, model):
-    """Expand a previously saved automatic prefix once, into the editable field."""
-    automatic=state.pop('auto_tags',False)
-    if not automatic or model not in ('pony','semi11'):
-        return
-    subject=state.get('prompt','')
-    existing={re.sub(r'^\(([^():]+):[+\-\d.]+\)$',r'\1',tag.strip().lower()) for tag in subject.split(',')}
-    tags=[tag for tag in POSITIVE[model].split(', ') if tag not in existing]
-    state['prompt']=', '.join([*tags,*([subject] if subject else [])])

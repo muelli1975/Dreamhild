@@ -1,6 +1,6 @@
 import unittest
 from example_gallery import GALLERY, load_preview
-from prompting import example_groups, NEGATIVE, POSITIVE, expose_saved_tags
+from prompting import example_groups, NEGATIVE, POSITIVE
 from dreamhild_workflows import DISTILLED, MODELS, base_graph
 
 
@@ -36,14 +36,9 @@ class Prompts(unittest.TestCase):
                 self.assertEqual(image.size,(640,960))
             get.assert_called_once()
 
-    def test_model_defaults_and_saved_tags(self):
+    def test_model_defaults(self):
         for key in MODELS:
             self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism'))
-        old=dict(prompt='(score_8_up:1.2), old camera',auto_tags=True)
-        expose_saved_tags(old,'pony')
-        self.assertEqual(old,dict(prompt='score_9, score_7_up, (score_8_up:1.2), old camera'))
-        expose_saved_tags(old,'pony')
-        self.assertEqual(old['prompt'].count('score_9'),1)
 
     def test_sampler_receives_exact_pair_even_for_empty_negative(self):
         for model in MODELS:

@@ -41,9 +41,9 @@ def node(kind, **inputs):
 
 SDXL_HIRES_SCALE = 1.5
 LATENT = 'Latent verfeinern und hochskalieren'
-TURBO = 'SDXL Turbo · 8 + 4 Schritte'
-CLASSIC = 'Original-HiRes · 2160 px'
-TURBO_BASE = 'SDXL Turbo · 8 Schritte'
+TURBO = 'DMD2 · Hires Fix'
+CLASSIC = 'Hires Fix · Ultimate'
+TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
@@ -88,7 +88,6 @@ BASE = {
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (20, .35)}
 
-# Retain the saved workflow identifiers, including older user presets.
 METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',
     LATENT: 'Hires Fix · Latent', TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',

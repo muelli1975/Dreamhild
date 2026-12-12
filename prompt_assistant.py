@@ -128,7 +128,7 @@ class PromptAssistant(tk.Toplevel):
         if self.tk.call('tk','windowingsystem') == 'x11':
             for key in ('<Button-4>', '<Button-5>'):
                 self.bind(key,self.scroll_inline,add='+')
-        self.update_send_label()
+        self.update_send_state()
         self.entry.focus_set()
         self.timer=self.after(70,self.poll)
 
@@ -329,19 +329,20 @@ class PromptAssistant(tk.Toplevel):
         self.update_checkpoint(self.model_key)
         self.include_box.configure(text=tr('Aktuellen Prompt einbeziehen'))
         self.update_model_label()
-        self.update_send_label()
+        self.update_send_state()
         self.redraw_chat()
         if not self.working:
             self.status.set(tr('{} Entwürfe', len(self.drafts)) if self.drafts else '')
 
-    def update_send_label(self):
-        self.send_button.configure(text=tr('Senden') if self.entry.get('1.0','end-1c').strip() else tr('Prompt verbessern'))
+    def update_send_state(self):
+        ready=not self.working and self.entry.get('1.0','end-1c').strip()
+        self.send_button.configure(text=tr('Senden'),state='normal' if ready else 'disabled')
 
     def text_changed(self, event):
         if not event.widget.edit_modified():
             return
         event.widget.edit_modified(False)
-        self.update_send_label()
+        self.update_send_state()
         if self.save_timer is not None:
             self.after_cancel(self.save_timer)
         self.save_timer = self.after(500, self.save_session)
@@ -353,43 +354,35 @@ class PromptAssistant(tk.Toplevel):
         self.commit_edit()
         entry = self.entry.get('1.0','end-1c')
         try:
-            # An empty session prevents "New chat" from reviving a legacy chat.
             write_json(self.session_path, dict(turns=self.turns, messages=self.messages,
                                                drafts=self.drafts, entry=entry))
         except OSError as exc:
             self.status.set(tr('Chat konnte nicht gespeichert werden: {}', exc))
 
     def restore_session(self):
-        paths = [self.session_path]
-        if not self.session_path.exists():
-            legacy = [self.session_path.with_name(key + '.json') for key in MODELS]
-            paths = sorted((p for p in legacy if p.is_file()),
-                           key=lambda p: p.stat().st_mtime_ns, reverse=True)
-        for path in paths:
-            try:
-                state = json.loads(path.read_text(encoding='utf-8'))
-                turns = [(row['speaker'],row['body']) for row in state['turns']]
-                messages = state['messages']
-                drafts = [tuple(row) for row in state['drafts']]
-                entry = state['entry']
-                if (not isinstance(entry,str) or not all(isinstance(s,str) and isinstance(b,str) for s,b in turns)
-                        or not all(isinstance(t,str) and isinstance(p,str) for t,p in drafts)
-                        or not isinstance(messages, list)
-                        or not all(row['role'] in ('user','assistant') and isinstance(row['content'],str) for row in messages)):
-                    raise ValueError(tr('Ungültiger Chatverlauf'))
-            except (OSError, ValueError, TypeError, KeyError) as exc:
-                self.status.set(tr('Chat konnte nicht geladen werden: {}', exc))
-                continue
-            self.messages, self.drafts = messages, drafts
-            for speaker, body in turns:
-                self.record_turn(speaker, body)
-            self.entry.insert('1.0',entry)
-            if drafts:
-                self.selected = {0}
-            self.status.set(tr('{} Entwürfe', len(drafts)) if drafts else '')
-            if path != self.session_path:
-                self.save_session()
+        if not self.session_path.is_file():
             return
+        try:
+            state = json.loads(self.session_path.read_text(encoding='utf-8'))
+            turns = [(row['speaker'],row['body']) for row in state['turns']]
+            messages = state['messages']
+            drafts = [tuple(row) for row in state['drafts']]
+            entry = state['entry']
+            if (not isinstance(entry,str) or not all(isinstance(s,str) and isinstance(b,str) for s,b in turns)
+                    or not all(isinstance(t,str) and isinstance(p,str) for t,p in drafts)
+                    or not isinstance(messages, list)
+                    or not all(row['role'] in ('user','assistant') and isinstance(row['content'],str) for row in messages)):
+                raise ValueError(tr('Ungültiger Chatverlauf'))
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            self.status.set(tr('Chat konnte nicht geladen werden: {}', exc))
+            return
+        self.messages, self.drafts = messages, drafts
+        for speaker, body in turns:
+            self.record_turn(speaker, body)
+        self.entry.insert('1.0',entry)
+        if drafts:
+            self.selected = {0}
+        self.status.set(tr('{} Entwürfe', len(drafts)) if drafts else '')
 
     @staticmethod
     def draft_text(rows):
@@ -524,18 +517,13 @@ class PromptAssistant(tk.Toplevel):
         if self.working:return
         self.commit_edit()
         instruction = self.entry.get('1.0','end-1c').strip()
-        improve = not instruction
+        if not instruction:return
         positive = self.app.prompt.get('1.0','end-1c')
-        prefix, subject = split_prefix(positive)
-        if improve:
-            if not subject:
-                self.status.set(tr('Positivprompt oder Nachricht eingeben.'))
-                return
-            instruction = tr('Den aktuellen Positivprompt ausarbeiten.')
-        include = improve or self.include_prompt.get()
+        prefix, _ = split_prefix(positive)
+        include = self.include_prompt.get()
         negative = self.app.negative.get('1.0','end-1c') if include and self.model_key not in DISTILLED else ''
         context = dict(checkpoint=MODELS[self.model_key], positive=positive if include else prefix,
-                       negative=negative, instruction=instruction, improve_current=improve)
+                       negative=negative, instruction=instruction)
         try:
             target=revision_target(instruction,self.drafts) if self.drafts else None
         except ValueError as exc:
@@ -614,8 +602,8 @@ class PromptAssistant(tk.Toplevel):
                 self.draw_live('')
                 self.cancel_button.configure(state='disabled')
                 self.new_button.configure(state='normal')
-                self.send_button.configure(state='normal')
                 self.working=False
+                self.update_send_state()
                 self.selection_changed()
                 transfer,self.transfer = self.transfer,None
                 if kind=='error':
