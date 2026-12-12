@@ -11,8 +11,8 @@ from prompt_assistant import ASSISTANT_ROLE, USER_ROLE, draft_count, speaker_lab
 
 class Translations(unittest.TestCase):
     def test_chat_labels_and_counts(self):
-        for code, user, one, several in [('de','Du','1 Entwurf','2 Entwürfe'),
-                                          ('en','You','1 draft','2 drafts')]:
+        for code, user, one, several in [('de','Anfrage','1 Entwurf','2 Entwürfe'),
+                                          ('en','Request','1 draft','2 drafts')]:
             with self.subTest(code=code), patch('language._current',code):
                 self.assertEqual(speaker_label(USER_ROLE), user)
                 self.assertEqual(speaker_label(ASSISTANT_ROLE), 'Dreamhild')

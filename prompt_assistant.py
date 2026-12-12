@@ -33,7 +33,7 @@ def draft_count(count):
 
 def speaker_label(role):
     if role == USER_ROLE:
-        return tr('Du')
+        return tr(USER_ROLE)
     if role == ASSISTANT_ROLE:
         return 'Dreamhild'
     return role

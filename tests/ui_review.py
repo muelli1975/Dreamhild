@@ -310,7 +310,7 @@ def check_interface():
         posted.assert_called_once()
         assert tuple(menu.entrycget(i,'state') for i in range(3)) == ('disabled','normal','disabled')
         menu.invoke(1)
-        assert win.clipboard_get() == 'Du'
+        assert win.clipboard_get() == 'Anfrage'
     # A new assistant window reconstructs the session from disk after shutdown.
     assistant.shutdown()
     app.assistant = None
@@ -319,8 +319,8 @@ def check_interface():
     assistant = app.assistant
     win.update()
     assert assistant.entry.winfo_height()==saved_height
-    for code, title, user in [('de','Prompt-Assistenz','Du'), ('en','Prompt Assistant','You'),
-                              ('de','Prompt-Assistenz','Du')]:
+    for code, title, user in [('de','Prompt-Assistenz','Anfrage'), ('en','Prompt Assistant','Request'),
+                              ('de','Prompt-Assistenz','Anfrage')]:
         app.change_language(code)
         win.update()
         assert assistant.title() == title + ' · ' + MODELS['z']
@@ -403,7 +403,7 @@ def check_interface():
     with patch('prompt_assistant.filedialog.asksaveasfilename', return_value=str(txt)):
         assistant.save_menu.invoke(0)
         exported = txt.read_text(encoding='utf-8')
-        assert exported.startswith(f'Du\n{instruction}\n\nDreamhild\n') and rows[-1]['prompt'] in exported
+        assert exported.startswith(f'Anfrage\n{instruction}\n\nDreamhild\n') and rows[-1]['prompt'] in exported
         assistant.answer_menu.invoke(0)
         answer = txt.read_text(encoding='utf-8')
         assert instruction not in answer and all(row['prompt'] in answer for row in rows) and 'Edited.' not in answer

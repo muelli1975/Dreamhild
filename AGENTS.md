@@ -13,3 +13,5 @@ For preloading compare both RestoRenate v1.5 preload_models.py and Scalerina rel
 Catalog models use their fixed paths in the portable application directory. The preload dialog selects models and starts downloads. Only the prompt assistant has a file picker for a user-supplied GGUF chat model.
 
 Planned device support follows RestoRenate: on Windows default to NVIDIA; offer CPU and AMD (ROCm) · experimentell when implemented. Apply device changes after restart, retain method and scaling choices separately for CPU and GPU as in RestoRenate, and filter methods/downloads by the active backend. Verify with a real device and runtime before exposing the new modes.
+
+Upscaler backlog · CCSR is a candidate for future evaluation. Its inclusion is still undecided.
