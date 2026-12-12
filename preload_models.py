@@ -8,7 +8,7 @@ from tkinter import ttk
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
-from dreamhild_workflows import MODELS, SD15, Z_MODELS, DISTILLED, UPSCALERS
+from dreamhild_workflows import MODELS, SD15, Z_MODELS, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state
@@ -16,17 +16,25 @@ from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL',
+LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
+
+
+def alphabetical(keys):
+    return tuple(sorted(keys, key=lambda k: MODELS[k].split(' · ')[0].casefold()))
+
 IMAGE_GROUPS = (
-    ('SDXL', tuple(k for k in MODELS if k not in SD15 and k not in DISTILLED)),
-    ('SD 1.5', SD15),
-    ('Z-Image', Z_MODELS),
+    ('SDXL', alphabetical(('real','jug','alb','art','par','night'))),
+    ('Illustrious', alphabetical(('semi11','ill'))),
+    ('Pony', alphabetical(('pony','ponyrealism'))),
+    ('SD 1.5', alphabetical(SD15)),
+    ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', ('flux',)),
 )
-HIRES = ('dmd', *(key+'_hires' for key in SD15))
+HIRES = ('dmd',)
+OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 NOTES = {'assistant':'Apache 2.0','nickel':'GPL-3.0-only','supersp':'WTFPL','real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
          'dmd':'CC BY-NC 4.0','ultra':'CC BY-NC-SA 4.0','photon':'OpenRAIL-M'}
@@ -74,9 +82,10 @@ class PreloadDialog(tk.Toplevel):
         compact=min(self.maxsize()[1],self.winfo_screenheight())<830
         body=tk.Frame(self,bg=APP_BG,padx=14,pady=8 if compact else 12)
         body.pack(fill='both',expand=True)
-        for column in range(3):
+        for column in range(2):
             body.columnconfigure(column,weight=1)
-        body.rowconfigure(0,weight=1)
+        for row in range(3):
+            body.rowconfigure(row,weight=1)
 
         def section(title,col,top,*,columns=1,rows=1):
             box=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
@@ -91,11 +100,12 @@ class PreloadDialog(tk.Toplevel):
                 display=LABELS[key]
                 if key.startswith('assistant'):
                     key = app.assistant_bundle('gemma' if key == 'assistant_gemma' else 'qwen')
-                    display += ' · ' + app.assistant_device
                 row=tk.Frame(panel,bg=PANEL_BG)
                 row.pack(fill='x',pady=(0,0 if compact else 2))
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))
+                if compact and panel is self.images:
+                    control.configure(height=20,checkbox_height=19,checkbox_width=19)
                 control.pack(side='left')
                 note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=5)
                 note.pack(side='right')
@@ -113,20 +123,28 @@ class PreloadDialog(tk.Toplevel):
 
         def groups(panel,sections):
             for idx,(title,keys) in enumerate(sections):
-                tk.Label(panel,text=tr(title),bg=PANEL_BG,fg=TEXT,padx=0,pady=0).pack(
-                    anchor='w',pady=((4 if compact else 8) if idx else 0,2))
+                tk.Label(panel,text=tr(title),bg=PANEL_BG,fg=GOLD_LIGHT,padx=0,pady=0).pack(
+                    anchor='w',pady=((2 if compact else 5) if idx else 0,1))
                 options(panel,keys)
 
-        self.images=section('Bildmodelle',0,0,rows=2)
+        def note(panel, message):
+            tk.Label(panel,text=tr(message),bg=PANEL_BG,fg=MUTED,padx=0,
+                     anchor='w').pack(anchor='w',pady=(6,0))
+
+        self.images=section('Bildmodelle',0,0,rows=3)
         groups(self.images,IMAGE_GROUPS)
-        upscalers=section('Upscaler',1,0,columns=2)
-        for col,sections in enumerate(((('Klassisch',UPSCALER_GROUPS[0][1]),UPSCALER_GROUPS[2]),
-                                       (UPSCALER_GROUPS[1],UPSCALER_GROUPS[3]))):
-            panel=tk.Frame(upscalers,bg=PANEL_BG)
-            panel.pack(side='left',fill='both',expand=True,padx=(12 if col else 0,0 if col else 12))
-            groups(panel,sections)
-        options(section('Prompt-Assistent',1,1),ASSISTANTS)
-        options(section('Hires Fix',2,1),HIRES)
+        upscalers=section('Upscaler',1,0)
+        options(upscalers,OPTIONAL_UPSCALERS)
+        note(upscalers,'Die klassischen Upscaler sind enthalten.')
+        hires=section('Zusatzmodell',1,1)
+        options(hires,HIRES)
+        note(hires,'Für „DMD2 · Base“ und „DMD2 · Hires Fix“.')
+        note(hires,'Ultimate verwendet die mitgelieferten Upscaler.')
+        assistants=section('Prompt-Assistenz',1,2)
+        options(assistants,ASSISTANTS)
+        self.shared_runtime=tk.StringVar(self)
+        tk.Label(assistants,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
+                 padx=0,anchor='w').pack(anchor='w',pady=(6,0))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
         footer.pack(fill='x')
         self.total=tk.StringVar(self)
@@ -188,7 +206,14 @@ class PreloadDialog(tk.Toplevel):
                     k,missing=data
                     self.plans[k]=missing
                     if k in self.notes:
-                        self.notes[k].configure(text=amount(sum(missing.values())) if missing else tr('Vorhanden'))
+                        shown=missing
+                        if k.startswith('assistant'):
+                            gguf=CAT[k][0]['path']
+                            shown={p:n for p,n in missing.items() if p==gguf}
+                            runtime={p:n for p,n in missing.items() if p!=gguf}
+                            size=amount(sum(runtime.values())) if runtime else tr('Vorhanden')
+                            self.shared_runtime.set(tr('Gemeinsame Laufzeit · {} · {}', self.app.assistant_device, size))
+                        self.notes[k].configure(text=amount(sum(shown.values())) if shown else tr('Vorhanden'))
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
                 elif kind=='error':

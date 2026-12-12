@@ -12,14 +12,56 @@ from seeds import MAX_SEED, parse_seed, seed_from_metadata, variation_seeds
 
 class Preloads(unittest.TestCase):
     def test_image_group_coverage(self):
-        from preload_models import IMAGE_GROUPS, ASSISTANTS, HIRES, UPSCALER_GROUPS, LABELS
+        from preload_models import IMAGE_GROUPS, ASSISTANTS, HIRES, OPTIONAL_UPSCALERS, LABELS
         from dreamhild_workflows import MODELS
         images=[k for _,keys in IMAGE_GROUPS for k in keys]
         self.assertCountEqual(images,list(MODELS))
-        self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('z','zanime'))
+        self.assertEqual([title for title,_ in IMAGE_GROUPS],['SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX'])
+        for title,keys in IMAGE_GROUPS:
+            names=[MODELS[k].split(' · ')[0].casefold() for k in keys]
+            self.assertEqual(names,sorted(names),title)
+        self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('flux',))
-        all_keys=images+[k for _,keys in UPSCALER_GROUPS for k in keys]+list(ASSISTANTS)+list(HIRES)
-        self.assertCountEqual(all_keys,list(set(LABELS)-{'runtime'}))
+        self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr'))
+        self.assertEqual(HIRES,('dmd',))
+        all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(HIRES)
+        self.assertTrue(set(all_keys) <= LABELS.keys())
+        self.assertFalse(any(s['path'].startswith('models/upscale_models/') for k in all_keys for s in storage.CAT[k]))
+
+    def test_included_files_cover_classic_and_ultimate(self):
+        from dreamhild_workflows import SD15
+        from upscalers import GROUPS
+        from unittest.mock import Mock
+        store=Mock()
+        store.ensure.side_effect=lambda k: [Path(s['path']) for s in storage.CAT[k]]
+        classic=[k for _,group in GROUPS[:-1] for k in group]
+        expected={s['path'] for k in classic+[m+'_hires' for m in SD15] for s in storage.CAT[k]}
+        files=storage.bundled_upscalers(store)
+        self.assertEqual(set(files),expected)
+        self.assertEqual(len(files),21)
+        self.assertTrue(all(Path(p).parent==Path('models/upscale_models') for p in files))
+
+    def test_assistants_only_download_runtime_once(self):
+        for suffix in ('','_cuda'):
+            keys=['assistant'+suffix,'assistant_gemma'+suffix]
+            self.assertEqual(storage.CAT[keys[0]][1:],storage.CAT[keys[1]][1:])
+            def tiny(spec):
+                data=spec['path'].encode()
+                return dict(spec,size=len(data),sha256=hashlib.sha256(data).hexdigest())
+            catalog={k:[tiny(s) for s in storage.CAT[k]] for k in keys}
+            with tempfile.TemporaryDirectory() as d, patch.object(storage,'ROOT',Path(d)), patch.dict(storage.CAT,catalog):
+                downloaded=[]
+                def download(spec):
+                    path=Path(d)/spec['path']
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    path.write_bytes(spec['path'].encode())
+                    downloaded.append(spec['path'])
+                    return path
+                for key in keys:
+                    store=storage.Store(lambda _:None,Event())
+                    store.download=download
+                    store.ensure(key)
+                self.assertCountEqual(downloaded,{s['path'] for specs in catalog.values() for s in specs})
 
     def test_original_hires_bundles(self):
         from app import App

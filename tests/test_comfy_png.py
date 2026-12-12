@@ -7,7 +7,7 @@ from unittest.mock import patch, Mock
 
 from PIL import Image, PngImagePlugin
 
-from dreamhild_workflows import MODELS, base_graph, sizes_for
+from dreamhild_workflows import MODELS, PROCEDURES, base_graph, sizes_for
 from engine import Engine
 from export_metadata import editable_workflow
 from results import read_base, SettingsOnly
@@ -92,13 +92,21 @@ class ComfyPNG(unittest.TestCase):
             return json.dumps(dict(type=kind,data=dict(prompt_id='task',node='21',**fields)))
         with TemporaryDirectory() as folder,patch('engine.websocket.create_connection') as connect:
             engine.tempout=Path(folder)
-            Image.new('RGB',(8,8)).save(engine.tempout/'sample.png')
+            info=PngImagePlugin.PngInfo()
+            info.add_text('prompt',json.dumps(graph))
+            info.add_text('workflow',json.dumps(editable_workflow(graph,engine.definitions)))
+            Image.new('RGB',(8,8)).save(engine.tempout/'sample.png',pnginfo=info)
+            original=(engine.tempout/'sample.png').read_bytes()
             connect.return_value.recv.side_effect=[event('executing'),event('progress',value=1,max=2),
                 event('restorenate_vosr_phase',phase='decode'),event('restorenate_vosr_phase',phase='color_alignment'),
                 event('execution_success')]
             result={'outputs':{'99':{'images':[{'filename':'sample.png'}]}},'status':{'status_str':'success'}}
             engine.api=Mock(side_effect=[{'prompt_id':'task'},{'task':result}])
-            engine.render(graph,{},Path(folder),'test',lambda m,p:messages.append(m),None,threading.Event())
+            output,_=engine.render(graph,dict(source='sea.png',method=PROCEDURES[1],upscaler='vosr'),Path(folder),lambda m,p:messages.append(m),None,threading.Event())
+            self.assertEqual(output.name,'sea_01_VOSR-2.0_8x8.png')
+            self.assertEqual(output.read_bytes(),original)
+            with Image.open(output) as saved:
+                self.assertEqual(set(saved.text),{'prompt','workflow'})
             extra=engine.api.call_args_list[0].args[1]['extra_data']['extra_pnginfo']
             self.assertEqual(set(extra),{'workflow'})
             self.assertEqual(messages[:4],['Bild wird hochskaliert','Bild wird hochskaliert · Kachel 1 von 2',

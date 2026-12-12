@@ -50,6 +50,26 @@ def attach_text_menu(field):
     field.bind('<Shift-F10>', at_cursor)
 
 
+def prompt_editor(parent, *, height, width):
+    """Use one text editor for prompts and outgoing chat messages."""
+    field = tk.Text(parent, height=height, width=width, wrap='word', undo=True,
+                    bg=SECONDARY_BG, fg=TEXT, insertbackground=TEXT, relief='flat',
+                    selectbackground=HOVER_BG, selectforeground=TEXT, highlightthickness=1,
+                    highlightbackground=BORDER, highlightcolor=GOLD_LIGHT,
+                    padx=7, pady=6, font=('Segoe UI', 10))
+    field.grid(row=0, column=0, sticky='nsew')
+    attach_text_menu(field)
+    return field
+
+
+def bind_editor_focus(window, editors):
+    def leave_editor(event):
+        focused = window.focus_get()
+        if focused in editors and event.widget is not focused:
+            window.focus_set()
+    window.bind('<Button-1>', leave_editor, add='+')
+
+
 def checkbox(parent, text, variable, command=None):
     return ctk.CTkCheckBox(parent, text=text, variable=variable, command=command,
                            bg_color=PANEL_BG, fg_color=GOLD, hover_color=GOLD_LIGHT,
@@ -61,6 +81,10 @@ def set_control_state(widget, state):
     if isinstance(widget, ctk.CTkCheckBox):
         widget.configure(state=state, fg_color=DISABLED if state == 'disabled' else GOLD,
                          hover_color=DISABLED if state == 'disabled' else GOLD_LIGHT)
+    elif isinstance(widget, ttk.Entry) and not isinstance(widget, ttk.Combobox):
+        # The spinbox chooses its text cursor only over the editable area.
+        editable = state == 'normal' and not isinstance(widget, ttk.Spinbox)
+        widget.configure(state=state, cursor=widget.tk.call('ttk::cursor', 'text' if editable else 'standard'))
     else:
         widget.configure(state=state)
 

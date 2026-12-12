@@ -14,13 +14,27 @@ GUIDE_COLUMNS = (
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
         )),
+        ('Modelle vorab laden …', (
+            ('Upscaler', 'Klassische Upscaler sind bereits enthalten.'),
+            ('Prompt-Assistenz', 'Qwen und Gemma nutzen dieselbe Laufzeit.'),
+        )),
     ),
     (
+        ('Ausgabe', (
+            ('Modellwechsel', 'Grundgröße beibehalten, wenn das neue Modell sie unterstützt'),
+            ('Hires · Breite × Höhe', 'Verfeinertes Bild in den angezeigten Pixelmaßen speichern'),
+            ('Upscale', 'Gewähltes Hires-Bild skalieren. Für das Grundbild „Base“ wählen.'),
+        )),
         ('Navigation', (
-            ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
+            ('Bild auf / Bild ab', 'Durch die Ergebnisse blättern, auch mit „Zurück“ und „Weiter“.'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
-        ('Prompt-Assistent', (
+        ('Prompt', (
+            ('Beispiele', 'Titel anklicken, um beide Promptfelder zu füllen'),
+        )),
+        ('Prompt-Assistenz', (
+            ('Neue markieren', 'Nur die Entwürfe der letzten Antwort mit Prompts markieren'),
+            ('Trennlinie ziehen', 'Höhe des Nachrichtenfelds ändern'),
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
             ('Strg + Enter im Entwurf', 'Bearbeitung abschließen'),
@@ -152,7 +166,7 @@ def controls_dialog(parent):
     panels.arrange(width - 24, width - 24)
     dialog.update_idletasks()
     height = min(height_limit, panels.body.winfo_reqheight() + heading.winfo_reqheight()
-                 + close_button.winfo_reqheight() + 38)
+                 + close_button.winfo_reqheight() + 56)
     x = max(0, min(dialog.winfo_screenwidth() - width, parent.winfo_rootx() + (parent.winfo_width() - width) // 2))
     y = max(0, min(dialog.winfo_screenheight() - height - 48, parent.winfo_rooty() + (parent.winfo_height() - height) // 2))
     dialog.geometry(f'{width}x{height}+{x}+{y}')

@@ -13,12 +13,15 @@ POSITIVE = {
 }
 NEGATIVE = {
     'cyber': 'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry',
-    'real': 'bad hands, bad anatomy, ugly, deformed',
-    'rev': 'low quality, bad anatomy, extra limbs, watermark',
-    'rv': 'cartoon, illustration, 3d render, distorted anatomy, blurry, watermark',
-    'flux': '', 'jug': '', 'ill': '', 'z': '', 'dream': '', 'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
+    'real': 'bad hands, bad anatomy, ugly, deformed, (face asymmetry, eyes asymmetry, deformed eyes, deformed mouth, open mouth)',
+    'rev': '(worst quality, low quality:1.4)',
+    'rv': '(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime, mutated hands and fingers:1.4), (deformed, distorted, disfigured:1.3), poorly drawn, bad anatomy, wrong anatomy, extra limb, missing limb, floating limbs, disconnected limbs, mutation, mutated, ugly, disgusting, amputation',
+    'flux': '', 'jug': '', 'z': '',
+    'ill': 'worst quality, bad quality, 3 fingers, bad hands, missing fingers',
+    'dream': 'embedding:BadDream, (embedding:UnrealisticDream:1.2)',
+    'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'ponyrealism': 'score_4, score_5, score_6',
-    'pony': 'lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, watermark',
+    'pony': 'score_6, score_5, score_4, (worst quality:1.2), (low quality:1.2), (normal quality:1.2), lowres, bad anatomy, bad hands, signature, watermarks, ugly, imperfect eyes, skewed eyes, unnatural face, unnatural body, error, extra limb, missing limbs',
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 

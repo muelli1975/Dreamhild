@@ -61,8 +61,9 @@ class Comparison(tk.Canvas):
         self.bind('<ButtonPress-1>', self.press)
         self.bind('<B1-Motion>', self.drag)
         self.bind('<Double-Button-1>', lambda _: fit())
+        self.bind('<Enter>', self.pointer)
         self.bind('<Motion>', self.pointer)
-        self.bind('<Leave>',lambda _:self.configure(cursor=''))
+        self.bind('<Leave>',lambda _:self.update_pointer())
         self.bind('<MouseWheel>', self.wheel)
         self.bind('<ButtonPress-2>', self.pan_start)
         self.bind('<B2-Motion>', self.pan_move)
@@ -91,6 +92,7 @@ class Comparison(tk.Canvas):
         self.pending = None
         if self.left is None:
             self.view = None
+            self.update_pointer()
             self.delete('all')
             return
         reference = (self.right if self.right is not None else self.left).size
@@ -133,13 +135,24 @@ class Comparison(tk.Canvas):
                 self.coords(tag,x,oy,x,oy+size[1])
             self.coords('handle',*handle_position(x,ox,oy,ox+size[0],oy+size[1]))
         self.view = ox,oy,size,box,reference
+        # The divider can move or disappear without any mouse motion.
+        if self.right is None:
+            self.update_pointer()
+        else:
+            x,y = self.winfo_pointerxy()
+            self.update_pointer(x-self.winfo_rootx(), y-self.winfo_rooty())
 
     def pointer(self,event):
-        grip=self.coords('handle')
-        line=self.coords('divider')
-        over=bool(line and line[1]<=event.y<=line[3] and abs(line[0]-event.x)<=9)
-        if grip:
-            over |= math.hypot(event.x-grip[0],event.y-grip[1]) <= HANDLE_RADIUS
+        self.update_pointer(event.x,event.y)
+
+    def update_pointer(self,x=None,y=None):
+        over = False
+        if x is not None and self.right is not None:
+            grip=self.coords('handle')
+            line=self.coords('divider')
+            over=bool(line and line[1]<=y<=line[3] and abs(line[0]-x)<=9)
+            if grip:
+                over |= math.hypot(x-grip[0],y-grip[1]) <= HANDLE_RADIUS
         cursor='sb_h_double_arrow' if over else ''
         if cursor != self.cget('cursor'):
             self.configure(cursor=cursor)

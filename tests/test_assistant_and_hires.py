@@ -1,9 +1,13 @@
 import unittest
+import io
+import json
+from threading import Event
+from unittest.mock import Mock, patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from assistant_backend import current_prefix, local_gguf
+from assistant_backend import complete, current_prefix, local_gguf
 from prompting import POSITIVE
-from assistant_backend import apply_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, creative_guidance
+from assistant_backend import normalize_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, creative_guidance
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
@@ -93,13 +97,51 @@ class TestUpdates(unittest.TestCase):
             revision_target('Ändere Bild 11.', drafts)
 
     def test_partial_series_edit(self):
-        rows=[dict(index=i,title=str(i),prompt='Motiv '+str(i)) for i in range(1,11)]
-        drafts=apply_reply([],dict(action='replace',drafts=rows))
-        edit=dict(rows[6],prompt='Neues Motiv')
-        result=apply_reply(drafts,dict(action='edit',drafts=[edit]))
-        self.assertEqual([i for i in range(10) if drafts[i]!=result[i]],[6])
-        with self.assertRaises(ValueError):
-            apply_reply(drafts,dict(action='edit',drafts=[dict(edit,index=11)]))
+        rows = [dict(index=i,title=str(i),prompt='Motiv '+str(i)) for i in (7,2)]
+        result = normalize_reply(dict(action='edit',drafts=rows),range(1,11))
+        self.assertEqual(result['action'],'edit')
+        self.assertEqual(result['drafts'],[rows[1],rows[0]])
+        result = normalize_reply(dict(action='edit',drafts=[dict(rows[0],index=99)]),{7},target=7)
+        self.assertEqual(result['drafts'],[rows[0]])
+        self.assertEqual(result['action'],'edit')
+
+    def test_wrong_numbers_preserve_every_prompt_in_order(self):
+        for numbers in ([3],[1,3],[2,2],[0,1],[None,2],[-1,0],[1,'2']):
+            for action in ('edit','replace','answer'):
+                with self.subTest(numbers=numbers,action=action):
+                    rows = [dict(index=n,title='Titel',prompt=f'Motiv {i}') for i,n in enumerate(numbers)]
+                    result = normalize_reply(dict(action=action,drafts=rows,message='Text'),{1,2})
+                    self.assertEqual(result['action'],'replace')
+                    self.assertEqual(result['message'],'Text')
+                    self.assertEqual(result['drafts'],[dict(r,index=i) for i,r in enumerate(rows,1)])
+                    self.assertEqual([r['index'] for r in rows],numbers)
+
+    def test_streamed_edit_outside_series_is_recovered_locally(self):
+        runtime = Mock()
+        runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+        runtime.start.return_value[0].poll.return_value = None
+        task = dict(instruction='Weitere Motive',drafts=[dict(index=1),dict(index=2)])
+        reply = dict(action='edit',message='',drafts=[
+            dict(index=3,title='Nacht',english_prompt='A train in the rain at midnight.'),
+            dict(index=7,title='Morgen',english_prompt='The sun rises over a mountain lake.')])
+        content = json.dumps(reply)
+        chunks = [dict(choices=[dict(delta=dict(content=part))])
+                  for part in (content[:40], content[40:])]
+        stream = ''.join('data: '+json.dumps(chunk)+'\n' for chunk in chunks)+'data: [DONE]\n'
+        with patch('assistant_backend.request.build_opener') as opener:
+            http = opener.return_value
+            http.open.side_effect = [io.BytesIO(b'{"status":"ok"}'),io.BytesIO(stream.encode())]
+            result = complete(None,None,[dict(role='user',content=json.dumps(task))],
+                              Event(),lambda _:None,runtime=runtime)
+            self.assertEqual(http.open.call_count,2)  # health check and one completion
+        self.assertEqual(result['action'],'replace')
+        self.assertEqual([r['index'] for r in result['drafts']],[1,2])
+        self.assertEqual([r['prompt'] for r in result['drafts']],
+                         [r['english_prompt'] for r in reply['drafts']])
+
+    def test_reply_without_prompts_preserves_text(self):
+        result = normalize_reply(dict(action='edit',drafts=[],message='An explanation'),{1})
+        self.assertEqual(result,dict(action='answer',drafts=[],message='An explanation'))
 
     def test_sd15_working_size_and_weights(self):
         recipe=dict(RECIPE,model='photon',width=432,height=768)

@@ -3,6 +3,9 @@ from pathlib import Path
 import subprocess
 import sys
 import zipfile
+import shutil
+from threading import Event
+from storage import VERSION, Store, bundled_upscalers
 
 root = Path(__file__).resolve().parent
 subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
@@ -11,7 +14,11 @@ subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
                 '--add-data', 'README.md;.', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'
-with zipfile.ZipFile(dist / 'Dreamhild_0.5.19_Windows_x64.zip', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+for relative, source in bundled_upscalers(Store(print, Event())).items():
+    destination = dist / 'Dreamhild' / relative
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(source, destination)
+with zipfile.ZipFile(dist / f'Dreamhild_{VERSION}_Windows_x64.zip', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
     for item in sorted((dist / 'Dreamhild').rglob('*')):
         if item.is_file():
             archive.write(item, item.relative_to(dist))

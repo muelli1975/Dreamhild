@@ -1,0 +1,93 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+from dreamhild_workflows import (CLASSIC, LATENT, MODELS, PROCEDURES, SD15_LATENT, SD15_PIXEL,
+                                 TURBO, UPSCALERS)
+from output_names import MODEL_NAMES, UPSCALER_NAMES, save_png, variant_label
+
+
+class OutputNames(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / 'output'
+        self.source = Path(tmp.name) / 'render.png'
+        Image.new('RGB', (12, 8), 'navy').save(self.source)
+        clock = patch('output_names.date')
+        self.clock = clock.start()
+        self.addCleanup(clock.stop)
+        self.clock.today.return_value = date(2026, 12, 12)
+
+    def save(self, size=(768,512), **recipe):
+        return save_png(self.source, self.folder, recipe, size)
+
+    def test_series_and_new_day(self):
+        first = self.save(model='dream')
+        self.assertEqual(first.name,'20261212_001_DreamShaper8_00_Base_768x512.png')
+        self.assertEqual(self.save((1216,832),model='real',base_pass='dmd').name,
+                         '20261212_002_RealVisXL_00_Base-DMD2_1216x832.png')
+        self.assertTrue(self.save(model='dream').name.startswith('20261212_003_'))
+        self.clock.today.return_value = date(2026, 12, 13)
+        self.assertTrue(self.save(model='dream').name.startswith('20261213_001_'))
+        hires = self.save((1536,1024),source=first.name,method=SD15_LATENT)
+        self.assertEqual(hires.name,'20261212_001_DreamShaper8_01_Hires_1536x1024.png')
+        self.assertEqual(self.save((3240,2160),source=first.name,method=CLASSIC).name,
+                         '20261212_001_DreamShaper8_02_Ultimate_3240x2160.png')
+        scaled = self.save((3240,2160),original_base=first.name,source=hires.name,
+                           method=PROCEDURES[1],upscaler='ultra')
+        self.assertEqual(scaled.name,'20261212_001_DreamShaper8_03_UltraSharp-4x_3240x2160.png')
+        self.assertEqual(first.read_bytes(),self.source.read_bytes())
+        self.assertTrue(all(path.suffix=='.png' for path in self.folder.iterdir()))
+
+    def test_reopened_base_existing_files_gaps_and_overflow(self):
+        self.folder.mkdir()
+        stem = '20261212_999_DreamShaper8'
+        existing = self.folder / (stem + '_99_Hires_1536x1024.PNG')
+        existing.write_bytes(b'preserve')
+        (self.folder/'20261212_9999_Notes.png').touch()
+        base = stem + '_00_Base_768x512.png'
+        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_100_Ultimate_768x512.png')
+        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_101_Ultimate_768x512.png')
+        self.assertTrue(self.save(model='dream').name.startswith('20261212_1000_'))
+        self.assertEqual(existing.read_bytes(),b'preserve')
+
+    def test_imported_png_uses_literal_stem(self):
+        args = dict(source='Nacht [2].Blau.png',method=PROCEDURES[1])
+        self.assertEqual(self.save(**args).name,'Nacht [2].Blau_01_Lanczos_768x512.png')
+        self.assertEqual(self.save(**args).name,'Nacht [2].Blau_02_Lanczos_768x512.png')
+        self.assertLessEqual(len(self.save(**dict(args,source='ä'*120+'.png')).name.encode()),255)
+
+    def test_labels(self):
+        for names, choices in ((MODEL_NAMES,MODELS),(UPSCALER_NAMES,UPSCALERS)):
+            self.assertEqual(names.keys(),choices.keys())
+            self.assertEqual(len(set(names.values())),len(choices))
+            for label in names.values():
+                self.assertRegex(label,r'^[A-Za-z0-9.-]+$')
+        for method,up,label in ((SD15_PIXEL,'ultra','Hires-UltraSharp-4x'),
+                                (LATENT,None,'Hires'),(TURBO,None,'DMD2'),
+                                (TURBO,'lite','DMD2-UltraSharp-V2-Lite'),
+                                (PROCEDURES[2],'clear','Refine-ClearRealityV1-SPAN-4x')):
+            self.assertEqual(variant_label(dict(method=method,upscaler=up)),label)
+
+    def test_concurrent_saves_do_not_reuse_numbers(self):
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            bases=list(pool.map(lambda key:self.save(model=key),MODELS))
+            self.assertEqual(len({p.name.split('_')[1] for p in bases}),len(MODELS))
+            def variant(key):
+                return self.save(source=bases[0].name,method=PROCEDURES[1],upscaler=key)
+            items=list(pool.map(variant,UPSCALERS))
+            self.assertEqual(len({p.name.split('_')[3] for p in items}),len(UPSCALERS))
+        self.assertEqual(set(self.folder.iterdir()),set(bases+items))
+
+    def test_failed_copy_leaves_no_output(self):
+        with patch('output_names.shutil.copyfile', side_effect=OSError('full')):
+            with self.assertRaises(OSError):
+                self.save(model='dream')
+        self.assertEqual(list(self.folder.iterdir()),[])
+        self.assertTrue(self.save(model='dream').name.startswith('20261212_001_'))

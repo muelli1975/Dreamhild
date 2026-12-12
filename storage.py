@@ -14,9 +14,10 @@ from contextlib import contextmanager
 from threading import Lock
 import tempfile
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+VERSION = '0.5.22'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -35,6 +36,20 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 COMFY = ROOT / 'backend/ComfyUI_windows_portable'
 PYTHON = COMFY / 'python_embeded/python.exe'
 MAIN = COMFY / 'ComfyUI/main.py'
+
+def bundled_upscalers(store):
+    """Only verified catalog upscalers, including the first pass unique to Photon."""
+    files = {}
+    for key, specs in CAT.items():
+        if not specs or not all(Path(s['path']).parent == Path('models/upscale_models') for s in specs):
+            continue
+        for spec, path in zip(specs, store.ensure(key), strict=True):
+            name = spec['path']
+            if name in files and files[name][0] != spec['sha256']:
+                raise ValueError(f'Conflicting hashes for {name}')
+            files[name] = (spec['sha256'], path)
+    return {name: path for name, (_, path) in sorted(files.items())}
+
 
 def original_hires_files(bundle, paths):
     if bundle == 'rv_hires':
@@ -140,7 +155,7 @@ class Store:
         if offset and spec.get('size') == offset and self.verify(part, spec):
             part.replace(path)
             return path
-        headers = {'User-Agent':'Dreamhild/0.4.3', 'Accept-Encoding':'identity'}
+        headers = {'User-Agent':f'Dreamhild/{VERSION}', 'Accept-Encoding':'identity'}
         if offset:
             headers['Range'] = f'bytes={offset}-'
         context = ssl.create_default_context()
@@ -170,7 +185,10 @@ class Store:
                     f.write(block)
                     offset += len(block)
                     if time.monotonic() - last > 0.3:
-                        amount = f'{offset/1e6:.0f} / {total/1e6:.0f} MB' if total else f'{offset/1e6:.0f} MB'
+                        if total and total < 1_000_000:
+                            amount = f'{offset/1000:.0f} / {total/1000:.0f} kB'
+                        else:
+                            amount = f'{offset/1e6:.0f} / {total/1e6:.0f} MB' if total else f'{offset/1e6:.0f} MB'
                         self.status(tr('{} wird heruntergeladen · {}',path.name,amount))
                         self.progress(100 * offset / total if total else None)
                         last = time.monotonic()

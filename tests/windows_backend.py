@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from language import tr
 import storage
 from engine import Engine
-from dreamhild_workflows import base_graph, output_graph
+from dreamhild_workflows import PROCEDURES, base_graph, output_graph
 
 def generate_during_download():
     import hashlib
@@ -71,6 +71,9 @@ def generate_during_download():
                 pump(lambda:not app.busy,360)
                 assert all(tr('{} · Schritt {:g} von {:g}',tr('Bild wird generiert'),n,30) in sampler_updates for n in (1,30)),sampler_updates
                 assert app.preloader.active and app.base and app.base[1]['seed']==12
+                from prompting import NEGATIVE
+                assert app.base[1]['negative'] == NEGATIVE['dream']
+                assert {'BadDream','UnrealisticDream'} <= {Path(name).stem for name in app.engine.api('/embeddings')}
                 assert app.base_image.size==(192,128) and app.base_image.convert('L').getextrema()[0]<app.base_image.convert('L').getextrema()[1]
                 release.set()
                 pump(lambda:not app.preloader.active,60)
@@ -92,7 +95,7 @@ def check_classic_hires(store,event,report):
     for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
                                           ('rev',128,72,3840),('rv',72,128,1215),
                                           ('cyber',72,128,1215)]:
-        checkpoint,=store.ensure(key)
+        checkpoint=store.ensure(key)[0]
         paths=storage.original_hires_files(key+'_hires',store.ensure(key+'_hires'))
         paths['checkpoint']=checkpoint
         engine=Engine()
@@ -117,7 +120,7 @@ def check_classic_hires(store,event,report):
                     latest=nodes[-1][0]
                     assert latest != tr('Bilddetails werden kachelweise verfeinert')
                     assert not latest.startswith(tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',1,1,1).split('1')[0])
-            result,duration=engine.render(graph,recipe,storage.ROOT/'work/qa','Hires_'+key,node_status,preview,event)
+            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=CLASSIC),storage.ROOT/'work/qa',node_status,preview,event)
             first_step = tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,hires_steps)
             assert (first_step,100/hires_steps) in nodes,nodes
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
@@ -148,7 +151,7 @@ def check_sd15_hires(store,event,report):
             graph['6']['inputs']['steps'] = 2
             latent = graph['16']['inputs']
             assert (latent['steps'],latent['denoise']) == (20,.55)
-            result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Latent_'+key,
+            result, elapsed = engine.render(graph,dict(recipe,source='sd15.png',method=SD15_LATENT),storage.ROOT/'work/qa',
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
                 assert image.size == (256,192) and 'workflow' in image.info and 'prompt' in image.info
@@ -160,7 +163,7 @@ def check_sd15_hires(store,event,report):
                                  'ultra',288,True,method=SD15_PIXEL)
             pixel = graph['52']['inputs']
             assert (pixel['steps'],pixel['denoise']) == (15,.35)
-            result, elapsed = engine.render(graph,recipe,storage.ROOT/'work/qa','Pixel_'+key,
+            result, elapsed = engine.render(graph,dict(recipe,source='sd15.png',method=SD15_PIXEL,upscaler='ultra'),storage.ROOT/'work/qa',
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
                 assert image.size==(384,288) and 'workflow' in image.info and 'prompt' in image.info
@@ -217,7 +220,7 @@ def main():
         img.save(engine.input/'test.png')
         recipe=dict(width=64,height=64,seed=1)
         graph=output_graph(recipe,'test.png',{'ultra':ultra.name},'ultra',128,False)
-        file,elapsed=engine.render(graph,recipe,storage.ROOT/'work/qa','UltraSharp',lambda msg,percent:report(msg),lambda im:None,event)
+        file,elapsed=engine.render(graph,dict(recipe,source='test.png',method=PROCEDURES[1],upscaler='ultra'),storage.ROOT/'work/qa',lambda msg,percent:report(msg),lambda im:None,event)
         with Image.open(file) as out:
             print('PNG text keys:', sorted(out.text),flush=True)
             assert 'prompt' in out.text and 'workflow' in out.text and 'dreamhild' not in out.text
@@ -239,7 +242,7 @@ def main():
         graph = base_graph(recipe, checkpoint.name)
         assert graph['6']['inputs']['steps'] == 30 and graph['6']['inputs']['cfg'] == 6.5
         graph['6']['inputs']['steps'] = 2
-        result, _ = engine.render(graph, recipe, storage.ROOT/'work/qa', 'PonyRealism',
+        result, _ = engine.render(graph, recipe, storage.ROOT/'work/qa',
                                   lambda msg, percent: report(msg), lambda im: None, event)
         with Image.open(result) as image:
             from seeds import png_values

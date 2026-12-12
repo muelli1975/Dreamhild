@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 from technical_logs import start_logged
-import shutil
+from output_names import save_png
 import socket
 import struct
 import subprocess
@@ -17,7 +17,7 @@ import uuid
 from PIL import Image
 import websocket
 from upscalers import UPSCALERS
-from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check, write_json
+from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
@@ -151,7 +151,7 @@ class Engine:
             self.stop()
             raise
 
-    def render(self, graph, recipe, outdir, name, status, preview, event):
+    def render(self, graph, recipe, outdir, status, preview, event):
         titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
         tile_number, last_tile_step = 0, None
         active_node = None
@@ -231,17 +231,10 @@ class Engine:
             desc=result['outputs']['99']['images'][0]
             source=self.tempout/desc.get('subfolder','')/desc['filename']
             with Image.open(source) as image:
-                status(tr('Bild wird gespeichert · {} × {} px', *image.size), None)
+                size = image.size
+                status(tr('Bild wird gespeichert · {} × {} px', *size), None)
             elapsed=time.monotonic()-started
-            outdir.mkdir(parents=True,exist_ok=True)
-            out=outdir/(time.strftime('%Y%m%d-%H%M%S')+'_'+name+'_'+client[:7]+'.png')
-            # Keep exact pixels and the complete Comfy prompt in the resulting PNG.
-            staging=out.with_suffix('.tmp')
-            try:
-                shutil.copyfile(source,staging)
-                staging.replace(out)
-            finally:
-                staging.unlink(missing_ok=True)
+            out = save_png(source, outdir, recipe, size)
             source.unlink(missing_ok=True)
             return out,elapsed
         except Cancelled:

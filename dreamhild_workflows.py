@@ -24,13 +24,13 @@ PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
          (1344, 768), (768, 1344), (1536, 640), (640, 1536)]
 SHORT_EDGE = '2160 px kurze Seite'
-WORK_SIZE = '2× Grundgröße'
+WORK_SIZE = '2× Grundgröße'  # Stable settings key. The menu displays the localized Hires size.
 HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160, SHORT_EDGE: 2160}
 
 def selected_height(method, choice, width, height):
     if method in (PROCEDURES[0], TURBO_BASE): return 0
     if method == CLASSIC: return 2160
-    if choice == WORK_SIZE and method in SD15_HIRES: return height * 2
+    if choice == WORK_SIZE and method in HIRES_SIZES: return hires_size(method, width, height)[1]
     if choice == SHORT_EDGE and height > width: return round(2160 * height / width)
     return HEIGHTS.get(choice, 2160)
 
@@ -48,6 +48,7 @@ TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
+HIRES_SIZES = (*SD15_HIRES, LATENT, TURBO)
 
 
 class OriginalHires(NamedTuple):
@@ -74,7 +75,8 @@ Z_SIZES = [(1920,1080), (1080,1920), (1024,1024), (1024,1536), (1536,1024), (192
            (1152,896), (896,1152), (1152,864), (864,1152), (1248,832), (832,1248),
            (1280,720), (720,1280), (1344,576), (576,1344),
            (1216,832), (832,1216), (1344,768), (768,1344)]
-FLUX_SIZES = [(1024,1024), (1248,832), (832,1248), (1280,720), (720,1280)]
+FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248),
+              (1024,1024), (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
     'ponyrealism': (30,6.5,'dpmpp_2m_sde','karras',1),
@@ -99,6 +101,7 @@ METHOD_NAMES = {
 }
 
 def sizes_for(key):
+    """The first size is the family default and fallback for incompatible sizes."""
     if key == "flux": return FLUX_SIZES
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
@@ -246,6 +249,19 @@ def sdxl_hires_size(width, height):
     # LatentUpscaleBy rounds in latent space; SDXL decodes each unit to 8 pixels.
     return tuple(8 * round((edge // 8) * SDXL_HIRES_SCALE) for edge in (width, height))
 
+def hires_size(method, width, height):
+    if method in SD15_HIRES:
+        return width * 2, height * 2
+    if method in (LATENT, TURBO):
+        return sdxl_hires_size(width, height)
+    return width, height
+
+def uses_upscaler(method, width, height, output_height):
+    """The SD 1.5 pixel pass uses the selected upscaler BEFORE refinement."""
+    if method in (CLASSIC, PROCEDURES[0], TURBO_BASE):
+        return False
+    return method == SD15_PIXEL or output_height > hires_size(method, width, height)[1]
+
 def weight_role(upscaler, width, height, target_w, target_h):
     if upscaler == 'esrplus':
         return 'esrplus2' if target_w <= 2*width and target_h <= 2*height else 'esrplus4'
@@ -310,8 +326,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['16']=sample(recipe,['15',0],second_pass=method,turbo=turbo)
         graph['17']=node('VAEDecode',samples=['16',0],vae=['1',2])
         image=['17',0]
-        input_width, input_height = ((input_width*2, input_height*2) if method == SD15_LATENT
-                                     else sdxl_hires_size(input_width, input_height))
+        input_width, input_height = hires_size(method, input_width, input_height)
     if method == SD15_PIXEL:
         working = (input_width * 2, input_height * 2)
         image = upscale_stage(graph, image, files, upscaler, input_width, input_height,
@@ -334,7 +349,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['99'] = save(['54',0], 'variant')
         return graph
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
-                          upscale_needed=(h > input_height if method==SD15_LATENT else h > recipe['height']))
+                          upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h))
     graph['50'] = resize(image, w, h)
     image = ['50', 0]
     if refine and method not in (LATENT,TURBO,SD15_LATENT):

@@ -1,0 +1,100 @@
+"""Readable PNG names shared by generation and later processing."""
+from datetime import date
+import os
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+
+from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO
+
+MODEL_NAMES = {
+    'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
+    'rv': 'RealisticVision', 'cyber': 'CyberRealistic', 'real': 'RealVisXL',
+    'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',
+    'par': 'Paradox3', 'night': 'NightVisionXL', 'semi11': 'CyberIllustrious-Semi',
+    'ill': 'CyberIllustrious', 'pony': 'CyberRealistic-Pony', 'ponyrealism': 'PonyRealism',
+    'z': 'Z-Image-Turbo', 'zanime': 'Z-Anime', 'flux': 'FLUX.2-Klein-4B',
+}
+UPSCALER_NAMES = {
+    'clear': 'ClearRealityV1-SPAN-4x', 'pure': 'PurePhoto-SPAN-4x',
+    'multi': 'NomosUni-SPAN-MultiJPG-4x', 'nomos8': 'Nomos8kDAT-4x',
+    'lite': 'UltraSharp-V2-Lite', 'animeplus': 'RealESRGAN-Anime-4x',
+    'anime': 'AnimeSharp-4x', 'remacri': 'Remacri', 'webphoto': 'RealWebPhoto-v4',
+    'siax': 'Siax', 'nomos2': 'Nomos2-HQ-MoSR', 'face': 'FaceUpDAT',
+    'swin': 'SwinIR-S-4x', 'sharpv2': 'UltraSharp-V2', 'esrplus': 'RealESRGAN',
+    'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
+    'lanczos': 'Lanczos', 'nickel': 'NickelbackFS-4x', 'supersp': 'NMKD-Superscale-4x',
+    'nmkd8': 'NMKD-8x',
+}
+LABEL = r'[A-Za-z0-9.-]+'
+BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2)?_[0-9]+x[0-9]+', re.I)
+
+
+def variant_label(recipe):
+    method = recipe['method']
+    if method == CLASSIC:
+        return 'Ultimate'
+    up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']
+    if method == PROCEDURES[1]:
+        return up
+    if method == PROCEDURES[2]:
+        return 'Refine-' + up
+    if method == SD15_PIXEL:
+        return 'Hires-' + up
+    prefix = {LATENT: 'Hires', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
+    return prefix + '-' + up if recipe.get('upscaler') else prefix
+
+
+def save_png(source, folder, recipe, size):
+    """Publish the unchanged Comfy PNG under the next free number in this folder."""
+    width, height = size
+    base = recipe.get('original_base') or recipe.get('source')
+    if base:
+        stem = Path(base).stem
+        match = BASE_STEM.fullmatch(stem)
+        # Imported PNGs keep their own stem. Leave room for the result suffix.
+        group = match[1] if match else stem.encode('utf-8')[:180].decode('utf-8', 'ignore')
+        pattern = re.compile(rf'{re.escape(group)}_([0-9]{{2,}})_{LABEL}_[0-9]+x[0-9]+\.png', re.I)
+        label = variant_label(recipe)
+    else:
+        group = date.today().strftime('%Y%m%d')
+        pattern = re.compile(rf'{group}_([0-9]{{3,}})_{LABEL}_[0-9]{{2,}}_{LABEL}_[0-9]+x[0-9]+\.png', re.I)
+        label = 'Base-DMD2' if recipe.get('base_pass') == 'dmd' else 'Base'
+
+    def next_number():
+        with os.scandir(folder) as entries:
+            return 1 + max((int(m[1]) for item in entries
+                            if (m := pattern.fullmatch(item.name)) and item.is_file()), default=0)
+
+    folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=folder, prefix='.dreamhild-') as scratch:
+        staged = Path(scratch) / 'image.png'
+        shutil.copyfile(source, staged)
+        number = next_number()
+        while True:
+            # Reserve the number across different models, methods and resolutions.
+            reservation = folder / f'.dreamhild-{group}-{number}.lock'
+            try:
+                reservation.mkdir()
+            except FileExistsError:
+                number += 1
+                continue
+            try:
+                # A concurrent export may have finished just before the reservation.
+                available = next_number()
+                if available > number:
+                    number = available
+                    continue
+                prefix = (f'{group}_{number:02d}' if base else
+                          f"{group}_{number:03d}_{MODEL_NAMES[recipe['model']]}_00")
+                output = folder / f'{prefix}_{label}_{width}x{height}.png'
+                if os.name == 'nt':
+                    staged.rename(output)  # Windows refuses to replace an existing file.
+                else:
+                    os.link(staged, output)
+                return output
+            except FileExistsError:
+                number += 1
+            finally:
+                reservation.rmdir()

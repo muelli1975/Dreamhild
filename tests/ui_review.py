@@ -160,18 +160,71 @@ def check_interface():
     assert assistant.entry.get('1.0','end-1c') == 'zuletzt'
     assert assistant.session_path == shared
     assistant.entry.delete('1.0','end')
-    assistant.entry.focus_force()
-    assistant.entry.insert('1.0','Hallo')
-    assistant.entry.event_generate('<Shift-Return>')
     win.update()
-    assert assistant.entry.get('1.0','end-1c')=='Hallo\n'
+    assert assistant.message_label.cget('text') == 'Nachricht'
+    assert as_font(assistant.message_label.cget('font')) == as_font(by_text('Prompt').cget('font'))
+    for option in ('font', 'background', 'foreground', 'insertbackground', 'selectbackground',
+                   'selectforeground', 'highlightbackground', 'highlightcolor', 'highlightthickness',
+                   'padx', 'pady', 'wrap', 'relief', 'undo', 'cursor'):
+        assert str(assistant.entry.cget(option)) == str(app.prompt.cget(option)) == str(app.negative.cget(option)), option
+    assistant.entry.focus_force()
+    win.update()
+    assert win.focus_get() is assistant.entry
+    menu = assistant.entry.children['textmenu']
+    with patch.object(menu, 'tk_popup') as popup:
+        assistant.entry.event_generate('<Button-3>', x=3, y=3)
+        assistant.entry.event_generate('<Shift-F10>')
+        win.update()
+        assert popup.call_count == 2
+    assistant.message_label.event_generate('<ButtonPress-1>', x=2, y=2)
+    win.update()
+    assert win.focus_get() is assistant
+    assert int(assistant.entry.cget('height'))==5
+    initial_height=assistant.entry.winfo_height()
+    assert initial_height==assistant.entry.winfo_reqheight()
+    assistant.entry.insert('1.0','\n'.join(['Zeile']*5))
+    win.update()
+    assert not assistant.entry_scroll.winfo_ismapped()
+    poem='\n'.join(f'Vers {n}' for n in range(1,41))
+    win.clipboard_clear()
+    win.clipboard_append(poem)
+    assistant.entry.delete('1.0','end')
+    assistant.entry.event_generate('<<Paste>>')
+    win.update()
+    assert assistant.entry.get('1.0','end-1c')==poem
+    assert assistant.entry_scroll.winfo_ismapped() and assistant.entry.winfo_height()==initial_height
+    assistant.entry.yview_moveto(0)
+    assistant.entry.event_generate('<MouseWheel>',delta=-120)
+    win.update()
+    assert assistant.entry.yview()[0]>0
+    divider=assistant.splitter
+    divider.event_generate('<ButtonPress-1>',x=100,y=4)
+    divider.event_generate('<B1-Motion>',x=100,y=-86)
+    win.update()
+    divider.event_generate('<ButtonRelease-1>',x=100,y=4)
+    win.update()
+    saved_height=assistant.entry.winfo_height()
+    assert saved_height==initial_height+90
+    assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['assistant_entry_height']==saved_height
+    assistant.entry.delete('1.0','end')
+    win.update()
+    assert not assistant.entry_scroll.winfo_ismapped()
+    assistant.entry.focus_force()
     with patch.object(assistant,'send') as send:
-        assistant.entry.event_generate('<Control-Return>')
-        win.update()
-        send.assert_not_called()
-        assistant.entry.event_generate('<Return>')
-        win.update()
-        send.assert_called_once()
+        for key in ('Return', 'KP_Enter'):
+            assistant.entry.delete('1.0','end')
+            assistant.entry.event_generate(f'<{key}>')
+            assistant.entry.insert('1.0','Hallo')
+            assistant.entry.event_generate(f'<Shift-{key}>')
+            assistant.entry.event_generate(f'<Control-{key}>')
+            win.update()
+            send.assert_not_called()
+            assert assistant.entry.get('1.0','end-1c')=='Hallo\n'
+            assistant.entry.event_generate(f'<{key}>')
+            win.update()
+            send.assert_called_once()
+            assert assistant.entry.get('1.0','end-1c')=='Hallo\n'
+            send.reset_mock()
     assistant.entry.delete('1.0','end')
     # Select a local file, switch back to the default and recall the same file.
     from storage import CAT
@@ -204,9 +257,9 @@ def check_interface():
     win.update()
     assert assistant.entry.get('1.0', 'end-1c') == 'Sonnenaufgang am Meer'
     assert app.state() == original and app.methodbox.get() == 'Base'
-    assert any(w.winfo_class() == 'TLabel' and w.cget('text') == 'Message' for w in descendants(assistant))
+    assert assistant.message_label.cget('text') == 'Message'
     assert app.profile_menu.entrycget(0,'label') == 'Model defaults'
-    assert assistant.title().startswith('Prompt assistant')
+    assert assistant.title().startswith('Prompt Assistant · ')
     snapshot(assistant,folder/'Dreamhild-Prompt-Assistant-English.png')
     app.methodbox.current(1)
     app.methodbox.event_generate('<<ComboboxSelected>>')
@@ -242,22 +295,34 @@ def check_interface():
     win.update()
     assistant.chat.yview_moveto(0)
     win.update()
-    snapshot(assistant, folder/'Dreamhild-Prompt-Assistent.png')
+    snapshot(assistant, folder/'Dreamhild-Prompt-Assistenz.png')
     menu = assistant.chat.children['textmenu']
-    assistant.chat.tag_add('sel','1.0','1.7')
+    assistant.chat.tag_add('sel','1.0','1.end')
     with patch.object(menu, 'tk_popup') as posted:
         assistant.chat.event_generate('<Button-3>', x=3, y=3)
         posted.assert_called_once()
         assert tuple(menu.entrycget(i,'state') for i in range(3)) == ('disabled','normal','disabled')
         menu.invoke(1)
-        assert win.clipboard_get() == 'Anfrage'
+        assert win.clipboard_get() == 'Du'
     # A new assistant window reconstructs the session from disk after shutdown.
     assistant.shutdown()
     app.assistant = None
     app.restore(dict(model=MODELS['z'],prompt='Shared scene'))
     app.open_assistant()
     assistant = app.assistant
-    assert assistant.title().endswith(MODELS['z'])
+    win.update()
+    assert assistant.entry.winfo_height()==saved_height
+    for code, title, user in [('de','Prompt-Assistenz','Du'), ('en','Prompt Assistant','You'),
+                              ('de','Prompt-Assistenz','Du')]:
+        app.change_language(code)
+        win.update()
+        assert assistant.title() == title + ' · ' + MODELS['z']
+        assert assistant.clear_button.cget('text') == ('Auswahl aufheben' if code == 'de' else 'Clear selection')
+        assert assistant.status.get() == ('10 Entwürfe' if code == 'de' else '10 drafts')
+        assert any(w.winfo_class() == 'TButton' and w.cget('text') == title + ' …' for w in descendants(win))
+        header = f'{user}\n{instruction}\n\nDreamhild\n'
+        assert assistant.chat.get('1.0','end-1c').startswith(header)
+        assert assistant.transcript().startswith(header)
     assistant.entry.insert('1.0','Neue Perspektive')
     with patch.object(assistant, 'start_worker', return_value=False) as worker:
         assistant.send()
@@ -295,6 +360,16 @@ def check_interface():
     # move the same viewport, while streaming preserves an earlier reading position.
     assistant.chat.yview_moveto(0)
     win.update()
+    standard = win.tk.call('ttk::cursor','standard')
+    def check_draft_cursors():
+        row = assistant.inline[0]
+        assert str(row.cget('cursor')) == standard
+        buttons = [w for w in row.winfo_children() if isinstance(w,ttk.Button)]
+        assert len(buttons)==2 and all(str(w.cget('cursor')) in ('',standard) for w in buttons)
+        assert str(assistant.entry.cget('cursor')) not in ('',standard)
+        if assistant.editor is not None:
+            assert assistant.editor.cget('cursor') == assistant.entry.cget('cursor')
+    check_draft_cursors()
     child = assistant.inline[0].winfo_children()[1]
     child.event_generate('<MouseWheel>', delta=-120)
     win.update()
@@ -304,7 +379,7 @@ def check_interface():
     assert assistant.chat.yview()[0] == 0
     assistant.draw_live('Ein Anfang')
     assistant.draw_live('Ein Anfang und seine Fortsetzung')
-    assert assistant.chat.get('live_start','end-1c').count('Ein Anfang') == 1
+    assert assistant.chat.get('live_start','end-1c') == 'Dreamhild\nEin Anfang und seine Fortsetzung'
     assert assistant.chat.yview()[0] == 0
     assistant.pending_message = {'content': json.dumps({'instruction':'Was geschieht an der Brücke?'})}
     assistant.pending_drafts = list(assistant.drafts)
@@ -314,18 +389,21 @@ def check_interface():
     assert assistant.chat.yview()[0] == 0
     assert assistant.turns[-1]['body'] == 'Ein Zug überquert den Kanal.'
     assistant.inline[0].winfo_children()[1].invoke()
+    check_draft_cursors()
     assistant.editor.insert('end',' Edited.')
     assistant.build_save_menu()
     txt = folder.parent/'assistant-test.txt'
     with patch('prompt_assistant.filedialog.asksaveasfilename', return_value=str(txt)):
         assistant.save_menu.invoke(0)
-        assert instruction in txt.read_text(encoding='utf-8') and rows[-1]['prompt'] in txt.read_text(encoding='utf-8')
+        exported = txt.read_text(encoding='utf-8')
+        assert exported.startswith(f'Du\n{instruction}\n\nDreamhild\n') and rows[-1]['prompt'] in exported
         assistant.answer_menu.invoke(0)
         answer = txt.read_text(encoding='utf-8')
         assert instruction not in answer and all(row['prompt'] in answer for row in rows) and 'Edited.' not in answer
         assistant.save_menu.invoke(2)
         assert 'Edited.' in txt.read_text(encoding='utf-8')
     assistant.edit_draft(None)
+    check_draft_cursors()
     assistant.select_button.invoke()
     assert len(assistant.selected) == 10
     def use_prompt(index):
@@ -345,6 +423,95 @@ def check_interface():
     with patch.object(app,'submit') as submit:
         assistant.generate_button.invoke()
         assert len(submit.call_args.kwargs['prompts'])==10
+    # Identical local numbers and titles from different replies remain independent.
+    def reply(instruction,action,items):
+        assistant.entry.delete('1.0','end')
+        assistant.entry.insert('1.0',instruction)
+        with patch.object(assistant,'start_worker',return_value=True) as worker:
+            assistant.send()
+        request=json.loads(worker.call_args.args[0][-1]['content'])
+        assistant.events.put(('reply',dict(action=action,message='OK',drafts=items)))
+        win.after(110,win.quit)
+        win.mainloop()
+        win.update()
+        return request
+    original_first=assistant.drafts[0][1]
+    new_prompt='A blue railway carriage in snow.'
+    replacement='A silver carriage in a forest.'
+    reply('Eine neue Variante','replace',[dict(rows[0],prompt=new_prompt)])
+    assert len(assistant.drafts)==11 and assistant.selected=={10} and assistant.active==[10]
+    assert len(assistant.draft_controls)==11
+    assistant.draft_controls[0][1].master.winfo_children()[0].toggle()
+    assert assistant.selected=={0,10} and assistant.generate_button.cget('text')=='Auswahl generieren (2)'
+    with patch.object(app,'submit') as submit:
+        assistant.generate_button.invoke()
+        assert submit.call_args.kwargs['prompts']==[original_first,new_prompt]
+    request=reply('Was siehst du?','answer',[])
+    assert assistant.selected=={0,10} and assistant.latest==[10]
+    assert len(request['drafts'])==2
+    assistant.clear_button.invoke()
+    assert not assistant.selected and assistant.generate_button.instate(['disabled'])
+    assert assistant.generate_button.cget('text')=='Auswahl generieren (0)'
+    assistant.select_button.invoke()
+    assert assistant.selected=={10}
+    request=reply('Überarbeite Entwurf 1','edit',[dict(rows[0],prompt=replacement)])
+    assert request['drafts'][0]['prompt']==new_prompt
+    assert assistant.selected=={11} and assistant.active==[11]
+    assert assistant.drafts[10][1]==new_prompt and assistant.drafts[11][1]==replacement
+    long_title='Eine lange Fahrt durch die ganze Nacht bis zum ersten Morgenlicht'
+    reply('Zwei neue Varianten','replace',[dict(rows[0],title=long_title),rows[1]])
+    assert assistant.selected=={12} and assistant.latest==[12,13]
+    assistant.select_button.invoke()
+    assert assistant.selected=={12,13}
+    assistant.geometry('480x420')
+    win.update()
+    assert assistant.draft_controls[12][1].master.winfo_reqwidth()<=assistant.chat.winfo_width()-24
+    for button in (assistant.select_button,assistant.clear_button,assistant.generate_button):
+        assert button.winfo_ismapped() and button.winfo_x()+button.winfo_width()<=assistant.draft_actions.winfo_width()
+    assistant.geometry('820x680')
+    win.update()
+    assert assistant.entry.winfo_height()==saved_height
+    assistant.edit_draft(10)
+    assistant.editor.insert('end',' Frost.')
+    assistant.edit_draft(None)
+    assert assistant.drafts[10][1]==new_prompt+' Frost.' and assistant.drafts[11][1]==replacement
+    assistant.draft_controls[10][1].invoke()
+    assert app.prompt.get('1.0','end-1c')==new_prompt+' Frost.'
+    assistant.draft_controls[11][1].master.winfo_children()[0].toggle()
+    app.change_language('en')
+    win.update()
+    assert assistant.select_button.cget('text')=='Select latest'
+    assert assistant.generate_button.cget('text')=='Generate selected (2)'
+    app.change_language('de')
+    assistant.shutdown()
+    app.assistant=None
+    app.open_assistant()
+    assistant=app.assistant
+    win.update()
+    assert assistant.selected=={10,11} and len(assistant.draft_controls)==14
+    assert assistant.drafts[10][1]==new_prompt+' Frost.' and assistant.drafts[11][1]==replacement
+    assistant.select_button.invoke()
+    assert assistant.selected=={12,13}
+    # Reproduce an out-of-range model edit, then continue the same chat.
+    before=list(assistant.drafts)
+    reply('Weitere Varianten','edit',[dict(rows[0],index=3),dict(rows[1],index=7)])
+    assert assistant.drafts[:14]==before and assistant.latest==[14,15]
+    assert assistant.drafts[14:]==motifs[:2] and assistant.selected=={14}
+    assert assistant.turns[-1]['items']==[[1,14],[2,15]]
+    assert '1. Bahnsteig im Regen' in assistant.turns[-1]['body']
+    assistant.set_selection({6})
+    request=reply('Überarbeite Entwurf 7','edit',[dict(rows[6],index=99,prompt=replacement)])
+    assert request['drafts']==[rows[6]]
+    assert assistant.active==[0,1,2,3,4,5,16,7,8,9] and assistant.latest==[16]
+    assert assistant.drafts[6]==motifs[6] and assistant.drafts[16][1]==replacement
+    assert assistant.turns[-1]['items']==[[7,16]]
+    assistant.shutdown()
+    app.assistant=None
+    app.open_assistant()
+    assistant=app.assistant
+    win.update()
+    assert assistant.selected=={16} and len(assistant.draft_controls)==17
+    assert assistant.drafts[14:16]==motifs[:2]
     app.restore(original)
     with patch('prompt_assistant.messagebox.askyesno', return_value=True):
         assistant.new_chat()
@@ -362,22 +529,34 @@ def check_interface():
     assistant.close()
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
-    from app import LABELS
-    assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(LABELS)-1
+    from preload_models import IMAGE_GROUPS, amount
+    from storage import CAT
+    assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+['vosr','seedvr','dmd',*assistants]
+    assert list(dialog.values)==expected_keys
+    assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(expected_keys)
     labels = {str(w.cget('text')) for w in descendants(dialog) if w.winfo_class() == 'TButton'}
     assert labels == {'Alle auswählen', 'Auswahl leeren', 'Vorab laden', 'Abbrechen'}, labels
     tag_box=next(w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox))
     assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
     win.update()
     deadline=time.monotonic()+8
-    while len(dialog.plans)<len(LABELS) and time.monotonic()<deadline:
+    while len(dialog.plans)<len(expected_keys)+1 and time.monotonic()<deadline:
         win.update();time.sleep(.02)
-    assert len(dialog.plans)==len(LABELS),dialog.errors
+    assert set(dialog.plans)=={'runtime',*expected_keys},dialog.errors
     assert 'runtime' not in dialog.values
-    from preload_models import IMAGE_GROUPS, amount
+    dialog.select_all(False)
+    for k in assistants:
+        dialog.values[k].set(True)
+        dialog.changed(k)
+        assert dialog.notes[k].cget('text')==amount(CAT[k][0]['size'])
+    assert amount(sum(s['size'] for s in CAT[assistants[0]][1:])) in dialog.shared_runtime.get()
+    unique={p:n for key in assistants for p,n in dialog.plans[key].items()}
+    assert amount(sum(unique.values())) in dialog.total.get()
+    assert not dialog.runtime.get()
     from dreamhild_workflows import MODELS as catalog
     assert [w.cget('text') for w in dialog.images.winfo_children() if isinstance(w,tk.Label)] == [
-        'Bildmodelle','SDXL','SD 1.5','Z-Image','FLUX']
+        'Bildmodelle','SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX']
     assert [w.cget('text') for w in descendants(dialog.images) if isinstance(w,ctk.CTkCheckBox)] == [
         catalog[key] for _,keys in IMAGE_GROUPS for key in keys]
     assert dialog.submit.winfo_rooty()+dialog.submit.winfo_height()-dialog.winfo_rooty() <= dialog.winfo_height()
@@ -405,6 +584,8 @@ def check_interface():
     for code in ('de', 'en'):
         app.change_language(code)
         win.update()
+        assert app.prev_button.cget('text') == tr('Zurück')
+        assert app.next_button.cget('text') == tr('Weiter')
         guide = app.controls_help
         panels = next(w for w in guide.winfo_children() if isinstance(w,GuidePanels))
         assert panels.columns == 2 and not panels.scrollbar.winfo_ismapped()
@@ -415,7 +596,7 @@ def check_interface():
         with patch('app.filedialog.askopenfilename', return_value='') as choose:
             opener.invoke()
             choose.assert_called_once()
-        for heading in ('Vorschau','Navigation','Prompt-Assistent'):
+        for heading in ('Vorschau','Navigation','Prompt-Assistenz'):
             assert any(label.cget('text') == tr(heading) for label,key in panels.labels if key == heading)
         snapshot(guide,folder/('Dreamhild-Bedienhilfe-'+code+'.png'))
         guide.geometry('460x350')
@@ -459,6 +640,24 @@ def check_interface():
             win.update()
             time.sleep(.01)
         assert predicate()
+    # A running CPU model remains available while the GPU is reserved for images.
+    with ExitStack() as patches:
+        patches.enter_context(patch.object(app,'assistant_device','CPU'))
+        patches.enter_context(patch('prompt_assistant.available_path',return_value=Path('cached')))
+        prepared=patches.enter_context(patch('prompt_assistant.prepare_assistant'))
+        live=patches.enter_context(patch.object(app.assistant_runtime,'running_server',return_value=Path('server')))
+        completion=patches.enter_context(patch('prompt_assistant.complete',
+                    return_value=dict(action='answer',message='OK',drafts=[])))
+        app.open_assistant()
+        with app.gpu_for_inference(image=True,event=threading.Event(),status=lambda text:None):
+            app.assistant.entry.insert('1.0','Hallo')
+            app.assistant.send()
+            pump_until(lambda:not app.assistant.working)
+        live.assert_called_once_with(ROOT/CAT[app.assistant_bundle()][0]['path'],'cpu')
+        prepared.assert_not_called()
+        completion.assert_called_once()
+        assert completion.call_args.kwargs['device']=='cpu'
+        app.assistant.close()
     with ExitStack() as patches:
         patches.enter_context(patch.object(app,'assistant_device','NVIDIA (CUDA)'))
         patches.enter_context(patch.object(app,'prepare',side_effect=prepare_image))
@@ -487,7 +686,9 @@ def check_interface():
         assistant.close()
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
+        seed_entry = next(w for w in app.editors if w.winfo_class()=='TEntry')
         app.run(lambda _:gate.wait(2),play_sound=True)
+        assert all(str(field.cget('cursor'))==standard for field in (seed_entry,app.countbox))
         app.events.put(('node_status',('Bild wird generiert · Schritt 3 von 8',37.5)))
         win.wait_variable(app.status)
         assert app.status.get()=='Bild wird generiert · Schritt 3 von 8' and app.progress.value==37.5
@@ -507,22 +708,24 @@ def check_interface():
             assert win.focus_get() is win
         gate.set()
         finish_job()
+        assert str(seed_entry.cget('cursor')) == win.tk.call('ttk::cursor','text')
         sound.assert_called_once()
         app.run(lambda _:None)
         finish_job()
         app.run(lambda store: (app.cancel.set(), __import__('storage').check(app.cancel)), play_sound=True)
         finish_job()
         sound.assert_called_once()
-    app.restore({'model':app.modelbox['values'][1], 'prompt':'old camera', 'negative':''})
+    assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
+    for key in ('ill','ponyrealism','dream','zanime','flux','jug'):
+        menu,index=app.model_menu.choices[MODELS[key]]
+        menu.invoke(index)
+        win.update()
+        assert app.model.get()==MODELS[key] and app.prompt_model==key
+    app.restore({'model':MODELS['ponyrealism'], 'prompt':'old camera', 'negative':''})
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
     assert app.state()['negative']==''
-    dialog=app.examples()
-    def widgets(root):
-        for child in root.winfo_children():
-            yield child
-            yield from widgets(child)
-    next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Prompt übernehmen').invoke()
+    app.examples_menu.invoke(0)
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
@@ -540,26 +743,53 @@ def check_interface():
         app.methodbox.event_generate('<Leave>')
         win.update()
         assert not app.methodbox.winfo_children()
+    from dreamhild_workflows import WORK_SIZE, TURBO, SD15_LATENT, SD15_PIXEL
+    for model,method,size,expected in [('dream',SD15_LATENT,'512 × 768',1536),
+            ('dream',SD15_PIXEL,'512 × 768',1536),('jug',LATENT,'1216 × 832',1248),
+            ('jug',TURBO,'1216 × 832',1248)]:
+        app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
+        win.update()
+        assert app.output_height()==expected
+        assert app.height_box.get()==('Hires · 1024 × 1536' if model=='dream' else 'Hires · 1824 × 1248')
+        assert 'direkt speichern' in app.method_hint(method)
+        assert app.upbox.instate(['disabled'])==(method!=SD15_PIXEL)
+        app.height.set('2160 px Höhe')
+        assert app.upbox.instate(['!disabled'])
+    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS
+    for source,size,destination,expected in (
+            ('real','1216 × 832','flux','1536 × 1024'),
+            ('z','1248 × 832','flux','1248 × 832'),
+            ('zanime','1024 × 1536','flux','1024 × 1536'),
+            ('real','1024 × 1024','flux','1024 × 1024'),
+            ('dream','640 × 512','cyber','640 × 512'),
+            ('z','1080 × 1920','zanime','1080 × 1920'),
+            ('zanime','1024 × 1536','z','1024 × 1536'),
+            ('real','896 × 1152','zanime','896 × 1152'),
+            ('real','1216 × 832','cyber','768 × 512'),
+            ('dream','512 × 768','zanime','1920 × 1080')):
+        app.restore(dict(model=MODELS[source],size=size))
+        menu,index=app.model_menu.choices[MODELS[destination]]
+        menu.invoke(index)
+        win.update()
+        assert app.format.get()==expected,(source,destination,app.format.get())
     for key,label in MODELS.items():
         app.model.set(label)
         app.change_model()
         win.update()
-        if key == 'z':
-            assert app.state()['size'] == '1920 × 1080'
+        app.profile_menu.invoke(0)
+        win.update()
+        default_size=('768 × 512' if key in SD15 else '1920 × 1080' if key in Z_MODELS
+                      else '1536 × 1024' if key=='flux' else '1216 × 832')
+        assert app.format.get()==default_size and app.profile.get()=='Modellvorgabe',key
         assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
         assert len(app.formatbox['values'])==len(sizes_for(key))
         for method in app.method_choices.values:
             assert app.method_hint(method), (key, method)
         for choice in app.height_choices.values:
             assert 'px' in app.height_hint(choice), (key, choice)
-        from dreamhild_workflows import CLASSIC, SD15_LATENT, SD15_PIXEL, SD15, UPSCALERS
         if key in SD15:
-            app.profile.set('Modellvorgabe')
-            app.apply_profile()
-            win.update()
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
-            default_size='512 × 768' if key=='cyber' else '768 × 512'
-            assert app.format.get()==default_size and app.up.get()==UPSCALERS['ultra']
+            assert app.up.get()==UPSCALERS['ultra']
             assert CLASSIC in app.method_choices.values
             app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
             assert app.method.get() == CLASSIC
@@ -610,27 +840,26 @@ def check_interface():
         from prompting import EXAMPLES
         state = app.state()
         with patch('socket.socket.connect',side_effect=AssertionError('Examples must be offline')):
-            dialog = app.examples()
-            win.update()
-            assert app.state()==state
-            fields=[w for w in widgets(dialog) if isinstance(w,tk.Text)]
-            buttons=[w for w in widgets(dialog) if isinstance(w,ttk.Button) and w.cget('text')=='Prompt übernehmen']
-            assert len(fields)==len(buttons)==3
-            assert not any(isinstance(w,ttk.Radiobutton) for w in widgets(dialog))
-            assert not any(w.cget('image') for w in widgets(dialog) if isinstance(w,(tk.Label,ttk.Label)))
-            for field, row in zip(fields, EXAMPLES[key], strict=True):
-                text=field.get('1.0','end-1c')
-                assert row['positive'] in text and row['negative'] in text
-            if key=='rev':
-                snapshot(dialog,folder/'Dreamhild-Beispielprompts.png')
-            row=EXAMPLES[key][0]
-            buttons[0].invoke()
-            win.update()
-            assert not dialog.winfo_exists()
-            assert app.state()==dict(state,prompt=row['positive'],negative=row['negative']),key
+            menu=app.examples_menu
+            assert menu.index('end')==2
+            assert app.examples_button.cget('text')=='Beispiele'
+            for index,row in enumerate(EXAMPLES[key]):
+                assert menu.type(index)=='command'
+                assert menu.entrycget(index,'label')==row['title']['de']
+                menu.invoke(index)
+                win.update()
+                assert app.state()==dict(state,prompt=row['positive'],negative=row['negative']),key
+                assert app.prompt_tab.get()=='Positiv'
             app.restore(state)
             win.update()
             assert app.state()==state
+    app.change_language('en')
+    win.update()
+    assert app.examples_button.cget('text')=='Examples'
+    assert [app.examples_menu.entrycget(i,'label') for i in range(3)]==[
+        item['title']['en'] for item in EXAMPLES[app.prompt_model]]
+    app.change_language('de')
+    win.update()
     app.seed.set('321')
     app.put_text(app.prompt,'')
     app.put_text(app.negative,'')
@@ -659,7 +888,7 @@ def check_interface():
                                   checkpoint='rev_1.2.2.safetensors'),Path('ComfyUI.png'),seed_only=False)
     win.update()
     snapshot(dialog,folder/'Dreamhild-PNG.png')
-    next(w for w in widgets(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
+    next(w for w in descendants(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
     win.update()
     assert app.seed.get()=='0' and app.model.get()==MODELS['rev'] and app.state()['prompt']=='a red scarf'
     app.model.set(MODELS['ponyrealism'])
@@ -736,15 +965,41 @@ def check_interface():
         assert app.state()['prompt']=='next positive' and app.state()['negative']=='next negative'
     app.restore(saved)
     assert app.state()==saved
-    app.restore({'model':MODELS['semi11']})
+    app.restore({'model':MODELS['semi11'], 'method':PROCEDURES[0], 'size':'1216 × 832'})
     # Show the same base with two selectable processing results.
     recipe = dict(width=1216,height=832,seed=12,model='semi11')
     fixture = Image.new('RGB',(1216,832),'steelblue')
     app.accept_base((Path('base.png'),recipe,2.1),fixture)
+    win.update()
+    def check_navigation(previous, following):
+        assert app.prev_button.instate(['!disabled' if previous else 'disabled'])
+        assert app.next_button.instate(['!disabled' if following else 'disabled'])
+    check_navigation(False,False)
+    def preview_geometry():
+        return app.canvas.winfo_width(),app.canvas.winfo_height(),app.canvas.view
+    for width,height in ((1280,860),(980,670),(860,555)):
+        win.geometry(f'{min(max_w,width)}x{min(max_h,height)}+0+0')
+        win.update()
+        original=preview_geometry()
+        for control in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button):
+            assert control.winfo_ismapped() and control.winfo_width()>=control.winfo_reqwidth()
+            assert control.winfo_x()+control.winfo_width()<=app.navigation.winfo_width()
+        for method in methods_for('semi11'):
+            app.method.set(method)
+            win.update()
+            assert preview_geometry()==original,(width,height,method,preview_geometry(),original)
+            if app.apply.winfo_ismapped():
+                assert app.apply.winfo_height()==app.apply.winfo_reqheight()
+        app.method.set(PROCEDURES[0])
+        win.update()
+        assert preview_geometry()==original
     app.methodbox.current(2); app.method.set(PROCEDURES[2])
     win.update()
     assert app.scaling.winfo_ismapped() and app.apply.winfo_ismapped() and app.output_height()==2160
-    app.accept_variant((Path('variant.png'),dict(recipe,method=PROCEDURES[2],upscaler='ultra'),3.1),fixture)
+    first,second=ROOT/'first.png',ROOT/'second.png'
+    first_image=Image.new('RGB',fixture.size,'red')
+    first_image.save(first)
+    app.accept_variant((first,dict(recipe,method=PROCEDURES[2],upscaler='ultra'),3.1),first_image)
     app.refresh()
     assert app.history.current()==1 and str(app.history['state'])=='readonly'
     win.update()
@@ -761,11 +1016,44 @@ def check_interface():
     app.canvas.pan_start(center)
     app.canvas.pan_move(SimpleNamespace(x=116,y=106))
     win.update()
+    view=preview_geometry()
+    other=Image.new('RGB',fixture.size,'orange')
+    other.save(second)
+    app.accept_variant((second,dict(recipe,method=LATENT,upscaler='ultra'),4.1),other)
+    win.update()
+    assert preview_geometry()==view
+    check_navigation(True,False)
+    app.next_button.invoke()
+    assert app.history.current()==2
+    for control,index,expected in ((app.prev_button,1,first_image),(app.next_button,2,other)):
+        control.invoke()
+        win.update()
+        assert app.history.current()==index and app.canvas.left is fixture
+        assert app.canvas.right.getpixel((0,0))==expected.getpixel((0,0))
+        assert preview_geometry()==view and app.canvas.divider==0.6
+        check_navigation(True,index==1)
+    app.run(lambda _: None)
+    check_navigation(False,False)
+    finish_job()
+    check_navigation(True,False)
+    for step,expected in ((-1,first_image),(1,other)):
+        app.browse(SimpleNamespace(widget=app.canvas),step)
+        win.update()
+        assert app.canvas.left is fixture
+        assert app.canvas.right.getpixel((0,0))==expected.getpixel((0,0))
+        assert preview_geometry()==view and app.canvas.divider==0.6
     app.fit_view();win.update()
     assert app.canvas.zoom==1 and not app.canvas.actual
+    hx,hy = app.canvas.coords('handle')
+    app.canvas.event_generate('<Motion>',x=int(hx),y=int(hy))
+    assert str(app.canvas.cget('cursor'))=='sb_h_double_arrow'
     app.history.current(0)
     app.select_variant()
-    assert app.variant is None and app.canvas.left is fixture
+    win.update()
+    assert not str(app.canvas.cget('cursor'))
+    check_navigation(False,True)
+    app.prev_button.invoke()
+    assert app.history.current()==0 and app.variant is None and app.canvas.left is fixture
     app.methodbox.current(0); app.method.set(PROCEDURES[0])
     win.update()
     assert not app.apply.winfo_ismapped() and app.output_height()==0
@@ -799,6 +1087,27 @@ def check_interface():
             assert metadata['source']==hires.name and (metadata['width'],metadata['height'])==hires_image.size
             assert graph['20']['inputs']['model_name']=='ultra.pth'
             assert all(v['class_type']!='KSampler' for v in graph.values())
+            portrait=dict(base_recipe,width=512,height=768)
+            app.accept_base((Path('portrait.png'),portrait,1),Image.new('RGB',(512,768)))
+            large=Image.new('RGB',(1024,1536),'green')
+            large.save(hires)
+            app.accept_variant((hires,dict(portrait,method=SD15_LATENT),1),large)
+            assert 'Variante verkleinern · 720 × 1080' == app.apply.cget('text')
+            app.submit(True)
+            graph,metadata=render.call_args.args[:2]
+            assert metadata['source']==hires.name and metadata['upscaler'] is None
+            assert graph['50']['inputs']['upscale_method']=='lanczos' and '20' not in graph
+            assert 'ultra' not in app.job_keys
+            assert graph['50']['inputs']['height']==1080
+            app.variant_image=Image.new('RGB',(720,1080))
+            app.refresh()
+            assert not app.apply.winfo_manager()
+            render.reset_mock()
+            app.submit(True)
+            render.assert_not_called()
+            app.history.current(0)
+            app.select_variant()
+            assert not app.scale_variant() and 'Variante berechnen' in app.apply.cget('text')
     finally:
         hires.unlink(missing_ok=True)
     win.destroy()

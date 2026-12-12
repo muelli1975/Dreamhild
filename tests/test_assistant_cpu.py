@@ -1,0 +1,118 @@
+"""CPU defaults, server reuse and follow-up requests without local model downloads."""
+import io
+import json
+from pathlib import Path
+from threading import Event
+import unittest
+from unittest.mock import Mock, patch
+
+from assistant_backend import AssistantRuntime, compact_history, complete, review_scene
+
+
+def server_process():
+    proc = Mock()
+    proc.poll.return_value = None
+    return proc
+
+
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.runtime = AssistantRuntime()
+        self.server = Path('llama-server.exe')
+        self.model = Path('Qwen.gguf')
+        self.event = Event()
+        self.addCleanup(self.runtime.stop)
+
+    def start(self, device='cpu', model=None):
+        return self.runtime.start(self.server, model or self.model, self.event, Mock(), device)
+
+    @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
+    def test_native_thread_defaults_for_both_devices(self, launch):
+        for device,layers in (('cpu','0'),('cuda','99')):
+            with self.subTest(device=device):
+                self.start(device)
+                args = launch.call_args.args[1]
+                for option in ('-t','--threads','-tb','--threads-batch'):
+                    self.assertNotIn(option,args)
+                if device=='cpu':
+                    self.assertNotIn('--device',args)
+                for flag,value in (('-c','16384'),('-np','1'),('-ngl',layers)):
+                    self.assertEqual(args[args.index(flag)+1],value)
+
+    @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
+    def test_reuse_requires_live_process_same_model_and_device(self, launch):
+        proc, _, _ = self.start()
+        self.assertEqual(self.runtime.running_server(self.model,'cpu'),self.server)
+        self.assertIsNone(self.runtime.running_server(self.model,'cuda'))
+        self.assertIs(self.start()[0],proc)
+        self.assertEqual(launch.call_count,1)
+        self.runtime.stop(device='cuda')
+        proc.terminate.assert_not_called()
+        gemma = Path('Gemma.gguf')
+        self.assertIsNone(self.runtime.running_server(gemma,'cpu'))
+        proc2, _, _ = self.start(model=gemma)
+        proc.terminate.assert_called_once()
+        proc2.poll.return_value = 1
+        self.assertIsNone(self.runtime.running_server(gemma,'cpu'))
+        proc3, _, _ = self.start(model=gemma)
+        self.assertIsNot(proc3,proc2)
+        self.start('cuda',gemma)
+        proc3.terminate.assert_called_once()
+        args = launch.call_args.args[1]
+        self.assertEqual(args[args.index('--device')+1],'CUDA0')
+        self.assertEqual(args[args.index('-ngl')+1],'99')
+
+
+class RequestTests(unittest.TestCase):
+    def test_only_exact_duplicates_omitted_from_request(self):
+        rows = [dict(index=i,title='Bild',prompt=f'The train leaves the station at {i}.') for i in (1,2)]
+        body = 'Introduction.\n\n'+'\n\n'.join(f"{r['index']}. Bild\n{r['prompt']}" for r in rows)
+        messages = [dict(role='user',content='Two prompts'),dict(role='assistant',content=body),
+                    dict(role='user',content=json.dumps(dict(drafts=rows)))]
+        compact = compact_history(messages,rows)
+        self.assertEqual(messages[1]['content'],body)
+        self.assertIn('Introduction.',compact[1]['content'])
+        self.assertEqual(compact[-1],messages[-1])
+        self.assertNotIn(rows[0]['prompt'],compact[1]['content'])
+        self.assertIs(compact_history(messages,[dict(rows[0],prompt='Revised'),rows[1]]),messages)
+        self.assertIs(compact_history(messages,[]),messages)
+
+    def test_review_trigger(self):
+        for text in ('Noch eine Variante bitte.', 'Give me 4 variations.', 'Gib mir zehn Varianten zu diesem Gedicht.'):
+            self.assertFalse(review_scene(text))
+        for text in ('Storyboard in drei Bildern','Fortsetzung der Geschichte',
+                     'Zwei Varianten mit derselben Szene','Behalte die gleiche Figur.',
+                     'Five variations of the same subject','Continue the story.'):
+            self.assertTrue(review_scene(text))
+
+    def test_call_counts_and_prompt_prefix(self):
+        runtime = Mock()
+        runtime.start.return_value = (server_process(),'http://localhost','test')
+        def run(brief):
+            calls=[]
+            def respond(req,timeout):
+                if req.full_url.endswith('/health'):
+                    return io.BytesIO(b'{"status":"ok"}')
+                data = json.loads(req.data)
+                calls.append(data)
+                kind = data['response_format']['json_schema']['name']
+                if kind=='scene_review':
+                    reply = dict(corrections=[])
+                else:
+                    reply = dict(action='replace',message='',drafts=[
+                        dict(index=1,title='Nacht',english_prompt='A blue train at the station.')])
+                chunk = dict(choices=[dict(delta=dict(content=json.dumps(reply)))])
+                return io.BytesIO(('data: '+json.dumps(chunk)+'\ndata: [DONE]\n').encode())
+            with patch('assistant_backend.request.build_opener') as opener:
+                opener.return_value.open.side_effect=respond
+                task=dict(instruction=brief,drafts=[],positive='',negative='')
+                complete(None,None,[dict(role='user',content=json.dumps(task))],Event(),Mock(),
+                         runtime=runtime,model_key='dream')
+            return calls
+        ordinary = run('Noch eine Variante bitte.')
+        linked = run('Eine Variante der gleichen Szene.')
+        self.assertEqual((len(ordinary),len(linked)),(1,2))
+        self.assertEqual(linked[1]['response_format']['json_schema']['name'],'scene_review')
+        system = ordinary[0]['messages'][0]['content']
+        self.assertLess(system.index('Writing guidance'),system.index('Creative brief'))
+        self.assertEqual(ordinary[0]['max_tokens'],6144)

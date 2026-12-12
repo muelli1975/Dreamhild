@@ -11,6 +11,10 @@ class Prompts(unittest.TestCase):
         for key, items in EXAMPLES.items():
             self.assertEqual(len(items),3)
             self.assertEqual(len({item['id'] for item in items}),3)
+            for language in ('de','en'):
+                titles=[item['title'][language] for item in items]
+                self.assertEqual(len(set(titles)),3,key)
+                self.assertTrue(all(title.strip() and '\n' not in title for title in titles), key)
             for item in items:
                 self.assertTrue(item['positive'].strip())
                 self.assertNotIn('Steps:',item['positive']+item['negative'])
@@ -20,6 +24,29 @@ class Prompts(unittest.TestCase):
                 self.assertNotIn('https://',item['positive']+item['negative'])
         self.assertEqual([i['id'] for i in EXAMPLES['zanime']], [1,3,7])
         self.assertEqual([i['id'] for i in EXAMPLES['dream']], [1777043,1778547,1778544])
+
+    def test_dream_embeddings_and_model_negatives(self):
+        from storage import CAT
+        from pathlib import Path
+        import re
+        checkpoint,*embeddings=CAT['dream']
+        self.assertTrue(checkpoint['path'].startswith('models/checkpoints/'))
+        self.assertEqual({e['path'] for e in embeddings},
+                         {'models/embeddings/BadDream.pt','models/embeddings/UnrealisticDream.pt'})
+        names={Path(e['path']).stem for e in embeddings}
+        for item in embeddings:
+            self.assertEqual(len(bytes.fromhex(item['sha256'])),32)
+            self.assertIn('huggingface.co/Lykon/DreamShaper/resolve/',item['url'])
+        for key in MODELS:
+            for text in [NEGATIVE[key],*(it['negative'] for it in EXAMPLES[key])]:
+                self.assertNotIn('lazyneg',text.lower())
+                self.assertEqual(set(re.findall(r'embedding:(\w+)',text)),names if key=='dream' else set())
+        self.assertEqual(NEGATIVE['dream'],'embedding:BadDream, (embedding:UnrealisticDream:1.2)')
+        self.assertEqual(NEGATIVE['rv'],EXAMPLES['rv'][0]['negative'])
+        self.assertTrue(NEGATIVE['real'].endswith('open mouth)'))
+        self.assertTrue(NEGATIVE['pony'].startswith('score_6, score_5, score_4,'))
+        self.assertEqual(NEGATIVE['jug'],'')
+        self.assertEqual(NEGATIVE['alb'],'')
 
     def test_pony_realism_default_separates_scores(self):
         positive=POSITIVE['ponyrealism']+'a clock'

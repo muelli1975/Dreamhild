@@ -3,7 +3,6 @@ from language import tr
 from functools import lru_cache
 from langdetect import DetectorFactory, detect_langs, LangDetectException
 import json
-import os
 import random
 import re
 from pathlib import Path
@@ -147,29 +146,27 @@ def revision_target(instruction, drafts):
     return index
 
 
-def apply_reply(previous, result):
+def normalize_reply(result, valid_indices, target=None):
+    """Preserve usable drafts. Only unambiguous edits may replace a series slot."""
     action = result['action']
-    if action == 'answer':
-        return list(previous)
-    if action not in ('edit', 'replace'):
+    if action not in ('answer','edit','replace'):
         raise ValueError(tr('Unbekannte Antwort des Sprachmodells.'))
-    drafts = list(previous) if action == 'edit' else []
-    rows = sorted(result['drafts'], key=lambda row: row['index'])
-    indices = [row['index'] for row in rows]
-    if not rows or len(set(indices)) != len(indices):
-        raise ValueError(tr('Der Entwurf enthält fehlende oder doppelte Einträge.'))
-    for row in rows:
-        number = row['index']
-        item = (row['title'].strip(), row['prompt'].strip())
-        if not item[1] or type(number) is not int or number < 1:
-            raise ValueError(tr('Unvollständiger Prompt im Entwurf.'))
-        if action == 'edit' and number <= len(previous):
-            drafts[number - 1] = item
-        elif action == 'replace' and number == len(drafts) + 1:
-            drafts.append(item)
-        else:
-            raise ValueError(tr('Die Nummerierung des Entwurfs ist ungültig.'))
-    return drafts
+    rows = result['drafts']
+    if not rows:
+        if action=='answer' or result.get('message','').strip():
+            return dict(result,action='answer')
+        raise ValueError(tr('Unvollständiger Prompt im Entwurf.'))
+    if target is not None and target in valid_indices and len(rows)==1:
+        return dict(result,action='edit',drafts=[dict(rows[0],index=target)])
+    if action=='edit':
+        numbers = [row.get('index') for row in rows]
+        if (all(type(n) is int and n in valid_indices for n in numbers)
+                and len(set(numbers))==len(numbers)):
+            return dict(result,drafts=sorted(rows,key=lambda row:row['index']))
+    # A model may continue the previous numbering, repeat a number, or call
+    # a new series an edit. Use response order without guessing edit targets.
+    return dict(result,action='replace',
+                drafts=[dict(row,index=i) for i,row in enumerate(rows,1)])
 
 
 def local_gguf(path):
@@ -271,9 +268,29 @@ def creative_guidance(brief, count):
 
 
 def review_scene(brief):
-    return re.search(r'\b(?:vari(?:ation|ant)\w*|szene\w*|scenes?|storyboard|'
-                     r'zuvor|weitererzählen|continuity|same scene|gleiche[rsnm]? (?:szene|motiv))\b',
+    # Asking for variations alone doesn't imply continuity between scenes.
+    return re.search(r'\b(?:szene\w*|scenes?|storyboards?|zuvor|weitererzählen|fortsetzung|'
+                     r'kontinuität|continuity|wie vorher|as before|continue the story|'
+                     r'(?:gleiche[nrsm]?|diese[nrsm]?|selbe[nrsm]?|identische[nrsm]?)\s+'
+                     r'(?:motiv\w*|figur\w*|person\w*|anordnung|handlung)|'
+                     r'(?:same|this) (?:subject|motif|character|setting|person|composition))\b',
                      brief, re.I) is not None
+
+
+def compact_history(messages, drafts):
+    """Send an exact copy of the last series only once, in the structured request."""
+    if not drafts or len(messages)<2 or messages[-2]['role']!='assistant':
+        return messages
+    block = '\n\n'.join(f"{r['index']}. {r['title']}\n{r['prompt']}" for r in drafts)
+    previous = messages[-2]['content']
+    if previous != block and not previous.endswith('\n\n'+block):
+        return messages
+    # Keep explanations and the assistant turn. Never change the stored transcript.
+    note = '[Drafts included in the following request.]'
+    if len(block)<=len(note):
+        return messages
+    shortened = dict(messages[-2], content=previous[:-len(block)]+note)
+    return [*messages[:-2],shortened,messages[-1]]
 
 
 def check_scene_continuity(brief, task, rows, history, data, fetch, completion):
@@ -404,9 +421,17 @@ def live_text(payload):
 class AssistantRuntime:
     """One local model server shared by the open assistant windows."""
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.process = None
         self.device = None
+        self.model = self.executable = None
+
+    def running_server(self, model, device):
+        with self.lock:
+            if (self.process is not None and self.process.poll() is None
+                    and self.device == device and self.model == model):
+                return self.executable
+            return None
 
     def stop(self, device=None):
         with self.lock:
@@ -414,6 +439,7 @@ class AssistantRuntime:
                 return
             proc, self.process = self.process, None
             self.device = None
+            self.model = self.executable = None
             if proc and proc.poll() is None:
                 proc.terminate()
                 try:
@@ -425,8 +451,9 @@ class AssistantRuntime:
     def start(self, executable, model, event, status, device):
         with self.lock:
             check(event)
-            if self.process is not None and self.process.poll() is None:
+            if executable is not None and self.running_server(model, device) == executable:
                 return self.process, self.address, self.token
+            self.stop()
             self.token = token = uuid.uuid4().hex
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
@@ -434,13 +461,15 @@ class AssistantRuntime:
             self.address = f'http://127.0.0.1:{port}'
             log = ROOT / 'logs/prompt-assistant.log'
             args = [str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
-                    '--api-key', token, '-ngl', '99' if device=='cuda' else '0', '-c', str(CONTEXT_TOKENS), '-np', '1', '-t', str(min(8,max(1,(os.cpu_count() or 2)//2))),
+                    '--api-key', token, '-ngl', '99' if device=='cuda' else '0', '-c', str(CONTEXT_TOKENS), '-np', '1',
                     '--jinja', '--chat-template-kwargs', '{"enable_thinking":false}']
+            # Leave both thread counts to llama.cpp's native CPU detection.
             if device=='cuda':
                 args.extend(['--device','CUDA0'])
             status(tr('Sprachmodell wird geladen …'))
             self.process = start_logged(log, args, creationflags=NO_WINDOW)
             self.device = device
+            self.model, self.executable = model, executable
             return self.process, self.address, token
 
 
@@ -512,7 +541,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 check(event)
                 if proc.poll() is not None:
                     if device=='cuda':
-                        raise RuntimeError(tr('Der Assistent konnte NVIDIA CUDA nicht starten. Wähle CPU oder prüfe den NVIDIA-Treiber. Details in logs/prompt-assistant.log.'))
+                        raise RuntimeError(tr('Die Prompt-Assistenz konnte NVIDIA CUDA nicht starten. Wähle CPU oder prüfe den NVIDIA-Treiber. Details in logs/prompt-assistant.log.'))
                     raise RuntimeError(tr('Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.'))
                 try:
                     if fetch('/health').get('status')=='ok': break
@@ -531,12 +560,23 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 task = {}
             if not isinstance(task, dict):
                 task = {}
+            messages = compact_history(messages, task.get('drafts',[]))
             if edit_index is not None:
                 instructions = SYSTEM.split('Reply as JSON:')[0] + (
                     'Rewrite the supplied single draft according to the final instruction. '
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
+            if model_key is not None:
+                instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
+                                 + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '
+                                 'The negative field lists exclusions. Do not copy those terms into the positive prompt. '
+                                 'Use the current checkpoint and its positive field for formatting, even when earlier '
+                                 'drafts used a different checkpoint. Never carry over score tags, BREAK or other '
+                                 'quality prefixes from history unless present in the current positive field. '
+                                 'Do not add generic quality suffixes.')
+            # Keep the stable checkpoint instructions ahead of random creative
+            # suggestions so consecutive requests share a longer cache prefix.
             creative = ''
             if edit_index is None:
                 brief = task.get('instruction', raw)
@@ -548,14 +588,6 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
                     array=dict(SCHEMA['properties']['drafts'],maxItems=count)
                     schema=dict(SCHEMA,properties=dict(SCHEMA['properties'],drafts=array))
-            if model_key is not None:
-                instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
-                                 + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '
-                                 'The negative field lists exclusions. Do not copy those terms into the positive prompt. '
-                                 'Use the current checkpoint and its positive field for formatting, even when earlier '
-                                 'drafts used a different checkpoint. Never carry over score tags, BREAK or other '
-                                 'quality prefixes from history unless present in the current positive field. '
-                                 'Do not add generic quality suffixes.')
             context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch)
             data = dict(messages=context,temperature=.95 if creative else .7,
                         top_p=.95 if creative else .8,top_k=50 if creative else 20,
@@ -570,15 +602,8 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
-            # Indices identify existing drafts on edits. New series get their
-            # numbering from the returned array, including for small local models.
-            if edit_index is None and result['drafts']:
-                new_series = task.get('drafts') == []
-                if result['action']=='answer' or new_series:
-                    result['action']='replace'
-                if result['action']=='replace':
-                    for number,row in enumerate(result['drafts'],1):
-                        row['index']=number
+            if edit_index is None:
+                result = normalize_reply(result, {row['index'] for row in task.get('drafts',[])})
             rows = [result] if edit_index is not None else result['drafts']
             if result.get('action')=='replace' and len(rows)>1:
                 prefix=task.get('positive','')

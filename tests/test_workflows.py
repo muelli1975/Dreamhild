@@ -30,6 +30,19 @@ class Workflows(unittest.TestCase):
             self.assertEqual('2' in g,model=='pony')
             self.assertNotIn('LoraLoader',str(g))
 
+    def test_flux_base_sizes(self):
+        from dreamhild_workflows import sizes_for
+        sizes = sizes_for('flux')
+        self.assertEqual(sizes[0], (1536, 1024))
+        self.assertIn((1024, 1536), sizes)
+        files = dict(flux_model='flux', flux_text='qwen', flux_vae='vae')
+        for width, height in sizes:
+            with self.subTest(width=width, height=height):
+                graph = base_graph(dict(RECIPE, model='flux', width=width, height=height), files)
+                for kind in ('EmptyFlux2LatentImage', 'Flux2Scheduler'):
+                    inputs = next(n['inputs'] for n in graph.values() if n['class_type']==kind)
+                    self.assertEqual((inputs['width'], inputs['height']), (width, height))
+
     def test_same_input_all_output_graphs(self):
         for up in ('ultra','vosr','seedvr'):
             for refine in (True,False):
@@ -89,11 +102,31 @@ class Workflows(unittest.TestCase):
                                       base_pass='dmd' if method==TURBO else 'normal')
                         graph = output_graph(recipe,'saved.png',files,'vosr',target,
                                              method!=PROCEDURES[1],method=method,fresh=fresh)
-                        vosr = graph['21']['inputs']
-                        self.assertEqual(vosr['image'], ['17' if hires else '8',0])
-                        self.assertEqual(vosr['upscale'], expected)
+                        if expected == 1:
+                            self.assertNotIn('21',graph)
+                            self.assertEqual(graph['50']['inputs']['image'],['17',0])
+                        else:
+                            vosr = graph['21']['inputs']
+                            self.assertEqual(vosr['image'], ['17' if hires else '8',0])
+                            self.assertEqual(vosr['upscale'], expected)
                         self.assertEqual((graph['50']['inputs']['width'],graph['50']['inputs']['height']),
                                          target_size(width,height,target))
+
+    def test_hires_output_and_selected_upscaler(self):
+        from dreamhild_workflows import (LATENT, TURBO, SD15_LATENT, SD15_PIXEL, SIZES,
+            SD15_SIZES, WORK_SIZE, selected_height, uses_upscaler)
+        for method in (LATENT,TURBO,SD15_LATENT,SD15_PIXEL):
+            sd15=method in (SD15_LATENT,SD15_PIXEL)
+            for w,h in (SD15_SIZES if sd15 else SIZES):
+                recipe=dict(RECIPE,width=w,height=h,model='dream' if sd15 else 'jug')
+                work=selected_height(method,WORK_SIZE,w,h)
+                self.assertEqual(work,2*h if sd15 else 3*h//2)
+                for target in (1080,work,2160):
+                    expected=method==SD15_PIXEL or target>work
+                    self.assertEqual(uses_upscaler(method,w,h,target),expected)
+                    graph=output_graph(recipe,'saved.png',dict(FILES,dmd='dmd'),'ultra',target,True,method=method)
+                    self.assertEqual('20' in graph,expected)
+                    self.assertEqual(graph['54' if method==SD15_PIXEL else '50']['inputs']['height'],target)
 
     def test_new_sd15_checkpoints_and_hires(self):
         from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
