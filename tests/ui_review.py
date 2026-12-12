@@ -168,7 +168,7 @@ def check_interface():
     assistant.build_model_menu()
     with patch('prompt_assistant.filedialog.askopenfilename',return_value=str(local_model)):
         assistant.model_menu.invoke('end')
-    assert app.use_custom_gguf and app.gguf_path=='my model.gguf'
+    assert app.use_custom_gguf and app.gguf_path=='my model.gguf', (app.use_custom_gguf, app.gguf_path, ROOT)
     assert assistant.model_label.get()==local_model.name
     assert all(not spec['path'].endswith('.gguf') for spec in CAT[app.assistant_bundle()])
     assistant.record_turn('Anfrage','Vorherige Nachricht')

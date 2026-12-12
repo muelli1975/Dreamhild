@@ -476,7 +476,8 @@ class App:
         if any(w.working for w in self.assistant_windows.values()):
             return False
         if path is not None:
-            self.gguf_path = str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
+            model_root = ROOT.resolve()
+            self.gguf_path = str(path.relative_to(model_root) if path.is_relative_to(model_root) else path)
         self.assistant_runtime.stop()
         self.use_custom_gguf=custom
         self.settings.update(assistant_custom=custom,assistant_gguf=self.gguf_path)
