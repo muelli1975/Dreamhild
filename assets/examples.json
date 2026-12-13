@@ -66,16 +66,6 @@
   "cyberxl": [
     {
       "title": {
-        "de": "Porträt mit Perlenkette",
-        "en": "Portrait with a Pearl Necklace"
-      },
-      "author": "Cyberdelia",
-      "source": "https://civitai.com/images/126836873",
-      "prompt": "extreme close-up portrait, highly detailed, sharp focus, clean traditional-media realism, mid-twenties fitness model, long wavy brown hair, natural blush, striking green eyes half-lit by soft cinematic light, gazing warmly at viewer with parted lips and tender smirk, large teardrop-shaped breasts, sleek black spaghetti strap top, bare shoulders with shiny skin and delicate freckles, muscular chiseled upper body with deeply etched abdominal muscles, defined biceps, vascular veins, pearl necklace resting just above collarbone, dutch angle, subtle shadows, softly blurred beige backdrop",
-      "negative": "lowres, bad anatomy, bad hands, watermark"
-    },
-    {
-      "title": {
         "de": "Goldene Schriftmagie",
         "en": "Golden Script Magic"
       },
@@ -92,6 +82,16 @@
       "author": "Cyberdelia",
       "source": "https://civitai.com/images/126837451",
       "prompt": "ultra photorealistic horror atmosphere, highly detailed 8K UHD sharp focus, cinematic wide-angle shot with rich chiaroscuro shadows, abandoned Victorian manor with shattered windows and thick ivy-covered walls, faint flickering candlelight glowing from an upper room window, set in a dark foggy forest clearing with gnarled tree roots twisting across the ground, dense rolling fog swirling through the scene, crows silhouetted mid-flight against the sky, dramatic moonlight piercing through heavy clouds, eerie silence and tension",
+      "negative": "lowres, bad anatomy, bad hands, watermark"
+    },
+    {
+      "title": {
+        "de": "Wanderer im leuchtenden Pilzwald",
+        "en": "Traveler in the Glowing Mushroom Forest"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126837450",
+      "prompt": "surreal bioluminescent dark fantasy landscape, ((best quality, absurdres, newest)), (masterpiece, amazing quality), vivid colors, dramatic lighting, intricate details, action-packed atmosphere, detailed background, otherworldly forest beneath a stormy violet night sky streaked with pale lightning, towering fluorescent mushrooms glowing in crimson, magenta, and violet, massive caps pulsing with alien light, strange barrel-bodied creatures inspired by Ediacaran lifeforms rising from the ground like sentient coral-polyp hybrids, ghostly blue and pink bioluminescence glowing from undulating tendrils, Tribrachidium-inspired forms with radial triradial symmetry, twisted living trees with translucent membranes and feather-like appendages swaying as if breathing, dense jungle of coiling vines and luminous spores suspended in the air, lone cloaked traveler with a backpack walking along a glowing path, dwarfed by towering surreal lifeforms, dreamlike journey through a forgotten dimension, cinematic scale, atmospheric depth, high contrast, immersive composition",
       "negative": "lowres, bad anatomy, bad hands, watermark"
     }
   ],
