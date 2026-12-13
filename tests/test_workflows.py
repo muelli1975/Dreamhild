@@ -21,6 +21,54 @@ class Workflows(unittest.TestCase):
         visit('99')
         self.assertEqual(set(g),visited)
 
+    def test_ccsr_download_seed_and_targets(self):
+        from dreamhild_workflows import SD15_PIXEL, PROCEDURES
+        from seeds import png_values
+        specs = storage.CAT['ccsr']
+        self.assertEqual(len(specs),13)
+        self.assertTrue(all(s['path'].startswith('models/ccsr-v2/') and
+                            len(bytes.fromhex(s['sha256']))==32 for s in specs))
+        self.assertEqual(sum(s['size'] for s in specs if s['path'].endswith('.safetensors')),4200022564)
+        g=output_graph(RECIPE,'one.png',{},'ccsr',2160,False,method=PROCEDURES[1])
+        self.assertEqual(g['21']['class_type'],'DreamhildCCSRv2')
+        self.assertEqual(g['21']['inputs'],dict(width=3157,height=2160,seed=0,image=['8',0]))
+        self.assertEqual(png_values({'prompt': json.dumps(g)}),{'seed':0})
+        small=output_graph(RECIPE,'one.png',{},'ccsr',720,False,method=PROCEDURES[1])
+        self.assertNotIn('21',small)
+        g=output_graph(dict(RECIPE,model='dream',width=768,height=512),'one.png',FILES,
+                       'ccsr',2160,True,method=SD15_PIXEL)
+        self.assert_connected(g)
+        self.assertEqual(g['21']['inputs']['height'],1024)
+        self.assertEqual(g['55']['inputs']['model_name'],FILES['ultra'])
+
+    def test_z_hires_template_and_formats(self):
+        from dreamhild_workflows import Z_SIZES, Z_HIRES, MODELS, methods_for, hires_size, uses_upscaler
+        files=dict(z_model='z',z_text='qwen',z_vae='ae',esrplus4='RealESRGAN_x4plus.pth')
+        self.assertEqual([k for k in MODELS if Z_HIRES in methods_for(k)],['z'])
+        self.assertEqual(hires_size(Z_HIRES,1920,1080),(2728,1536))
+        self.assertEqual(hires_size(Z_HIRES,1080,1920),(1536,2728))
+        for w,h in Z_SIZES:
+            recipe=dict(RECIPE, model='z',width=w,height=h,seed=321)
+            ww,hh=hires_size(Z_HIRES,w,h)
+            self.assertEqual(target_size(w,h,hh,Z_HIRES),(ww,hh))
+            self.assertEqual((ww%8,hh%8),(0,0))
+            for target in (1080,hh,2160):
+                self.assertFalse(uses_upscaler(Z_HIRES,w,h,target))
+                g=output_graph(recipe,'saved.png',files,'ccsr',target,True,method=Z_HIRES)
+                self.assert_connected(g)
+                self.assertEqual(g['18']['inputs']['megapixels'],1)
+                self.assertEqual(g['20']['inputs']['model_name'],files['esrplus4'])
+                self.assertEqual(g['22']['inputs']['scale_by'],.5)
+                self.assertEqual(g['3']['inputs']['text'],'masterpiece, 8k')
+                self.assertEqual(g['4']['inputs']['text'],'')
+                self.assertEqual(g['24']['inputs'],dict(model=['10',0],positive=['3',0],negative=['4',0],
+                    latent_image=['23',0],seed=321,steps=5,cfg=1,sampler_name='dpmpp_2m_sde',scheduler='beta',denoise=.33))
+                self.assertEqual('50' in g, target!=hh)
+                if target!=hh:
+                    self.assertEqual(g['50']['inputs']['width'],round(w*target/h))
+        with self.assertRaises(ValueError):
+            output_graph(RECIPE,'one.png',files,'ccsr',2160,True,method=Z_HIRES)
+
     def test_base_model_presets(self):
         for model in ('pony','semi11'):
             g=base_graph(dict(RECIPE,model=model),FILES['checkpoint'])
@@ -44,7 +92,7 @@ class Workflows(unittest.TestCase):
                     self.assertEqual((inputs['width'], inputs['height']), (width, height))
 
     def test_same_input_all_output_graphs(self):
-        for up in ('ultra','vosr','seedvr'):
+        for up in ('ultra','ccsr','vosr','seedvr'):
             for refine in (True,False):
                 g=output_graph(RECIPE,'one.png',FILES,up,2160,refine)
                 self.assert_connected(g)
@@ -247,7 +295,7 @@ class Workflows(unittest.TestCase):
                 with self.assertRaises(ValueError):store.ensure('test')
 
     def test_manifests(self):
-        for key in ('runtime','ultra','vosr','seedvr','pony','semi11'):
+        for key in ('runtime','ultra','ccsr','vosr','seedvr','pony','semi11'):
             for s in storage.CAT[key]:
                 self.assertEqual(len(bytes.fromhex(s['sha256'])),32)
                 self.assertTrue(s['url'].startswith('https://'))

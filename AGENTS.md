@@ -14,4 +14,4 @@ Catalog models use their fixed paths in the portable application directory. The 
 
 Planned device support follows RestoRenate: on Windows default to NVIDIA; offer CPU and AMD (ROCm) · experimentell when implemented. Apply device changes after restart, retain method and scaling choices separately for CPU and GPU as in RestoRenate, and filter methods/downloads by the active backend. Verify with a real device and runtime before exposing the new modes.
 
-Upscaler backlog · CCSR is a candidate for future evaluation. Its inclusion is still undecided.
+Embedding evaluation backlog · Keep DreamShaper 8's BadDream and UnrealisticDream editable. Compare CyberRealistic Final with CyberRealistic_Negative_New and CyberRealistic Pony v18 with CyberRealistic_Negative_PONY against the current text defaults using identical seeds and subjects. Source https://huggingface.co/cyberdelia/CyberRealistic_Negative. No automatic additions before a visual comparison and a decision.

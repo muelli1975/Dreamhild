@@ -539,7 +539,7 @@ def check_interface():
     from preload_models import IMAGE_GROUPS, amount
     from storage import CAT
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
-    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+['vosr','seedvr','dmd',*assistants]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+['ccsr','vosr','seedvr','dmd',*assistants]
     assert list(dialog.values)==expected_keys
     assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(expected_keys)
     labels = {str(w.cget('text')) for w in descendants(dialog) if w.winfo_class() == 'TButton'}
@@ -762,7 +762,19 @@ def check_interface():
         assert app.upbox.instate(['disabled'])==(method!=SD15_PIXEL)
         app.height.set('2160 px Höhe')
         assert app.upbox.instate(['!disabled'])
-    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS
+    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS, Z_HIRES
+    app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=Z_HIRES,height=WORK_SIZE,up=UPSCALERS['ccsr']))
+    win.update()
+    assert app.height_box.get()=='Hires · 2728 × 1536' and '2728 × 1536' in app.summary.get()
+    assert app.upbox.instate(['disabled']) and app.upbox.cget('text')=='Real-ESRGAN 4× Plus'
+    assert '2728 × 1536' in app.method_hint(Z_HIRES)
+    snapshot(win,folder/'Dreamhild-Z-Image-Hires.png')
+    app.method.set(PROCEDURES[1])
+    app.height.set('2160 px Höhe')
+    win.update()
+    assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='CCSR v2'
+    assert app.up_menu.choices['CCSR v2']
+    snapshot(win,folder/'Dreamhild-CCSR.png')
     for source,size,destination,expected in (
             ('real','1216 × 832','flux','1536 × 1024'),
             ('z','1248 × 832','flux','1248 × 832'),

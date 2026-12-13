@@ -292,5 +292,11 @@
   "{} · leer": "{} · empty",
   "Einstellungen übernommen · {}": "Settings applied · {}",
   "Titel anklicken, um beide Promptfelder zu füllen": "Click a title to fill both prompt fields",
-  "1 Entwurf": "1 draft"
+  "1 Entwurf": "1 draft",
+  "Bild wird mit CCSR v2 vergrößert": "Upscaling with CCSR v2",
+  "Real-ESRGAN 4× Plus und Lanczos bereiten das Bild vor. Z-Image Turbo verfeinert bei {} × {} px in 5 Schritten. Ausgabe mit Lanczos bei abweichender Zielgröße · {}": "Real-ESRGAN 4× Plus and Lanczos prepare the image. Z-Image Turbo refines it at {} × {} px in 5 steps. Lanczos resizes the result if needed · {}",
+  "Optionaler Download für Detailrekonstruktion": "Optional download for detail reconstruction",
+  "Hires Fix nutzt das mitgelieferte Real-ESRGAN 4× Plus.": "Hires Fix uses the bundled Real-ESRGAN 4× Plus.",
+  "CCSR v2": "CCSR v2",
+  "Z-Image Turbo": "Z-Image Turbo"
 }

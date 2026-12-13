@@ -6,7 +6,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 
-from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO
+from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, Z_HIRES
 
 MODEL_NAMES = {
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
@@ -23,7 +23,7 @@ UPSCALER_NAMES = {
     'anime': 'AnimeSharp-4x', 'remacri': 'Remacri', 'webphoto': 'RealWebPhoto-v4',
     'siax': 'Siax', 'nomos2': 'Nomos2-HQ-MoSR', 'face': 'FaceUpDAT',
     'swin': 'SwinIR-S-4x', 'sharpv2': 'UltraSharp-V2', 'esrplus': 'RealESRGAN',
-    'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
+    'ccsr': 'CCSR-v2', 'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
     'lanczos': 'Lanczos', 'nickel': 'NickelbackFS-4x', 'supersp': 'NMKD-Superscale-4x',
     'nmkd8': 'NMKD-8x',
 }
@@ -33,6 +33,8 @@ BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2)?_[0-
 
 def variant_label(recipe):
     method = recipe['method']
+    if method == Z_HIRES:
+        return 'Hires-RealESRGAN-4x'
     if method == CLASSIC:
         return 'Ultimate'
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']

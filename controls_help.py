@@ -16,6 +16,8 @@ GUIDE_COLUMNS = (
         )),
         ('Modelle vorab laden …', (
             ('Upscaler', 'Klassische Upscaler sind bereits enthalten.'),
+            ('CCSR v2', 'Optionaler Download für Detailrekonstruktion'),
+            ('Z-Image Turbo', 'Hires Fix nutzt das mitgelieferte Real-ESRGAN 4× Plus.'),
             ('Prompt-Assistenz', 'Qwen und Gemma nutzen dieselbe Laufzeit.'),
         )),
     ),

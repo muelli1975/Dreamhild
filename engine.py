@@ -27,6 +27,8 @@ STAGES = {
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageCrop': 'Bildränder werden entfernt', 'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
+    'DreamhildCCSRv2': 'Bild wird mit CCSR v2 vergrößert',
+    'ImageScaleToTotalPixels': 'Ausgabegröße wird angepasst', 'ImageScaleBy': 'Ausgabegröße wird angepasst',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
@@ -99,6 +101,8 @@ class Engine:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
         if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
+        if 'ccsr_root' in files:
+            config['dreamhild_ccsr_nodes']={'base_path':str(RES/'vendor/ccsr'),'custom_nodes':'.'}
         signature = (str(model_root),json.dumps(config,sort_keys=True),cpu)
         if self.process and self.process.poll() is None and self.signature == signature:
             return
@@ -126,6 +130,8 @@ class Engine:
                 '--whitelist-custom-nodes','ComfyUI-VOSR2']
         if 'classic_first' in files:
             args.append('ComfyUI_UltimateSDUpscale')
+        if 'ccsr_root' in files:
+            args.append('Dreamhild_CCSR')
         if cpu:
             args.append('--cpu')
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')

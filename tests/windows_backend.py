@@ -174,6 +174,43 @@ def check_sd15_hires(store,event,report):
             engine.stop()
 
 
+def check_ccsr_and_z(store,event,report):
+    """Use the packaged custom node, and check Z-Image inputs against native Comfy."""
+    import engine as backend
+    from unittest.mock import patch
+    from app import App
+    from dreamhild_workflows import Z_HIRES
+    from seeds import png_values
+    packed = storage.ROOT/'smoke/Dreamhild/_internal'
+    assert (packed/'vendor/ccsr_lib/diffusers/__init__.py').is_file()
+    paths=App.prepare(None,store,['ccsr','esrplus'])
+    engine=Engine()
+    try:
+        with patch.object(backend,'RES',packed):
+            engine.start(paths,report,event,cpu=True)
+        recipe=dict(model='z',positive='a clock',negative='',width=144,height=128,seed=7)
+        files=dict(z_model='z',z_text='qwen',z_vae='ae',esrplus4=paths['esrplus4'].name)
+        graph=output_graph(recipe,'source.png',files,'esrplus',2160,True,method=Z_HIRES)
+        for node in graph.values():
+            kind=node['class_type']
+            definition=engine.api('/object_info/'+kind)[kind]['input']
+            assert set(definition.get('required',{})) <= set(node['inputs']), kind
+            assert set(node['inputs']) <= set(definition.get('required',{})) | set(definition.get('optional',{})), kind
+        print('Z-Image Turbo Hires graph matches the available node inputs.',flush=True)
+        img=Image.new('RGB',(144,128),'navy')
+        ImageDraw.Draw(img).ellipse((20,8,124,120),fill='gold')
+        img.save(engine.input/'source.png')
+        graph=output_graph(recipe,'source.png',{},'ccsr',512,False,method=PROCEDURES[1])
+        result,elapsed=engine.render(graph,dict(recipe,source='source.png',method=PROCEDURES[1],upscaler='ccsr'),
+            storage.ROOT/'work/qa',lambda msg,percent:report(msg),lambda im:None,event)
+        with Image.open(result) as image:
+            assert image.size==(576,512) and png_values(image.info)['seed']==7
+            assert image.getpixel((288,256))[0]>150 and image.getpixel((16,16))[0]<100
+        print(f'CCSR v2 CPU inference with two overlapping tiles and PNG seed passed ({elapsed:.1f}s).',flush=True)
+    finally:
+        engine.stop()
+
+
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -183,6 +220,7 @@ def main():
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
     store.runtime()
+    check_ccsr_and_z(store,event,report)
     check_sd15_hires(store,event,report)
     from assistant_backend import complete, prepare_assistant
     import ctypes
