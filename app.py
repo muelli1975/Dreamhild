@@ -258,7 +258,7 @@ class App:
                             style='Mode.TRadiobutton',command=self.switch_prompt)
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
         self.prompts_button=ttk.Menubutton(prompt_head,text='Prompts',style='Input.TMenubutton')
-        self.prompts_menu=tk.Menu(self.prompts_button,**options)
+        self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
@@ -484,10 +484,21 @@ class App:
             return prefix or body
         return prefix.rstrip() + ('\n' if prefix.rstrip().endswith('BREAK') else ', ') + body
 
-    def prompt_defaults(self):
+    def update_prompt_menu(self):
         key=self.prompt_model
-        _,body=split_prefix(self.prompt.get('1.0','end-1c'))
-        self.set_prompt_pair(self.format_prompt(POSITIVE[key],body), NEGATIVE[key])
+        changed=(self.prompt.get('1.0','end-1c')!=POSITIVE[key] or
+                 self.negative.get('1.0','end-1c')!=NEGATIVE[key])
+        self.prompts_menu.entryconfigure(self.reset_prompt_index,
+                                         state='normal' if changed and not self.busy else 'disabled')
+
+    def prompt_defaults(self):
+        if self.busy:
+            return
+        key=self.prompt_model
+        self.put_text(self.prompt,POSITIVE[key])
+        self.put_text(self.negative,NEGATIVE[key])
+        self.status.set(tr('Promptvorgaben wiederhergestellt.'))
+        self.persist()
 
     def improve_prompt(self):
         if not split_prefix(self.prompt.get('1.0','end-1c'))[1]:
@@ -667,7 +678,8 @@ class App:
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
         prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
-        prompts.add_command(label=tr('Promptvorgaben'),command=self.prompt_defaults)
+        prompts.add_command(label=tr('Promptvorgaben wiederherstellen'),command=self.prompt_defaults)
+        self.reset_prompt_index=prompts.index('end')
         prompts.add_separator()
         for name in self.prompt_presets:
             prompts.add_command(label=name,command=lambda n=name:self.apply_prompt(n))

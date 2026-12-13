@@ -44,7 +44,7 @@ GUIDE_COLUMNS = (
         ('Prompt', (
             ('Prompts → Beispiele', 'Titel anklicken, um beide Promptfelder zu füllen'),
             ('Prompt speichern …', 'Sichert beide vorhandenen Promptfelder.'),
-            ('Promptvorgaben', 'Modell-Tags und Negativprompt zurücksetzen, Motiv behalten'),
+            ('Promptvorgaben wiederherstellen', 'Ersetzt beide Promptfelder durch die Modellvorgaben, auch wenn sie leer sind.'),
             ('Prompt verbessern', 'Einen Vorschlag erstellen und vor dem Übernehmen prüfen'),
             ('Negative Embeddings', 'Häkchen ändern den sichtbaren Negativprompt.'),
         )),

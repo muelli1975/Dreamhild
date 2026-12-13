@@ -175,7 +175,7 @@ def pointer_work_area(widget, x, y):
 
 
 class ModelHints:
-    """Show a non-focusable hint beside the highlighted row or selected control."""
+    """Align hints beside the selection control as in RestoRenate 1.5."""
     def __init__(self, control, selected, language, describe=None):
         self.control = control
         self.selected = selected
@@ -217,13 +217,10 @@ class ModelHints:
         width, height = window.winfo_reqwidth(), window.winfo_reqheight()
         pointer_x, pointer_y = control.winfo_pointerxy()
         left, top, right, bottom = pointer_work_area(control, pointer_x, pointer_y)
-        x, y = pointer_x + 12, pointer_y + 18
+        x = control.winfo_rootx() + control.winfo_width() + 8
         if x + width > right:
-            x = pointer_x - width - 12
-        if y + height > bottom:
-            y = pointer_y - height - 12
-        x = max(left, min(x, right - width))
-        y = max(top, min(y, bottom - height))
+            x = max(left, control.winfo_rootx() - width - 8)
+        y = max(top, min(pointer_y + 18, bottom - height))
         window.geometry(f"+{x}+{y}")
         window.deiconify()
 

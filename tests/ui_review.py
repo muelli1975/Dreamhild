@@ -149,9 +149,21 @@ def check_interface():
             popup = app.up_hints.window
             assert popup is not None
             win.update()
-            assert abs(popup.winfo_rootx() - x - 12) <= 2
+            assert abs(popup.winfo_rootx() - (app.upbox.winfo_rootx()+app.upbox.winfo_width()+8)) <= 2
             assert abs(popup.winfo_rooty() - y - 18) <= 2
         app.up_hints.hide()
+        # A selection close to the right and bottom edges opens its hint on the left.
+        with (patch.object(app.methodbox,'winfo_rootx',return_value=800),
+              patch.object(app.methodbox,'winfo_pointerxy',return_value=(805,699)),
+              patch('model_hints.pointer_work_area',return_value=(0,0,860,700))):
+            app.method_hints.hide()
+            app.method_hints.key=app.method.get()
+            app.method_hints.show()
+            win.update()
+            popup=app.method_hints.window
+            assert abs(popup.winfo_rootx()+popup.winfo_width()-792)<=2
+            assert abs(popup.winfo_rooty()+popup.winfo_height()-700)<=2
+            app.method_hints.hide()
         snapshot(win,folder/('Dreamhild-Layout-'+language+'.png'))
     app.method.set(PROCEDURES[0])
     win.update()
@@ -931,8 +943,24 @@ def check_interface():
             saved = json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
             assert saved['last']==app.model_defaults()
             assert saved['presets']==app.presets and saved['output']==str(app.output)
-        from prompting import EXAMPLES
+        from prompting import EXAMPLES, POSITIVE, NEGATIVE
         state = app.state()
+        app.put_text(app.prompt,'sea cliffs')
+        if key not in DISTILLED:
+            app.put_text(app.negative,'watermark')
+            app.prompt_tabs['Negativ'].invoke()
+        active=app.prompt_tab.get()
+        app.update_prompt_menu()
+        reset='Promptvorgaben wiederherstellen'
+        assert app.prompts_menu.entrycget(reset,'state')=='normal'
+        app.prompts_menu.invoke(reset)
+        win.update()
+        assert app.state()==dict(state,prompt=POSITIVE[key],negative=NEGATIVE[key]),key
+        assert app.prompt_tab.get()==active
+        app.update_prompt_menu()
+        assert app.prompts_menu.entrycget(reset,'state')=='disabled'
+        app.restore(state)
+        win.update()
         with patch('socket.socket.connect',side_effect=AssertionError('Examples must be offline')):
             menu=app.examples_menu
             assert menu.index('end')==2
@@ -950,6 +978,7 @@ def check_interface():
     app.change_language('en')
     win.update()
     assert app.prompts_button.cget('text')=='Prompts'
+    assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')=='Restore prompt defaults'
     assert [app.examples_menu.entrycget(i,'label') for i in range(3)]==[
         item['title']['en'] for item in EXAMPLES[app.prompt_model]]
     app.change_language('de')
@@ -1011,6 +1040,8 @@ def check_interface():
     app.model.set(MODELS['dream']);app.change_model()
     app.prompt_defaults()
     win.update()
+    assert app.state()['prompt']=='' and app.state()['negative']==NEGATIVE['dream']
+    app.put_text(app.prompt,'sea cliffs')
     app.embeddings.open()
     win.update()
     picker=app.embeddings
