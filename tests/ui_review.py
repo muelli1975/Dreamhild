@@ -281,6 +281,10 @@ def check_interface():
     assert app.assistant_model == 'gemma' and 'gemma' in app.assistant_bundle()
     assert CAT[app.assistant_bundle()][0]['path'].endswith('q4_0-it.gguf')
     assistant.model_menu.invoke(2)
+    assert app.assistant_model=='bonsai' and assistant.model_label.get()=='Bonsai 2.5 27B'
+    assert CAT[app.assistant_bundle()][0]['path'].endswith('Ternary-Bonsai-2.5-27B-Q2_0.gguf')
+    assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['assistant_model']=='bonsai'
+    assistant.model_menu.invoke(3)
     assert app.use_custom_gguf and assistant.turns[-1]['body']=='Vorherige Nachricht'
     remove='Eigene GGUF aus der Liste entfernen'
     with patch.object(app.assistant_runtime,'stop') as stop:
@@ -299,7 +303,7 @@ def check_interface():
     saved=json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
     assert saved['assistant_gguf']=='' and saved['assistant_model']=='qwen'
     assistant.build_model_menu()
-    assert assistant.model_menu.index('end')==3
+    assert assistant.model_menu.index('end')==4
     assistant.choose_model('custom',local_model)
     local_model.unlink()
     assert not assistant.start_worker([],None) and local_model.name in assistant.status.get()
@@ -599,7 +603,7 @@ def check_interface():
     from preload_models import BUNDLED_UPSCALERS, NOTES, IMAGE_GROUPS, amount, inspect_files
     from storage import CAT
     from hashlib import sha256
-    assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
+    assistants=[app.assistant_bundle(k) for k in ('qwen','gemma','bonsai')]
     expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','dmd',*assistants]
     # Exercise the actual background size check without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
@@ -1201,6 +1205,10 @@ def check_interface():
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
+        assert app.prompts_button.instate(['!disabled'])
+        app.examples_menu.invoke(0)
+        assert app.state()['prompt'] != saved['prompt']
+        app.prompt_defaults()
         assert app.defaults_button.instate(['disabled'])
         for field, tab, text in [(app.prompt,'Positiv','next positive'),(app.negative,'Negativ','next negative')]:
             app.prompt_tab.set(tab)
@@ -1325,8 +1333,22 @@ def check_interface():
         assert app.canvas.right.getpixel((0,0))==expected.getpixel((0,0))
         assert preview_geometry()==view and app.canvas.divider==0.6
         check_navigation(True,index==1)
-    app.run(lambda _: None)
-    check_navigation(False,False)
+    release = threading.Event()
+    app.run(lambda _: release.wait(8))
+    check_navigation(True,False)
+    assert app.history.instate(['readonly'])
+    app.prev_button.invoke()
+    check_navigation(True,True)
+    assert not app.follow_latest and app.look_controls.available
+    app.look_controls.check.toggle()
+    assert app.look_controls.save_button.instate(['disabled'])
+    app.look_controls.check.toggle()
+    app.events.put(('preview',(Image.new('RGB',(152,104)),fixture.size)))
+    win.update()
+    assert app.history.current()==1 and app.canvas.left is fixture
+    app.browse(SimpleNamespace(widget=app.canvas),1)
+    assert app.follow_latest and not app.look_controls.available
+    release.set()
     finish_job()
     check_navigation(True,False)
     for step,expected in ((-1,first_image),(1,other)):
@@ -1350,10 +1372,77 @@ def check_interface():
     app.methodbox.current(0); app.method.set(PROCEDURES[0])
     win.update()
     assert app.apply.winfo_ismapped() and app.apply.instate(['disabled']) and app.output_height()==0
+    # While parked on an older image, a new base and its variant stay paired.
+    release = threading.Event()
+    app.run(lambda _: release.wait(8))
+    app.history.current(1)
+    app.select_variant()
+    new_base = (second,dict(recipe,variation=2,variation_count=2,seed=13),0.2)
+    new_variant = (first,dict(new_base[1],method=LATENT,upscaler='ultra'),0.3)
+    app.accept_base(new_base,other)
+    app.accept_variant(new_variant,first_image)
+    assert app.results[-1]==(new_base,new_variant)
+    assert app.history.current()==1 and app.base_image is fixture
+    release.set()
+    finish_job()
+    assert app.history.current()==1 and app.base_image is fixture
+    app.history.current(4)
+    app.select_variant()
+    assert app.base==new_base and app.variant==new_variant
+    assert app.canvas.left.getpixel((0,0))==other.getpixel((0,0))
+    small=Image.new('RGB',(160,96),'gold')
+    for actual in (False,True):
+        app.canvas.set_zoom(actual)
+        app.canvas.set_images(small)
+        win.update()
+        assert app.canvas.view[2]==small.size
+        app.canvas.set_images(small.resize((20,12)),reference_size=small.size)
+        win.update()
+        assert app.canvas.view[2]==small.size
+        app.canvas.wheel(center)
+        win.update()
+        assert app.canvas.view[2]==(200,120)
+        app.canvas.wheel(SimpleNamespace(x=100,y=100,delta=-120))
+        win.update()
+        assert app.canvas.view[2]==small.size
     # Pure Upscale uses the displayed Hires result, not a resampled base.
     app.restore(dict(model=MODELS['dream'],method=PROCEDURES[1],size='768 × 512',height='2160 px Höhe'))
     base_recipe=dict(model='dream',width=768,height=512,seed=12,subject='sky',positive='sky',negative='')
     app.accept_base((Path('base.png'),base_recipe,1),Image.new('RGB',(768,512)))
+    # SD 1.5: 100% -> generate again. Keep the viewport through the latent frame and the PNG.
+    with TemporaryDirectory() as temp, ExitStack() as stack:
+        app.restore(dict(model=MODELS['dream'],method=PROCEDURES[0],size='768 × 512',
+                         variants=1,prompt='sky',negative=''))
+        app.zoom_button.invoke()
+        win.update()
+        initial=preview_geometry()
+        frame=Image.new('RGB',(96,64),'skyblue')
+        release=threading.Event()
+        dest=Path(temp)/'sd15.png'
+        Image.new('RGB',(768,512),'steelblue').save(dest)
+        def preview_render(graph, recipe, outdir, status, preview, event):
+            preview(frame)
+            assert release.wait(12)
+            return dest, 0.1
+        stack.enter_context(patch('app.runtime_ready',return_value=True))
+        stack.enter_context(patch('app.available_path',return_value=True))
+        stack.enter_context(patch.object(app,'prepare',return_value={'checkpoint':Path('dream.safetensors')}))
+        stack.enter_context(patch.object(app.engine,'start'))
+        stack.enter_context(patch.object(app.engine,'render',side_effect=preview_render))
+        stack.enter_context(patch.object(app,'play_ready_sound'))
+        try:
+            app.submit(False)
+            pump_until(lambda:app.canvas.left is frame)
+            win.update()
+            assert app.canvas.actual and preview_geometry()==initial, (initial,preview_geometry())
+        finally:
+            release.set()
+        finish_job()
+        win.update()
+        assert app.base[0]==dest and app.canvas.actual and preview_geometry()==initial
+        assert app.canvas.reference_size is None
+        app.fit_view()
+        app.method.set(PROCEDURES[1])
     hires=folder/'hires-test.png'
     hires_image=Image.new('RGB',(1536,1024),'green')
     hires_image.save(hires)

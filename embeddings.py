@@ -58,17 +58,17 @@ class EmbeddingPicker:
     def refresh(self):
         names=OPTIONS.get(self.app.prompt_model,())
         selected=active(self.app.negative.get('1.0','end-1c'))
-        if self.popup and (tuple(self.variables)!=names or self.app.busy):
+        if self.popup and tuple(self.variables)!=names:
             self.close()
         for name,value in self.variables.items():
             value.set(name in selected)
         label=(tr('Negative Embeddings · {} von {} aktiv',len(selected.intersection(names)),len(names))+'  ▾'
                if names else tr('Negative Embeddings · Keine vorgesehen'))
-        self.button.configure(text=label,state='normal' if names and not self.app.busy else 'disabled')
+        self.button.configure(text=label,state='normal' if names else 'disabled')
 
     def open(self):
         names=OPTIONS.get(self.app.prompt_model,())
-        if self.popup or not names or self.app.busy:
+        if self.popup or not names:
             return
         win=self.popup=tk.Toplevel(self.app.win,bg=PANEL_BG,highlightthickness=1,highlightbackground=BORDER)
         win.withdraw()

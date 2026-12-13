@@ -27,6 +27,17 @@ class RuntimeTests(unittest.TestCase):
         return self.runtime.start(self.server, model or self.model, self.event, Mock(), device)
 
     @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
+    def test_disable_thinking_only_for_builtin_qwen_and_bonsai(self, launch):
+        from storage import ROOT, CAT
+        for key in ('assistant','assistant_bonsai','assistant_gemma'):
+            self.start(model=ROOT / CAT[key][0]['path'])
+            args = launch.call_args.args[1]
+            if key=='assistant_gemma':
+                self.assertNotIn('--chat-template-kwargs',args)
+            else:
+                self.assertEqual(json.loads(args[args.index('--chat-template-kwargs')+1]),{'enable_thinking':False})
+
+    @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
     def test_native_thread_defaults_for_both_devices(self, launch):
         for device,layers in (('cpu','0'),('cuda','auto')):
             with self.subTest(device=device):

@@ -35,10 +35,14 @@ def handle_position(divider, left, top, right, bottom):
     return max(left + inset, min(right - inset, divider)), (top + bottom) // 2
 
 
+def fit_scale(width, height, cw, ch):
+    return min(1.0, cw / width, ch / height)
+
+
 def viewport(reference, canvas, actual, center, zoom=1.0):
     width, height = reference
     cw, ch = canvas
-    scale = 1.0 if actual else min(cw / width, ch / height) * zoom
+    scale = 1.0 if actual else fit_scale(width, height, cw, ch) * zoom
     sw, sh = min(width, cw / scale), min(height, ch / scale)
     x = max(0, min(width - sw, center[0] * width - sw / 2))
     y = max(0, min(height - sh, center[1] * height - sh / 2))
@@ -50,7 +54,7 @@ def viewport(reference, canvas, actual, center, zoom=1.0):
 class Comparison(tk.Canvas):
     def __init__(self, parent, fit):
         super().__init__(parent, bg='#000000', highlightthickness=0, takefocus=True, width=300, height=240)
-        self.left = self.right = self.look = None
+        self.left = self.right = self.look = self.reference_size = None
         self.handle = ImageTk.PhotoImage(slider_handle(),master=self)
         self.zoom = 1.0
         self.actual = False
@@ -78,7 +82,9 @@ class Comparison(tk.Canvas):
     def comparing(self):
         return self.right is not None or self.look is not None
 
-    def set_images(self, left, right=None, reset=False):
+    def set_images(self, left, right=None, reset=False, *, reference_size=None):
+        # A latent preview is a thumbnail of the full output, even at 100% zoom.
+        self.reference_size = reference_size
         self.left, self.right = left, right
         if reset:
             self.actual, self.zoom = False, 1.0
@@ -103,7 +109,7 @@ class Comparison(tk.Canvas):
             self.update_pointer()
             self.delete('all')
             return
-        reference = (self.right if self.right is not None else self.left).size
+        reference = self.reference_size or (self.right if self.right is not None else self.left).size
         canvas = max(1, self.winfo_width()), max(1, self.winfo_height())
         box, size = viewport(reference, canvas, self.actual, self.center,self.zoom)
         ox, oy = (canvas[0] - size[0]) // 2, (canvas[1] - size[1]) // 2
@@ -200,7 +206,7 @@ class Comparison(tk.Canvas):
             return
         ox,oy,size,(x0,y0,x1,y1),(w,h)=self.view
         cw,ch=self.winfo_width(),self.winfo_height()
-        fit=min(cw/w,ch/h)
+        fit=fit_scale(w,h,cw,ch)
         current=1.0 if self.actual else fit*self.zoom
         scale=max(min(fit,current),min(max(current,8*fit),current*(1.25 if event.delta>0 else 0.8)))
         if scale==current:

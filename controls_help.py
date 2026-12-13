@@ -7,13 +7,13 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 GUIDE_COLUMNS = (
     (
         ('Ansicht und Ergebnisse', (
-            ('Bild auf / Bild ab', 'Zum vorherigen oder nächsten Ergebnis wechseln'),
+            ('Bild auf / Bild ab', 'Auch beim Generieren durch Ergebnisse blättern'),
             ('Linke Maustaste + Ziehen', 'Trennlinie im Vergleich verschieben'),
             ('← / →', 'Nach einem Klick ins Bild die Trennlinie fein verschieben'),
             ('Mausrad', 'Am Mauszeiger zoomen'),
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
-            ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
+            ('Strg + 0 / Doppelklick / Esc', 'Bild einpassen, höchstens auf 100 %'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
         ('LUT', (

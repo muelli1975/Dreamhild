@@ -22,7 +22,8 @@ LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dream_checkpoint':MO
           **{key:'Embedding · '+key for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
-          'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
+          'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0',
+          'assistant_bonsai':'Bonsai 2.5 27B · Q2_0'}
 
 
 def alphabetical(keys):
@@ -39,10 +40,10 @@ IMAGE_GROUPS = (
 HIRES = ('dmd',)
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
-ASSISTANTS = ('assistant','assistant_gemma')
+ASSISTANTS = ('assistant','assistant_gemma','assistant_bonsai')
 # Same labels as RestoRenate 1.5 for the common upscalers.
 NOTES = {
-    'assistant':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
+    'assistant':'Apache 2.0', 'assistant_bonsai':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
     'dmd':'CC BY-NC 4.0', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
@@ -120,7 +121,7 @@ class PreloadDialog(tk.Toplevel):
             for key in keys:
                 display=LABELS[key]
                 if key.startswith('assistant'):
-                    key = app.assistant_bundle('gemma' if key == 'assistant_gemma' else 'qwen')
+                    key = app.assistant_bundle('qwen' if key == 'assistant' else key.removeprefix('assistant_'))
                 row=tk.Frame(panel,bg=PANEL_BG)
                 spacing=5 if panel is self.images else 2
                 row.pack(fill='x',pady=(0,0 if compact else spacing))

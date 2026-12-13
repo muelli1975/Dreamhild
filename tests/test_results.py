@@ -8,6 +8,12 @@ from preview import viewport
 
 
 class PreviewTests(unittest.TestCase):
+    def test_small_images_fit_at_native_size_but_allow_manual_zoom(self):
+        for zoom,expected in [(1,(160,96)),(2,(320,192))]:
+            box,size=viewport((160,96),(800,600),False,(.5,.5),zoom)
+            self.assertEqual(box,(0,0,160,96))
+            self.assertEqual(size,expected)
+
     def test_compare_pixels_and_pan(self):
         box,size = viewport((3157,2160),(800,600),True,(1,1))
         self.assertEqual(box,(2357,1560,3157,2160))

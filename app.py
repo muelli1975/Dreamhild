@@ -67,6 +67,8 @@ class App:
         self.events=queue.Queue()
         self.preview_after=0.0
         self.pending_preview=None
+        self.follow_latest=True
+        self.job_source=None
         self.cancel=threading.Event()
         self.busy=False
         self.closing=False
@@ -80,7 +82,7 @@ class App:
         self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
         self.gguf_path = self.settings.get('assistant_gguf','')
         self.assistant_model = self.settings.get('assistant_model','qwen')
-        if self.assistant_model not in ('qwen', 'gemma') and not (self.assistant_model == 'custom' and self.gguf_path):
+        if self.assistant_model not in ('qwen', 'gemma', 'bonsai') and not (self.assistant_model == 'custom' and self.gguf_path):
             self.assistant_model = 'qwen'
         self.controls_help=None
         self.started_at=None
@@ -269,7 +271,6 @@ class App:
         self.prompts_button.configure(menu=self.prompts_menu)
         self.fill_profile_menu()
         self.prompts_button.grid(row=0,column=4)
-        self.controls.append((self.prompts_button,'normal'))
         button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0,3))
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
@@ -379,9 +380,9 @@ class App:
         self.navigation = nav = ttk.Frame(right)
         nav.grid(row=2,column=0,sticky='ew',pady=(6,0))
         nav.columnconfigure(2,weight=1)
-        self.prev_button = button(nav,tr('Zurück'),lambda:self.move_result(-1))
+        self.prev_button = button(nav,tr('Zurück'),lambda:self.move_result(-1),lock=False)
         self.prev_button.grid(row=0,column=0,padx=(0,4))
-        self.next_button = button(nav,tr('Weiter'),lambda:self.move_result(1))
+        self.next_button = button(nav,tr('Weiter'),lambda:self.move_result(1),lock=False)
         self.next_button.grid(row=0,column=1,padx=(0,4))
         self.history = ttk.Combobox(nav,state='disabled',width=6)
         self.history.grid(row=0,column=2,sticky='ew')
@@ -496,15 +497,14 @@ class App:
         changed=(self.prompt.get('1.0','end-1c')!=POSITIVE[key] or
                  self.negative.get('1.0','end-1c')!=NEGATIVE[key])
         self.prompts_menu.entryconfigure(self.reset_prompt_index,
-                                         state='normal' if changed and not self.busy else 'disabled')
+                                         state='normal' if changed else 'disabled')
 
     def prompt_defaults(self):
-        if self.busy:
-            return
         key=self.prompt_model
         self.put_text(self.prompt,POSITIVE[key])
         self.put_text(self.negative,NEGATIVE[key])
-        self.status.set(tr('Promptvorgaben wiederhergestellt.'))
+        if not self.busy:
+            self.status.set(tr('Promptvorgaben wiederhergestellt.'))
         self.persist()
 
     def improve_prompt(self):
@@ -562,7 +562,7 @@ class App:
 
     def assistant_bundle(self, model=None):
         choice = model or self.assistant_model
-        key = 'assistant_gemma' if choice == 'gemma' else 'assistant'
+        key = 'assistant_' + choice if choice in ('gemma', 'bonsai') else 'assistant'
         if self.assistant_device == 'NVIDIA (CUDA)':
             key += '_cuda'
         return key + '_custom' if choice == 'custom' else key
@@ -617,8 +617,6 @@ class App:
         self.assistant.lift()
 
     def set_prompt_pair(self, positive, negative):
-        if self.busy:
-            return
         self.put_text(self.prompt,positive)
         if self.prompt_model not in DISTILLED and negative is not None:
             self.put_text(self.negative,negative)
@@ -727,7 +725,7 @@ class App:
         return True
 
     def save_profile(self,prompt_only=False):
-        if self.busy:return
+        if self.busy and not prompt_only:return
         state=self.state()
         title='Prompt' if prompt_only else 'Preset'
         if prompt_only:
@@ -751,7 +749,7 @@ class App:
         self.change_saved(entries,name,state)
 
     def delete_profile(self,name,prompt_only=False):
-        if self.busy:return
+        if self.busy and not prompt_only:return
         if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win):
             self.change_saved(self.prompt_presets if prompt_only else self.presets,name,None)
 
@@ -772,10 +770,10 @@ class App:
             self.profile.set(selected)
             return
         self.fill_profile_menu()
-        self.status.set(tr('„{}“ gelöscht.' if state is None else '„{}“ gespeichert.',name))
+        if not self.busy:
+            self.status.set(tr('„{}“ gelöscht.' if state is None else '„{}“ gespeichert.',name))
 
     def apply_prompt_pair(self,pair):
-        if self.busy:return
         self.set_prompt_pair(pair.get('prompt',''),pair.get('negative'))
         self.persist()
 
@@ -846,7 +844,7 @@ class App:
 
     def create_lut_variant(self):
         look=self.look_controls.armed()
-        if not look or not self.look_controls.available:
+        if self.busy or not look or not self.look_controls.available:
             return
         source,recipe,_=self.variant or self.base
         base,folder=self.base[0],self.output
@@ -858,34 +856,43 @@ class App:
         self.soft_stop.configure(state='disabled')
 
     def accept_base(self, result, image):
-        self.look_controls.load_input()
-        self.base = result
+        if self.busy:
+            self.job_source = (result, image)
         self.last_seed = result[1]['seed']
-        self.base_image = image
-        n=result[1].get('variation',1)
-        if n==1:
+        first = result[1].get('variation', 1) == 1
+        if first and self.follow_latest:
             self.results.clear()
             self.result_sizes.clear()
             self.history.configure(values=())
-        self.variant = self.variant_image = None
         self.add_result(result, None, image.size)
-        self.canvas.set_images(image, reset=True)
-        self.show_caption()
+        if self.follow_latest:
+            self.look_controls.load_input()
+            reset = first and (not self.busy or self.base_image is None or self.base_image.size != image.size)
+            self.base, self.base_image = result, image
+            self.variant = self.variant_image = None
+            self.canvas.set_images(image, reset=reset)
+            self.show_caption()
         self.refresh()
 
     def add_result(self, base, variant, size):
         label = self.result_label(base, variant, size)
+        selected = self.history.current()
         self.result_sizes.append(size)
         self.results.append((base,variant))
-        self.history.configure(values=[*self.history['values'],label],state='disabled' if self.busy else 'readonly')
-        self.history.current(len(self.results)-1)
+        self.history.configure(values=[*self.history['values'],label])
+        self.history.current(len(self.results)-1 if self.follow_latest else selected)
 
     def accept_variant(self, result, image):
-        self.look_controls.load_input(use_kept=result[1]['method']!='lut')
-        self.variant, self.variant_image = result, image
-        self.add_result(self.base, result, image.size)
-        self.canvas.set_images(self.base_image, image)
-        self.show_caption()
+        base, base_image = self.job_source or (self.base, self.base_image)
+        if base is None:
+            return
+        self.add_result(base, result, image.size)
+        if self.follow_latest:
+            self.look_controls.load_input(use_kept=result[1]['method']!='lut')
+            self.base, self.base_image = base, base_image
+            self.variant, self.variant_image = result, image
+            self.canvas.set_images(base_image, image)
+            self.show_caption()
         self.refresh()
 
     def result_label(self, base, variant, size):
@@ -917,21 +924,21 @@ class App:
         return f'{prefix}{label} · {width} × {height} · {variant[2]:.1f} s'
 
     def browse(self, event, delta):
-        if self.busy or len(self.results)<2 or isinstance(event.widget,(tk.Text,ttk.Entry,ttk.Combobox)):
+        if len(self.results)<2 or isinstance(event.widget,(tk.Text,ttk.Entry,ttk.Combobox)):
             return
         self.move_result(delta)
         return 'break'
 
     def move_result(self, delta):
         index = self.history.current() + delta
-        if not self.busy and 0 <= index < len(self.results):
+        if 0 <= index < len(self.results):
             self.history.current(index)
             self.select_variant()
 
     def select_variant(self, _=None):
-        if self.busy:
-            return
         index = self.history.current()
+        if not 0 <= index < len(self.results):
+            return
         base,result=self.results[index]
         image=None
         try:
@@ -945,6 +952,8 @@ class App:
             self.history.current(self.results.index((self.base,self.variant)))
             messagebox.showerror(tr('Ergebnis öffnen'),str(exc),parent=self.win)
             return
+        self.pending_preview = None
+        self.follow_latest = not self.busy or index == len(self.results)-1
         self.look_controls.load_input(use_kept=not result or result[1]['method']!='lut')
         self.base,self.base_image=base,base_image
         self.variant,self.variant_image=result,image
@@ -1234,7 +1243,7 @@ class App:
         # resizing the canvas window. Recompute its scroll region after layout.
         self.win.after_idle(self.fit_sidebar)
         index = self.history.current()
-        available = len(self.results)>1 and not self.busy
+        available = len(self.results)>1
         self.prev_button.configure(state='normal' if available and index>0 else 'disabled')
         self.next_button.configure(state='normal' if available and 0<=index<len(self.results)-1 else 'disabled')
         self.history.configure(state='readonly' if available else 'disabled')
@@ -1321,7 +1330,7 @@ class App:
         def render(store, files):
             self.engine.start(files,store.status,self.cancel)
             names={key:p.name for key,p in files.items()}
-            def preview(im):self.events.put(('preview',im))
+            def preview(im):self.events.put(('preview',(im,preview_size)))
             for n,(index,subject,current_seed) in enumerate(jobs,1):
                 check(self.cancel)
                 if n>1:
@@ -1337,6 +1346,7 @@ class App:
                 if base is None:
                     report(tr('Grundbild wird generiert …'))
                     graph=base_graph(current,names)
+                    preview_size=(current['width'],current['height'])
                     base,elapsed=self.engine.render(graph,current,self.output,node_status,preview,self.cancel)
                     self.events.put(('base',(base,current,elapsed)))
                 if height:
@@ -1352,6 +1362,7 @@ class App:
                             variant['final_upscaler']='ultra'
                         if method==CLASSIC:
                             variant['upscalers']=[names[k] for k in ('classic_first','siax','ultra')]
+                        preview_size=target_size(current['width'],current['height'],height,method)
                         result,elapsed=self.engine.render(graph,variant,self.output,node_status,preview,self.cancel)
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:
@@ -1367,7 +1378,9 @@ class App:
     def run(self,work, *, after_work=None, play_sound=False):
         self.after_work = after_work
         self.play_on_finish = play_sound
-        self.history.configure(state='disabled')
+        # A selection change must never change the source of a running job.
+        self.job_source = (self.base, self.base_image)
+        self.follow_latest = True
         self.busy=True;self.cancel.clear()
         self.embeddings.refresh()
         self.look_controls.update_image()
@@ -1409,7 +1422,8 @@ class App:
                 # Only defer intermediate frames. The renderer and progress never wait.
                 self.preview_after=monotonic()+SERIES_PREVIEW_SECONDS
             elif kind=='preview':
-                self.pending_preview=value
+                if self.follow_latest:
+                    self.pending_preview=value
             elif kind in ('base','variant'):
                 self.pending_preview=None
                 self.preview_after=0.0
@@ -1417,6 +1431,9 @@ class App:
                     with Image.open(value[0]) as source:
                         picture = source.convert('RGB')
                 except OSError as exc:
+                    if kind == 'base':
+                        # Never associate the next variant with the previous base.
+                        self.job_source = (None, None)
                     self.status.set(str(exc))
                     continue
                 if kind == 'base':
@@ -1427,6 +1444,8 @@ class App:
                 self.pending_preview=None
                 self.preview_after=0.0
                 self.busy=False
+                self.job_source=None
+                self.follow_latest=True
                 for widget,state in self.controls:set_control_state(widget,state)
                 self.schedule_preset_update()
                 self.start.configure(text=tr('Generieren'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
@@ -1444,7 +1463,8 @@ class App:
                 elif value=='Fertig' and self.play_on_finish and not self.cancel.is_set():
                     self.play_ready_sound()
         if self.pending_preview is not None and monotonic()>=self.preview_after:
-            self.canvas.set_images(self.pending_preview)
+            image, reference_size = self.pending_preview
+            self.canvas.set_images(image, reference_size=reference_size)
             self.pending_preview=None
         if self.closing and not self.busy and not self.preloader.active:
             self.finish_close()

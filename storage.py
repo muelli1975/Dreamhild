@@ -17,7 +17,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.27'
+VERSION = '0.5.28'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -31,8 +31,9 @@ CAT['zanime'].extend(CAT['z'][1:])
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax'] + CAT['ultra']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax'] + CAT['ultra']
 CAT['rv_hires'] = CAT['ultra'] + CAT['siax']
-CAT['assistant_gemma_cuda'] = CAT['assistant_gemma'] + CAT['assistant_cuda']
-CAT['assistant_gemma'].extend(CAT['assistant'][1:])
+for key in ('assistant_gemma', 'assistant_bonsai'):
+    CAT[key + '_cuda'] = CAT[key] + CAT['assistant_cuda']
+    CAT[key].extend(CAT['assistant'][1:])
 CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
 CAT['assistant_custom'] = CAT['assistant'][1:]
 CAT['assistant_cuda_custom'] = CAT['assistant_cuda'][1:]

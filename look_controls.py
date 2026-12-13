@@ -133,7 +133,7 @@ class LookControls:
         return self.look() if self.enabled.get() and round(self.strength.get()) else None
 
     def update_image(self):
-        self.available = self.app.base is not None and not self.app.busy
+        self.available = self.app.base is not None and (not self.app.busy or not self.app.follow_latest)
         self.refresh()
 
     def clear(self):
@@ -271,7 +271,7 @@ class LookControls:
                               button_color=GOLD_LIGHT if active else DISABLED,
                               button_hover_color=GOLD_LIGHT if active else DISABLED)
         self.value.configure(text=f'{round(self.strength.get())} %', text_color=TEXT if active else DISABLED)
-        self.save_button.configure(state='normal' if active and round(self.strength.get()) else 'disabled')
+        self.save_button.configure(state='normal' if active and not self.app.busy and round(self.strength.get()) else 'disabled')
         look = Look(self.hover or self.key.get(), round(self.strength.get())) if active else None
         self.view.preview_look(look)
         self.app.compare_title.configure(text=tr('LUT-Vorschau') if active else
