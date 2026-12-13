@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, Z_HIRES
 
@@ -48,6 +49,11 @@ def variant_label(recipe):
     return prefix + '-' + up if recipe.get('upscaler') else prefix
 
 
+# Serialize only the short reservation/rename phase within this process.
+# Lock directories still protect against other running instances.
+_publish_lock = Lock()
+
+
 def save_png(source, folder, recipe, size):
     """Publish the unchanged Comfy PNG under the next free number in this folder."""
     width, height = size
@@ -73,30 +79,41 @@ def save_png(source, folder, recipe, size):
     with TemporaryDirectory(dir=folder, prefix='.dreamhild-') as scratch:
         staged = Path(scratch) / 'image.png'
         shutil.copyfile(source, staged)
-        number = next_number()
-        while True:
-            # Reserve the number across different models, methods and resolutions.
-            reservation = folder / f'.dreamhild-{group}-{number}.lock'
-            try:
-                reservation.mkdir()
-            except FileExistsError:
-                number += 1
-                continue
-            try:
-                # A concurrent export may have finished just before the reservation.
-                available = next_number()
-                if available > number:
+        with _publish_lock:
+            number = next_number()
+            while True:
+                # Reserve the number across different models, methods and resolutions.
+                reservation = folder / f'.dreamhild-{group}-{number}.lock'
+                try:
+                    reservation.mkdir()
+                except FileExistsError:
+                    number += 1
+                    continue
+                except PermissionError as exc:
+                    # Windows returns ACCESS_DENIED while another instance's
+                    # reservation is pending deletion. Only skip a published number.
+                    if getattr(exc, 'winerror', None) != 5:
+                        raise
+                    available = next_number()
+                    if available <= number:
+                        raise
                     number = available
                     continue
-                prefix = (f'{group}_{number:02d}' if base else
-                          f"{group}_{number:03d}_{MODEL_NAMES[recipe['model']]}_00")
-                output = folder / f'{prefix}_{label}_{width}x{height}.png'
-                if os.name == 'nt':
-                    staged.rename(output)  # Windows refuses to replace an existing file.
-                else:
-                    os.link(staged, output)
-                return output
-            except FileExistsError:
-                number += 1
-            finally:
-                reservation.rmdir()
+                try:
+                    # A concurrent export may have finished just before the reservation.
+                    available = next_number()
+                    if available > number:
+                        number = available
+                        continue
+                    prefix = (f'{group}_{number:02d}' if base else
+                              f"{group}_{number:03d}_{MODEL_NAMES[recipe['model']]}_00")
+                    output = folder / f'{prefix}_{label}_{width}x{height}.png'
+                    if os.name == 'nt':
+                        staged.rename(output)  # Windows refuses to replace an existing file.
+                    else:
+                        os.link(staged, output)
+                    return output
+                except FileExistsError:
+                    number += 1
+                finally:
+                    reservation.rmdir()

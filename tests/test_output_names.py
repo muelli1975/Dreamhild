@@ -85,6 +85,21 @@ class OutputNames(unittest.TestCase):
             self.assertEqual(len({p.name.split('_')[3] for p in items}),len(UPSCALERS))
         self.assertEqual(set(self.folder.iterdir()),set(bases+items))
 
+    def test_pending_windows_reservation_and_real_denial(self):
+        mkdir = Path.mkdir
+        denied = PermissionError('access denied')
+        denied.winerror = 5
+        def pending(path,*args,**kwargs):
+            if path.name.endswith('.lock'):
+                if path.name.endswith('-1.lock'):
+                    (path.parent/'20261212_001_Photon_00_Base_768x512.png').write_bytes(b'other instance')
+                raise denied
+            return mkdir(path,*args,**kwargs)
+        with patch.object(Path,'mkdir',pending):
+            with self.assertRaises(PermissionError):
+                self.save(model='dream')
+        self.assertEqual(self.save(model='dream').name,'20261212_002_DreamShaper8_00_Base_768x512.png')
+
     def test_failed_copy_leaves_no_output(self):
         with patch('output_names.shutil.copyfile', side_effect=OSError('full')):
             with self.assertRaises(OSError):
