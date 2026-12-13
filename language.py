@@ -29,6 +29,10 @@ def tr(text, *values):
     return message.format(*values) if values else message
 
 
+def lut_label(entry):
+    return entry['name_en'] if _current == 'en' else entry['name']
+
+
 def relabel_controls(container):
     """Update built-in labels only. Editable text and variables have their own owners."""
     for widget in container.winfo_children():

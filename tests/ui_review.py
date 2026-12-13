@@ -1142,6 +1142,7 @@ def check_interface():
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
+        assert app.defaults_button.instate(['disabled'])
         for field, tab, text in [(app.prompt,'Positiv','next positive'),(app.negative,'Negativ','next negative')]:
             app.prompt_tab.set(tab)
             app.switch_prompt()
@@ -1223,6 +1224,12 @@ def check_interface():
     app.methodbox.current(2); app.method.set(PROCEDURES[2])
     win.update()
     assert app.scaling.winfo_ismapped() and app.apply.winfo_ismapped() and app.output_height()==2160
+    def result_text(method,size,up=None,final=None):
+        data=dict(recipe,method=method,width=1216,height=832,upscaler=up,final_upscaler=final)
+        return app.result_label(app.base,(None,data,1.0),size)
+    assert 'Lanczos' not in result_text(TURBO,(1824,1248))
+    assert 'Lanczos' in result_text(LATENT,(1578,1080))
+    assert 'CCSR v2 → 4× UltraSharp' in result_text(SD15_PIXEL,(3157,2160),'ccsr','ultra')
     first,second=ROOT/'first.png',ROOT/'second.png'
     first_image=Image.new('RGB',fixture.size,'red')
     first_image.save(first)

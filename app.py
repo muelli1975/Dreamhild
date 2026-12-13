@@ -1,5 +1,5 @@
 """Dreamhild – portable Windows front end."""
-from language import ChoiceLabels, LANGUAGES, configure_language, relabel_controls, tr
+from language import ChoiceLabels, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
 from pathlib import Path
@@ -882,12 +882,18 @@ class App:
         recipe = variant[1]
         if recipe['method']=='lut':
             look = recipe['lut']
-            name = self.look_controls.label(catalog()[look['id']])
+            name = lut_label(catalog()[look['id']])
             return f"LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
-        up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
-        label = METHOD_NAMES.get(recipe['method'], recipe['method'])
-        if recipe['method'] not in (CLASSIC,Z_HIRES):
-            label += ' · ' + up
+        method=recipe['method']
+        label = METHOD_NAMES.get(method, method)
+        if method not in (CLASSIC,Z_HIRES):
+            up=recipe.get('upscaler')
+            if up:
+                label += ' · ' + UPSCALERS[up]
+            elif size!=hires_size(method,recipe['width'],recipe['height']):
+                label += ' · Lanczos'
+            if recipe.get('final_upscaler'):
+                label += ' → ' + UPSCALERS[recipe['final_upscaler']]
         prefix=tr('Bild {} · ', recipe.get('variation', 1)) if recipe.get('variation_count',1)>1 else ''
         width, height = size
         return f'{prefix}{label} · {width} × {height} · {variant[2]:.1f} s'

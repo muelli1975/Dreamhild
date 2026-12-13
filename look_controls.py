@@ -4,7 +4,7 @@ from tkinter import font, ttk
 
 import customtkinter as ctk
 
-from language import tr
+from language import lut_label, tr
 from looks import Look, catalog
 from selection_menu import SelectionMenu
 from slider_gestures import bind_slider_wheel, bind_slider_reset
@@ -91,7 +91,7 @@ class LookControls:
         for section, options in groups.items():
             group = tk.Menu(self.menu, **self.menu_colors)
             for key, entry in options:
-                self.menu.add_choice(self.label(entry), key, lambda k=key: self.select(k), menu=group)
+                self.menu.add_choice(lut_label(entry), key, lambda k=key: self.select(k), menu=group)
             group.bind('<<MenuSelect>>', lambda event, g=group, opts=options: self.highlight(g, opts))
             group.bind('<Unmap>', lambda event, g=group: self.end_menu(event, g))
             self.menu.add_category(tr(SECTIONS[section]), group)
@@ -100,7 +100,7 @@ class LookControls:
         if previous is not None:
             previous.destroy()
         picker_font = font.Font(self.choose, font=ttk.Style(self.choose).lookup(self.choose.cget('style'), 'font'))
-        longest = max((self.label(entry) for entry in catalog().values()), key=picker_font.measure)
+        longest = max((lut_label(entry) for entry in catalog().values()), key=picker_font.measure)
         self.choose.configure(text=longest)
         self.picker.configure(width=self.choose.winfo_reqwidth(), height=self.choose.winfo_reqheight())
         self.refresh()
@@ -125,9 +125,6 @@ class LookControls:
         self.save_button.grid_configure(row=1+int(compact) if below else 0,
                                         column=0 if below else 2, columnspan=3 if below else 1,
                                         pady=(4 if below else 0,0))
-
-    def label(self, entry):
-        return entry.get('name_en', entry['name']) if self.app.language == 'en' else entry['name']
 
     def look(self):
         return Look(self.key.get(), round(self.strength.get()))
@@ -269,7 +266,7 @@ class LookControls:
         state = 'normal' if active else 'disabled'
         set_control_state(self.check, 'normal' if self.available else 'disabled')
         set_control_state(self.keep_check, 'normal' if self.available else 'disabled')
-        self.choose.configure(state=state, text=self.label(catalog()[self.key.get()]))
+        self.choose.configure(state=state, text=lut_label(catalog()[self.key.get()]))
         self.slider.configure(state=state, progress_color=GOLD if active else BORDER,
                               button_color=GOLD_LIGHT if active else DISABLED,
                               button_hover_color=GOLD_LIGHT if active else DISABLED)

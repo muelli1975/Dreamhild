@@ -7,6 +7,7 @@ import shutil
 from tempfile import TemporaryDirectory
 from threading import Lock
 
+from language import lut_label
 from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, Z_HIRES
 
 MODEL_NAMES = {
@@ -29,15 +30,17 @@ UPSCALER_NAMES = {
     'lanczos': 'Lanczos', 'nickel': 'NickelbackFS-4x', 'supersp': 'NMKD-Superscale-4x',
     'nmkd8': 'NMKD-8x',
 }
-LABEL = r'[A-Za-z0-9.-]+'
+# Keep underscores as field separators. Localized LUT names can contain accents and &.
+LABEL = r'(?:[^\W_]|[.&-])+'
 BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2)?_[0-9]+x[0-9]+', re.I)
 
 
 def variant_label(recipe):
     method = recipe['method']
     if method == 'lut':
-        key = re.sub('[^A-Za-z0-9.-]', '-', recipe['lut']['id'])
-        return f"LUT-{key}-{recipe['lut']['strength']}"
+        from looks import catalog
+        name = lut_label(catalog()[recipe['lut']['id']])
+        return f"LUT-{'-'.join(name.split())}-{recipe['lut']['strength']}"
     if method == Z_HIRES:
         return 'Hires-RealESRGAN-4x'
     if method == CLASSIC:

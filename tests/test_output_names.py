@@ -63,6 +63,29 @@ class OutputNames(unittest.TestCase):
         self.assertEqual(self.save(**args).name,'Nacht [2].Blau_02_Lanczos_768x512.png')
         self.assertLessEqual(len(self.save(**dict(args,source='ä'*120+'.png')).name.encode()),255)
 
+    def test_lut_names_follow_menu_language_and_continue_numbering(self):
+        from looks import catalog
+        from output_names import LABEL
+        base = self.save(model='dream')
+        for language,field in (('de','name'),('en','name_en')):
+            with patch('language._current',language):
+                labels=set()
+                for key,entry in catalog().items():
+                    label=variant_label(dict(method='lut',lut=dict(id=key,strength=75)))
+                    self.assertEqual(label,'LUT-'+entry[field].replace(' ','-')+'-75')
+                    self.assertRegex(label,'^'+LABEL+'$')
+                    labels.add(label)
+                self.assertEqual(len(labels),50)
+        with patch('language._current','de'):
+            for index,name in enumerate(('Analog sanft','Dia kräftig','Teal & Orange','Preußischblau'),1):
+                key=next(k for k,v in catalog().items() if v['name']==name)
+                result=self.save(source=base.name,method='lut',lut=dict(id=key,strength=75))
+                self.assertIn(f'_0{index}_LUT-'+name.replace(' ','-')+'-75_',result.name)
+        with patch('language._current','en'):
+            result=self.save(source=base.name,method='lut',lut=dict(id='portra160nc',strength=60))
+            self.assertIn('_05_LUT-Soft-Analog-60_',result.name)
+            self.assertIn('_06_Ultimate_',self.save(source=base.name,method=CLASSIC).name)
+
     def test_labels(self):
         for names, choices in ((MODEL_NAMES,MODELS),(UPSCALER_NAMES,UPSCALERS)):
             self.assertEqual(names.keys(),choices.keys())
