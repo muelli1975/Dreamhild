@@ -23,8 +23,7 @@ LABELS = {'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI ·
           **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
-          'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0',
-          'assistant_bonsai':'Bonsai 2.5 27B · Q2_0'}
+          'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
 
 
 def alphabetical(keys):
@@ -41,10 +40,10 @@ IMAGE_GROUPS = (
 EXTRAS = ('glasses','dmd')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
-ASSISTANTS = ('assistant','assistant_gemma','assistant_bonsai')
+ASSISTANTS = ('assistant','assistant_gemma')
 # Same labels as RestoRenate 1.5 for the common upscalers.
 NOTES = {
-    'assistant':'Apache 2.0', 'assistant_bonsai':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
+    'assistant':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
     'dmd':'CC BY-NC 4.0', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',

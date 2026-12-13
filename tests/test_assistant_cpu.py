@@ -27,9 +27,9 @@ class RuntimeTests(unittest.TestCase):
         return self.runtime.start(self.server, model or self.model, self.event, Mock(), device)
 
     @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
-    def test_disable_thinking_only_for_builtin_qwen_and_bonsai(self, launch):
+    def test_disable_thinking_only_for_builtin_qwen(self, launch):
         from storage import ROOT, CAT
-        for key in ('assistant','assistant_bonsai','assistant_gemma'):
+        for key in ('assistant','assistant_gemma'):
             self.start(model=ROOT / CAT[key][0]['path'])
             args = launch.call_args.args[1]
             if key=='assistant_gemma':

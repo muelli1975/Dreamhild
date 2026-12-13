@@ -100,7 +100,7 @@ class App:
         self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
         self.gguf_path = self.settings.get('assistant_gguf','')
         self.assistant_model = self.settings.get('assistant_model','qwen')
-        if self.assistant_model not in ('qwen', 'gemma', 'bonsai') and not (self.assistant_model == 'custom' and self.gguf_path):
+        if self.assistant_model not in ('qwen', 'gemma') and not (self.assistant_model == 'custom' and self.gguf_path):
             self.assistant_model = 'qwen'
         self.controls_help=None
         self.started_at=None
@@ -638,7 +638,7 @@ class App:
 
     def assistant_bundle(self, model=None):
         choice = model or self.assistant_model
-        key = 'assistant_' + choice if choice in ('gemma', 'bonsai') else 'assistant'
+        key = 'assistant_gemma' if choice == 'gemma' else 'assistant'
         if self.assistant_device == 'NVIDIA (CUDA)':
             key += '_cuda'
         return key + '_custom' if choice == 'custom' else key

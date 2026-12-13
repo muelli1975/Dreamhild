@@ -617,13 +617,5 @@
       "size": 24655,
       "sha256": "c74b4e810b030f6b75fde959e2db678c268d07115b85356d3c0138ba5eb42340"
     }
-  ],
-  "assistant_bonsai": [
-    {
-      "path": "models/prompt_assistant/Ternary-Bonsai-2.5-27B-Q2_0.gguf",
-      "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-Q2_0.gguf",
-      "size": 7673194848,
-      "sha256": "84496171ca79d4d33fb45612a2afd8303ec494baf916281023b7dc9cb3b3b9fa"
-    }
   ]
 }

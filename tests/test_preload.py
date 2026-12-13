@@ -43,8 +43,8 @@ class Preloads(unittest.TestCase):
 
     def test_assistants_only_download_runtime_once(self):
         for suffix in ('','_cuda'):
-            keys=['assistant'+suffix,'assistant_gemma'+suffix,'assistant_bonsai'+suffix]
-            self.assertEqual(storage.CAT[keys[0]][1:],storage.CAT[keys[2]][1:])
+            keys=['assistant'+suffix,'assistant_gemma'+suffix]
+            self.assertEqual(storage.CAT[keys[0]][1:],storage.CAT['assistant'+suffix+'_custom'])
             self.assertEqual(storage.CAT[keys[0]][1:],storage.CAT[keys[1]][1:])
             def tiny(spec):
                 data=spec['path'].encode()

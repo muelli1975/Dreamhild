@@ -31,9 +31,8 @@ CAT['zanime'].extend(CAT['z'][1:])
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax']
 CAT['rv_hires'] = CAT['ultra'] + CAT['siax']
-for key in ('assistant_gemma', 'assistant_bonsai'):
-    CAT[key + '_cuda'] = CAT[key] + CAT['assistant_cuda']
-    CAT[key].extend(CAT['assistant'][1:])
+CAT['assistant_gemma_cuda'] = CAT['assistant_gemma'] + CAT['assistant_cuda']
+CAT['assistant_gemma'].extend(CAT['assistant'][1:])
 CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
 CAT['assistant_custom'] = CAT['assistant'][1:]
 CAT['assistant_cuda_custom'] = CAT['assistant_cuda'][1:]

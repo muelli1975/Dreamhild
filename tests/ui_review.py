@@ -279,11 +279,8 @@ def check_interface():
     assistant.model_menu.invoke(1)
     assert app.assistant_model == 'gemma' and 'gemma' in app.assistant_bundle()
     assert CAT[app.assistant_bundle()][0]['path'].endswith('q4_0-it.gguf')
+    assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['assistant_model']=='gemma'
     assistant.model_menu.invoke(2)
-    assert app.assistant_model=='bonsai' and assistant.model_label.get()=='Bonsai 2.5 27B'
-    assert CAT[app.assistant_bundle()][0]['path'].endswith('Ternary-Bonsai-2.5-27B-Q2_0.gguf')
-    assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['assistant_model']=='bonsai'
-    assistant.model_menu.invoke(3)
     assert app.use_custom_gguf and assistant.turns[-1]['body']=='Vorherige Nachricht'
     remove='Eigene GGUF aus der Liste entfernen'
     with patch.object(app.assistant_runtime,'stop') as stop:
@@ -302,7 +299,7 @@ def check_interface():
     saved=json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
     assert saved['assistant_gguf']=='' and saved['assistant_model']=='qwen'
     assistant.build_model_menu()
-    assert assistant.model_menu.index('end')==4
+    assert assistant.model_menu.index('end')==3
     assistant.choose_model('custom',local_model)
     local_model.unlink()
     assert not assistant.start_worker([],None) and local_model.name in assistant.status.get()
@@ -645,7 +642,7 @@ def check_interface():
     from preload_models import BUNDLED_UPSCALERS, NOTES, IMAGE_GROUPS, amount, inspect_files
     from storage import CAT
     from hashlib import sha256
-    assistants=[app.assistant_bundle(k) for k in ('qwen','gemma','bonsai')]
+    assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
     expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','glasses','dmd',*assistants]
     # Exercise the actual background size check without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):

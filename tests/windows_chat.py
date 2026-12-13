@@ -1,4 +1,4 @@
-"""Check the real Qwen stream in the compact Windows assistant window."""
+"""Check the real local model stream in the compact Windows assistant window."""
 from pathlib import Path
 import sys
 import tkinter as tk
@@ -22,7 +22,7 @@ def check_stream(root, app, model):
     count = len(chat.messages)
     if model == 'art':
         chat.entry.insert('1.0', 'Wie kann ich eine nächtliche Zugfahrt in einem Gemälde '
-                          'darstellen? Erkläre mir Licht und Komposition ausführlich im Chat.')
+                          'darstellen? Erkläre mir Licht und Komposition in vier Sätzen im Chat.')
         chat.send()
     elif model == 'night':
         app.put_text(app.prompt, 'A night train crosses a lake on a high bridge at dawn. '
@@ -63,18 +63,21 @@ def check_stream(root, app, model):
 
 
 def main():
-    prepare_assistant(Store(lambda msg: None, Event()), 'assistant')
+    language_model = 'gemma' if '--gemma' in sys.argv else 'qwen'
     with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)), \
             patch('tkinter.messagebox._show', side_effect=AssertionError('Unexpected dialog')):
         root = tk.Tk()
         app = App(root)
         app.assistant_device = 'CPU'
+        app.set_assistant_model(language_model)
+        prepare_assistant(Store(lambda msg: None, Event()), app.assistant_bundle())
         with patch('prompt_assistant.ROOT', Path(temp)):
             app.open_assistant()
         app.assistant.geometry('480x420')
         root.update()
         try:
-            assert sum(check_stream(root, app, key) for key in ('art', 'night', 'illsemi')) > 0
+            cases = ('night',) if language_model == 'gemma' else ('art', 'night', 'illsemi')
+            assert sum(check_stream(root, app, key) for key in cases) > 0
         finally:
             app.assistant.shutdown()
             app.assistant_runtime.stop()

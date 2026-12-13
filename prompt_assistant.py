@@ -199,8 +199,6 @@ class PromptAssistant(tk.Toplevel):
     def update_model_label(self):
         if self.app.use_custom_gguf:
             label = Path(self.app.gguf_path).name
-        elif self.app.assistant_model == 'bonsai':
-            label = 'Bonsai 2.5 27B'
         elif self.app.assistant_model == 'gemma':
             label = 'Gemma 4 E4B'
         else:
@@ -214,8 +212,6 @@ class PromptAssistant(tk.Toplevel):
                                         value='qwen',command=lambda:self.choose_model('qwen'))
         self.model_menu.add_radiobutton(label='Gemma 4 E4B',variable=self.model_choice,
                                         value='gemma',command=lambda:self.choose_model('gemma'))
-        self.model_menu.add_radiobutton(label='Bonsai 2.5 27B',variable=self.model_choice,
-                                        value='bonsai',command=lambda:self.choose_model('bonsai'))
         if self.app.gguf_path:
             self.model_menu.add_radiobutton(label=Path(self.app.gguf_path).name,variable=self.model_choice,
                                             value='custom',command=lambda:self.choose_model('custom'))
