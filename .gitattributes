@@ -1,0 +1,2 @@
+# Keep the original table bytes, including line endings, for the manifest checksums.
+assets/luts/*.cube binary

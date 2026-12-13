@@ -17,10 +17,14 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.23'
+VERSION = '0.5.24'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
+# The DreamShaper preload includes its defaults. Rendering resolves only active tokens.
+CAT['dream_checkpoint'] = CAT['dream'][:1]
+for embedding in CAT['dream'][1:]:
+    CAT[Path(embedding['path']).stem] = [embedding]
 # Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
 CAT['zanime'].extend(CAT['z'][1:])
 # Each bundle contains unique files. Realistic Vision uses UltraSharp twice.

@@ -10,6 +10,7 @@ from threading import Lock
 from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, Z_HIRES
 
 MODEL_NAMES = {
+    'perfect': 'PerfectDeliberate', 'cyberxl': 'CyberRealisticXL', 'ponysemi': 'CyberRealistic-Pony-Semi',
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
     'rv': 'RealisticVision', 'cyber': 'CyberRealistic', 'real': 'RealVisXL',
     'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',
@@ -34,6 +35,9 @@ BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2)?_[0-
 
 def variant_label(recipe):
     method = recipe['method']
+    if method == 'lut':
+        key = re.sub('[^A-Za-z0-9.-]', '-', recipe['lut']['id'])
+        return f"LUT-{key}-{recipe['lut']['strength']}"
     if method == Z_HIRES:
         return 'Hires-RealESRGAN-4x'
     if method == CLASSIC:
@@ -55,7 +59,7 @@ _publish_lock = Lock()
 
 
 def save_png(source, folder, recipe, size):
-    """Publish the unchanged Comfy PNG under the next free number in this folder."""
+    """Publish a PNG under the next free number in this folder."""
     width, height = size
     base = recipe.get('original_base') or recipe.get('source')
     if base:

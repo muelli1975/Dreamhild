@@ -170,7 +170,7 @@ class PromptAssistant(tk.Toplevel):
         self.device_box = ttk.Combobox(options,textvariable=app.assistant_device_label,
                                        values=devices,width=14,state='readonly')
         self.device_box.grid(row=0,column=3)
-        attach_tooltip(self.device_box, lambda: tr('CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nCUDA nutzt die Grafikkarte im Wechsel mit der Bildgenerierung.'))
+        attach_tooltip(self.device_box, lambda: tr('CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nCUDA nutzt die Grafikkarte im Wechsel mit der Bildgenerierung.\nBei knappem Grafikspeicher kann die CPU einen Teil des Modells übernehmen.'))
         self.device_box.bind('<<ComboboxSelected>>',lambda _:app.change_assistant_device())
         self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')
@@ -263,6 +263,9 @@ class PromptAssistant(tk.Toplevel):
             self.model_menu.add_radiobutton(label=Path(self.app.gguf_path).name,variable=self.model_choice,
                                             value='custom',command=lambda:self.choose_model('custom'))
         self.model_menu.add_separator()
+        if self.app.gguf_path:
+            self.model_menu.add_command(label=tr('Eigene GGUF aus der Liste entfernen'),
+                                        command=self.app.forget_custom_gguf)
         self.model_menu.add_command(label=tr('GGUF-Datei öffnen …'),command=self.open_gguf)
 
     def choose_model(self,choice,path=None):
@@ -348,6 +351,7 @@ class PromptAssistant(tk.Toplevel):
             else:
                 self.selected.discard(index)
             self.selection_changed()
+            self.save_session()
         toggle = checkbox(row, f'{number}. {title}', value, select)
         toggle.configure(bg_color=CONSOLE_BG,text_color=GOLD_LIGHT)
         toggle.pack(side='left')
@@ -612,6 +616,7 @@ class PromptAssistant(tk.Toplevel):
         for index, (value, _) in self.draft_controls.items():
             value.set(index in indices)
         self.selection_changed()
+        self.save_session()
 
     def accept(self, index):
         if self.working:
@@ -643,21 +648,25 @@ class PromptAssistant(tk.Toplevel):
         else:
             self.app.submit(False,prompts=prompts)
 
-    def send(self):
+    def send(self, *, improve=False):
         if self.working:return
         self.commit_edit()
         instruction = self.entry.get('1.0','end-1c').strip()
+        if improve:
+            instruction = tr('Prompt verbessern')
         if not instruction:return
         positive = self.app.prompt.get('1.0','end-1c')
         prefix, _ = split_prefix(positive)
-        include = self.include_prompt.get()
+        include = improve or self.include_prompt.get()
         negative = self.app.negative.get('1.0','end-1c') if include and self.model_key not in DISTILLED else ''
         context = dict(checkpoint=MODELS[self.model_key], positive=positive if include else prefix,
                        negative=negative, instruction=instruction)
         # Include the current series and only explicitly selected older drafts.
         # The model uses local numbers, never offsets into the chat archive.
-        ids = self.active
-        if not self.selected.issubset(ids):
+        ids = [] if improve else self.active
+        if improve:
+            context['improve'] = True
+        elif not self.selected.issubset(ids):
             # An older selection uses its original series and visible numbering.
             ids = next((t['series'] for t in reversed(self.turns)
                         if 'series' in t and self.selected.issubset(t['series'])), None)
@@ -668,7 +677,7 @@ class PromptAssistant(tk.Toplevel):
         except ValueError as exc:
             self.status.set(str(exc))
             return
-        if self.selected:
+        if self.selected and not improve:
             context['selected_draft_indices'] = [n for n,k in enumerate(ids,1) if k in self.selected]
         numbered=[dict(index=n,title=self.drafts[k][0],prompt=self.drafts[k][1])
                   for n,k in enumerate(ids,1)]
@@ -676,12 +685,13 @@ class PromptAssistant(tk.Toplevel):
         self.request_ids = list(ids)
         self.request_target = target
         message={'role':'user','content':json.dumps(context,ensure_ascii=False)}
-        messages=[*self.messages,message]
+        messages=[message] if improve else [*self.messages,message]
         self.pending_message=message
         self.pending_drafts=list(self.drafts)
         if self.start_worker(messages,target):
-            self.entry.delete('1.0','end')
-            self.record_turn(USER_ROLE,instruction)
+            if not improve:
+                self.entry.delete('1.0','end')
+            self.record_turn(USER_ROLE,instruction + ('\n' + positive if improve else ''))
             self.redraw_chat()
             self.chat.see('end')
             self.save_session()

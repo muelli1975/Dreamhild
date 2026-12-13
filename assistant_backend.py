@@ -3,7 +3,6 @@ from language import tr
 from functools import lru_cache
 from langdetect import DetectorFactory, detect_langs, LangDetectException
 import json
-import random
 import re
 from pathlib import Path
 from technical_logs import start_logged
@@ -19,7 +18,7 @@ import zipfile
 
 from dreamhild_workflows import MODELS
 from prompting import POSITIVE
-from storage import ROOT, NO_WINDOW, check, exclusive
+from storage import CAT, ROOT, NO_WINDOW, check, exclusive
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
 Follow the latest user request. When asked for new ideas, prior conversation and the positive prompt are context, not a template to repeat. Preserve a specified subject, medium or constraint when the request calls for it.
@@ -35,6 +34,9 @@ and return only the changed indices. Keep commentary out of the prompts. When re
 
 # Writing guidance for Dreamhild, informed by the editable model presets.
 PROMPT_STYLE = {
+    'perfect': 'Use compact tags for medium, subject, lighting and composition. Follow the requested style, including anime, semi-realism or 3D illustration. Avoid score tags.',
+    'cyberxl': 'Write a concise photographic description with subject, framing, light and surface textures. Avoid score tags.',
+    'ponysemi': 'Use short tags for subject, action, expression, composition and light. Preserve existing Pony score tags and the requested level of stylization.',
     'pony': 'Use concise subject, pose, scene and lighting tags. Keep the existing Pony score prefix if present.',
     'ponyrealism': 'Use concise photographic tags. Copy existing score tags exactly; if the positive field contains BREAK, preserve it as a separate line between prefix and subject.',
     'semi11': 'Use concise illustrated or semi-realistic subject, clothing, pose and lighting tags. Preserve the active quality prefix.',
@@ -86,6 +88,7 @@ def current_prefix(text, positive):
 
 def clean_draft(text, checkpoint):
     """Remove a checkpoint label echoed as a heading before the actual image description."""
+    text = re.sub(r'^\s*(?:positive )?prompt:\s*','',text,flags=re.I)
     names = (checkpoint, checkpoint.partition(' · ')[0])
     for name in names:
         if name:
@@ -108,11 +111,12 @@ CONTEXT_TOKENS = 16384
 MAX_REPLY = 6144
 
 
-def fit_chat(messages, fetch):
+def fit_chat(messages, fetch, window=CONTEXT_TOKENS):
     """Keep the current task intact and fit the most recent complete turns around it."""
+    budget = min(MAX_REPLY, max(256, window * 3 // 8))
     # UTF-8 byte length bounds normal text tokens. Leave space for the template.
-    if sum(len(m['content'].encode('utf-8')) + 64 for m in messages) + 256 < CONTEXT_TOKENS - MAX_REPLY:
-        return messages, MAX_REPLY
+    if sum(len(m['content'].encode('utf-8')) + 64 for m in messages) + 256 < window - budget:
+        return messages, budget
     history = messages[1:-1]
     def candidate(skip):
         return [messages[0], *history[2*skip:], messages[-1]]
@@ -122,15 +126,15 @@ def fit_chat(messages, fetch):
     first, last = 0, len(history)//2
     while first < last:
         mid = (first + last)//2
-        if length(candidate(mid)) + MAX_REPLY + 16 <= CONTEXT_TOKENS:
+        if length(candidate(mid)) + budget + 16 <= window:
             last = mid
         else:
             first = mid + 1
     selected = candidate(first)
-    remaining = CONTEXT_TOKENS - length(selected) - 16
+    remaining = window - length(selected) - 16
     if remaining < 256:
         raise ValueError(tr('Die aktuelle Anfrage mit den Entwürfen ist zu lang. Bitte den Text in Abschnitte teilen.'))
-    return selected, min(MAX_REPLY, remaining)
+    return selected, min(budget, remaining)
 
 def revision_target(instruction, drafts):
     """Recognize an explicit single-draft edit. Other requests use the full conversation."""
@@ -226,45 +230,45 @@ def requested_drafts(brief):
     return number if 1<=number<=100 else None
 
 
-# These are ways to construct an image, not motifs to paste into prompts.
-CREATIVE_DIRECTIONS = (
-    "Let a small physical clue in the foreground reveal an event outside the frame.",
-    "Give an ordinary material a surprising use; show the marks left by that use.",
-    "Catch an action at the one instant when its outcome is still uncertain.",
-    "Put two things with wildly different lifespans into visible contact.",
-    "Build the composition around an absence; show what used to occupy that space.",
-    "Reverse an expected relationship of scale or power and show its consequence.",
-    "Use the same shape twice at different scales to connect two parts of the scene.",
-    "Let something at the edge contradict what initially seems true at the centre.",
-    "Make the viewer discover a second event through a reflection or a cast shadow.",
-    "Show something usually hidden, underground, inside an object or behind a facade.",
-    "Stage an encounter between two processes that rarely share a place.",
-    "Make a repair, a seam or a worn patch the evidence of a larger story.",
-    "Show a private ritual through the arrangement of objects it requires.",
-    "Make the setting react physically to what the subject is doing.",
-    "Let the background reveal the future or past of an object in the foreground.",
-    "Invent a mundane task in unusual circumstances, including one practical detail.",
-)
+def decode_reply(content, finish):
+    """Keep only complete objects from an interrupted structured response."""
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        if finish != 'length':
+            raise
+    match = re.search(r'"drafts"\s*:\s*\[', content)
+    rows = []
+    if match:
+        decoder = json.JSONDecoder()
+        cursor = match.end()
+        while cursor < len(content):
+            cursor += len(content[cursor:]) - len(content[cursor:].lstrip())
+            try:
+                row, cursor = decoder.raw_decode(content, cursor)
+            except json.JSONDecodeError:
+                break
+            if (isinstance(row, dict) and isinstance(row.get('title'), str)
+                    and isinstance(row.get('english_prompt'), str) and row['english_prompt'].strip()):
+                rows.append(dict(row, index=len(rows)+1))
+            separator = re.match(r'\s*,', content[cursor:])
+            if not separator:
+                break
+            cursor += separator.end()
+    if not rows:
+        raise ValueError(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
+    return dict(action='replace', drafts=rows, partial=True,
+                message=tr('Längenlimit erreicht. Vollständige Entwürfe wurden übernommen.'))
 
 
-def creative_guidance(brief, count):
-    if re.match(r'^\s*(?:warum|wieso|weshalb|why|what is|was ist|korrigiere|correct|übersetze|translate)\b',brief,re.I):
-        return ''
-    if not re.search(r'fantas|phantas|kreativ|creativ|imaginativ|einfallsreich|'
-                     r'vorschl[aä]g|suggestion|vari(?:ant|ation)|bildidee|\b(?:ideen|ideas)\b', brief, re.I):
-        if not count or count < 2:
-            return ''
-    directions = random.sample(CREATIVE_DIRECTIONS, min(count or 5, len(CREATIVE_DIRECTIONS)))
-    return ("Creative brief: give each new draft a visual premise someone could sketch. "
-            "Treat the following as optional, distinct ways into the brief, one per idea. "
-            "Use them only where appropriate. Never quote them or describe the planning process. "
-            "Avoid stock fantasy imagery unless requested. A surprising image can be entirely realistic. "
-            "For variations, keep the requested subject and details recognizable in EVERY draft. Compose each prompt from scratch around the changed event. Do not paste the source sentence as an opening and append a clause. "
-            "Vary the depicted event, its consequences or the relation between elements. "
-            "When the user specifies a single variable such as colour or camera angle, vary only that. "
-            "For additional suggestions, choose premises different from earlier drafts. "
-            "For questions and precise revisions, follow the request directly.\n- "
-            + "\n- ".join(directions))
+def server_context(fetch):
+    try:
+        count = fetch('/props')['default_generation_settings']['n_ctx']
+        if type(count) is int and count > 0:
+            return min(count, CONTEXT_TOKENS)
+    except (OSError, KeyError, ValueError, TypeError):
+        pass
+    return CONTEXT_TOKENS
 
 
 def review_scene(brief):
@@ -293,7 +297,7 @@ def compact_history(messages, drafts):
     return [*messages[:-2],shortened,messages[-1]]
 
 
-def check_scene_continuity(brief, task, rows, history, data, fetch, completion):
+def check_scene_continuity(brief, task, rows, history, data, fetch, completion, window):
     references = task.get('drafts', [])
     chosen = set(task.get('selected_draft_indices', []))
     review = dict(instruction=brief, positive=task.get('positive',''), negative=task.get('negative',''),
@@ -309,10 +313,10 @@ def check_scene_continuity(brief, task, rows, history, data, fetch, completion):
               "title in the user's language and corrected full English prompt. For consistent "
               "rows make no entry. If all rows are consistent return an empty array of corrections.")
     review_chat, budget = fit_chat([{'role':'system','content':system}, *history,
-                                    {'role':'user','content':json.dumps(review,ensure_ascii=False)}], fetch)
+                                    {'role':'user','content':json.dumps(review,ensure_ascii=False)}], fetch, window)
     review_schema = {'type':'object','properties':{'corrections':SCHEMA['properties']['drafts']},
                      'required':['corrections'],'additionalProperties':False}
-    review_data = dict(data, messages=review_chat, temperature=.25, top_p=.85,
+    review_data = dict(data, messages=review_chat,
                        max_tokens=budget, response_format={'type':'json_schema',
                        'json_schema':{'name':'scene_review','schema':review_schema}})
     corrections = completion(review_data,None)['corrections']
@@ -461,11 +465,15 @@ class AssistantRuntime:
             self.address = f'http://127.0.0.1:{port}'
             log = ROOT / 'logs/prompt-assistant.log'
             args = [str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
-                    '--api-key', token, '-ngl', '99' if device=='cuda' else '0', '-c', str(CONTEXT_TOKENS), '-np', '1',
-                    '--jinja', '--chat-template-kwargs', '{"enable_thinking":false}']
+                    '--api-key', token, '-c', str(CONTEXT_TOKENS), '-np', '1']
+            if model == ROOT / CAT['assistant'][0]['path']:
+                args.extend(['--chat-template-kwargs', '{"enable_thinking":false}'])
             # Leave both thread counts to llama.cpp's native CPU detection.
-            if device=='cuda':
-                args.extend(['--device','CUDA0'])
+            if device == 'cuda':
+                # Numeric layer counts prevent llama.cpp from fitting the model to free VRAM.
+                args.extend(['--device', 'CUDA0', '-ngl', 'auto', '--fit', 'on'])
+            else:
+                args.extend(['-ngl', '0'])
             status(tr('Sprachmodell wird geladen …'))
             self.process = start_logged(log, args, creationflags=NO_WINDOW)
             self.device = device
@@ -510,16 +518,15 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 if preview and now-last >= .14:
                     preview(live_text(content))
                     last = now
-        if finish == 'length':
-            raise ValueError(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
-        return json.loads(content)
+        return decode_reply(content, finish)
 
     def translate(text):
         schema = {'type':'object','properties':{'english_prompt':{'type':'string'}},
                   'required':['english_prompt'],'additionalProperties':False}
         task = [{'role':'system','content':'Translate the image prompt into English. Preserve all visual details, syntax, weights, artist names, and quoted image lettering. Return only the translation in english_prompt.'},
                 {'role':'user','content':text}]
-        data = dict(messages=task,temperature=0,max_tokens=MAX_REPLY,
+        context, limit = fit_chat(task, fetch, window)
+        data = dict(messages=context,temperature=0,max_tokens=limit,
                     response_format={'type':'json_schema','json_schema':{'name':'translation','schema':schema}})
         result = completion(data,None)['english_prompt'].strip()
         if not result or german_prompt(result):
@@ -536,18 +543,17 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
         watcher = threading.Thread(target=cancel_on_close, daemon=True)
         watcher.start()
         try:
-            deadline = time.monotonic()+180
+            deadline = time.monotonic()+600
             while time.monotonic()<deadline:
                 check(event)
                 if proc.poll() is not None:
-                    if device=='cuda':
-                        raise RuntimeError(tr('Die Prompt-Assistenz konnte NVIDIA CUDA nicht starten. Wähle CPU oder prüfe den NVIDIA-Treiber. Details in logs/prompt-assistant.log.'))
-                    raise RuntimeError(tr('Sprachmodell konnte nicht starten. Details in logs/prompt-assistant.log.'))
+                    raise RuntimeError(tr('Sprachmodell konnte nicht starten. Bitte GGUF und freien Speicher prüfen. Details in logs/prompt-assistant.log.'))
                 try:
                     if fetch('/health').get('status')=='ok': break
                 except (OSError,ValueError):
                     event.wait(.2)
             else: raise TimeoutError(tr('Zeitüberschreitung beim Laden des Sprachmodells.'))
+            window = server_context(fetch)
             if translations is not None:
                 status(tr('Bildprompts werden ins Englische übersetzt …'))
                 return [translate(text) if german_prompt(text) else text for text in translations]
@@ -561,9 +567,10 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             if not isinstance(task, dict):
                 task = {}
             messages = compact_history(messages, task.get('drafts',[]))
-            if edit_index is not None:
+            improve = task.get("improve") is True
+            if improve or edit_index is not None:
                 instructions = SYSTEM.split('Reply as JSON:')[0] + (
-                    'Rewrite the supplied single draft according to the final instruction. '
+                    ('Improve the positive image prompt. Preserve the subject, constraints and style. Clarify composition and concrete visual details without changing the scene. ' if improve else 'Rewrite the supplied single draft according to the final instruction. ') +
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
@@ -575,37 +582,34 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                                  'drafts used a different checkpoint. Never carry over score tags, BREAK or other '
                                  'quality prefixes from history unless present in the current positive field. '
                                  'Do not add generic quality suffixes.')
-            # Keep the stable checkpoint instructions ahead of random creative
-            # suggestions so consecutive requests share a longer cache prefix.
-            creative = ''
-            if edit_index is None:
-                brief = task.get('instruction', raw)
+            brief = task.get('instruction', raw)
+            if edit_index is None and not improve:
                 count = requested_drafts(brief)
-                creative = creative_guidance(brief, count)
-                if creative:
-                    instructions += '\n' + creative
                 if count:
                     instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
                     array=dict(SCHEMA['properties']['drafts'],maxItems=count)
                     schema=dict(SCHEMA,properties=dict(SCHEMA['properties'],drafts=array))
-            context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch)
-            data = dict(messages=context,temperature=.95 if creative else .7,
-                        top_p=.95 if creative else .8,top_k=50 if creative else 20,
-                        max_tokens=limit,response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
+            context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch, window)
+            data = dict(messages=context, max_tokens=limit,
+                        response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
+            if model == ROOT / CAT['assistant'][0]['path']:
+                data.update(temperature=.7, top_p=.8, top_k=20, min_p=0.)
             try:
                 try:
                     result = completion(data,preview)
                 except json.JSONDecodeError:
                     check(event)
                     status(tr('Unvollständige Antwort. Neuer Versuch …'))
-                    result = completion(dict(data, temperature=.65, top_p=.85), preview)
+                    result = completion(data, preview)
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
+            if improve:
+                result = dict(action='replace',message='',drafts=[dict(result,index=1)])
             if edit_index is None:
                 result = normalize_reply(result, {row['index'] for row in task.get('drafts',[])})
             rows = [result] if edit_index is not None else result['drafts']
-            if result.get('action')=='replace' and len(rows)>1:
+            if result.get('action')=='replace' and len(rows)>1 and not result.get('partial'):
                 prefix=task.get('positive','')
                 repeated = repeated_scenes(rows,prefix)
                 if repeated and not re.search(r'gleichen Satzanfang|identische[nr]? (?:Satz|Anfang)|same (?:opening|sentence)|identical wording',brief,re.I):
@@ -615,9 +619,14 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                                         retained=keep, rewrite_indices=repeated)
                     revision = dict(data,messages=[{'role':'system','content':instructions+
                         '\nRewrite only rewrite_indices. Change the underlying visual idea within the brief. Preserve every recurring subject, named detail and requested constraint. If only one property should vary, change only that property. Return action edit and the original indices.'},
-                        {'role':'user','content':json.dumps(request_data,ensure_ascii=False)}],
-                        temperature=.9,top_p=.95)
-                    replacements=completion(revision,None)['drafts']
+                        {'role':'user','content':json.dumps(request_data,ensure_ascii=False)}])
+                    try:
+                        revision['messages'],revision['max_tokens']=fit_chat(revision['messages'],fetch,window)
+                        revised=completion(revision,None)
+                        replacements=[] if revised.get('partial') else revised['drafts']
+                    except (ValueError, KeyError, OSError, TypeError):
+                        check(event)
+                        replacements=[]
                     by_index={r['index']:r for r in replacements}
                     if set(by_index)==set(repeated) and len(by_index)==len(replacements):
                         candidate=[by_index.get(r['index'],r) for r in rows]
@@ -625,10 +634,10 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                             rows=result['drafts']=candidate
                     if repeated_scenes(rows,prefix):
                         result['message']+=' '+tr('Einige Entwürfe ähneln sich weiterhin.')
-            if edit_index is None and rows and review_scene(brief):
+            if edit_index is None and rows and not result.get('partial') and review_scene(brief):
                 status(tr('Szenenzusammenhang wird geprüft …'))
                 try:
-                    rows = result['drafts'] = check_scene_continuity(brief,task,rows,messages[:-1],data,fetch,completion)
+                    rows = result['drafts'] = check_scene_continuity(brief,task,rows,messages[:-1],data,fetch,completion,window)
                 except (ValueError, KeyError, OSError):
                     check(event)
                     result['message'] += ' ' + tr('Die zusätzliche Szenenprüfung konnte nicht abgeschlossen werden.')
@@ -636,14 +645,20 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 prompt = row.pop('english_prompt').strip()
                 if german_prompt(prompt):
                     status(tr('Bildprompts werden ins Englische übersetzt …'))
-                    prompt = translate(prompt)
+                    try:
+                        prompt = translate(prompt)
+                    except (ValueError, KeyError, OSError):
+                        check(event)
+                        if not result.get('translation_pending'):
+                            result['translation_pending'] = True
+                            result['message'] = result.get('message','') + ' ' + tr('Übersetzung ausstehend. Beim Übernehmen wird sie erneut versucht.')
                 if model_key:
                     prompt = clean_draft(prompt, MODELS[model_key])
                     if 'positive' in task:
                         prompt = current_prefix(prompt, task['positive'])
                 row['prompt'] = prompt
             if edit_index is not None:
-                return {'message':tr('Entwurf {} überarbeitet.', edit_index), 'action':'edit',
+                return {'message':tr('Entwurf {} überarbeitet.', edit_index) + result.get('message',''), 'action':'edit',
                         'drafts':[dict(result,index=edit_index)]}
             return result
         finally:

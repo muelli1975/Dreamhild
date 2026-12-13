@@ -4,6 +4,15 @@ from dreamhild_workflows import MODELS
 
 # Match Scalerina’s wording for models available in both applications.
 DESCRIPTIONS = {
+    MODELS['perfect']: (
+        'Anime, halbrealistische Motive und 3D-Illustrationen. Stil, Motiv und Bildaufbau als Tags angeben.',
+        'Anime, semi-realism and 3D illustration. Use tags for style, subject and composition.'),
+    MODELS['cyberxl']: (
+        'Fotorealistische Porträts und Szenen. Bildausschnitt, Licht und Oberflächen beschreiben.',
+        'Photorealistic portraits and scenes. Describe framing, light and textures.'),
+    MODELS['ponysemi']: (
+        'Stilisierte Porträts und halbrealistische Szenen. Nach den Score-Tags Motiv, Ausdruck und Licht angeben.',
+        'Stylized portraits and semi-realistic scenes. Follow the score tags with subject, expression and lighting.'),
     MODELS['pony']: (
         'Fotorealistische Motive. Kurze englische Tags zu Motiv, Pose und Licht.',
         'Photorealism. Use short tags for subject, pose and lighting.'),

@@ -28,7 +28,7 @@ class RuntimeTests(unittest.TestCase):
 
     @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
     def test_native_thread_defaults_for_both_devices(self, launch):
-        for device,layers in (('cpu','0'),('cuda','99')):
+        for device,layers in (('cpu','0'),('cuda','auto')):
             with self.subTest(device=device):
                 self.start(device)
                 args = launch.call_args.args[1]
@@ -36,8 +36,27 @@ class RuntimeTests(unittest.TestCase):
                     self.assertNotIn(option,args)
                 if device=='cpu':
                     self.assertNotIn('--device',args)
+                    self.assertNotIn('--fit',args)
+                else:
+                    self.assertEqual(args[args.index('--fit')+1],'on')
+                    self.assertNotIn('--fit-target',args)
                 for flag,value in (('-c','16384'),('-np','1'),('-ngl',layers)):
+                    self.assertEqual(args.count(flag),1)
                     self.assertEqual(args[args.index(flag)+1],value)
+
+    @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
+    def test_custom_gguf_uses_auto_fit_after_gpu_handoff(self, launch):
+        model = Path('custom models/large model.gguf')
+        self.start('cuda', model)
+        self.runtime.stop(device='cuda')
+        self.start('cuda', model)
+        self.assertEqual(launch.call_count, 2)
+        for call in launch.call_args_list:
+            args = call.args[1]
+            self.assertNotIn('--chat-template-kwargs',args)
+            for flag, value in (('-m', str(model)), ('-c', '16384'), ('--device', 'CUDA0'),
+                                ('-ngl', 'auto'), ('--fit', 'on')):
+                self.assertEqual(args[args.index(flag)+1], value)
 
     @patch('assistant_backend.start_logged', side_effect=lambda *a, **k: server_process())
     def test_reuse_requires_live_process_same_model_and_device(self, launch):
@@ -60,7 +79,7 @@ class RuntimeTests(unittest.TestCase):
         proc3.terminate.assert_called_once()
         args = launch.call_args.args[1]
         self.assertEqual(args[args.index('--device')+1],'CUDA0')
-        self.assertEqual(args[args.index('-ngl')+1],'99')
+        self.assertEqual(args[args.index('-ngl')+1],'auto')
 
 
 class RequestTests(unittest.TestCase):
@@ -93,6 +112,8 @@ class RequestTests(unittest.TestCase):
             def respond(req,timeout):
                 if req.full_url.endswith('/health'):
                     return io.BytesIO(b'{"status":"ok"}')
+                if req.full_url.endswith('/props'):
+                    return io.BytesIO(b'{"default_generation_settings":{"n_ctx":16384}}')
                 data = json.loads(req.data)
                 calls.append(data)
                 kind = data['response_format']['json_schema']['name']
@@ -114,5 +135,6 @@ class RequestTests(unittest.TestCase):
         self.assertEqual((len(ordinary),len(linked)),(1,2))
         self.assertEqual(linked[1]['response_format']['json_schema']['name'],'scene_review')
         system = ordinary[0]['messages'][0]['content']
-        self.assertLess(system.index('Writing guidance'),system.index('Creative brief'))
+        self.assertNotIn('Creative brief',system)
+        self.assertFalse({'temperature','top_p','top_k'}.intersection(ordinary[0]))
         self.assertEqual(ordinary[0]['max_tokens'],6144)

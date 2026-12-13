@@ -78,6 +78,39 @@ class Workflows(unittest.TestCase):
             self.assertEqual('2' in g,model=='pony')
             self.assertNotIn('LoraLoader',str(g))
 
+    def test_new_checkpoints_share_sdxl_refinement_and_dmd2(self):
+        from dreamhild_workflows import LATENT, TURBO, PROCEDURES, sizes_for
+        from preload_models import IMAGE_GROUPS
+        from results import checkpoint_key
+        groups = dict(IMAGE_GROUPS)
+        for key, group, sampler, scheduler, cfg in (
+                ('perfect', 'Illustrious', 'euler_ancestral', 'normal', 6),
+                ('cyberxl', 'SDXL', 'dpmpp_2m_sde', 'karras', 4.5),
+                ('ponysemi', 'Pony', 'euler_ancestral', 'normal', 7)):
+            with self.subTest(key=key):
+                self.assertIn(key, groups[group])
+                self.assertEqual(sizes_for(key)[0], (1216, 832))
+                spec, = storage.CAT[key]
+                self.assertEqual(checkpoint_key(Path(spec['path']).name), key)
+                self.assertRegex(spec['url'], r'^https://huggingface\.co/.+/resolve/[0-9a-f]{40}/')
+                self.assertEqual(len(bytes.fromhex(spec['sha256'])), 32)
+                files = dict(FILES, checkpoint=Path(spec['path']).name, dmd='dmd2.safetensors')
+                recipe = dict(RECIPE, model=key)
+                def settings(node):
+                    return tuple(node['inputs'][k] for k in ('steps','cfg','sampler_name','scheduler','denoise'))
+                base = base_graph(recipe,files)
+                self.assertEqual(settings(base['6']), (24 if key=='ponysemi' else 30,cfg,sampler,scheduler,1))
+                self.assertEqual('2' in base, key=='ponysemi')
+                for method, node, strength in ((LATENT,'16',.6),(PROCEDURES[2],'52',.30)):
+                    graph = output_graph(recipe,'saved.png',files,'ultra',2160,True,method=method)
+                    self.assertEqual(settings(graph[node]), (15,cfg,sampler,scheduler,strength))
+                graph = output_graph(dict(recipe,base_pass='dmd'),'saved.png',files,'ultra',
+                                     1248,True,method=TURBO,fresh=True)
+                self.assertEqual(settings(graph['6']), (8,1.5,'euler_ancestral','beta',1))
+                self.assertEqual(settings(graph['16']), (4,1.5,'euler_ancestral','beta',.6))
+                self.assertEqual(graph['15']['inputs']['scale_by'],1.5)
+                self.assertEqual(graph['10']['inputs']['strength_model'],.5)
+
     def test_flux_base_sizes(self):
         from dreamhild_workflows import sizes_for
         sizes = sizes_for('flux')

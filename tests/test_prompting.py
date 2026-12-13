@@ -59,8 +59,12 @@ class Prompts(unittest.TestCase):
         self.assertEqual(graph['2']['inputs']['stop_at_clip_layer'],-2)
 
     def test_model_defaults(self):
+        self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))
+        self.assertEqual(POSITIVE['ponysemi'], POSITIVE['pony'])
+        self.assertEqual(NEGATIVE['ponysemi'], 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored')
+        self.assertTrue(NEGATIVE['cyberxl'].startswith('cartoon, illustration, anime, painting'))
         for key in MODELS:
-            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism'))
+            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism', 'ponysemi'))
 
     def test_sampler_receives_exact_pair_even_for_empty_negative(self):
         for model in MODELS:

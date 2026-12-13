@@ -1,4 +1,5 @@
 """Capture and check the real Windows UI at desktop and compact sizes."""
+import gc
 import json
 import ctypes
 from ctypes import wintypes
@@ -252,6 +253,25 @@ def check_interface():
     assert CAT[app.assistant_bundle()][0]['path'].endswith('q4_0-it.gguf')
     assistant.model_menu.invoke(2)
     assert app.use_custom_gguf and assistant.turns[-1]['body']=='Vorherige Nachricht'
+    remove='Eigene GGUF aus der Liste entfernen'
+    with patch.object(app.assistant_runtime,'stop') as stop:
+        with patch.object(assistant,'working',True):
+            assistant.model_menu.invoke(remove)
+        assert app.use_custom_gguf and app.custom_gguf_path()==local_model
+        with patch.object(app,'persist',return_value=False):
+            assistant.model_menu.invoke(remove)
+        assert app.use_custom_gguf and app.custom_gguf_path()==local_model
+        stop.assert_not_called()
+        assistant.model_menu.invoke(remove)
+        stop.assert_called_once_with()
+    assert app.assistant_model=='qwen' and app.custom_gguf_path() is None
+    assert assistant.model_label.get()=='Qwen3.5-4B · Standard'
+    assert local_model.is_file() and assistant.turns[-1]['body']=='Vorherige Nachricht'
+    saved=json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
+    assert saved['assistant_gguf']=='' and saved['assistant_model']=='qwen'
+    assistant.build_model_menu()
+    assert assistant.model_menu.index('end')==3
+    assistant.choose_model('custom',local_model)
     local_model.unlink()
     assert not assistant.start_worker([],None) and local_model.name in assistant.status.get()
     assistant.choose_model('qwen')
@@ -265,6 +285,15 @@ def check_interface():
     assert assistant.entry.get('1.0', 'end-1c') == 'Sonnenaufgang am Meer'
     assert app.state() == original and app.methodbox.get() == 'Base'
     assert assistant.message_label.cget('text') == 'Message'
+    assistant.choose_model('gemma')
+    assistant.build_model_menu()
+    with patch.object(app.assistant_runtime,'stop') as stop:
+        assistant.model_menu.invoke('Remove custom GGUF from list')
+        stop.assert_not_called()
+    assert not app.gguf_path and app.assistant_model=='gemma'
+    assert assistant.model_label.get()=='Gemma 4 E4B'
+    assert assistant.entry.get('1.0','end-1c')=='Sonnenaufgang am Meer'
+    assistant.choose_model('qwen')
     assert app.profile_menu.entrycget(0,'label') == 'Model defaults'
     assert assistant.title().startswith('Prompt Assistant · ')
     snapshot(assistant,folder/'Dreamhild-Prompt-Assistant-English.png')
@@ -419,6 +448,7 @@ def check_interface():
     use_prompt(3)
     assert app.prompt.get('1.0','end-1c') == motifs[3][1]
     assert assistant.selected == {3}
+    assert json.loads(shared.read_text(encoding='utf-8'))['selected']==[3]
     assert [i for i,(v,_) in assistant.draft_controls.items() if v.get()] == [3]
     with patch.object(app,'submit') as submit:
         assistant.generate_button.invoke()
@@ -534,6 +564,9 @@ def check_interface():
     saved = json.loads(shared.read_text(encoding='utf-8'))
     assert not any(saved[name] for name in ('turns','messages','drafts','entry'))
     assistant.close()
+    # This test pumps Tk with update() instead of mainloop(). Finalize any
+    # discarded Tk variables on this thread before the file scan starts.
+    gc.collect()
     app.downloads()
     dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
     from preload_models import IMAGE_GROUPS, amount
@@ -595,7 +628,10 @@ def check_interface():
         assert app.next_button.cget('text') == tr('Weiter')
         guide = app.controls_help
         panels = next(w for w in guide.winfo_children() if isinstance(w,GuidePanels))
-        assert panels.columns == 2 and not panels.scrollbar.winfo_ismapped()
+        assert panels.columns == 2
+        assert panels.scrollbar.winfo_ismapped() == (panels.body.winfo_reqheight() > panels.canvas.winfo_height())
+        if guide.winfo_screenheight()>=1000:
+            assert not panels.scrollbar.winfo_ismapped()
         assert not win.bind('<Control-o>')
         opener = next(w for w in descendants(win) if w.winfo_class() == 'TButton'
                       and w.cget('text') == tr('Grundbild öffnen …'))
@@ -723,7 +759,7 @@ def check_interface():
         finish_job()
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
-    for key in ('ill','ponyrealism','dream','zanime','flux','jug'):
+    for key in ('ill','ponyrealism','dream','zanime','flux','jug','perfect','cyberxl','ponysemi'):
         menu,index=app.model_menu.choices[MODELS[key]]
         menu.invoke(index)
         win.update()
@@ -861,7 +897,7 @@ def check_interface():
         with patch('socket.socket.connect',side_effect=AssertionError('Examples must be offline')):
             menu=app.examples_menu
             assert menu.index('end')==2
-            assert app.examples_button.cget('text')=='Beispiele'
+            assert app.prompts_button.cget('text')=='Prompts'
             for index,row in enumerate(EXAMPLES[key]):
                 assert menu.type(index)=='command'
                 assert menu.entrycget(index,'label')==row['title']['de']
@@ -874,7 +910,7 @@ def check_interface():
             assert app.state()==state
     app.change_language('en')
     win.update()
-    assert app.examples_button.cget('text')=='Examples'
+    assert app.prompts_button.cget('text')=='Prompts'
     assert [app.examples_menu.entrycget(i,'label') for i in range(3)]==[
         item['title']['en'] for item in EXAMPLES[app.prompt_model]]
     app.change_language('de')
@@ -893,7 +929,7 @@ def check_interface():
     assert app.profile.get()=='Test'
     app.seed.set('99')
     app.put_text(app.prompt,'temporary')
-    app.prompts_menu.invoke(0)
+    app.prompts_menu.invoke('Test')
     win.update()
     assert app.seed.get()=='99' and app.state()['prompt']==app.presets['Test']['prompt']
     app.profile_menu.invoke(1)
@@ -930,9 +966,47 @@ def check_interface():
     app.put_text(app.negative,'')
     saved=app.state()
     app.model.set(MODELS['real']);app.change_model()
-    assert 'score_' not in app.state()['prompt']
+    assert app.state()['prompt']=='sea cliffs'
     app.model.set(MODELS['pony']);app.change_model()
     assert app.state()['prompt']==saved['prompt'] and app.state()['negative']==''
+    app.model.set(MODELS['dream']);app.change_model()
+    app.prompt_defaults()
+    win.update()
+    app.embeddings.open()
+    win.update()
+    picker=app.embeddings
+    assert picker.popup and all(v.get() for v in picker.variables.values())
+    picker.variables['BadDream'].set(False)
+    picker.change('BadDream')
+    assert picker.popup and app.state()['negative']=='(embedding:UnrealisticDream:1.2)'
+    picker.close()
+    with patch('app.simpledialog.askstring',return_value='Both'):
+        app.save_profile(True)
+    assert app.prompt_presets['Both']==dict(prompt='sea cliffs',negative='(embedding:UnrealisticDream:1.2)')
+    app.model.set(MODELS['flux']);app.change_model()
+    assert app.embeddings.button.instate(['disabled'])
+    with patch('app.simpledialog.askstring',return_value='One'):
+        app.save_profile(True)
+    assert app.prompt_presets['One']==dict(prompt='sea cliffs')
+    app.model.set(MODELS['dream']);app.change_model()
+    app.put_text(app.negative,'handwritten')
+    app.apply_prompt('One')
+    assert app.state()['negative']=='handwritten'
+    app.apply_prompt('Both')
+    assert app.state()['negative']==app.prompt_presets['Both']['negative']
+    app.restore(saved)
+    app.open_assistant()
+    assistant=app.assistant
+    assistant.entry.insert('end','Pending text')
+    pending=assistant.entry.get('1.0','end-1c')
+    with patch.object(assistant,'start_worker',return_value=True) as worker:
+        app.improve_prompt()
+        messages,target=worker.call_args.args
+        assert target is None and len(messages)==1
+        context=json.loads(messages[0]['content'])
+        assert context['improve'] and not context['drafts'] and context['positive']==saved['prompt']
+        assert assistant.entry.get('1.0','end-1c')==pending and app.state()==saved
+    assistant.close()
     # Exercise the normal submit path, holding the worker until both editors have changed.
     from contextlib import ExitStack
     from types import SimpleNamespace
@@ -1000,6 +1074,26 @@ def check_interface():
         win.geometry(f'{min(max_w,width)}x{min(max_h,height)}+0+0')
         win.update()
         original=preview_geometry()
+        look=app.look_controls
+        assert look.frame.winfo_ismapped() and look.available
+        for widget in (look.check,look.keep_check,look.choose,look.slider,look.save_button):
+            x=widget.winfo_rootx()-win.winfo_rootx()
+            y=widget.winfo_rooty()-win.winfo_rooty()
+            assert 0<=x<x+widget.winfo_width()<=width and 0<=y<y+widget.winfo_height()<=height,(widget,x,y,width,height)
+        look.check.toggle()
+        look.set_strength(65)
+        win.update()
+        assert app.canvas.look.strength==65 and app.canvas.coords('handle')
+        assert preview_geometry()==original
+        look.key_press(SimpleNamespace(widget=app.canvas,keysym='c',state=0))
+        look.key_press(SimpleNamespace(widget=app.canvas,keysym='Up',state=0))
+        look.finish_release('c')
+        assert look.armed().strength==70
+        assert look.key_press(SimpleNamespace(widget=app.prompt,keysym='c',state=0)) is None
+        snapshot(win,folder/f'Dreamhild-LUT-{width}.png')
+        look.check.toggle()
+        win.update()
+        assert app.canvas.look is None and not app.canvas.coords('handle')
         for control in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button):
             assert control.winfo_ismapped() and control.winfo_width()>=control.winfo_reqwidth()
             assert control.winfo_x()+control.winfo_width()<=app.navigation.winfo_width()

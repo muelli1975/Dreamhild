@@ -637,5 +637,61 @@
       "size": 1731904736,
       "sha256": "28ec9cf3b239c0751c201b1f6fb46b551df5862731b30a37aa1360101cb3fbab"
     }
+  ],
+  "cyberxl": [
+    {
+      "path": "models/checkpoints/CyberRealisticXLPlay_V10.0_FP16.safetensors",
+      "url": "https://huggingface.co/cyberdelia/CyberRealisticXL/resolve/c04ae13b465d19763561a834d625a3d504a4f315/CyberRealisticXLPlay_V10.0_FP16.safetensors",
+      "sha256": "fd5e870b5bbce4bddeb64f4bb8e49c57f84ab793c0262a503f0123be435e667d",
+      "size": 6938041288
+    }
+  ],
+  "perfect": [
+    {
+      "path": "models/checkpoints/pdv10.safetensors",
+      "url": "https://huggingface.co/RunningHubAI/rh-perfectdeliberate-v10-checkpoint/resolve/3e2ba3d5e46e345e8c3b0b6a10875bb697e75c5a/perfectdeliberate_v10.safetensors",
+      "sha256": "cbba6875a194e16a0f9e7a812289221fb437d0ebdddf0d99a6876fd0e903ad8e",
+      "size": 7105347928
+    }
+  ],
+  "ponysemi": [
+    {
+      "path": "models/checkpoints/CyberRealistic_PonySemi_V5.safetensors",
+      "url": "https://huggingface.co/cyberdelia/CyberRealisticSemiRealPony/resolve/4c90842e5b6444fac2e7c192a0b37f45a8d6b672/CyberRealistic_PonySemi_V5.safetensors",
+      "size": 7105348066,
+      "sha256": "1b8b2060128b507ec667260826d4c7af5cebc3008eff97030f0592e3b20ff596"
+    }
+  ],
+  "CyberRealistic_Negative_New": [
+    {
+      "path": "models/embeddings/CyberRealistic_Negative_New.safetensors",
+      "url": "https://huggingface.co/cyberdelia/CyberRealistic_Negative/resolve/bafe36d0db0263c16fea1ad7dcdf634d14ce2ed3/CyberRealistic_Negative_New.safetensors",
+      "size": 212056,
+      "sha256": "d91dfba5f150ebaa978c09dcc0384fb3c121ecd4b1720ed3a516994152a880cd"
+    }
+  ],
+  "CyberRealistic_Negative_PONY": [
+    {
+      "path": "models/embeddings/CyberRealistic_Negative_PONY.safetensors",
+      "url": "https://huggingface.co/cyberdelia/CyberRealistic_Negative/resolve/bafe36d0db0263c16fea1ad7dcdf634d14ce2ed3/CyberRealistic_Negative_PONY.safetensors",
+      "size": 557208,
+      "sha256": "5c6e0ba4ddec726268c347f0d18b0831da635f182c1748e0ab5fb7d8ab6f4e1d"
+    }
+  ],
+  "CyberRealistic_Negative_SDXL": [
+    {
+      "path": "models/embeddings/CyberRealistic_Negative_SDXL.safetensors",
+      "url": "https://huggingface.co/cyberdelia/CyberRealistic_Negative/resolve/bafe36d0db0263c16fea1ad7dcdf634d14ce2ed3/CyberRealistic_Negative_SDXL.safetensors",
+      "size": 319640,
+      "sha256": "46d71b282f035d9f0891a10512c471cfb02e3d4336d94acd8264b4821b9b32c3"
+    }
+  ],
+  "EasyNegative": [
+    {
+      "path": "models/embeddings/EasyNegative.safetensors",
+      "url": "https://huggingface.co/embed/EasyNegative/resolve/05278ab48b52fddec9b00f43a056f361e5c1a0ea/EasyNegative.safetensors",
+      "size": 24655,
+      "sha256": "c74b4e810b030f6b75fde959e2db678c268d07115b85356d3c0138ba5eb42340"
+    }
   ]
 }

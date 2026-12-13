@@ -14,9 +14,11 @@ from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state
 from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
+from embeddings import NAMES
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dmd':'DMD2 · SDXL (LoRA)',
+LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dream_checkpoint':MODELS['dream'],
+          **{key:'Embedding · '+key for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
@@ -26,9 +28,9 @@ def alphabetical(keys):
     return tuple(sorted(keys, key=lambda k: MODELS[k].split(' · ')[0].casefold()))
 
 IMAGE_GROUPS = (
-    ('SDXL', alphabetical(('real','jug','alb','art','par','night'))),
-    ('Illustrious', alphabetical(('semi11','ill'))),
-    ('Pony', alphabetical(('pony','ponyrealism'))),
+    ('SDXL', alphabetical(('real','jug','alb','art','par','night','cyberxl'))),
+    ('Illustrious', alphabetical(('semi11','ill','perfect'))),
+    ('Pony', alphabetical(('pony','ponyrealism','ponysemi'))),
     ('SD 1.5', alphabetical(SD15)),
     ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', ('flux',)),

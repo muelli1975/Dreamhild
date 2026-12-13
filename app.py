@@ -18,8 +18,10 @@ from preload_models import ModelDownloads, LABELS, IMAGE_GROUPS
 from controls_help import controls_dialog
 from PIL import Image
 from preview import Comparison
+from looks import catalog, export_variant
+from look_controls import LookControls
 from results import read_base, SettingsOnly, checkpoint_key
-from assistant_backend import AssistantRuntime, cuda_available
+from assistant_backend import AssistantRuntime, cuda_available, split_prefix
 from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
 from model_hints import ModelHints
@@ -27,6 +29,7 @@ from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
+from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
@@ -123,7 +126,7 @@ class App:
         active=self.settings.get('preset_selection')
         if isinstance(active,str) and active in self.presets:
             self.profile.set(active)
-        self.prompt_drafts = {}
+        self.prompt_formats = {}
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.prompt_model = 'pony'
         self.controls = []
@@ -149,9 +152,6 @@ class App:
         self.profile_menu=SelectionMenu(self.profilebox,self.profile,**options)
         self.profilebox.configure(menu=self.profile_menu)
         self.delete_menu=tk.Menu(self.profile_menu,**options)
-        self.prompts_menu=tk.Menu(self.profile_menu,**options)
-        self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
-        self.fill_profile_menu()
         self.controls.append((self.profilebox,'normal'))
 
         def button(parent, text, callback, *, primary=False, lock=True):
@@ -231,7 +231,11 @@ class App:
         label(head,tr('Modell'),True).pack(side='left')
         self.preload_button=button(head,tr('Modelle vorab laden …'),self.downloads,lock=False)
         self.preload_button.pack(side='right')
-        self.modelbox = ttk.Menubutton(form,textvariable=self.model,style='Input.TMenubutton',width=37)
+        model_area=ttk.Frame(form)
+        model_area.grid(row=1,column=0,sticky='ew')
+        model_area.columnconfigure(0,weight=1)
+        self.embeddings=EmbeddingPicker(model_area,self)
+        self.modelbox = ttk.Menubutton(model_area,textvariable=self.model,style='Input.TMenubutton',width=37)
         self.controls.append((self.modelbox,'normal'))
         self.model_menu = SelectionMenu(self.modelbox,self.model,**options)
         self.modelbox.configure(menu=self.model_menu)
@@ -241,7 +245,7 @@ class App:
                 name=MODELS[key]
                 self.model_menu.add_choice(name,name,self.change_model,menu=self.model_menu)
         self.model_menu.update_marks()
-        self.modelbox.grid(row=1,column=0,sticky='ew')
+        self.modelbox.grid(row=0,column=0,sticky='ew')
         self.model_hints = ModelHints(self.modelbox, self.model.get, lambda: self.language)
         self.model_hints.bind_menu(self.model_menu)
         prompt_head = ttk.Frame(form)
@@ -253,11 +257,14 @@ class App:
             self.prompt_tabs[tab] = opt = ttk.Radiobutton(prompt_head,text=tr(tab),variable=self.prompt_tab,value=tab,
                             style='Mode.TRadiobutton',command=self.switch_prompt)
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
-        self.examples_button=ttk.Menubutton(prompt_head,text=tr('Beispiele'),style='Input.TMenubutton')
-        self.examples_menu=tk.Menu(self.examples_button,**options)
-        self.examples_button.configure(menu=self.examples_menu)
-        self.examples_button.grid(row=0,column=4)
-        self.controls.append((self.examples_button,'normal'))
+        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompts',style='Input.TMenubutton')
+        self.prompts_menu=tk.Menu(self.prompts_button,**options)
+        self.examples_menu=tk.Menu(self.prompts_menu,**options)
+        self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
+        self.prompts_button.configure(menu=self.prompts_menu)
+        self.fill_profile_menu()
+        self.prompts_button.grid(row=0,column=4)
+        self.controls.append((self.prompts_button,'normal'))
         button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0,3))
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
@@ -399,6 +406,8 @@ class App:
         files.configure(height=self.apply.winfo_reqheight())
         files.pack_propagate(False)
         attach_tooltip(self.apply,self.variant_hint)
+        self.look_controls=LookControls(self,right,options)
+        self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
@@ -444,6 +453,7 @@ class App:
             hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
+        self.look_controls.localize()
         self.sync_model()
         self.fill_profile_menu()
         if self.results:
@@ -473,12 +483,32 @@ class App:
         field.delete('1.0','end')
         field.insert('1.0',value)
 
+    @staticmethod
+    def format_prompt(prefix,body):
+        if not prefix or not body:
+            return prefix or body
+        return prefix.rstrip() + ('\n' if prefix.rstrip().endswith('BREAK') else ', ') + body
+
+    def prompt_defaults(self):
+        key=self.prompt_model
+        _,body=split_prefix(self.prompt.get('1.0','end-1c'))
+        self.set_prompt_pair(self.format_prompt(POSITIVE[key],body), NEGATIVE[key])
+
+    def improve_prompt(self):
+        if not split_prefix(self.prompt.get('1.0','end-1c'))[1]:
+            self.status.set(tr('Bitte einen positiven Prompt eingeben.'))
+            return
+        self.open_assistant()
+        self.assistant.send(improve=True)
+
     def change_model(self):
         model = identity(MODELS,self.model.get())
         if model==self.prompt_model:
             return
-        self.prompt_drafts[self.prompt_model]=(self.prompt.get('1.0','end-1c'),self.negative.get('1.0','end-1c'))
-        pos,neg=self.prompt_drafts.get(model,(POSITIVE[model],NEGATIVE[model]))
+        prefix,body=split_prefix(self.prompt.get('1.0','end-1c'))
+        self.prompt_formats[self.prompt_model]=(prefix,self.negative.get('1.0','end-1c'))
+        prefix,neg=self.prompt_formats.get(model,(POSITIVE[model],NEGATIVE[model]))
+        pos=self.format_prompt(prefix,body)
         self.put_text(self.prompt,pos)
         self.put_text(self.negative,neg)
         self.profile.set('Modellvorgabe')
@@ -490,6 +520,7 @@ class App:
         key=identity(MODELS,self.model.get())
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
+        self.embeddings.refresh()
         self.examples_menu.delete(0,'end')
         for item in EXAMPLES[key]:
             self.examples_menu.add_command(label=item['title'][self.language],
@@ -539,6 +570,22 @@ class App:
             self.assistant.update_model_label()
         return True
 
+    def forget_custom_gguf(self):
+        if not self.gguf_path or (self.assistant is not None and self.assistant.working):
+            return False
+        previous_path, previous_model = self.gguf_path, self.assistant_model
+        self.gguf_path = ''
+        if previous_model == 'custom':
+            self.assistant_model = 'qwen'
+        if not self.persist():
+            self.gguf_path, self.assistant_model = previous_path, previous_model
+            return False
+        if previous_model == 'custom':
+            self.assistant_runtime.stop()
+        if self.assistant is not None:
+            self.assistant.update_model_label()
+        return True
+
     def change_assistant_device(self):
         choice=self.assistant_device_label.get()
         if self.assistant is not None and self.assistant.working:
@@ -560,7 +607,8 @@ class App:
         if self.busy:
             return
         self.put_text(self.prompt,positive)
-        self.put_text(self.negative,negative)
+        if self.prompt_model not in DISTILLED and negative is not None:
+            self.put_text(self.negative,negative)
         self.prompt_tab.set('Positiv')
         self.switch_prompt()
 
@@ -596,6 +644,7 @@ class App:
     def prompt_modified(self,event):
         if event.widget.edit_modified():
             event.widget.edit_modified(False)
+            if event.widget is self.negative:self.embeddings.refresh()
             self.schedule_preset_update()
 
     def match_preset(self):
@@ -616,21 +665,23 @@ class App:
         for name in ('Modellvorgabe',*self.presets):
             menu.add_choice(self.preset_label(name),name,self.apply_profile,menu=menu)
         menu.add_separator()
-        menu.add_command(label=tr('Aktuelle Einstellungen speichern …'),command=self.save_profile)
+        menu.add_command(label=tr('Preset speichern …'),command=self.save_profile)
         if self.presets:
             for name in self.presets:
                 self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
-        menu.add_separator()
+        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
+        prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
+        prompts.add_command(label=tr('Promptvorgaben'),command=self.prompt_defaults)
+        prompts.add_separator()
         for name in self.prompt_presets:
             prompts.add_command(label=name,command=lambda n=name:self.apply_prompt(n))
             self.delete_prompt_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n,True))
         if self.prompt_presets:
             prompts.add_separator()
-        prompts.add_command(label=tr('Aktuellen Prompt speichern …'),command=lambda:self.save_profile(True))
+        prompts.add_command(label=tr('Prompt speichern …'),command=lambda:self.save_profile(True))
         if self.prompt_presets:
             prompts.add_cascade(label=tr('Eigenen Prompt löschen'),menu=self.delete_prompt_menu)
-        menu.add_cascade(label='Prompts',menu=prompts)
         menu.update_marks()
 
     def persist(self):
@@ -639,6 +690,7 @@ class App:
         if active not in self.presets or self.presets[active]!=current:
             active=''
         settings=dict(language=self.language,assistant_model=self.assistant_model,
+                      lut={'strength':self.look_controls.look().strength},
                       assistant_gguf=self.gguf_path,
                       last=current,output=str(self.output),presets=self.presets,
                       preset_selection=active,prompt_presets=self.prompt_presets)
@@ -658,7 +710,8 @@ class App:
         state=self.state()
         title='Prompt' if prompt_only else 'Preset'
         if prompt_only:
-            state={key:state[key] for key in ('prompt','negative')}
+            fields=('prompt',) if self.prompt_model in DISTILLED else ('prompt','negative')
+            state={key:state[key] for key in fields}
             if not any(value.strip() for value in state.values()):
                 messagebox.showinfo(title,tr('Bitte einen Prompt eingeben.'),parent=self.win)
                 return
@@ -703,7 +756,7 @@ class App:
     def apply_prompt(self,name):
         if self.busy:return
         pair=self.prompt_presets[name]
-        self.set_prompt_pair(pair.get('prompt',''),pair.get('negative',''))
+        self.set_prompt_pair(pair.get('prompt',''),pair.get('negative'))
         self.persist()
 
     def apply_profile(self):
@@ -761,7 +814,21 @@ class App:
         self.status.set(tr('Grundbild geöffnet · ') + path.name)
         self.refresh()
 
+    def create_lut_variant(self):
+        look=self.look_controls.armed()
+        if not look or not self.look_controls.available:
+            return
+        source,recipe,_=self.variant or self.base
+        base,folder=self.base[0],self.output
+        def process(store):
+            store.status(tr('LUT wird angewendet …'))
+            result=export_variant(source,base,folder,recipe,look,self.cancel)
+            self.events.put(('variant',result))
+        self.run(process,play_sound=True)
+        self.soft_stop.configure(state='disabled')
+
     def accept_base(self, result, image):
+        self.look_controls.load_input()
         self.base = result
         self.last_seed = result[1]['seed']
         self.base_image = image
@@ -784,14 +851,14 @@ class App:
         self.history.current(len(self.results)-1)
 
     def accept_variant(self, result, image):
+        self.look_controls.load_input(use_kept=result[1]['method']!='lut')
         self.variant, self.variant_image = result, image
         self.add_result(self.base, result, image.size)
         self.canvas.set_images(self.base_image, image)
         self.show_caption()
         self.refresh()
 
-    @staticmethod
-    def result_label(base, variant, size):
+    def result_label(self, base, variant, size):
         if variant is None:
             recipe = base[1]
             total = recipe.get('variation_count', 1)
@@ -801,6 +868,10 @@ class App:
                 label += f" {recipe['variation']}/{total} · Seed {recipe['seed']}"
             return prefix + label
         recipe = variant[1]
+        if recipe['method']=='lut':
+            look = recipe['lut']
+            name = self.look_controls.label(catalog()[look['id']])
+            return f"LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
         up = UPSCALERS.get(recipe.get('upscaler'), 'Lanczos')
         label = METHOD_NAMES.get(recipe['method'], recipe['method'])
         if recipe['method'] not in (CLASSIC,Z_HIRES):
@@ -838,6 +909,7 @@ class App:
             self.history.current(self.results.index((self.base,self.variant)))
             messagebox.showerror(tr('Ergebnis öffnen'),str(exc),parent=self.win)
             return
+        self.look_controls.load_input(use_kept=not result or result[1]['method']!='lut')
         self.base,self.base_image=base,base_image
         self.variant,self.variant_image=result,image
         self.canvas.set_images(self.base_image, image)
@@ -980,7 +1052,7 @@ class App:
             elif k.endswith('_hires'):
                 files.update(original_hires_files(k,paths))
             elif k=='dmd':files['dmd']=paths[0]
-            elif k in MODELS:files['checkpoint']=paths[0]
+            elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
             elif k=='ccsr':files['ccsr_root']=ROOT/'models/ccsr-v2'
             elif k=='vosr':
@@ -1071,6 +1143,7 @@ class App:
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
 
     def refresh(self):
+        self.embeddings.refresh()
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
         heights=list(HEIGHTS)
@@ -1082,7 +1155,8 @@ class App:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
-        for tools in (self.navigation,self.detail_line,self.result_actions):
+        self.look_controls.update_image()
+        for tools in (self.navigation,self.detail_line,self.result_actions,self.look_controls.frame):
             if self.base:
                 tools.grid()
             else:
@@ -1177,7 +1251,9 @@ class App:
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         up=identity(UPSCALERS,self.up.get())
         keys=['runtime']
-        if not reuse or refine:keys.append(recipe['model'])
+        if not reuse or refine:
+            keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
+            keys.extend(sorted(active_embeddings(recipe['negative'])))
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
         elif method==Z_HIRES:keys.append('esrplus')
@@ -1191,12 +1267,16 @@ class App:
             applied_up = up
         missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
                  any(not available_path(spec) for spec in CAT[k]))]
-        if self.preloader.active and set(missing).intersection(self.preloader.keys):
+        overlapping=set(missing)
+        if overlapping.intersection(('dream_checkpoint','BadDream','UnrealisticDream')):
+            overlapping.add('dream')
+        if self.preloader.active and overlapping.intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return
         if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(LABELS[k] for k in missing),parent=self.win):
             return
-        self.job_keys=tuple(keys)
+        self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
+        look=self.look_controls.armed()
         self.persist()
         def process(store):
             files=self.prepare(store,keys)
@@ -1241,6 +1321,12 @@ class App:
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:
                         inputfile.unlink(missing_ok=True)
+                if look:
+                    report(tr('LUT wird angewendet …'))
+                    original=base.with_name(current.get('original_base',base.name))
+                    graded=export_variant(result if height else base,original,self.output,
+                                          variant if height else current,look,self.cancel)
+                    self.events.put(('variant',graded))
         self.run(process, play_sound=True)
 
     def run(self,work, *, after_work=None, play_sound=False):
@@ -1248,6 +1334,8 @@ class App:
         self.play_on_finish = play_sound
         self.history.configure(state='disabled')
         self.busy=True;self.cancel.clear()
+        self.embeddings.refresh()
+        self.look_controls.update_image()
         self.stop_after.clear()
         self.soft_stop.configure(state='normal')
         self.started_at=monotonic()
@@ -1337,7 +1425,6 @@ class App:
     def show_caption(self):
         if not self.base:return
         self.view_title.configure(text='Base')
-        self.compare_title.configure(text=tr('Variante') if self.variant else '')
         recipe = self.base[1]
         parts = [f"Base {recipe['width']} × {recipe['height']}", f"Seed {recipe['seed']}"]
         if self.base[2] is not None:
@@ -1376,6 +1463,10 @@ def main():
     app=App(win)
     if '--smoke-test' in sys.argv:
         def smoke():
+            from looks import Look, apply_look
+            assert len(catalog())==50
+            with Image.new('RGB',(16,16),'gray') as pixels:
+                assert apply_look(pixels, Look(next(iter(catalog())),100)).size==pixels.size
             app.method.set(PROCEDURES[2]);app.refresh()
             assert app.height.get()=='2160 px Höhe' and '3157' in app.summary.get()
             app.method.set(PROCEDURES[0])

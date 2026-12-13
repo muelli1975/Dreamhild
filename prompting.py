@@ -4,14 +4,23 @@ from pathlib import Path
 
 EXAMPLES = json.loads((Path(__file__).parent / 'assets' / 'examples.json').read_text(encoding='utf-8'))
 
+PONY_SCORES = 'score_9, score_8_up, score_7_up'
+PONY_EXCLUSIONS = ('(worst quality:1.2), (low quality:1.2), (normal quality:1.2), lowres, bad anatomy, '
+                   'bad hands, signature, watermarks, ugly, imperfect eyes, skewed eyes, unnatural face, '
+                   'unnatural body, error, extra limb, missing limbs')
+
 POSITIVE = {
+    'perfect': '', 'cyberxl': '', 'ponysemi': PONY_SCORES,
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
-    'pony': 'score_9, score_8_up, score_7_up',
+    'pony': PONY_SCORES,
     'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
     'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
 }
 NEGATIVE = {
+    'perfect': '',
+    'cyberxl': 'cartoon, illustration, anime, painting, CGI, 3D render, low quality, watermark, logo, label',
+    'ponysemi': 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored',
     'cyber': 'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry',
     'real': 'bad hands, bad anatomy, ugly, deformed, (face asymmetry, eyes asymmetry, deformed eyes, deformed mouth, open mouth)',
     'rev': '(worst quality, low quality:1.4)',
@@ -21,7 +30,7 @@ NEGATIVE = {
     'dream': 'embedding:BadDream, (embedding:UnrealisticDream:1.2)',
     'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'ponyrealism': 'score_4, score_5, score_6',
-    'pony': 'score_6, score_5, score_4, (worst quality:1.2), (low quality:1.2), (normal quality:1.2), lowres, bad anatomy, bad hands, signature, watermarks, ugly, imperfect eyes, skewed eyes, unnatural face, unnatural body, error, extra limb, missing limbs',
+    'pony': 'score_6, score_5, score_4, ' + PONY_EXCLUSIONS,
     'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 

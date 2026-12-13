@@ -1,6 +1,7 @@
 """Aligned comparison in fitted view or at one output pixel per screen pixel."""
 import math
 import tkinter as tk
+from looks import apply_look
 from PIL import Image, ImageTk, ImageDraw, ImageFilter
 
 HANDLE_SIZE = 44
@@ -49,7 +50,7 @@ def viewport(reference, canvas, actual, center, zoom=1.0):
 class Comparison(tk.Canvas):
     def __init__(self, parent, fit):
         super().__init__(parent, bg='#000000', highlightthickness=0, takefocus=True, width=300, height=240)
-        self.left = self.right = None
+        self.left = self.right = self.look = None
         self.handle = ImageTk.PhotoImage(slider_handle(),master=self)
         self.zoom = 1.0
         self.actual = False
@@ -67,8 +68,15 @@ class Comparison(tk.Canvas):
         self.bind('<MouseWheel>', self.wheel)
         self.bind('<ButtonPress-2>', self.pan_start)
         self.bind('<B2-Motion>', self.pan_move)
-        self.bind('<Left>',lambda _:self.nudge(-0.025))
-        self.bind('<Right>',lambda _:self.nudge(0.025))
+
+    def preview_look(self, look):
+        if self.look != look:
+            self.look = look
+            self.redraw()
+
+    @property
+    def comparing(self):
+        return self.right is not None or self.look is not None
 
     def set_images(self, left, right=None, reset=False):
         self.left, self.right = left, right
@@ -99,31 +107,34 @@ class Comparison(tk.Canvas):
         canvas = max(1, self.winfo_width()), max(1, self.winfo_height())
         box, size = viewport(reference, canvas, self.actual, self.center,self.zoom)
         ox, oy = (canvas[0] - size[0]) // 2, (canvas[1] - size[1]) // 2
-        key = (box, size, reference, ox, oy)
+        key = (box, size, reference, ox, oy, self.look)
         if key != self.cache_key:
             self.delete('all')
             self.layers = []
-            for image in (self.left, self.right):
+            right = self.right if self.right is not None else (self.left if self.look else None)
+            for index,image in enumerate((self.left, right)):
                 if image is None:
                     continue
                 rx, ry = image.width / reference[0], image.height / reference[1]
                 crop = tuple(min(limit, v * factor) for v, factor, limit in zip(
                     box, (rx, ry, rx, ry), (image.width, image.height) * 2))
                 layer = image.resize(size,Image.Resampling.LANCZOS,box=crop)
+                if index and self.look:
+                    layer=apply_look(layer,self.look)
                 self.layers.append(ImageTk.PhotoImage(layer,master=self))
             self.photo = self.layers[0]
             self.split_column = size[0]
-            if self.right is not None:
+            if self.comparing:
                 self.photo = tk.PhotoImage(master=self,width=size[0],height=size[1])
                 self.tk.call(str(self.photo),'copy',str(self.layers[0]))
             self.create_image(ox,oy,image=self.photo,anchor='nw')
-            if self.right is not None:
+            if self.comparing:
                 self.create_line(0,0,0,0,fill='#202020',width=3,tags='shadow')
                 self.create_line(0,0,0,0,fill='#f2f2f2',width=1,tags='divider')
                 self.create_image(0,0,image=self.handle,tags='handle')
             self.cache_key = key
         split = round(size[0] * self.divider)
-        if self.right is not None:
+        if self.comparing:
             # Transfer only the strip exposed since the last pointer event.
             start,end = sorted((split,self.split_column))
             if start < end:
@@ -136,7 +147,7 @@ class Comparison(tk.Canvas):
             self.coords('handle',*handle_position(x,ox,oy,ox+size[0],oy+size[1]))
         self.view = ox,oy,size,box,reference
         # The divider can move or disappear without any mouse motion.
-        if self.right is None:
+        if not self.comparing:
             self.update_pointer()
         else:
             x,y = self.winfo_pointerxy()
@@ -147,7 +158,7 @@ class Comparison(tk.Canvas):
 
     def update_pointer(self,x=None,y=None):
         over = False
-        if x is not None and self.right is not None:
+        if x is not None and self.comparing:
             grip=self.coords('handle')
             line=self.coords('divider')
             over=bool(line and line[1]<=y<=line[3] and abs(line[0]-x)<=9)
@@ -162,13 +173,13 @@ class Comparison(tk.Canvas):
         self.drag(event)
 
     def drag(self,event):
-        if self.view and self.right is not None:
+        if self.view and self.comparing:
             ox,_,size,_,_=self.view
             self.divider=max(0,min(1,(event.x-ox)/size[0]))
             self.redraw()
 
     def nudge(self,delta):
-        if self.right is not None:
+        if self.comparing:
             self.divider=max(0,min(1,self.divider+delta))
             self.redraw()
         return 'break'

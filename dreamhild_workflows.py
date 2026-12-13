@@ -5,6 +5,9 @@ from typing import NamedTuple
 import re
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
+          'ponysemi': 'CyberRealistic Pony Semi-Realistic · v5',
+          'cyberxl': 'CyberRealistic XL · v10.0',
+          'perfect': 'PerfectDeliberate · v10',
           'ponyrealism': 'Pony Realism · v2.3 Main',
           'semi11': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
@@ -84,6 +87,9 @@ FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248),
               (1024,1024), (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
+    'perfect': (30,6,'euler_ancestral','normal',1),
+    'cyberxl': (30,4.5,'dpmpp_2m_sde','karras',1),
+    'ponysemi': (24,7,'euler_ancestral','normal',1),
     'ponyrealism': (30,6.5,'dpmpp_2m_sde','karras',1),
     'pony': (30,5,'dpmpp_sde','karras',1), 'semi11': (30,5,'dpmpp_sde','beta',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
@@ -134,7 +140,7 @@ def conditioning(recipe, files, turbo=False):
         graph['10'] = node('LoraLoader',model=['1',0],clip=clip,lora_name=files['dmd'],
                            strength_model=.5,strength_clip=.5)
         clip = ['10',1]
-    if key in ('pony', 'ponyrealism', 'rev'):
+    if key in ('pony', 'ponyrealism', 'ponysemi', 'rev'):
         graph['2'] = node('CLIPSetLastLayer', clip=clip, stop_at_clip_layer=-2)
         clip = ['2', 0]
     text = recipe['positive']

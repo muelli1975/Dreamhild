@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from assistant_backend import complete, current_prefix, local_gguf
 from prompting import POSITIVE
-from assistant_backend import normalize_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, creative_guidance
+from assistant_backend import normalize_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, decode_reply, fit_chat
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
@@ -79,14 +79,21 @@ class TestUpdates(unittest.TestCase):
         self.assertEqual(requested_drafts('Gib mir fünf phantasievolle Variationen meines Motivs.'),5)
         self.assertEqual(requested_drafts('Give me 4 more ideas.'),4)
 
-    def test_creative_brief_directions(self):
-        guide = creative_guidance('Gib mir zehn Bildideen.', 10)
-        cues = guide.split('\n- ')[1:]
-        self.assertEqual(len(set(cues)),10)
-        self.assertFalse(creative_guidance('Übersetze diese drei Ideen.', 3))
-        self.assertFalse(creative_guidance('Warum ähneln sich die Variationen?', None))
-        self.assertFalse(creative_guidance('Entferne das rote Schild.', None))
+    def test_keep_only_complete_drafts(self):
+        partial = '{"message":"","action":"edit","drafts":[{"index":8,"title":"A","english_prompt":"A train."},{"index":9,"title":"B","english_prompt":"A'
+        result = decode_reply(partial, 'length')
+        self.assertEqual(result['action'],'replace')
+        self.assertEqual(result['drafts'],[dict(index=1,title='A',english_prompt='A train.')])
+        with self.assertRaises(ValueError):
+            decode_reply(partial[:55], 'length')
 
+    def test_smaller_context(self):
+        items = [dict(role='system',content='S'),dict(role='user',content='Q')]
+        self.assertEqual(fit_chat(items,None,2048)[1],768)
+        def fetch(path,data,timeout):
+            return dict(prompt='test',tokens=list(range(100)))
+        with self.assertRaises(ValueError):
+            fit_chat(items,fetch,128)
 
     def test_explicit_revision_target(self):
         drafts = [('Titel', 'Motiv')] * 10
@@ -130,10 +137,10 @@ class TestUpdates(unittest.TestCase):
         stream = ''.join('data: '+json.dumps(chunk)+'\n' for chunk in chunks)+'data: [DONE]\n'
         with patch('assistant_backend.request.build_opener') as opener:
             http = opener.return_value
-            http.open.side_effect = [io.BytesIO(b'{"status":"ok"}'),io.BytesIO(stream.encode())]
+            http.open.side_effect = [io.BytesIO(b'{"status":"ok"}'),io.BytesIO(b'{}'),io.BytesIO(stream.encode())]
             result = complete(None,None,[dict(role='user',content=json.dumps(task))],
                               Event(),lambda _:None,runtime=runtime)
-            self.assertEqual(http.open.call_count,2)  # health check and one completion
+            self.assertEqual(http.open.call_count,3)  # health, context and one completion
         self.assertEqual(result['action'],'replace')
         self.assertEqual([r['index'] for r in result['drafts']],[1,2])
         self.assertEqual([r['prompt'] for r in result['drafts']],

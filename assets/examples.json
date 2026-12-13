@@ -584,5 +584,101 @@
         "en": "Glowing waterfall in the canyon"
       }
     }
+  ],
+  "perfect": [
+    {
+      "id": 1,
+      "author": "Dreamhild",
+      "positive": "anime landscape, tiny copper observatory nestled between the branches of a flowering cherry tree, round dome opening to a starry sky, petals drifting through warm window light, distant mountains, deep blue and coral",
+      "negative": "",
+      "title": {
+        "de": "Sternwarte im Kirschbaum",
+        "en": "Observatory in a cherry tree"
+      }
+    },
+    {
+      "id": 2,
+      "author": "Dreamhild",
+      "positive": "3D illustration, small clockwork fox made of brass and red enamel winding its tail around a blue glass marble, miniature workshop, side view, soft morning light, intricate gears",
+      "negative": "",
+      "title": {
+        "de": "Der Uhrwerksfuchs",
+        "en": "The clockwork fox"
+      }
+    },
+    {
+      "id": 3,
+      "author": "Dreamhild",
+      "positive": "semi-realistic illustration, old ferryman in a dark blue coat holding a lantern above a wooden boat, flooded city at twilight, green reflections in the windows, wide composition",
+      "negative": "",
+      "title": {
+        "de": "Der letzte Fährmann",
+        "en": "The last ferryman"
+      }
+    }
+  ],
+  "cyberxl": [
+    {
+      "id": 1,
+      "author": "Dreamhild",
+      "positive": "Candid photograph of a grey-haired woman in a red wool coat looking through a rain-streaked train window at night, her reflection overlapping the lights of a passing station, side profile, soft amber carriage light",
+      "negative": "cartoon, illustration, anime, painting, CGI, 3D render, low quality, watermark, logo, label",
+      "title": {
+        "de": "Am Fenster der Nachtbahn",
+        "en": "Night train window"
+      }
+    },
+    {
+      "id": 2,
+      "author": "Dreamhild",
+      "positive": "Documentary photograph of a glassblower shaping a glowing amber vase in a dark workshop, warm furnace light on a weathered face, glass tools on a metal bench, fine particles suspended in the light",
+      "negative": "cartoon, illustration, anime, painting, CGI, 3D render, low quality, watermark, logo, label",
+      "title": {
+        "de": "Die Glasbläserei",
+        "en": "The glass studio"
+      }
+    },
+    {
+      "id": 3,
+      "author": "Dreamhild",
+      "positive": "Landscape photograph of a winding coastal road disappearing into morning fog above dark basalt cliffs, one yellow bus rounding a bend, elevated viewpoint, damp pavement, muted blue tones",
+      "negative": "cartoon, illustration, anime, painting, CGI, 3D render, low quality, watermark, logo, label",
+      "title": {
+        "de": "Küstenstraße im Nebel",
+        "en": "Coastal road in fog"
+      }
+    }
+  ],
+  "ponysemi": [
+    {
+      "id": 1,
+      "author": "Dreamhild",
+      "positive": "score_9, score_8_up, score_7_up, semi-realistic portrait, adult woman, short silver hair, green velvet jacket, holding a large antique key against the light, rows of brass keys behind her, curious expression, amber rim light",
+      "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored",
+      "title": {
+        "de": "Die Schlüsselsammlerin",
+        "en": "The key collector"
+      }
+    },
+    {
+      "id": 2,
+      "author": "Dreamhild",
+      "positive": "score_9, score_8_up, score_7_up, stylized illustration, old stone bridge, red paper lanterns suspended over a quiet canal, lone boatman beneath the arch, rippling reflections, violet dusk, low viewpoint",
+      "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored",
+      "title": {
+        "de": "Laternen über dem Kanal",
+        "en": "Lanterns above the canal"
+      }
+    },
+    {
+      "id": 3,
+      "author": "Dreamhild",
+      "positive": "score_9, score_8_up, score_7_up, semi-realistic portrait, elderly astronomer, round spectacles, charcoal waistcoat, unfolding a celestial chart beside a brass telescope, moonlit rooftop, wind lifting the corner of the paper, deep indigo shadows",
+      "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored",
+      "title": {
+        "de": "Der Astronom",
+        "en": "The astronomer"
+      }
+    }
   ]
 }

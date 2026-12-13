@@ -14,6 +14,15 @@ GUIDE_COLUMNS = (
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
         )),
+        ('LUT', (
+            ('C', 'LUT ein- oder ausschalten'),
+            ('C halten + ← / →', 'Vorherige oder nächste LUT auswählen'),
+            ('C halten + ↑ / ↓', 'Stärke um 5 Prozentpunkte ändern'),
+            ('Umschalt + Mausrad', 'Stärke am Regler ändern. Doppelklick setzt sie auf 100 %.'),
+            ('Beibehalten', 'LUT und Stärke für weitere Bilder übernehmen.'),
+            ('LUT anwenden', 'Beim Generieren zusätzlich eine LUT-Variante speichern.'),
+            ('Variante mit LUT erstellen', 'Angezeigtes Bild mit LUT als neue PNG speichern.'),
+        )),
         ('Modelle vorab laden …', (
             ('Upscaler', 'Klassische Upscaler sind bereits enthalten.'),
             ('CCSR v2', 'Optionaler Download für Detailrekonstruktion'),
@@ -32,9 +41,14 @@ GUIDE_COLUMNS = (
             ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
         ('Prompt', (
-            ('Beispiele', 'Titel anklicken, um beide Promptfelder zu füllen'),
+            ('Prompts → Beispiele', 'Titel anklicken, um beide Promptfelder zu füllen'),
+            ('Prompt speichern …', 'Sichert beide vorhandenen Promptfelder.'),
+            ('Promptvorgaben', 'Modell-Tags und Negativprompt zurücksetzen, Motiv behalten'),
+            ('Prompt verbessern', 'Einen Vorschlag erstellen und vor dem Übernehmen prüfen'),
+            ('Negative Embeddings', 'Häkchen ändern den sichtbaren Negativprompt.'),
         )),
         ('Prompt-Assistenz', (
+            ('Sprachmodell', 'Eigene GGUF aus der Liste entfernen. Die Datei bleibt erhalten.'),
             ('Neue markieren', 'Nur die Entwürfe der letzten Antwort mit Prompts markieren'),
             ('Trennlinie ziehen', 'Höhe des Nachrichtenfelds ändern'),
             ('Enter', 'Nachricht senden'),
@@ -159,7 +173,7 @@ def controls_dialog(parent):
     close_button.configure(text=tr('Schließen'))
     dialog.bind('<Escape>', lambda _event: dialog.destroy())
     dialog.bind('<F1>', lambda _event: dialog.destroy())
-    width = min(max(900, 110 * panels.unit), dialog.winfo_screenwidth() - 48)
+    width = min(max(1080, 130 * panels.unit), dialog.winfo_screenwidth() - 48)
     height_limit = max(220, dialog.winfo_screenheight() - 88)
     dialog.minsize(min(400, width), min(250, height_limit))
     dialog.geometry(f'{width}x{height_limit}')
