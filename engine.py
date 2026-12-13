@@ -17,7 +17,7 @@ import uuid
 from PIL import Image
 import websocket
 from upscalers import UPSCALERS
-from storage import ROOT, RES, MAIN, PYTHON, NO_WINDOW, Cancelled, check
+from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, NO_WINDOW, Cancelled, check
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
@@ -56,7 +56,8 @@ def stage_label(node_id, node, recipe):
 
 
 class Engine:
-    def __init__(self):
+    def __init__(self, compute=NVIDIA):
+        self.compute = compute
         self.process = None
         self.signature = None
         self.definitions = {}
@@ -86,7 +87,7 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event, *, cpu=False):
+    def start(self, files, status, event):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
@@ -102,7 +103,7 @@ class Engine:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
         if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),cpu)
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute)
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -120,7 +121,9 @@ class Engine:
             port = sock.getsockname()[1]
         self.url = f'http://127.0.0.1:{port}'
         self.wsurl = f'ws://127.0.0.1:{port}/ws'
-        args = [PYTHON,'-E','-s','-X','utf8','-u',MAIN,'--listen','127.0.0.1','--port',str(port),
+        root = runtime_root(RUNTIMES[self.compute])
+        main = root/'ComfyUI/main.py'
+        args = [root/'python_embeded/python.exe','-E','-s','-X','utf8','-u',main,'--listen','127.0.0.1','--port',str(port),
                 '--disable-auto-launch','--offline','--disable-assets','--front-end-root',static,
                 '--preview-method','latent2rgb','--models-directory',model_root,
                 '--input-directory',self.input,'--output-directory',self.tempout,
@@ -129,21 +132,25 @@ class Engine:
                 '--whitelist-custom-nodes','ComfyUI-VOSR2']
         if 'classic_first' in files:
             args.append('ComfyUI_UltimateSDUpscale')
-        if cpu:
+        if self.compute == CPU:
             args.append('--cpu')
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
         self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],
-                                    cwd=MAIN.parent, env=env, creationflags=NO_WINDOW)
+                                    cwd=main.parent, env=env, creationflags=NO_WINDOW)
         deadline = time.monotonic()+240
         try:
             while time.monotonic() < deadline:
                 check(event)
                 if self.process.poll() is not None:
-                    raise RuntimeError(tr('ComfyUI konnte nicht starten. Bitte NVIDIA-Treiber prüfen. Details: logs/backend.log'))
+                    raise RuntimeError(tr('ComfyUI konnte nicht starten. Bitte NVIDIA-Treiber prüfen. Details: logs/backend.log')
+                                       if self.compute == NVIDIA else tr('ComfyUI konnte nicht starten. Details in logs/backend.log.'))
                 try:
                     with self.http.open(self.url+'/',timeout=2) as reply:
                         if reply.read(1024).decode() == token:
-                            self.api('/system_stats')
+                            devices = self.api('/system_stats').get('devices', [])
+                            expected = 'cpu' if self.compute == CPU else 'cuda'
+                            if not devices or devices[0].get('type') != expected:
+                                raise RuntimeError(tr('ComfyUI verwendet ein anderes Gerät als ausgewählt. Details in logs/backend.log.'))
                             self.signature=signature
                             return
                 except (OSError,ValueError):

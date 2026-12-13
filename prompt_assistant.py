@@ -151,7 +151,7 @@ class PromptAssistant(tk.Toplevel):
         self.device_box = ttk.Combobox(options,textvariable=app.assistant_device_label,
                                        values=devices,width=14,state='readonly')
         self.device_box.grid(row=0,column=3)
-        attach_tooltip(self.device_box, lambda: tr('CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nCUDA nutzt die Grafikkarte im Wechsel mit der Bildgenerierung.\nBei knappem Grafikspeicher kann die CPU einen Teil des Modells übernehmen.'))
+        attach_tooltip(self.device_box, lambda: tr('CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nWenn beide dieselbe NVIDIA-Grafikkarte nutzen, wechseln sich Chat und Bildgenerierung ab.\nBei knappem Grafikspeicher kann die CPU einen Teil des Modells übernehmen.'))
         self.device_box.bind('<<ComboboxSelected>>',lambda _:app.change_assistant_device())
         self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')

@@ -19,7 +19,7 @@ from assistant_backend import prepare_assistant
 from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dream_checkpoint':MODELS['dream'],
+LABELS = {'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
           **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
@@ -60,7 +60,7 @@ def amount(size):
 
 def inspect_files(key, cancel):
     """Estimate transfers from metadata. Store.ensure verifies contents before use."""
-    if key=='runtime' and runtime_ready():
+    if key in storage.RUNTIMES.values() and runtime_ready(key):
         return {}
     missing={}
     for spec in CAT[key]:
@@ -238,7 +238,7 @@ class PreloadDialog(tk.Toplevel):
         for k in keys:
             if k not in self.touched:self.values[k].set(False)
         self.update_total()
-        Thread(target=scan_models,args=(('runtime',*keys),cancel,events),daemon=True).start()
+        Thread(target=scan_models,args=((self.app.runtime_key,*keys),cancel,events),daemon=True).start()
         self.timer=self.after(50,self.poll)
 
     def poll(self):
@@ -285,7 +285,7 @@ class PreloadDialog(tk.Toplevel):
     def update_total(self):
         selected=self.selected_keys()
         needs_comfy=any(not k.startswith('assistant') for k in selected)
-        required=('runtime',*selected) if needs_comfy else selected
+        required=(self.app.runtime_key,*selected) if needs_comfy else selected
         issue=next((self.errors[k] for k in required if k in self.errors),None)
         ready=bool(selected) and all(k in self.plans for k in required)
         missing={p:n for k in required for p,n in self.plans.get(k,{}).items()}
@@ -298,10 +298,10 @@ class PreloadDialog(tk.Toplevel):
         else:
             size=sum(missing.values())
             msg=tr('Noch etwa {} Download', amount(size)) if size else tr('Keine Downloads erforderlich')
-        compute='NVIDIA' if needs_comfy or not selected else self.app.assistant_device
+        compute=tr(storage.COMPUTE_DEVICES[self.app.active_compute]) if needs_comfy or not selected else self.app.assistant_device
         self.total.set(tr('Berechnung: {}',compute)+' · '+msg)
-        self.runtime.set((tr('ComfyUI · bereits eingerichtet') if runtime_ready() else
-                          tr('ComfyUI · wird mitgeladen') if self.plans.get('runtime') else tr('ComfyUI · wird eingerichtet')) if needs_comfy else '')
+        self.runtime.set((tr('ComfyUI · bereits eingerichtet') if runtime_ready(self.app.runtime_key) else
+                          tr('ComfyUI · wird mitgeladen') if self.plans.get(self.app.runtime_key) else tr('ComfyUI · wird eingerichtet')) if needs_comfy else '')
         self.submit.configure(state='normal' if ready else 'disabled')
 
     def apply(self):
@@ -384,8 +384,8 @@ class ModelDownloads:
                         failures.append(f'{label} · {exc}')
                 check(self.cancel)
                 if any(not k.startswith('assistant') for k in keys):
-                    self.events.put(('name',LABELS['runtime']))
-                    store.runtime()
+                    self.events.put(('name',LABELS[self.app.runtime_key]))
+                    store.runtime(self.app.runtime_key)
             except Cancelled:
                 pass
             except Exception as exc:

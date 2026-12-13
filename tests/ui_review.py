@@ -899,6 +899,9 @@ def check_interface():
     # No rewriting: preserve even a blank editor, manual weights and whitespace.
     for text in ('', '  (score_8_up:0.7), score_9\nBREAK\nSea cliffs  \n', 'A lighthouse'):
         app.put_text(app.prompt,text)
+        negative=('  (embedding:BadDream:0.7), blur\n' * 40 + '  ') if text else ''
+        app.put_text(app.negative,negative)
+        app.negative.mark_set('insert','1.0')
         app.prompt.mark_set('insert','1.0')
         for key,label in MODELS.items():
             menu,index=app.model_menu.choices[label]
@@ -906,7 +909,8 @@ def check_interface():
             win.update()
             assert app.model.get()==label and app.prompt_model==key
             assert bool(app.glasses_row.winfo_ismapped()) == (key in glasses_models), key
-            assert app.state()['prompt']==text, key
+            assert app.state()['prompt']==text and app.state()['negative']==negative, key
+            assert app.negative.index('insert')=='1.0'
             assert app.prompt.index('insert')=='1.0'
     app.restore({'model':MODELS['ponyrealism'], 'prompt':'old camera', 'negative':''})
     app.prompt_tab.set('Negativ')
@@ -1044,10 +1048,11 @@ def check_interface():
             assert str(menu.cget('disabledforeground'))==GOLD
         assert app.prompts_menu.type(tr('Beispiele'))=='cascade'
         for key,label in MODELS.items():
-            previous_prompt=app.state()['prompt']
+            previous=app.state()
             menu,index=app.model_menu.choices[label]
             menu.invoke(index)
-            assert app.state()['prompt']==previous_prompt
+            assert all(app.state()[k]==previous[k] for k in ('prompt','negative'))
+            assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')==tr('Prompt zurücksetzen' if key in DISTILLED else 'Beide Prompts zurücksetzen')
             app.seed.set('4711')
             app.count.set('3')
             app.method.set(PROCEDURES[1])
@@ -1061,7 +1066,7 @@ def check_interface():
                 if key not in DISTILLED:
                     app.put_text(app.negative,'previous exclusion')
                     app.prompt_tabs['Negativ'].invoke()
-                expected=dict(app.state(),prompt=item['prompt'],negative=item.get('negative',''))
+                expected=dict(app.state(),prompt=item['prompt'],negative=item.get('negative',app.state()['negative']))
                 app.examples_menu.invoke(i)
                 win.update()
                 assert app.state()==expected and app.prompt_tab.get()=='Positiv',(lang,key,i)
@@ -1159,7 +1164,7 @@ def check_interface():
             app.prompt_tabs['Negativ'].invoke()
         active=app.prompt_tab.get()
         app.update_prompt_menu()
-        reset='Promptvorgaben wiederherstellen'
+        reset='Prompt zurücksetzen' if key in DISTILLED else 'Beide Prompts zurücksetzen'
         assert app.prompts_menu.entrycget(reset,'state')=='normal'
         app.prompts_menu.invoke(reset)
         win.update()
@@ -1189,7 +1194,7 @@ def check_interface():
     app.change_language('en')
     win.update()
     assert app.prompts_button.cget('text')=='Prompts'
-    assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')=='Restore prompt defaults'
+    assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')==('Reset prompt' if app.prompt_model in DISTILLED else 'Reset both prompts')
     assert app.prompts_menu.entrycget(0,'label')=='Improve prompt'
     app.change_language('de')
     win.update()
@@ -1249,7 +1254,7 @@ def check_interface():
     app.put_text(app.prompt,POSITIVE['illsemi']+', new subject')
     app.model.set(MODELS['pony']);app.change_model()
     assert app.state()['prompt']==POSITIVE['illsemi']+', new subject'
-    assert app.state()['negative']==''
+    assert app.state()['negative']=='custom exclusions'
     app.model.set(MODELS['real']);app.change_model()
     assert app.state()['negative']=='custom exclusions'
     app.restore(saved)

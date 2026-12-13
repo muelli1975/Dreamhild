@@ -29,6 +29,7 @@ from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
+from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
@@ -54,6 +55,17 @@ SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES,
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
 
+OUTPUT_KEYS = ('method', 'height', 'up', 'final_up')
+
+
+def processing_settings(settings):
+    saved = settings.get('processing_by_compute')
+    if not isinstance(saved, dict):
+        return {}
+    return {group: {k: options[k] for k in OUTPUT_KEYS if isinstance(options.get(k), str)}
+            for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
+
+
 class App:
     def __init__(self, win):
         self.win=win
@@ -63,7 +75,13 @@ class App:
         if not isinstance(self.settings.get('last'),dict):
             self.settings['last']={}
         self.language = configure_language(self.settings.get('language'))
-        self.engine=Engine()
+        selected = self.settings.get('compute')
+        self.active_compute = selected if isinstance(selected,str) and selected in COMPUTE_DEVICES else NVIDIA
+        self.compute = tk.StringVar(win,value=self.active_compute)
+        self.processing_group = CPU if self.active_compute == CPU else 'gpu'
+        self.runtime_key = RUNTIMES[self.active_compute]
+        self.amd_verified = False
+        self.engine=Engine(self.active_compute)
         self.events=queue.Queue()
         self.preview_after=0.0
         self.pending_preview=None
@@ -135,7 +153,6 @@ class App:
         active=self.settings.get('preset_selection')
         if isinstance(active,str) and active in self.presets:
             self.profile.set(active)
-        self.negatives_by_model = {}
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.prompt_model = 'pony'
         self.controls = []
@@ -158,6 +175,14 @@ class App:
         self.profilebox.grid(row=0,column=3)
         options=dict(tearoff=False,background=SECONDARY_BG,foreground=TEXT,
                      activebackground=HOVER_BG,activeforeground=TEXT,disabledforeground=DISABLED)
+        self.compute_button=ttk.Menubutton(header,style='Input.TMenubutton')
+        self.compute_button.grid(row=0,column=2,padx=(0,5))
+        self.compute_menu=tk.Menu(self.compute_button,**options)
+        for key in COMPUTE_DEVICES:
+            self.compute_menu.add_radiobutton(variable=self.compute,value=key,command=self.choose_compute)
+        self.compute_button.configure(menu=self.compute_menu)
+        self.update_compute_label()
+        self.controls.append((self.compute_button,'normal'))
         grouped_options=dict(options,disabledforeground=GOLD)
         self.profile_menu=SelectionMenu(self.profilebox,self.profile,**options)
         self.profilebox.configure(menu=self.profile_menu)
@@ -439,7 +464,12 @@ class App:
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
-        last=self.settings['last']
+        last=self.settings['last'].copy()
+        groups=processing_settings(self.settings)
+        if groups:
+            for key in OUTPUT_KEYS:
+                last.pop(key,None)
+            last.update(groups.get(self.processing_group,{}))
         self.restore(last)
         if self.unavailable_choice(last):
             self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
@@ -478,6 +508,23 @@ class App:
             return value
         return tr(value)
 
+    def update_compute_label(self):
+        for index,label in enumerate(COMPUTE_DEVICES.values()):
+            self.compute_menu.entryconfigure(index,label=tr(label))
+        pending = self.compute.get() != self.active_compute
+        label = tr('Berechnung · {}',tr(COMPUTE_DEVICES[self.active_compute]))
+        self.compute_button.configure(text=label + (' ↻' if pending else ''))
+
+    def choose_compute(self):
+        saved = self.persist()
+        if not saved:
+            previous = self.settings.get('compute')
+            self.compute.set(previous if previous in tuple(COMPUTE_DEVICES) else self.active_compute)
+        self.update_compute_label()
+        if saved and self.compute.get() != self.active_compute:
+            messagebox.showinfo(tr('Berechnung'),tr('{} wird nach einem Neustart von Dreamhild verwendet.',
+                                tr(COMPUTE_DEVICES[self.compute.get()])),parent=self.win)
+
     def change_language(self, code):
         if code == self.language or self.busy or self.closing:
             return
@@ -487,6 +534,7 @@ class App:
             hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
+        self.update_compute_label()
         self.look_controls.localize()
         self.sync_model()
         self.fill_profile_menu()
@@ -515,19 +563,23 @@ class App:
         field.delete('1.0','end')
         field.insert('1.0',value)
 
+    def prompt_reset_label(self):
+        return tr('Prompt zurücksetzen') if self.prompt_model in DISTILLED else tr('Beide Prompts zurücksetzen')
+
     def update_prompt_menu(self):
         key=self.prompt_model
         changed=(self.prompt.get('1.0','end-1c')!=POSITIVE[key] or
-                 self.negative.get('1.0','end-1c')!=NEGATIVE[key])
+                 (key not in DISTILLED and self.negative.get('1.0','end-1c')!=NEGATIVE[key]))
         self.prompts_menu.entryconfigure(self.reset_prompt_index,
                                          state='normal' if changed else 'disabled')
 
     def prompt_defaults(self):
         key=self.prompt_model
         self.put_text(self.prompt,POSITIVE[key])
-        self.put_text(self.negative,NEGATIVE[key])
+        if key not in DISTILLED:
+            self.put_text(self.negative,NEGATIVE[key])
         if not self.busy:
-            self.status.set(tr('Promptvorgaben wiederhergestellt.'))
+            self.status.set(tr('Prompt zurückgesetzt.') if key in DISTILLED else tr('Beide Prompts zurückgesetzt.'))
         self.persist()
 
     def improve_prompt(self):
@@ -541,8 +593,6 @@ class App:
         model = identity(MODELS,self.model.get())
         if model==self.prompt_model:
             return
-        self.negatives_by_model[self.prompt_model] = self.negative.get('1.0','end-1c')
-        self.put_text(self.negative, self.negatives_by_model.get(model, NEGATIVE[model]))
         self.profile.set('Modellvorgabe')
         self.prompt_model = model
         self.sync_model()
@@ -558,6 +608,7 @@ class App:
             self.glasses_row.grid_remove()
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
+        self.prompts_menu.entryconfigure(self.reset_prompt_index, label=self.prompt_reset_label())
         self.examples_menu.delete(0,'end')
         for example in EXAMPLES[key]:
             self.examples_menu.add_command(label=example['title'][self.language],
@@ -716,7 +767,7 @@ class App:
                 self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
-        prompts.add_command(label=tr('Promptvorgaben wiederherstellen'),command=self.prompt_defaults)
+        prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
         prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
         prompts.add_separator()
@@ -735,7 +786,10 @@ class App:
         active=self.profile.get()
         if active not in self.presets or self.presets[active]!=current:
             active=''
+        groups=processing_settings(self.settings)
+        groups[self.processing_group]={k:current[k] for k in OUTPUT_KEYS}
         settings=dict(language=self.language,assistant_model=self.assistant_model,
+                      compute=self.compute.get(),processing_by_compute=groups,
                       lut={'strength':self.look_controls.look().strength},
                       assistant_gguf=self.gguf_path,
                       last=current,output=str(self.output),presets=self.presets,
@@ -1124,7 +1178,12 @@ class App:
     def prepare(self,store,keys):
         files={}
         for k in keys:
-            if k=='runtime':store.runtime();continue
+            if k in RUNTIMES.values():
+                store.runtime(k)
+                if k==RUNTIMES[AMD] and not self.amd_verified:
+                    store.verify_amd()
+                    self.amd_verified=True
+                continue
             paths=store.ensure(k)
             if k in DISTILLED:
                 family = 'z' if k in Z_MODELS else 'flux'
@@ -1314,6 +1373,11 @@ class App:
 
     @contextmanager
     def gpu_for_inference(self, *, image, event, status):
+        if self.active_compute != NVIDIA:
+            # The assistant uses CPU or NVIDIA, so there is no shared GPU here.
+            check(event)
+            yield
+            return
         waiting = ('Bild bereit · Warte auf die Antwort der Prompt-Assistenz …' if image
                    else 'Warte auf die laufende Bildberechnung …')
         with exclusive('image-and-chat-gpu', event, on_wait=lambda: status(tr(waiting))):
@@ -1360,7 +1424,7 @@ class App:
         refine=method in (PROCEDURES[2],CLASSIC,*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         up=identity(UPSCALERS,(self.final_up if method==SD15_LATENT else self.up).get())
-        keys=['runtime']
+        keys=[self.runtime_key]
         if not reuse or refine:
             keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
             keys.extend(sorted(active_embeddings(recipe['negative'])))
@@ -1380,7 +1444,7 @@ class App:
             applied_up = 'esrplus'
         elif method!=CLASSIC and (up in keys or method==SD15_PIXEL):
             applied_up = up
-        missing=[k for k in keys if (not runtime_ready() if k=='runtime' else
+        missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]
         overlapping=set(missing)
         if overlapping.intersection(('dream_checkpoint','BadDream','UnrealisticDream')):

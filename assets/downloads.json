@@ -13,6 +13,14 @@
       "size": 600064
     }
   ],
+  "runtime_amd": [
+    {
+      "path": "downloads/ComfyUI_windows_portable_amd_v0.45.0.7z",
+      "size": 1688825308,
+      "sha256": "636f41a1975ad40cf226868ae06a62f7f5bb157532cc10cf3475ff54547e063e",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.45.0/ComfyUI_windows_portable_amd.7z"
+    }
+  ],
   "pony": [
     {
       "path": "models/checkpoints/CyberRealisticPony_V18.0_F16.safetensors",

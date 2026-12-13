@@ -17,7 +17,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.30'
+VERSION = '0.5.31'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -38,9 +38,20 @@ CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
 CAT['assistant_custom'] = CAT['assistant'][1:]
 CAT['assistant_cuda_custom'] = CAT['assistant_cuda'][1:]
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-COMFY = ROOT / 'backend/ComfyUI_windows_portable'
-PYTHON = COMFY / 'python_embeded/python.exe'
-MAIN = COMFY / 'ComfyUI/main.py'
+NVIDIA, AMD, CPU = 'nvidia', 'amd', 'cpu'
+COMPUTE_DEVICES = {NVIDIA:'NVIDIA', AMD:'AMD (ROCm) · experimentell', CPU:'CPU'}
+RUNTIMES = {NVIDIA:'runtime', CPU:'runtime', AMD:'runtime_amd'}
+CAT['runtime_amd'].append(CAT['runtime'][1])  # Same 7-Zip extractor.
+
+
+def runtime_root(key):
+    if key not in RUNTIMES.values():
+        raise ValueError(key)
+    parent = ROOT / 'backend'
+    if key == 'runtime_amd':
+        parent /= 'amd'
+    return parent / 'ComfyUI_windows_portable'
+
 
 def bundled_upscalers(store):
     """Only verified catalog upscalers, including the first pass unique to Photon."""
@@ -79,8 +90,10 @@ def available_path(spec):
     path = ROOT / spec['path']
     return path if path.is_file() else None
 
-def runtime_ready():
-    return PYTHON.is_file() and MAIN.is_file() and (COMFY / '.dreamhild-v1').is_file()
+def runtime_ready(key='runtime'):
+    root = runtime_root(key)
+    return all((root / p).is_file() for p in ('python_embeded/python.exe', 'ComfyUI/main.py', '.dreamhild-v1'))
+
 
 # Independent model and runtime jobs may share files, including the receipt cache.
 _receipts_lock = Lock()
@@ -243,21 +256,38 @@ class Store:
             if p.returncode:
                 raise RuntimeError(tr('Die Einrichtung ist fehlgeschlagen. Details in logs/setup.log.'))
 
-    def runtime(self):
-        with exclusive('runtime-setup',self.event):
-            self.install_runtime()
+    def verify_amd(self):
+        # HIP builds also expose the PyTorch device through the cuda API.
+        python = runtime_root(RUNTIMES[AMD]) / 'python_embeded/python.exe'
+        self.status(tr('AMD (ROCm) wird geprüft …'))
+        probe = ('import torch; print(torch.version.hip, flush=True); '
+                 'assert torch.version.hip and torch.cuda.is_available(); '
+                 'assert (torch.ones(1, device="cuda") + 1).item() == 2; '
+                 'print(torch.cuda.get_device_name(0))')
+        try:
+            self.command([python,'-I','-X','utf8','-c',probe])
+        except (OSError, RuntimeError) as exc:
+            raise RuntimeError(tr('AMD (ROCm) ist nicht verfügbar. Prüfe Grafikkarte und Treiber oder wähle CPU und starte Dreamhild neu. Details in logs/setup.log.')) from exc
 
-    def install_runtime(self):
-        if runtime_ready():
+    def runtime(self, key='runtime'):
+        with exclusive('runtime-setup',self.event):
+            self.install_runtime(key)
+
+    def install_runtime(self, key):
+        if runtime_ready(key):
             return
-        archive, extractor = self.ensure('runtime')
-        COMFY.parent.mkdir(parents=True, exist_ok=True)
-        if shutil.disk_usage(COMFY.parent).free < 8 * 1024**3:
-            raise OSError(tr('Für die NVIDIA-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.'))
-        with tempfile.TemporaryDirectory(dir=COMFY.parent, ignore_cleanup_errors=True) as stage:
-            self.status(tr('Entpacke die NVIDIA-Laufzeit …'))
-            self.command([extractor, 'x', '-y', '-o'+stage, archive])
-            root = Path(stage) / 'ComfyUI_windows_portable'
+        target = runtime_root(key)
+        archive, extractor = self.ensure(key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(target.parent).free < 8 * 1024**3:
+            raise OSError(tr('Für die ComfyUI-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.'))
+        with tempfile.TemporaryDirectory(dir=target.parent, ignore_cleanup_errors=True) as stage:
+            self.status(tr('Entpacke die ComfyUI-Laufzeit …'))
+            unpack = Path(stage) / 'unpacked'
+            self.command([extractor, 'x', '-y', '-o'+str(unpack), archive])
+            root = unpack / 'ComfyUI_windows_portable'
+            if not root.is_dir():
+                root = unpack
             python = root / 'python_embeded/python.exe'
             if not python.is_file() or not (root/'ComfyUI/main.py').is_file():
                 raise RuntimeError(tr('Unerwartete Ordnerstruktur der Comfy-Laufzeit.'))
@@ -266,7 +296,7 @@ class Store:
             self.command([python,'-I','-m','pip','--isolated','--disable-pip-version-check','install',
                           '--no-cache-dir','spandrel==0.4.2'])
             (root/'.dreamhild-v1').touch()
-            if COMFY.exists():
-                raise RuntimeError(tr('Der Zielordner der Laufzeit ist bereits belegt: ') + str(COMFY))
-            root.rename(COMFY)
+            if target.exists():
+                raise RuntimeError(tr('Der Zielordner der Laufzeit ist bereits belegt: ') + str(target))
+            root.rename(target)
         archive.unlink(missing_ok=True)

@@ -15,7 +15,6 @@ from dreamhild_workflows import PROCEDURES, base_graph, output_graph
 def generate_during_download():
     import hashlib
     from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-    from functools import partial
     from unittest.mock import patch
     import tkinter as tk
     from app import App,SIZE_LABELS
@@ -48,8 +47,9 @@ def generate_during_download():
     root.tk.eval('proc tk_messageBox {args} {error "Unexpected test dialog: $args"}')
     callback_errors = []
     root.report_callback_exception = lambda kind, value, tb: callback_errors.append(value)
-    app=App(root)
-    app.engine.start=partial(app.engine.start,cpu=True)
+    with patch('app.load_json', return_value={'compute':storage.CPU}):
+        app=App(root)
+    assert app.active_compute == app.engine.compute == storage.CPU
     app.output=storage.ROOT/'work/qa'
     sampler_updates=[]
     app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if tr('Bild wird generiert') in app.status.get() else None)
@@ -100,9 +100,9 @@ def check_classic_hires(store,event,report):
         final = 'remacri' if key=='dream' else 'ultra'
         paths=App.prepare(None,store,[key+'_hires',final])
         paths['checkpoint']=checkpoint
-        engine=Engine()
+        engine=Engine(storage.CPU)
         try:
-            engine.start(paths,report,event,cpu=True)
+            engine.start(paths,report,event)
             assert 'UltimateSDUpscale' in engine.api('/object_info/UltimateSDUpscale')
             im=Image.new('RGB',(width,height),'navy')
             ImageDraw.Draw(im).ellipse((20,8,66,54),fill='gold')
@@ -142,12 +142,12 @@ def check_sd15_hires(store,event,report):
     from prompting import NEGATIVE
     for key in ('rev','rv','cyber'):
         checkpoint, = store.ensure(key)
-        engine = Engine()
+        engine = Engine(storage.CPU)
         final = 'remacri' if key=='rev' else 'ultra'
         files=App.prepare(None,store,dict.fromkeys(['ultra',final]))
         files['checkpoint']=checkpoint
         try:
-            engine.start(files,report,event,cpu=True)
+            engine.start(files,report,event)
             recipe = dict(model=key,width=128,height=96,seed=12,
                           positive='a clock on a wooden table',negative=NEGATIVE[key])
             graph = output_graph(recipe,'unused.png',{'checkpoint':checkpoint.name},'lanczos',
@@ -185,9 +185,9 @@ def check_z_hires(store,event,report):
     from app import App
     from dreamhild_workflows import Z_HIRES
     paths=App.prepare(None,store,['esrplus'])
-    engine=Engine()
+    engine=Engine(storage.CPU)
     try:
-        engine.start(paths,report,event,cpu=True)
+        engine.start(paths,report,event)
         recipe=dict(model='z',positive='a clock',negative='',width=144,height=128,seed=7)
         files=dict(z_model='z',z_text='qwen',z_vae='ae',esrplus4=paths['esrplus4'].name)
         graph=output_graph(recipe,'source.png',files,'esrplus',2160,True,method=Z_HIRES)
@@ -237,9 +237,9 @@ def main():
     assert draft['index'] == 7 and 'umbrella' in draft['prompt'].lower(), reply
     print('Local Qwen prompt revision on the Windows CPU runtime passed.', flush=True)
     ultra,=store.ensure('ultra')
-    engine=Engine()
+    engine=Engine(storage.CPU)
     try:
-        engine.start({'ultra':ultra},report,event,cpu=True)
+        engine.start({'ultra':ultra},report,event)
         for name in ['VOSR2ModelLoader','VOSR2Upscale','SeedVR2Preprocess','SeedVR2Conditioning',
                      'LatentUpscaleBy','LoraLoader','ImageCrop','EmptySD3LatentImage','ModelSamplingAuraFlow','CLIPLoader',
                      'ConditioningZeroOut','SeedVR2PostProcessing','CheckpointLoaderSimple','CLIPSetLastLayer','KSampler','UpscaleModelLoader']:
@@ -269,7 +269,7 @@ def main():
     negative = NEGATIVE['ponyrealism']
     recipe = dict(model='ponyrealism', glasses=True, seed=12, width=128, height=128, positive=positive, negative=negative)
     try:
-        engine.start({'checkpoint': checkpoint, 'glasses': glasses}, report, event, cpu=True)
+        engine.start({'checkpoint': checkpoint, 'glasses': glasses}, report, event)
         graph = base_graph(recipe, dict(checkpoint=checkpoint.name,glasses=glasses.name))
         assert graph['6']['inputs']['steps'] == 30 and graph['6']['inputs']['cfg'] == 6.5
         graph['6']['inputs']['steps'] = 2

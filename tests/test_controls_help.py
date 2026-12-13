@@ -14,7 +14,7 @@ class ControlsHelp(unittest.TestCase):
             'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad',
                     'Doppelklick auf den Regler', 'Beibehalten', 'Variante mit LUT erstellen'},
             'Modell und Prompts': {'Prompts → Beispiele', 'Auf Modellvorgabe zurücksetzen', 'Prompt speichern …',
-                                   'Promptvorgaben wiederherstellen', 'Prompt verbessern'},
+                                   'Beide Prompts zurücksetzen', 'Prompt verbessern'},
             'Prompt-Assistenz': {'Enter', 'Umschalt + Enter', 'Strg + Enter', 'Neue markieren',
                                  'Prompt übernehmen'},
         }

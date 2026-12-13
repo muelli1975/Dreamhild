@@ -29,9 +29,10 @@ GUIDE_COLUMNS = (
     ),
     (
         ('Modell und Prompts', (
-            ('Modell wechseln', 'Positivprompt beibehalten, Negativprompt je Modell verwenden'),
+            ('Berechnung', 'Gerät für die Bildgenerierung wählen und Dreamhild neu starten'),
+            ('Modell wechseln', 'Beide Promptfelder unverändert beibehalten'),
             ('Auf Modellvorgabe zurücksetzen', 'Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurücksetzen'),
-            ('Promptvorgaben wiederherstellen', 'Nur die Promptfelder zurücksetzen, auch bei leeren Vorgaben'),
+            ('Beide Prompts zurücksetzen', 'Nur die Promptfelder zurücksetzen, auch bei leeren Vorgaben'),
             ('Prompts → Beispiele', 'Ein Motiv wählen und die verfügbaren Promptfelder ersetzen'),
             ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
