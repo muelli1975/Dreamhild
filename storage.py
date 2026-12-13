@@ -108,10 +108,6 @@ def exclusive(name, event, on_wait=None):
     finally:
         lock.release()
 
-class PendingVerification(Exception):
-    """The quick preload pass must defer this large file."""
-
-
 class Store:
     def __init__(self, status, event, progress=None):
         self.progress = progress or (lambda value: None)
@@ -131,7 +127,7 @@ class Store:
             self.verified[key]=receipt
             write_json(self.receipts,self.verified)
 
-    def verify(self, path, spec, *, quick=False):
+    def verify(self, path, spec):
         stat = path.stat()
         if spec.get('size') and stat.st_size != spec['size']:
             return False
@@ -151,8 +147,6 @@ class Store:
             # expected hash and both end samples must still match.
             if stat.st_ino and receipt in self.verified.values():
                 return True
-            if quick:
-                raise PendingVerification(stat.st_size)
         self.status(tr('{} wird geprüft …', path.name))
         digest = hashlib.sha256()
         with path.open('rb') as f:

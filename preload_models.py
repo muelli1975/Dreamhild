@@ -56,61 +56,37 @@ def amount(size):
     return f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{size / 1e6:.1f} MB'
 
 
-def inspect_files(key, store):
-    """Report only network bytes still needed. A complete row requires verified files."""
+def inspect_files(key, cancel):
+    """Estimate transfers from metadata. Store.ensure verifies contents before use."""
     if key=='runtime' and runtime_ready():
         return {}
     missing={}
     for spec in CAT[key]:
-        check(store.event)
+        check(cancel)
+        size=spec['size']
         path=available_path(spec)
         if path:
-            if store.verify(path,spec):
+            if path.stat().st_size==size:
                 continue
             raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', path.name))
         part=Path(str(storage.ROOT/spec['path'])+'.part')
-        size=spec['size']
         try:
             offset=part.stat().st_size
-            if offset==size and not store.verify(part,spec):
-                offset=0
         except FileNotFoundError:
             offset=0
+        # A complete .part still needs verification and promotion on download.
         missing[spec['path']]=size-offset if offset<=size else size
     return missing
 
 
-class ScanStore(Store):
-    """Share verification results only within one background scan."""
-    def __init__(self, cancel):
-        super().__init__(lambda _:None,cancel)
-        self.quick=True
-        self.results={}
-
-    def verify(self, path, spec):
-        key=path,spec['sha256'],spec['size']
-        if key not in self.results:
-            self.results[key]=super().verify(path,spec,quick=self.quick)
-        return self.results[key]
-
-
 def scan_models(keys, cancel, events):
-    store=ScanStore(cancel)
-    pending=[]
-    def inspect(key):
-        check(cancel)
-        try:
-            events.put(('plan',(key,inspect_files(key,store))))
-        except storage.PendingVerification as deferred:
-            pending.append((deferred.args[0],key))
-        except (OSError,ValueError) as exc:
-            events.put(('error',(key,str(exc))))
     try:
         for key in keys:
-            inspect(key)
-        store.quick=False
-        for _,key in sorted(pending):
-            inspect(key)
+            check(cancel)
+            try:
+                events.put(('plan',(key,inspect_files(key,cancel))))
+            except (OSError,ValueError) as exc:
+                events.put(('error',(key,str(exc))))
     except Cancelled:
         pass
     finally:
@@ -271,7 +247,7 @@ class PreloadDialog(tk.Toplevel):
         self.update_total()
 
     def selected_keys(self):
-        # Checked, verified package contents never start a ComfyUI installation.
+        # Present bundled upscalers never start a ComfyUI installation.
         return tuple(k for k,v in self.values.items() if v.get()
                      and not (k in BUNDLED_UPSCALERS and self.plans.get(k)=={}))
 

@@ -601,7 +601,7 @@ def check_interface():
     from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
     expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','dmd',*assistants]
-    # Exercise the actual background verification without downloading the package on the UI runner.
+    # Exercise the actual background size check without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
         for key in BUNDLED_UPSCALERS:
             specs=[]
@@ -614,9 +614,9 @@ def check_interface():
             CAT[key]=specs
         # A fast scan can hide a resize between the first frame and the last result.
         release=threading.Event()
-        def delayed_scan(key,store):
+        def delayed_scan(key,cancel):
             release.wait(8)
-            return inspect_files(key,store)
+            return inspect_files(key,cancel)
         with patch('preload_models.inspect_files',delayed_scan):
             app.downloads()
             dialog=app.preloader.dialog

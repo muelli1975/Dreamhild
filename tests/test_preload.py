@@ -104,12 +104,13 @@ class Preloads(unittest.TestCase):
                 with patch.object(storage,'ROOT',Path(d)),patch.dict(storage.CAT,test=[spec]):
                     Path(str(path)+'.part').write_bytes(data[:1234])
                     store=storage.Store(lambda _:None,Event())
-                    self.assertEqual(inspect_files('test',store),{path.name:len(data)-1234})
+                    self.assertEqual(inspect_files('test',store.event),{path.name:len(data)-1234})
                     store.ensure('test')
                     self.assertEqual(ranges,[1234])
-                    self.assertEqual(inspect_files('test',store),{})
+                    self.assertEqual(inspect_files('test',store.event),{})
                     path.write_bytes(b'X'*len(data))
-                    with self.assertRaises(ValueError):inspect_files('test',store)
+                    self.assertEqual(inspect_files('test',store.event),{})
+                    with self.assertRaises(ValueError):store.ensure('test')
             finally:server.shutdown()
 
     def test_variation_sequence_and_png(self):
@@ -118,7 +119,7 @@ class Preloads(unittest.TestCase):
         self.assertIsNone(parse_seed(str(MAX_SEED+1)))
         self.assertEqual(seed_from_metadata({'prompt':'{"1":{"class_type":"KSampler","inputs":{"seed":9}}}'}),9)
 
-    def test_scan_fast_path_small_first_and_shared_files(self):
+    def test_metadata_only_scan_and_content_check_before_use(self):
         from queue import Queue
         from preload_models import scan_models
         with tempfile.TemporaryDirectory() as d:
@@ -133,20 +134,27 @@ class Preloads(unittest.TestCase):
                 self.assertTrue(storage.Store(lambda _:None,Event()).verify(root/'cached',specs['cached'][0]))
             root=root.rename(Path(d)/'moved')
             specs['shared']=specs['large']
+            specs['pair']=[*specs['large'],dict(specs['small'][0],path='absent')]
             events=Queue()
             with patch.object(storage,'ROOT',root),patch.dict(storage.CAT,specs):
-                with patch.object(storage.Store,'verify',autospec=True,side_effect=storage.Store.verify) as verify:
+                with patch.object(Path,'open',side_effect=AssertionError('List opened a file')):
                     scan_models(specs,Event(),events)
-                    full=[c.args[1].name for c in verify.call_args_list if not c.kwargs['quick']]
-                    self.assertEqual(full,['small','large'])
-                for name in ('cached','small','large','shared'):
+                for name in ('large','cached','small','shared'):
                     self.assertEqual(events.get_nowait(),('plan',(name,{})))
+                self.assertEqual(events.get_nowait(),('plan',('pair',{'absent':2*1024**2})))
                 self.assertEqual(events.get_nowait(),('done',None))
+                store=storage.Store(lambda _:None,Event())
+                self.assertTrue(store.verify(root/'cached',specs['cached'][0]))
                 with (root/'cached').open('r+b') as f:
                     f.write(b'X')
-                scan_models(['cached'],Event(),events)
-                self.assertEqual(events.get_nowait()[0],'error')
-                self.assertEqual(events.get_nowait(),('done',None))
+                self.assertEqual(inspect_files('cached',Event()),{})
+                with self.assertRaises(ValueError):store.ensure('cached')
+                (root/'small').write_bytes(b'x')
+                with self.assertRaises(ValueError):inspect_files('small',Event())
+                (root/'small').rename(root/'small.part')
+                self.assertEqual(inspect_files('small',Event()),{'small':2*1024**2-1})
+                (root/'small.part').write_bytes(b'y'*(2*1024**2))
+                self.assertEqual(inspect_files('small',Event()),{'small':0})
                 cancel=Event()
                 cancel.set()
                 scan_models(specs,cancel,events)
