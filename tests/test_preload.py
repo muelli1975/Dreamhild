@@ -22,7 +22,7 @@ class Preloads(unittest.TestCase):
             self.assertEqual(names,sorted(names),title)
         self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('flux',))
-        self.assertEqual(OPTIONAL_UPSCALERS,('ccsr','vosr','seedvr'))
+        self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr'))
         self.assertEqual(HIRES,('dmd',))
         all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(HIRES)
         self.assertTrue(set(all_keys) <= LABELS.keys())

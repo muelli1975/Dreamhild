@@ -31,6 +31,7 @@ GUIDE_COLUMNS = (
         ('Modell und Prompts', (
             ('Auf Modellvorgabe zurücksetzen', 'Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurücksetzen'),
             ('Promptvorgaben wiederherstellen', 'Nur die Promptfelder zurücksetzen, auch bei leeren Vorgaben'),
+            ('Prompts → Beispiele', 'Ein Motiv wählen und die verfügbaren Promptfelder ersetzen'),
             ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
             ('Negative Embeddings', 'Einträge im Negativprompt per Häkchen hinzufügen oder entfernen'),

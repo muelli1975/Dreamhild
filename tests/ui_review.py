@@ -600,7 +600,7 @@ def check_interface():
     from storage import CAT
     from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
-    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'ccsr','vosr','seedvr','dmd',*assistants]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','dmd',*assistants]
     # Exercise the actual background verification without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
         for key in BUNDLED_UPSCALERS:
@@ -889,7 +889,7 @@ def check_interface():
         app.height.set('2160 px Höhe')
         assert app.upbox.instate(['!disabled'])
     from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS, Z_HIRES
-    for up in ('ccsr','ultra'):
+    for up in ('vosr','ultra'):
         app.up.set(UPSCALERS[up])
         for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
             assert UPSCALERS[up] in app.method_hint(method)
@@ -897,7 +897,7 @@ def check_interface():
     app.height.set('1080 px Höhe')
     for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
-    app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=Z_HIRES,height=WORK_SIZE,up=UPSCALERS['ccsr']))
+    app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=Z_HIRES,height=WORK_SIZE,up=UPSCALERS['vosr']))
     win.update()
     assert app.height_box.get()=='Hires · 2728 × 1536' and '2728 × 1536' in app.summary.get()
     assert app.upbox.instate(['disabled']) and app.upbox.cget('text')=='Real-ESRGAN 4× Plus'
@@ -906,9 +906,9 @@ def check_interface():
     app.method.set(PROCEDURES[1])
     app.height.set('2160 px Höhe')
     win.update()
-    assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='CCSR v2'
-    assert app.up_menu.choices['CCSR v2']
-    snapshot(win,folder/'Dreamhild-CCSR.png')
+    assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
+    assert app.up_menu.choices['VOSR 2.0']
+    snapshot(win,folder/'Dreamhild-VOSR.png')
     for source,size,destination,expected in (
             ('real','1216 × 832','flux','1536 × 1024'),
             ('z','1248 × 832','flux','1248 × 832'),
@@ -925,6 +925,44 @@ def check_interface():
         menu.invoke(index)
         win.update()
         assert app.format.get()==expected,(source,destination,app.format.get())
+    from prompting import EXAMPLES
+    before_examples=app.state()
+    for lang in ('en','de'):
+        app.change_language(lang)
+        assert app.prompts_menu.type(tr('Beispiele'))=='cascade'
+        for key,label in MODELS.items():
+            menu,index=app.model_menu.choices[label]
+            menu.invoke(index)
+            app.seed.set('4711')
+            app.count.set('3')
+            app.method.set(PROCEDURES[1])
+            app.up.set(UPSCALERS['remacri'])
+            app.height.set('1080 px Höhe')
+            win.update()
+            assert app.examples_menu.index('end')==2
+            for i,item in enumerate(EXAMPLES[key]):
+                assert app.examples_menu.entrycget(i,'label')==item['title'][lang]
+                app.put_text(app.prompt,'previous subject')
+                if key not in DISTILLED:
+                    app.put_text(app.negative,'previous exclusion')
+                    app.prompt_tabs['Negativ'].invoke()
+                expected=dict(app.state(),prompt=item['prompt'],negative=item.get('negative',''))
+                app.examples_menu.invoke(i)
+                win.update()
+                assert app.state()==expected and app.prompt_tab.get()=='Positiv',(lang,key,i)
+                assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['last']==expected
+    app.restore(before_examples)
+    win.update()
+    for missing in ('model','up'):
+        unavailable=dict(before_examples,prompt='wrong model')
+        unavailable[missing]='Unknown'
+        with patch.dict(app.presets,{'Unavailable':unavailable}):
+            app.fill_profile_menu()
+            app.profile_menu.invoke('Unavailable')
+            win.update()
+            assert app.state()==before_examples and app.profile.get()!='Unavailable'
+            assert 'nicht mehr verfügbar' in app.status.get()
+    app.fill_profile_menu()
     for key,label in MODELS.items():
         app.model.set(label)
         app.change_model()
@@ -1011,7 +1049,7 @@ def check_interface():
         app.put_text(app.prompt,'temporary subject')
         if key not in DISTILLED:app.put_text(app.negative,'temporary exclusion')
         app.method.set(PROCEDURES[1])
-        app.up.set(UPSCALERS['ccsr'])
+        app.up.set(UPSCALERS['vosr'])
         app.height.set('1080 px Höhe')
         win.update()
         assert app.defaults_button.instate(['!disabled'])
@@ -1057,7 +1095,7 @@ def check_interface():
         app.delete_menu.invoke(0)
     assert 'Test' not in app.presets and 'Test' not in app.prompt_presets
     dialog=app.import_values(dict(seed=0,positive='a red scarf',negative='blur',size=(768,512),
-                                  checkpoint='rev_1.2.2.safetensors'),Path('ComfyUI.png'),seed_only=False)
+                                  checkpoint='revAnimated_V2_Rebirth_fp16_VAE.safetensors'),Path('ComfyUI.png'),seed_only=False)
     win.update()
     snapshot(dialog,folder/'Dreamhild-PNG.png')
     next(w for w in descendants(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
@@ -1109,9 +1147,9 @@ def check_interface():
     assert app.prompt_presets['One']==dict(prompt='sea cliffs')
     app.model.set(MODELS['dream']);app.change_model()
     app.put_text(app.negative,'handwritten')
-    app.apply_prompt('One')
+    app.prompts_menu.invoke('One')
     assert app.state()['negative']=='handwritten'
-    app.apply_prompt('Both')
+    app.prompts_menu.invoke('Both')
     assert app.state()['negative']==app.prompt_presets['Both']['negative']
     app.restore(saved)
     app.open_assistant()
@@ -1178,9 +1216,9 @@ def check_interface():
         assert app.state()['prompt']=='next positive' and app.state()['negative']=='next negative'
     app.restore(saved)
     assert app.state()==saved
-    app.restore({'model':MODELS['semi11'], 'method':PROCEDURES[0], 'size':'1216 × 832'})
+    app.restore({'model':MODELS['illsemi'], 'method':PROCEDURES[0], 'size':'1216 × 832'})
     # Show the same base with two selectable processing results.
-    recipe = dict(width=1216,height=832,seed=12,model='semi11')
+    recipe = dict(width=1216,height=832,seed=12,model='illsemi')
     fixture = Image.new('RGB',(1216,832),'steelblue')
     app.accept_base((Path('base.png'),recipe,2.1),fixture)
     win.update()
@@ -1219,7 +1257,7 @@ def check_interface():
         for control in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button):
             assert control.winfo_ismapped() and control.winfo_width()>=control.winfo_reqwidth()
             assert control.winfo_x()+control.winfo_width()<=app.navigation.winfo_width()
-        for method in methods_for('semi11'):
+        for method in methods_for('illsemi'):
             app.method.set(method)
             win.update()
             assert preview_geometry()==original,(width,height,method,preview_geometry(),original)
@@ -1236,7 +1274,7 @@ def check_interface():
         return app.result_label(app.base,(None,data,1.0),size)
     assert 'Lanczos' not in result_text(TURBO,(1824,1248))
     assert 'Lanczos' in result_text(LATENT,(1578,1080))
-    assert 'CCSR v2 → 4× UltraSharp' in result_text(SD15_PIXEL,(3157,2160),'ccsr','ultra')
+    assert 'VOSR 2.0 → 4× UltraSharp' in result_text(SD15_PIXEL,(3157,2160),'vosr','ultra')
     first,second=ROOT/'first.png',ROOT/'second.png'
     first_image=Image.new('RGB',fixture.size,'red')
     first_image.save(first)

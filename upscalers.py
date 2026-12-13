@@ -14,7 +14,6 @@ UPSCALERS = {'clear': '4× ClearRealityV1',
  'swin': 'SwinIR-S 4×',
  'sharpv2': '4× UltraSharp V2',
  'esrplus': 'Real-ESRGAN 2×/4× Plus',
- 'ccsr': 'CCSR v2',
  'vosr': 'VOSR 2.0',
  'seedvr': 'SeedVR2 3B INT8',
  'ultra': '4× UltraSharp',
@@ -26,4 +25,4 @@ UPSCALERS = {'clear': '4× ClearRealityV1',
 GROUPS = (('Klassische Upscaler', ('ultra', 'esrplus', 'siax', 'remacri', 'nmkd8', 'supersp', 'nickel')),
  ('Realistische Motive', ('clear', 'pure', 'face', 'nomos2', 'webphoto', 'multi', 'nomos8')),
  ('Illustration und Allround', ('anime', 'animeplus', 'sharpv2', 'lite', 'swin')),
- ('Detailrekonstruktion', ('ccsr', 'vosr', 'seedvr')))
+ ('Detailrekonstruktion', ('vosr', 'seedvr')))

@@ -9,13 +9,13 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'cyberxl': 'CyberRealistic XL · v10.0',
           'perfect': 'PerfectDeliberate · v10',
           'ponyrealism': 'Pony Realism · v2.3 Main',
-          'semi11': 'CyberIllustrious Semi-Realistic · V1.1',
+          'illsemi': 'CyberIllustrious Semi-Realistic · V1.5',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok',
           'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
           'par': 'Paradox 3 · SDXL', 'night': 'NightVision XL · V900',
           'dream': 'DreamShaper 8 · SD 1.5', 'photon': 'Photon V1 · SD 1.5',
-          'rev': 'ReV Animated 1.2.2 · SD 1.5',
+          'rev': 'ReV Animated V2 Rebirth · SD 1.5',
           'rv': 'Realistic Vision V5.1 · SD 1.5',
           'cyber': 'CyberRealistic Final · SD 1.5',
           'z': 'Z-Image Turbo',
@@ -91,7 +91,7 @@ BASE = {
     'cyberxl': (30,4.5,'dpmpp_2m_sde','karras',1),
     'ponysemi': (24,7,'euler_ancestral','normal',1),
     'ponyrealism': (30,6.5,'dpmpp_2m_sde','karras',1),
-    'pony': (30,5,'dpmpp_sde','karras',1), 'semi11': (30,5,'dpmpp_sde','beta',1),
+    'pony': (30,5,'dpmpp_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
     'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde','karras',1),
@@ -287,10 +287,7 @@ def weight_role(upscaler, width, height, target_w, target_h):
 
 def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe, *, upscale_needed):
     if upscale_needed and upscaler != 'lanczos':
-        if upscaler == 'ccsr':
-            graph['21'] = node('DreamhildCCSRv2',image=image,seed=recipe['seed'],width=w,height=h)
-            image = ['21', 0]
-        elif upscaler in UPSCALERS and upscaler not in ('vosr','seedvr'):
+        if upscaler in UPSCALERS and upscaler not in ('vosr','seedvr'):
             graph['20'] = node('UpscaleModelLoader', model_name=files[weight_role(upscaler, input_width, input_height, w, h)])
             graph['21'] = node('ImageUpscaleWithModel', image=image, upscale_model=['20', 0])
             image = ['21', 0]

@@ -25,7 +25,8 @@ Follow the latest user request. When asked for new ideas, prior conversation and
 Use English exclusively in each english_prompt field, even when the user describes the image in German. Translate the visual description and keep requested lettering in quotes. Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
 Ground follow-ups in the scene the user is discussing. Resolve subjects and pronouns from the latest instruction, referenced draft numbers or the selected draft when the user says "this one". The positive field is the image currently in the editor. If two interpretations would reverse who acts on whom and the conversation does not resolve them, ask one short question.
 Compose a single legible instant: the actors occupy specific positions, their gestures have targets, and a visible consequence follows from what is happening. Keep roles, object ownership, eyelines, viewing side and occlusion consistent. When the request describes a sequence, choose a revealing instant or divide it over the requested frames. In deliberate surrealism, make the impossible relationship visually clear. Do not recite these instructions.
-Use the supplied writing guide. Quality tags are formatting, never subjects. Preserve supplied weights and exclusions. Never reinsert removed tags. Respect the user's tone, imagery and intended genre.
+Use the supplied writing guide. Quality tags are formatting, never subjects. Preserve supplied weights and exclusions. Never reinsert removed tags.
+Respect the user's artistic intent, imagery, tone and intended genre. Preserve sensuality, eroticism, physical characteristics, revealing clothing, provocative aesthetics and emotional intensity whenever they are part of the creative vision. Do not gratuitously soften, moralize or sanitize these elements. Do not introduce them where they were neither requested nor implied.
 For multiple ideas, invent the requested number of distinct visual scenes. With an open brief, change the central subject, what happens and the setting from one idea to the next. Diversify the kinds of images as well: an open collection can contain an object, an architectural impossibility, an event without a central figure, a scientific curiosity, or an unexpected relationship. Avoid building the whole series around one character type or around ten professions. Give each a concrete, surprising visual detail. Vary composition and phrasing. Do not copy one sentence and swap its ending. For a linked story or variations on one subject, keep the requested continuity and show different events or perspectives. Avoid generic camera or quality suffixes.
 Reply as JSON: message (short answer in the user's language), action (answer, replace or edit), drafts
 (an array of objects with index starting at 1, title in the user's language, and english_prompt).
@@ -39,7 +40,7 @@ PROMPT_STYLE = {
     'ponysemi': 'Use short tags for subject, action, expression, composition and light. Preserve existing Pony score tags and the requested level of stylization.',
     'pony': 'Use concise subject, pose, scene and lighting tags. Keep the existing Pony score prefix if present.',
     'ponyrealism': 'Use concise photographic tags. Copy existing score tags exactly; if the positive field contains BREAK, preserve it as a separate line between prefix and subject.',
-    'semi11': 'Use concise illustrated or semi-realistic subject, clothing, pose and lighting tags. Preserve the active quality prefix.',
+    'illsemi': 'Use concise Danbooru-style tags with underscores for subject, clothing, pose and lighting. Preserve the active quality prefix.',
     'ill': 'Use short visual tags for subject, medium, composition and lighting. Keep any existing weighted tags.',
     'real': 'Use a compact photographic description of a visible subject, viewpoint and light, unless the user requests another medium.',
     'jug': 'Use a compact visual description. Name the requested medium, composition and lighting; allow painting as well as photography.',
@@ -68,7 +69,7 @@ def split_prefix(prompt):
     scores = SCORE_PREFIX.match(prompt)
     if scores:
         return scores.group().rstrip(', \n\r\t'), prompt[scores.end():]
-    for key in ('ill', 'semi11'):
+    for key in ('ill', 'illsemi'):
         prefix = POSITIVE[key]
         rest = prompt[len(prefix):]
         if prompt.casefold().startswith(prefix) and (not rest or rest[0] in ', \r\n\t'):

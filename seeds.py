@@ -46,7 +46,7 @@ def _workflow_graph(workflow):
                 inputs['noise_seed']=widgets[1]
             elif kind in ('RandomNoise','SamplerCustom'):
                 inputs['noise_seed']=widgets[1 if kind=='SamplerCustom' and len(widgets)>1 else 0]
-            elif kind in ('KSampler','Seed (rgthree)','DreamhildCCSRv2'):
+            elif kind in ('KSampler','Seed (rgthree)'):
                 inputs['seed']=widgets[0]
             elif kind in ('CLIPTextEncode','smZ CLIPTextEncode'):
                 inputs['text']=widgets[0]
@@ -127,11 +127,6 @@ def _comfy_values(graph):
 
     samplers={key for key,(kind,_) in graph.items()
               if kind in ('KSampler','KSamplerAdvanced','SamplerCustom','SamplerCustomAdvanced')}
-    if not samplers:
-        candidates = [inputs for kind,inputs in graph.values() if kind=='DreamhildCCSRv2']
-        if len(candidates)==1:
-            seed=parse_seed(value(candidates[0].get('seed')))
-            return {'seed':seed} if seed is not None else {}
     if not samplers or len(samplers)>128:
         return {}
     outputs=[key for key,(kind,_) in graph.items() if kind=='SaveImage']

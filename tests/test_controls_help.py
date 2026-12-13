@@ -13,7 +13,7 @@ class ControlsHelp(unittest.TestCase):
             'Ansicht und Ergebnisse': {'Bild auf / Bild ab', 'Mausrad', 'Strg + 1', 'F1'},
             'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad',
                     'Doppelklick auf den Regler', 'Beibehalten', 'Variante mit LUT erstellen'},
-            'Modell und Prompts': {'Auf Modellvorgabe zurücksetzen', 'Prompt speichern …',
+            'Modell und Prompts': {'Prompts → Beispiele', 'Auf Modellvorgabe zurücksetzen', 'Prompt speichern …',
                                    'Promptvorgaben wiederherstellen', 'Prompt verbessern'},
             'Prompt-Assistenz': {'Enter', 'Umschalt + Enter', 'Strg + Enter', 'Neue markieren',
                                  'Prompt übernehmen'},
@@ -23,7 +23,7 @@ class ControlsHelp(unittest.TestCase):
             self.assertTrue(controls.issubset(sections[heading]), heading)
         keys = [key for group in sections.values() for key in group]
         self.assertEqual(len(keys), len(set(keys)))
-        self.assertFalse({'Modelle vorab laden …', 'CCSR v2', 'Z-Image Turbo', 'Upscaler'} & set(keys))
+        self.assertFalse({'Modelle vorab laden …', 'Z-Image Turbo', 'Upscaler'} & set(keys))
 
     def test_every_help_label_has_an_english_version(self):
         for column in GUIDE_COLUMNS:

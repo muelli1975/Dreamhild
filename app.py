@@ -27,7 +27,7 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
-from prompting import NEGATIVE, POSITIVE
+from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
@@ -263,6 +263,7 @@ class App:
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
         self.prompts_button=ttk.Menubutton(prompt_head,text='Prompts',style='Input.TMenubutton')
         self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
+        self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
         self.fill_profile_menu()
@@ -411,7 +412,10 @@ class App:
         for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
-        self.restore(self.settings.get('last',{}))
+        last=self.settings['last']
+        self.restore(last)
+        if self.unavailable_choice(last):
+            self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
         self.refresh()
         self.preset_update=None
         for variable in (self.model,self.method,self.format,self.up,self.height,self.seed,self.count):
@@ -529,6 +533,10 @@ class App:
         key=identity(MODELS,self.model.get())
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
+        self.examples_menu.delete(0,'end')
+        for example in EXAMPLES[key]:
+            self.examples_menu.add_command(label=example['title'][self.language],
+                                           command=lambda item=example:self.apply_prompt_pair(item))
         self.embeddings.refresh()
         sizes=sizes_for(key)
         options=[f'{w} × {h}' for w,h in sizes]
@@ -622,6 +630,11 @@ class App:
                     height=self.height.get(),up=self.up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
+    @staticmethod
+    def unavailable_choice(state):
+        return (('model' in state and state['model'] not in MODELS.values()) or
+                ('up' in state and state['up'] not in UPSCALERS.values()))
+
     def restore(self, d):
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
@@ -680,9 +693,10 @@ class App:
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=tr('Promptvorgaben wiederherstellen'),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
+        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
         prompts.add_separator()
         for name in self.prompt_presets:
-            prompts.add_command(label=name,command=lambda n=name:self.apply_prompt(n))
+            prompts.add_command(label=name,command=lambda n=name:self.apply_prompt_pair(self.prompt_presets[n]))
             self.delete_prompt_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n,True))
         if self.prompt_presets:
             prompts.add_separator()
@@ -760,9 +774,8 @@ class App:
         self.fill_profile_menu()
         self.status.set(tr('„{}“ gelöscht.' if state is None else '„{}“ gespeichert.',name))
 
-    def apply_prompt(self,name):
+    def apply_prompt_pair(self,pair):
         if self.busy:return
-        pair=self.prompt_presets[name]
         self.set_prompt_pair(pair.get('prompt',''),pair.get('negative'))
         self.persist()
 
@@ -777,7 +790,12 @@ class App:
         if name=='Modellvorgabe':
             self.restore(self.model_defaults())
         elif name in self.presets:
-            self.restore(self.presets[name])
+            preset=self.presets[name]
+            if self.unavailable_choice(preset):
+                self.match_preset()
+                self.status.set(tr('Preset nicht geladen. Modell oder Upscaler nicht mehr verfügbar.'))
+                return
+            self.restore(preset)
         self.refresh()
         self.persist()
 
@@ -814,10 +832,10 @@ class App:
         self.settings['input_folder'] = str(path.parent)
         self.accept_base((path, recipe, None), image)
         self.model.set(MODELS[recipe['model']])
+        self.prompt_model = recipe['model']
         self.sync_model()
         self.format.set(f"{recipe['width']} × {recipe['height']}")
         self.seed.set(str(recipe['seed']))
-        self.prompt_model = recipe['model']
         self.put_text(self.prompt,recipe['positive'])
         self.put_text(self.negative,recipe['negative'])
         self.prompt_tab.set('Positiv')
@@ -1072,7 +1090,6 @@ class App:
             elif k=='dmd':files['dmd']=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
-            elif k=='ccsr':files['ccsr_root']=ROOT/'models/ccsr-v2'
             elif k=='vosr':
                 # Store resolves individual files. Keep the upstream bundle together.
                 root=paths[0].parents[2]
@@ -1484,6 +1501,8 @@ def main():
         def smoke():
             from looks import Look, apply_look
             assert len(catalog())==50
+            assert EXAMPLES.keys()==MODELS.keys() and all(len(items)==3 for items in EXAMPLES.values())
+            assert app.examples_menu.index('end')==2
             with Image.new('RGB',(16,16),'gray') as pixels:
                 assert apply_look(pixels, Look(next(iter(catalog())),100)).size==pixels.size
             app.method.set(PROCEDURES[2]);app.refresh()

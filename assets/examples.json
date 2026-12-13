@@ -1,0 +1,665 @@
+{
+  "alb": [
+    {
+      "title": {
+        "de": "Schwerelos in der Raumstation",
+        "en": "Weightless on the Space Station"
+      },
+      "author": "albedobond",
+      "source": "https://civitai.com/images/39093382",
+      "prompt": "(masterpiece, best quality, score_9, score_8_up, ultra high resolution photo, girl has beautiful hand model hands:1.1),\n\nA breathtakingly beautiful young woman gracefully floats alone before a colossal space station window, captured with unparalleled photographic realism using professional medium format precision. Her visage, embodying flawless symmetry and timeless elegance, exudes raw emotional vulnerability as perfectly crystalline tears drift weightlessly before her expressive eyes. These eyes, deep pools of unspoken longing, fixate intensely on Earth, a vivid blue orb suspended within the star-strewn cosmos beyond the transparent barrier, conveying profound inner turmoil. Her exquisitely pale hands press gently yet deliberately against the immaculate glass, fingers arranged in an eloquent, meticulously crafted gesture of yearning and connection. Silky hair flows effortlessly in zero gravity, framing her impeccable features with graceful precision. Cinematic lighting harmoniously blends Earth's ambient azure radiance with the subtle shimmer of distant starlight, meticulously sculpting every nuance of her serene yet troubled expression. The stark contrast between the cold, intricate mechanical surroundings and her warm, human presence amplifies the emotional resonance, while flawless photographic technique captures each minute detail with stunning lifelike clarity, from the delicate tremor in her softly parted lips to the intricate interplay of light across the suspended teardrops. Every element is meticulously refined, embodying the essence of craftsmanship through mathematical precision and artistic excellence. This portrait transcends digital artifice, achieving pure photographic authenticity and immortalizing a singular moment where intimate human emotion meets the vast, serene solitude of the cosmos. (hand model hands:1.25)",
+      "negative": "(worst quality, normal quality, score_3, score_4, dirty_part:1.1), watermark_text, dirty_text, optical_illusion_photo, vague_fingertip"
+    },
+    {
+      "title": {
+        "de": "Frau der Elemente",
+        "en": "Woman of the Elements"
+      },
+      "author": "albedobond",
+      "source": "https://civitai.com/images/39692269",
+      "prompt": "(incredibly ultra lifelike, perfect professional precise, masterpiece, best quality extremely intricate detailed, extremely beautiful, light and shadow, amazing illust:1.1),\nA breathtaking full-body portrait of a woman embodying nature's elements, rendered with extraordinary detail. Her hair flows like autumn leaves with shimmering gold and amber tones, while her skin seamlessly integrates earth textures with emerging moss and tiny sprouts. Delicate vines form her limbs, adorned with meticulously detailed flowers and crystalline dewdrops. Shimmering water veins course through her form like living streams, catching and reflecting light. Her eyes hold the depth of the sky, complete with drifting clouds and atmospheric effects. The entire figure radiates organic vitality, with every element - from the smallest leaf to the most intricate water pattern - rendered in perfect detail. (Natural movement, elemental fusion, organic textures:1.2)",
+      "negative": "(worst quality, normal quality, score_3, score_4, low resolution details, bokeh:1.2)"
+    },
+    {
+      "title": {
+        "de": "Bibliothek im Riesenbaum",
+        "en": "Library in a Giant Tree"
+      },
+      "author": "albedobond",
+      "source": "https://civitai.com/images/39700991",
+      "prompt": "32k uhd resolution, incredibly ultra lifelike, perfect professional precise, masterpiece, best quality extremely intricate detailed, extremely beautiful, natural light and shadow, amazing,\nPainting, dreamscape of an Enchanted Library within a giant tree, at Dawn, Whimsical, Solarpunk, Warm Illumination, fluid, Oil on canvas, Focal length 35mm, Lark filter, Fibonacci spiral",
+      "negative": "worst quality"
+    }
+  ],
+  "art": [
+    {
+      "title": {
+        "de": "Porträt mit rosa Blüten",
+        "en": "Portrait with Pink Blossoms"
+      },
+      "author": "wildzzz",
+      "source": "https://civitai.com/images/119700945",
+      "prompt": "(dynamic composition),RAW photography, (photograph,realistic),A beautiful masterpiece,(close-up, face, woman, pink flowers, green eyes, shiny skin, red lips, freckles, detailed texture, macro photography, soft lighting, floral arrangement, delicate petals, natural light, realistic style, beauty shot, close proximity, facial features, vivid colors, subtle shadows, high contrast, intimate perspective, blooming flowers, gentle expression, serene mood, feminine beauty, floral decoration, portrait orientation, detailed focus, bright colors, soft textures, natural elements, artistic composition, emotional connection, visua),dynamic light,photorealistic, detailed composition,photorealism,candid photo, fine grain, fine art, fine textures,high quality textures of materials, volumetric textures, natural textures, soft light, sharp focus, focused,",
+      "negative": "(cartoon, 3d, 3d render, Photoshop, sketch, sketches, video game, draw, paint, painting, render, cgi, computer graphics, anime, manga, 2d art, 3d art, illustration:1.1), (canvas frame, watermark, signature, username, artist name:1.1),pixelated, low res, jpeg artifacts, Compression artifacts, bad art, worst quality, low resolution, low quality, plastic, fake, bad limbs, conjoined, featureless, bad features, incorrect objects, watermark, signature, logo"
+    },
+    {
+      "title": {
+        "de": "Weißes Kleid vor blauem Hintergrund",
+        "en": "White Dress Against Blue"
+      },
+      "author": "wildzzz",
+      "source": "https://civitai.com/images/119700924",
+      "prompt": "(dynamic composition),RAW photography, (photograph,realistic),A beautiful masterpiece,(woman, white dress, sleeveless dress, backless dress, satin fabric, blue background, red freckles, fair skin, brown hair, slicked-back hair, side view, looking at camera, pink floral accessory, seated pose, elegant, fashion photography, high contrast lighting, minimalist background, modern style, refined look, soft shadows, smooth texture, delicate details, stylish outfit, contemporary fashion, chic appearance, sophisticated atmosphere, subtle makeup, calm expression, poised posture, luxurious fabric, clean line),dynamic light,photorealistic, detailed composition,photorealism,candid photo, fine grain, fine art, fine textures,high quality textures of materials, volumetric textures, natural textures, soft light, sharp focus, focused,",
+      "negative": "(cartoon, 3d, 3d render, Photoshop, sketch, sketches, video game, draw, paint, painting, render, cgi, computer graphics, anime, manga, 2d art, 3d art, illustration:1.1), (canvas frame, watermark, signature, username, artist name:1.1),pixelated, low res, jpeg artifacts, Compression artifacts, bad art, worst quality, low resolution, low quality, plastic, fake, bad limbs, conjoined, featureless, bad features, incorrect objects, watermark, signature, logo"
+    },
+    {
+      "title": {
+        "de": "Planet der Riesenpilze",
+        "en": "Planet of Giant Mushrooms"
+      },
+      "author": "wildzzz",
+      "source": "https://civitai.com/images/119700935",
+      "prompt": "photograph of Toxic green slime planet with giant mushrooms world in foggy, chiaroscuro lighting, dramatic contrast between light and shadow, Rembrandt lighting style, single light source, deep blacks, bright highlights, Baroque painting influence, emotional intensity, cinematic mood",
+      "negative": "(high contrast, over saturated, glossy:1.1), (cartoon, 3d, 3d render, Photoshop, sketch, sketches, video game, draw, paint, painting, render, cgi, computer graphics, anime, manga, 2d art, 3d art, illustration:1.1), (canvas frame, watermark, signature, username, artist name:1.1),pixelated, low res, jpeg artifacts, Compression artifacts, bad art, worst quality, low resolution, low quality, plastic, fake, bad limbs, conjoined, featureless, bad features, incorrect objects, watermark, signature, logo, flat lighting, even exposure, multiple light sources, soft shadows, bright overall, cheerful lighting, high key"
+    }
+  ],
+  "cyberxl": [
+    {
+      "title": {
+        "de": "Porträt mit Perlenkette",
+        "en": "Portrait with a Pearl Necklace"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126836873",
+      "prompt": "extreme close-up portrait, highly detailed, sharp focus, clean traditional-media realism, mid-twenties fitness model, long wavy brown hair, natural blush, striking green eyes half-lit by soft cinematic light, gazing warmly at viewer with parted lips and tender smirk, large teardrop-shaped breasts, sleek black spaghetti strap top, bare shoulders with shiny skin and delicate freckles, muscular chiseled upper body with deeply etched abdominal muscles, defined biceps, vascular veins, pearl necklace resting just above collarbone, dutch angle, subtle shadows, softly blurred beige backdrop",
+      "negative": "lowres, bad anatomy, bad hands, watermark"
+    },
+    {
+      "title": {
+        "de": "Goldene Schriftmagie",
+        "en": "Golden Script Magic"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126837437",
+      "prompt": "ultra photorealistic close-up portrait, highly detailed 8K UHD sharp focus, cinematic composition with shallow depth of field and high contrast lighting, beautiful young rogue woman with expressive deep eyes, warm brown skin, tousled dark hair, wearing dark hooded cloak, leather harness and golden rings, glowing intricate Arabic calligraphy magic swirling around her fingers, standing in dusty desert city alley with ancient stone walls, soft golden sunlight, magical realism fantasy RPG atmosphere, ultra-realistic detailing",
+      "negative": "lowres, bad anatomy, bad hands, watermark"
+    },
+    {
+      "title": {
+        "de": "Licht im verlassenen Herrenhaus",
+        "en": "Light in the Abandoned Manor"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126837451",
+      "prompt": "ultra photorealistic horror atmosphere, highly detailed 8K UHD sharp focus, cinematic wide-angle shot with rich chiaroscuro shadows, abandoned Victorian manor with shattered windows and thick ivy-covered walls, faint flickering candlelight glowing from an upper room window, set in a dark foggy forest clearing with gnarled tree roots twisting across the ground, dense rolling fog swirling through the scene, crows silhouetted mid-flight against the sky, dramatic moonlight piercing through heavy clouds, eerie silence and tension",
+      "negative": "lowres, bad anatomy, bad hands, watermark"
+    }
+  ],
+  "jug": [
+    {
+      "title": {
+        "de": "Doppelbelichtung mit Wald",
+        "en": "Forest Double Exposure"
+      },
+      "author": "KandooAI",
+      "source": "https://civitai.com/images/74821807",
+      "prompt": "A surreal double exposure portrait of a man with a forest growing inside his silhouette. Deep green tones, metaphorical visual.",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Grotte in der Dämmerung",
+        "en": "Grotto at Dusk"
+      },
+      "author": "KandooAI",
+      "source": "https://civitai.com/images/74851030",
+      "prompt": "photograph, landscape of a Mythical Grotto from inside of a Harare, at Twilight, Depressing, Cloudpunk, Cold Lighting, dynamic, Nikon d850, Depth of field 270mm, Amaro, Golden ratio",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Porträt mit Sommersprossen",
+        "en": "Portrait with Freckles"
+      },
+      "author": "KandooAI",
+      "source": "https://civitai.com/images/74821598",
+      "prompt": "beautiful woman, (freckles), smug grin, brown hazel eyes, undercut hairstyle, bold makeup, soft cinematic lighting, head and shoulders portrait, ultra detailed,",
+      "negative": ""
+    }
+  ],
+  "night": [
+    {
+      "title": {
+        "de": "Riesen über der Wüste",
+        "en": "Giants Above the Desert"
+      },
+      "author": "socalguitarist",
+      "source": "https://civitai.com/images/16068098",
+      "prompt": "Tender, Provia, Plating, UHD, geometric patterns, Fields of heather, Circuitry, vibrant, luxurious, Cosplay Photograph, Candle light, Desmond Morris, Awful, soft lighting, Fujicolor Pro 400H, Jagged, Affectionate, Kodak portr400, Hans Baldung, Direct light, 80mm, Cinematic still, Kodachrome, [Fiberglass:Sharkskin:17], F/14, Octane render, In an alternate galaxy of clouds and ices, two towering skyrpowdras rise tall over a desert expanse, the largest inhabitant. Benithas loom over his left chest and tail as long and gracefully, their armor and shield made out entirely outward from any potential danger, while his right leg bender at every move that passes between these ancient landmarkscapes: An abandoned building with towering columns stands engroses in search of life, and it seems almost alive in time for the evilAlanbrester' fate to emerge within their realm.\" As far into spacecraft' destruction blames, Neo-Primitivism, Kodak Ektar 100, Funk Art, [Nature|Technology], Natural, de dia los muertos, Conscious, Logarithm, film camera, [Swirling:Ruthless:1], Unreal, Evil, Swirling, soft light, Merino wool, beautiful, Shameful, dslr, Lomography Color 100, Norman Ackroyd, Nomex, Kodak gold 200, Dreamy, Vibrant Color, Bauhaus Art, silhoutted against bright lightsource, HDR",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Roter Schal im Blütenwald",
+        "en": "Red Scarf in a Forest in Bloom"
+      },
+      "author": "socalguitarist",
+      "source": "https://civitai.com/images/16068101",
+      "prompt": "photograph, In a surreal and unexpected world, a fierce woman with long white hair and sparkling blue eyes stares out into the sky with piercing ice blue eyes. She wears a flowing red scarf that flows around her body, adding to its intensity. The scene is set in a lush forest, with flowers of every color blooming around it. The woman's face seems almost otherworldly. at Sunrise, Wide view, Cel shading, Confused, Feralcore, double exposure, Ilford HP5, vanishing point, Albumen, (key visual, cinematic grey Color grading)",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Mann mit roter Melone",
+        "en": "Man in a Red Bowler Hat"
+      },
+      "author": "socalguitarist",
+      "source": "https://civitai.com/images/16068104",
+      "prompt": "[art by Kenji Mizoguchi and Takashi Miike and Jan Svankmajer:8], photograph, As the sun begins to set, a soothing man with thick-rimmed glasses and long blonde hair stares out at the world. He wears a bright red Bowler hat, the iconic bowtie, and a pair of round sunglasses, complete the spectacle as his piercing gazes straight towards him. His face is obscured by twisted gears and sharp teeth, Winter, Panorama, Moonlit, Orton effect, Fujifilm Neopan 100, pov, (key visual, cinematic brown Color grading)",
+      "negative": ""
+    }
+  ],
+  "par": [
+    {
+      "title": {
+        "de": "Porträt in silberner Rüstung",
+        "en": "Portrait in Silver Armor"
+      },
+      "author": "Thaevilone",
+      "source": "https://civitai.com/images/10974524",
+      "prompt": "studio photo closeup portrait victorian (woman1-420:1.3) with blue eyes and red hair wearing intricate silver metal crystal medieval armour (sitting inside a castle:1.3), black victorian attire, rembrandt light, zbrush, (black background:1.7), glossy, rtx, reflections, soft light, soft shadows, dramatic lighting, atmospheric, global illumination, unreal, octane, (two tone lighting:1.5), (cyan light:1.4), alphonse mucha, bokeh",
+      "negative": "hands, arms, illustration, fake, cgi, drawing, miniature, blocky, angular, glasses, (large eyes:1.3), freckles, face paint, mask, glasses"
+    },
+    {
+      "title": {
+        "de": "Poseidon und das versunkene Raumschiff",
+        "en": "Poseidon and the Sunken Spaceship"
+      },
+      "author": "Thaevilone",
+      "source": "https://civitai.com/images/10974531",
+      "prompt": "Double Exposure: Deep beneath the ocean waves, a cinematic story takes shape. A mermaid, the epitome of aquatic elegance, and Poseidon, with his iconic trident, delve into the enigmas of a colossal sunken spacecraft. The craft, with its unique blend of ancient charm and advanced tech, glows with enigmatic alien symbols. Sunlight cascades, spotlighting the figures and revealing the spacecraft's grandeur. The vibrant coral ecosystem, alive with marine wonders, contrasts the spacecraft's polished design, creating a scene of wonder and awe.",
+      "negative": "mulitple poeple"
+    },
+    {
+      "title": {
+        "de": "Das gebrochene Herz",
+        "en": "The Broken Heart"
+      },
+      "author": "Thaevilone",
+      "source": "https://civitai.com/images/10976111",
+      "prompt": "masterpeace trending artstation, The digital painting captures the intricacies of the woman's emotional turmoil, with each stroke of the artist's brush adding depth to the scene.\nThe quality of the artwork is exceptional, with every detail of the woman's tear-streaked face and the broken heart rendered in exquisite detail.\nThe canvas comes alive with the image of a young woman, her eyes brimming with tears as she clutches a broken heart.",
+      "negative": "out of frame, lowres, text, error, cropped, worst quality, low quality, jpeg artifacts, ugly, duplicate, morbid, mutilated, out of frame, extra fingers, mutated hands, poorly drawn hands, poorly drawn face, mutation, deformed, blurry, dehydrated, bad anatomy, bad proportions, extra limbs, cloned face, disfigured, gross proportions, malformed limbs, missing arms, missing legs, extra arms, extra legs, fused fingers, too many fingers, long neck, username, watermark, signature"
+    }
+  ],
+  "real": [
+    {
+      "title": {
+        "de": "Ruinen am Dschungelfluss",
+        "en": "Ruins by a Jungle River"
+      },
+      "author": "SG_161222",
+      "source": "https://civitai.com/images/27027056",
+      "prompt": "unreal engine 5 render, jungle, river, flowers, ancient ruins, extremely detailed, colorful",
+      "negative": "bad hands, bad anatomy, ugly, deformed, (face asymmetry, eyes asymmetry, deformed eyes, deformed mouth, open mouth)"
+    },
+    {
+      "title": {
+        "de": "Pilzlicht in der unterirdischen Stadt",
+        "en": "Glowing Mushrooms in the Underground City"
+      },
+      "author": "SG_161222",
+      "source": "https://civitai.com/images/27027055",
+      "prompt": "underground ancient city, glowing mushrooms, breathtaking, vibrant, magic, fantasy",
+      "negative": "bad hands, bad anatomy, ugly, deformed, (face asymmetry, eyes asymmetry, deformed eyes, deformed mouth, open mouth)"
+    },
+    {
+      "title": {
+        "de": "Kriegerin in rot-schwarzer Rüstung",
+        "en": "Warrior in Red and Black Armor"
+      },
+      "author": "SG_161222",
+      "source": "https://civitai.com/images/27027095",
+      "prompt": "masterpiece, best quality, 1girl, sci-fi armor with black and red colors, glowing elements, redhair",
+      "negative": "(face asymmetry, eyes asymmetry, deformed eyes, deformed mouth, open mouth)"
+    }
+  ],
+  "ill": [
+    {
+      "title": {
+        "de": "Geisterfrau mit schwarzem Hut",
+        "en": "Ghost in a Black Hat"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.red/images/116676834",
+      "prompt": "photorealistic high resolution upper body portrait of a ghostly woman in a tattered Victorian black dress with lace trim and a fitted corset, pale translucent skin, slender shoulders and neck, black wide brim hat casting deep shadows over her eyes, calm haunting expression, subtle gothic makeup, faintly haunted features, side view with a slight turn toward camera, chest up framing, hands mostly out of frame, mist and ambient fog drifting behind her, crumbling gothic mansion background softly blurred, cinematic composition, moody high contrast lighting, soft fog glow as rim light, dramatic shadows, cold desaturated tones, ultra detailed fabric texture, realistic lace detail, atmospheric depth, gothic elegance",
+      "negative": "(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands"
+    },
+    {
+      "title": {
+        "de": "Rothaarige mit schwarzer Krone",
+        "en": "Redhead with a Black Crown"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.red/images/109685915",
+      "prompt": "masterpiece, best quality, ultra-detailed, fantasy illustration, soft dramatic lighting, painterly background, chiaroscuro, baroque elegance, high fantasy portrait, gothic aesthetic\n1girl, long red hair, wavy hair, green eyes, soft expression, flushed cheeks, glossy lips, pale skin, subtle eye makeup, seductive gaze, delicate features\nblack crown, gothic tiara, ornate headpiece, lace off-shoulder dress, black corset, cleavage, elegant earrings, dark noble fashion, fantasy queen, regal beauty, aristocratic atmosphere",
+      "negative": "lowres, bad anatomy, bad hands, ugly, deformed"
+    },
+    {
+      "title": {
+        "de": "Thron vor dem roten Mond",
+        "en": "Throne Beneath the Red Moon"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.red/images/109685931",
+      "prompt": "(masterpiece, best quality, ultra-detailed, very aesthetic, absurdres, cinematic composition, soft volumetric lighting, atmospheric depth, bokeh, glowing particles)\ncold red color palette, dark red lighting, red sky, black clouds, black moon, dramatic background, mist, subtle glow\n1girl, solo, gothic outfit, long dress, frilled dress, puffy sleeves, long sleeves, cross-laced kneeboots, striped thighhighs, black and white clothing\nhigh twintails, medium black hair, sinister smile, head tilt, shaded face, blush, dynamic pose, foreshortening, dutch angle, sitting on throne, gothic throne\nhands on armrest, black nails, detailed clothes, soft shading, soft skin, pale pink skin, eye reflections\ndepth of field, cinematic atmosphere, dark fantasy aesthetic",
+      "negative": "lowres, bad anatomy, bad hands, ugly, deformed"
+    }
+  ],
+  "illsemi": [
+    {
+      "title": {
+        "de": "Silberner Zopf im Laternenschein",
+        "en": "Silver Braid in Lantern Light"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.red/images/102566188",
+      "prompt": "(masterpiece, best quality, ultra-detailed), 1girl, solo, long hair, white hair, brown eyes, large breasts, looking at viewer, parted lips, blush, hair over one eye, braided ponytail, from behind, looking back, dramatic pose, elegant black dress, juliet sleeves, puffy sleeves, clothing cutout, luxurious fabric, graceful stance, intricate details, vivid colors, dynamic lighting, cinematic scene, moody atmosphere, detailed expression, captivating presence, atmospheric depth, elegant attire",
+      "negative": "(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands"
+    },
+    {
+      "title": {
+        "de": "Thron unter rotem Himmel",
+        "en": "Throne Under a Red Sky"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.red/images/102576282",
+      "prompt": "(masterpiece, best quality, ultra-detailed, amazing quality, very aesthetic, absurdres), 1girl, gothic outfit, long dress with frills, long sleeves, puffy sleeves, cross-laced kneeboots, striped black and white thighhighs, high twin tails, medium black hair, sinister smile, shaded face, head tilt, blush, dynamic pose, dutch angle, foreshortening, cold dark red theme, red sky, black clouds, black moon, gothic throne, sitting pose, hands on throne, black nails, detailed background, soft volumetric lighting, glowing particles, bokeh, soft shading, soft skin texture, pale pink skin, detailed clothes, ultra-detailed eyes, high gradient eyes, eye reflections, atmospheric depth, cinematic composition",
+      "negative": "(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands"
+    },
+    {
+      "title": {
+        "de": "Vampirkönigin im Mondlicht",
+        "en": "Vampire Queen in Moonlight"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.red/images/102566170",
+      "prompt": "(masterpiece, best quality, ultra-detailed), vampire queen, elegant gothic gown, pale skin, long black hair, gothic castle balcony, full moon, flowing hair, cinematic backlight, dramatic lighting, velvet fabric, gothic architecture, dark fantasy, moody atmosphere, deep red and black palette, film grain, ethereal glow, stormy sky, wind in hair, atmospheric depth",
+      "negative": "(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands"
+    }
+  ],
+  "perfect": [
+    {
+      "title": {
+        "de": "Goldener Herbstwald",
+        "en": "Golden Autumn Forest"
+      },
+      "author": "Major_Civi",
+      "source": "https://civitai.com/images/144183919",
+      "prompt": "Dense forest with orange and red autumn trees. Thick golden fog filling the space between trunks. Soft warm sunlight filtering through. Brown ground with fallen leaves. Cozy mysterious atmosphere. Simple depth. No people.",
+      "negative": "people, person, human, figure, silhouette, face, eyes, hands, feet, body, character, portrait, crowd, group, animal, creature, text, watermark, signature"
+    },
+    {
+      "title": {
+        "de": "Lampenlicht im Nachtwald",
+        "en": "Lamplight in the Forest at Night"
+      },
+      "author": "smallpoopings",
+      "source": "https://civitai.com/images/149158817",
+      "prompt": "masterpiece, 4k, very aesthetic, 1woman, short hair, brown hair, straight bangs, blue eyes, huge breasts, looking at viewer, light smile, pink turtleneck sweater, long sleeves, blue jeans, green, forest, flowers, pink headband,\ndepth of field, vignetting, lens flare, backlighting, volumetric lighting, sitting on tree stump, leaning back, night, dark, lamp, orange light from below, blue light from above",
+      "negative": "earrings, ahoge, girl, child, man, male, blushing, arm up, reaching toward viewer"
+    },
+    {
+      "title": {
+        "de": "Wintertag mit Schneemännern",
+        "en": "Winter Day with Snowmen"
+      },
+      "author": "Rog_Dogerintinson",
+      "source": "https://civitai.com/images/147500785",
+      "prompt": "masterpiece, best quality, amazing quality, looking at viewer, shadow across face, cowboy shot,\n1woman, short hair, brown hair, straight bangs, blue eyes, huge breasts, pink beanie, white plaid coat, pink scarf, floating hair, smiling, heavy breath, pink belt, pink gloves, black leggings, red cheeks,\noutdoors, winter, snow, forest, wind, blue sky, clouds,  snowman, carrot nose",
+      "negative": "earrings, mouth open, teeth, lips parted"
+    }
+  ],
+  "pony": [
+    {
+      "title": {
+        "de": "Cyberpunk in Pink",
+        "en": "Cyberpunk in Pink"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/128392606",
+      "prompt": "masterpiece, best quality, photorealistic, 8k, 1 girl, solo, portrait, cyberpunk, futuristic punk girl, long messy pink hair, blue eyes, electric blue eyes, thick eyelashes, glossy lips, confident expression, looking at viewer, black tech bodysuit, black straps, exposed shoulders, mech collar, tattoos, arm tattoos, punk accessories, streetwear, dystopian, studio lighting, dark background, neon glow, vibrant colors, high contrast, detailed clothing, sci-fi",
+      "negative": "lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored, watermark"
+    },
+    {
+      "title": {
+        "de": "Dame im viktorianischen Herrenhaus",
+        "en": "Lady in a Victorian Manor"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/128394093",
+      "prompt": "masterpiece, best quality, photorealistic, 8k, 1 woman, solo, Victorian gothic, standing, elegant pose, black wide brim hat, long dress, Victorian dress, corset, all black clothing, indoors, Victorian mansion, dark atmosphere, mysterious, 16mm, Portra 400, color graded, remarkable color, realistic, detailed background",
+      "negative": "lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored, watermark"
+    },
+    {
+      "title": {
+        "de": "Wasserfall im grünen Tal",
+        "en": "Waterfall in the Green Valley"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/128394251",
+      "prompt": "masterpiece, best quality, photorealistic, 8k, scenery, landscape, no humans, outdoors, waterfall, cliff, rock formation, moss, greenery, grass, flowing water, water spray, mist, pool, nature, valley, blue sky, clouds, daylight, soft sunlight, natural lighting, vibrant colors, peaceful, wide angle, depth of field, high detail",
+      "negative": "lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored, watermark"
+    }
+  ],
+  "ponysemi": [
+    {
+      "title": {
+        "de": "Roter Kimono im Blütenregen",
+        "en": "Red Kimono in a Shower of Petals"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126529099",
+      "prompt": "score_9, score_8_up, score_7_up\nmasterpiece, best quality, photorealistic, ultra-detailed, highres, 1girl, solo, adult, long black hair, bangs, pale skin, blue eyes, blush, closed mouth, hair ornament, hair flower, jewelry, ring, kimono, red kimono, floral print, wide sleeves, long sleeves, holding katana, sword, dynamic pose, fighting stance, action pose, motion blur, looking at viewer, cherry blossom trees, cherry blossoms, petals, falling petals, black background, dramatic lighting, cinematic lighting, rim light, depth of field, shallow depth of field, bokeh, sharp focus",
+      "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored"
+    },
+    {
+      "title": {
+        "de": "Die schwebende Burg",
+        "en": "The Floating Castle"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126529098",
+      "prompt": "score_9, score_8_up, score_7_up, scenery, no_humans, outdoors, alley, street, cobblestone, medieval, european_architecture, stone_building, timber_frame, balcony, wrought_iron, ivy, vines, climbing_plants, potted_plant, flowers, window, wooden_door, awning, signage, lantern, fantasy, floating_island, floating_rocks, mountain, castle, blue_sky, clouds, sunlight, warm_lighting, dappled_light, depth, vanishing_point, perspective, atmospheric, detailed_background, anime_style, illustration, painterly, sharp_focus, ultra-detailed, highres",
+      "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored"
+    },
+    {
+      "title": {
+        "de": "Im Licht der Fensterfront",
+        "en": "Bathed in Window Light"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/126602346",
+      "prompt": "score_9, score_8_up, score_7_up, 1girl, solo, tall, athletic, elegant, sitting, couch, low_angle, long_legs, barefoot, toes, narrow_waist, white_shirt, unbuttoned_shirt, black_pants, choker, silver_choker, very_long_hair, blonde_hair, wavy_hair, bangs, blue_eyes, full_lips, pale_skin, makeup, confident, looking_at_viewer, indoors, apartment, large_windows, sleek, gradient_background, depth_of_field, bokeh, cinematic_lighting, rim_lighting, soft_shadows, sharp_focus, ultra-detailed",
+      "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored"
+    }
+  ],
+  "ponyrealism": [
+    {
+      "title": {
+        "de": "Blick einer Ritterin",
+        "en": "A Knight’s Gaze"
+      },
+      "author": "ZyloO",
+      "source": "https://civitai.com/images/75043946",
+      "prompt": "score_9, score_8_up, score_7_up, female, eye, close-up, solo, dynamic angle, white hair, golden knight armor, warpaint, shocked, terror, shiny, ash, dirty face,  lens flare, sunset, battlefield, smoke on background, medieval fantasy, cinematic, movie, highly detailed, high contrast, film grain, superabsurd res, 8k",
+      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, watermark"
+    },
+    {
+      "title": {
+        "de": "Junger Mann im 19. Jahrhundert",
+        "en": "Young Man in the 19th Century"
+      },
+      "author": "ZyloO",
+      "source": "https://civitai.com/images/75043952",
+      "prompt": "score_9, score_8_up, score_7_up, young man, 1800s, brown suit, watch, firm face, highly detailed, high contrast, film grain, superabsurd res, 8k",
+      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, watermark"
+    },
+    {
+      "title": {
+        "de": "Wassertropfen im Wald",
+        "en": "Water Droplets in the Forest"
+      },
+      "author": "ZyloO",
+      "source": "https://civitai.com/images/75043948",
+      "prompt": "score_9, score_8_up, score_7_up, forest, plant close-up, water drops, highly detailed, film grain, DSLR photo, best quality, 85mm lens, shallow depth of field, soft lighting, highly detailed, cinematic composition, Product-View",
+      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, watermark"
+    }
+  ],
+  "cyber": [
+    {
+      "title": {
+        "de": "Steinbrücke in der leuchtenden Schlucht",
+        "en": "Stone Bridge in the Glowing Gorge"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/120750631",
+      "prompt": "photorealistic fantasy landscape set within a vast canyon, towering cliffs rising on both sides, dramatic sense of scale and deep perspective\nglowing waterfall cascading into a luminescent river winding through the canyon floor, soft blue-green bioluminescent light illuminating the environment\nlarge cave openings carved into weathered rock walls, intricate rock formations shaped by time\nlush vegetation thriving along the water’s edge, bioluminescent plants emitting a gentle ethereal glow\nnarrow stone bridge spanning the glowing river in the distance\nthree small human silhouettes in long-shot scale, standing still and observing the scene, emphasizing vast scale\nreflections shimmering across the water surface, drifting mist catching light beams\ndramatic cinematic lighting balanced with soft ambient glow, volumetric light rays, immersive fantasy world grounded in realism, serene awe-filled atmosphere, adventure setting suggesting exploration and discovery, cinematic wide composition, epic environmental storytelling",
+      "negative": "embedding:CyberRealistic_Negative_New"
+    },
+    {
+      "title": {
+        "de": "Schreinpriesterin an der heißen Quelle",
+        "en": "Shrine Maiden at the Hot Spring"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/120750632",
+      "prompt": "1girl, solo, adult woman\nshrine maiden, traditional shrine maiden clothing, off shoulder robe, (barely visible breasts:0.7), modesty wrapping\nfull body, sitting, imagining expression, looking to the side, knee up\nhot spring, natural rock tub, water ripples\nsteam, mist, warm atmosphere\nfantasy setting, peaceful, scenic\nfull moon, moonlight, night, ambient light, candles\n(best quality, masterpiece), realistic, bokeh, bloom, soft focus, chromatic aberration, vignetting, film grain\ncinematic composition, detailed background",
+      "negative": "embedding:CyberRealistic_Negative_New"
+    },
+    {
+      "title": {
+        "de": "Violettes Haar im verschneiten Park",
+        "en": "Violet Hair in a Snowy Park"
+      },
+      "author": "Cyberdelia",
+      "source": "https://civitai.com/images/120750647",
+      "prompt": "(realistic, photo-realistic:1.35), masterpiece, best quality, ultra high resolution, RAW photo, sharp focus, face focus, hyperrealistic, vibrant details, elegant\n1girl, solo, inverted bob haircut, bangs, amethyst hair, azure eyes, long eyelashes, subtle eyeshadow, defined eyeliner, natural smile, (hipster outfit:1.25), loose turtleneck sweater, stylish overcoat, winter night park, snow-covered park, falling snow, soft snowfall atmosphere, soft glowing streetlights, blurred trees, night city park ambiance, ((night bokeh lights:1.35)), shallow depth of field, soft rim lighting, cold ambient lighting, cinematic lighting, detailed skin texture, natural skin tones, portrait, simple background, winter atmosphere",
+      "negative": "embedding:CyberRealistic_Negative_New"
+    }
+  ],
+  "dream": [
+    {
+      "title": {
+        "de": "Ritterin im Sonnenlicht",
+        "en": "Knight in Sunlight"
+      },
+      "author": "Lykon",
+      "source": "https://civitai.com/images/1777043",
+      "prompt": "(masterpiece), (extremely intricate:1.3), (realistic), portrait of a girl, the most beautiful in the world, (medieval armor), metal reflections, upper body, outdoors, intense sunlight, far away castle, professional photograph of a stunning woman detailed, sharp focus, dramatic, award winning, cinematic lighting, octane render  unreal engine,  volumetrics dtx, (film grain, blurry background, blurry foreground, bokeh, depth of field, sunset, motion blur:1.3), chainmail",
+      "negative": "embedding:BadDream, (embedding:UnrealisticDream:1.3)"
+    },
+    {
+      "title": {
+        "de": "Vampirkönigin",
+        "en": "Vampire Queen"
+      },
+      "author": "Lykon",
+      "source": "https://civitai.com/images/1778547",
+      "prompt": "Vampire Queen, backlit, intricate details, highly detailed, slate atmosphere, cinematic, dimmed colors, dark shot, muted colors, film grain, lut, spooky, depth blur, blurry background dof, bokeh, realistic, realistic skin",
+      "negative": "embedding:BadDream, (embedding:UnrealisticDream:1.2), nsfw, naked, nude"
+    },
+    {
+      "title": {
+        "de": "Blaues Haar im Dschungel",
+        "en": "Blue Hair in the Jungle"
+      },
+      "author": "Lykon",
+      "source": "https://civitai.com/images/1778544",
+      "prompt": "fashion photography portrait of indian girl with blue hair, in lush jungle with flowers, 3d render, cgi, symetrical, octane render, 35mm, bokeh, 9:16, (intricate details:1.12), hdr, (intricate details, hyperdetailed:1.15), (natural skin texture, hyperrealism, soft light, sharp:1.2), detailed, sunlight passing through foliage, india",
+      "negative": "embedding:BadDream, embedding:UnrealisticDream"
+    }
+  ],
+  "photon": [
+    {
+      "title": {
+        "de": "Steampunk-Luftschiff",
+        "en": "Steampunk Airship"
+      },
+      "author": "Photographer",
+      "source": "https://civitai.com/images/1044332",
+      "prompt": "A photo of a steampunk-inspired airship soaring through the sky, propelled by a magnificent array of gears and turbines.",
+      "negative": "cartoon, painting, illustration, (worst quality, low quality, normal quality:2)"
+    },
+    {
+      "title": {
+        "de": "Das leuchtende Tor",
+        "en": "The Glowing Gate"
+      },
+      "author": "Photographer",
+      "source": "https://civitai.com/images/1044353",
+      "prompt": "An enigmatic door awaits at the end of a winding path, adorned with overgrown vines and emanating an otherworldly glow.\nstone road, blurry, fantasy, epic",
+      "negative": "cartoon, painting, illustration, (worst quality, low quality, normal quality:2)"
+    },
+    {
+      "title": {
+        "de": "Schatz im Korallenriff",
+        "en": "Treasure in the Coral Reef"
+      },
+      "author": "Photographer",
+      "source": "https://civitai.com/images/1044402",
+      "prompt": "A photo of a secret underwater world teeming with colorful coral reefs, iridescent fish, and hidden treasure chests.\nabandoned wooden chest",
+      "negative": "cartoon, painting, illustration, (worst quality, low quality, normal quality:2)"
+    }
+  ],
+  "rv": [
+    {
+      "title": {
+        "de": "Porträt im Licht der Stadt",
+        "en": "Portrait in City Lights"
+      },
+      "author": "SG_161222",
+      "source": "https://civitai.com/images/1804580",
+      "prompt": "instagram photo, closeup face photo of 18 y.o swedish woman in dress, beautiful face, makeup, night city street, bokeh, motion blur",
+      "negative": "(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime, mutated hands and fingers:1.4), (deformed, distorted, disfigured:1.3), poorly drawn, bad anatomy, wrong anatomy, extra limb, missing limb, floating limbs, disconnected limbs, mutation, mutated, ugly, disgusting, amputation"
+    },
+    {
+      "title": {
+        "de": "Porträt im Neonlicht",
+        "en": "Neon Portrait"
+      },
+      "author": "SG_161222",
+      "source": "https://civitai.com/images/2025535",
+      "prompt": "city street, neon, fog, volumetric, closeup portrait photo of young woman in dark clothes",
+      "negative": "embedding:BadDream, (embedding:UnrealisticDream:1.2)"
+    },
+    {
+      "title": {
+        "de": "Herbstlandschaft unter dunklen Wolken",
+        "en": "Autumn Landscape Under Dark Clouds"
+      },
+      "author": "SG_161222",
+      "source": "https://civitai.com/images/1804577",
+      "prompt": "professional photo, photo of autumn landscape, dramatic lighting, gloomy, cloudy weather",
+      "negative": "(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime:1.4), text, cropped, out of frame, worst quality, low quality, jpeg artifacts, ugly, duplicate, morbid, mutilated, extra fingers, mutated hands, poorly drawn hands, poorly drawn face, mutation, deformed, blurry, dehydrated, bad anatomy, bad proportions, extra limbs, cloned face, disfigured, gross proportions, malformed limbs, missing arms, missing legs, extra arms, extra legs, fused fingers, too many fingers, long neck, embedding:BadDream, embedding:UnrealisticDream"
+    }
+  ],
+  "rev": [
+    {
+      "title": {
+        "de": "Kirschblüte im japanischen Garten",
+        "en": "Cherry Blossoms in a Japanese Garden"
+      },
+      "author": "Zovya",
+      "source": "https://civitai.com/images/9038035",
+      "prompt": "(digital painting),(best quality), serene Japanese garden, cherry blossoms in full bloom, koi pond, footbridge, pagoda, Ukiyo-e art style, Hokusai inspiration, Deviant Art popular, 8k ultra-realistic, pastel color scheme, soft lighting, golden hour, tranquil atmosphere, landscape orientation, (score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up, high res, 4k)",
+      "negative": "(worst quality:1.2), (low quality:1.2), (lowres:1.1), (monochrome:1.1), (greyscale), multiple views, comic, sketch, (((bad anatomy))), (((deformed))), (((disfigured))), watermark, multiple_views, mutation hands, mutation fingers, extra fingers, missing fingers, watermark, (score_3_up, score_4_up, score_5_up, monochrome, vector art, blurry)"
+    },
+    {
+      "title": {
+        "de": "Porträt mit blauen Augen",
+        "en": "Portrait with Blue Eyes"
+      },
+      "author": "Zovya",
+      "source": "https://civitai.com/images/9038032",
+      "prompt": "((best quality)), ((masterpiece)), (detailed), close-up person, long hair, (fantasy art:1.3), cute cyborg girl, highly detailed face, beautiful artwork illustration, (portrait composition:1.3), (8k resolution:1.2), (score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up, high res, 4k)",
+      "negative": "3d, cartoon, anime, sketches, (worst quality, bad quality, child, cropped:1.4) ((monochrome)), ((grayscale)), (score_3_up, score_4_up, score_5_up, monochrome, vector art, blurry)"
+    },
+    {
+      "title": {
+        "de": "Der Turm unter dem Blutmond",
+        "en": "The Tower Under the Blood Moon"
+      },
+      "author": "Zovya",
+      "source": "https://civitai.com/images/9038034",
+      "prompt": "(masterpiece, best quality:1.4), cinematic light, colorful, high contrast, mountain, grass, tree, night, (horror (theme):1.2), (masterpiece, best quality:1.4), (captivating digital art), cinematic lighting, colorful, high contrast, eerie mountain landscape, lush grass, twisted trees, night scene, (horror theme:1.2), (menacing monster:1.2) lurking in shadows, dark atmosphere, blood rain pouring down, blood-red river flowing, haunting blood moon in the sky, chilling and intense visual experience, dark, blood rain, blood river, blood moon, (score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up, high res, 4k)",
+      "negative": "(worst quality:1.2), (low quality:1.2), (lowres:1.1), (monochrome:1.1), (greyscale), multiple views, comic, sketch, (((bad anatomy))), (((deformed))), (((disfigured))), watermark, multiple_views, mutation hands, mutation fingers, extra fingers, missing fingers, watermark, (score_3_up, score_4_up, score_5_up, monochrome, vector art, blurry)"
+    }
+  ],
+  "zanime": [
+    {
+      "title": {
+        "de": "Hexenflug vor dem Vollmond",
+        "en": "Witch Flying Across the Full Moon"
+      },
+      "author": "SeeSee21",
+      "source": "https://huggingface.co/SeeSee21/Z-Anime/blob/main/images/1.png",
+      "prompt": "A young anime witch girl sitting on her flying broomstick silhouetted against a giant full moon in the night sky. She has messy purple hair blowing in the wind under a classic pointed witch hat, wearing a short black dress with tattered edges and striped thigh-high stockings. Her black cat familiar perched on the back of the broom, both looking down at the town far below. Countless stars twinkling in the deep blue night sky, wispy clouds drifting past. Small glowing magical sparkles trailing behind the broom. The town below shows tiny warm lights from windows. Whimsical and magical atmosphere, classic anime witch aesthetic with modern style, beautiful night sky colors, sense of freedom and adventure, Kiki's Delivery Service inspired mood, masterpiece illustration quality."
+    },
+    {
+      "title": {
+        "de": "Rothaarige Drachendämonin",
+        "en": "Red-Haired Dragon Demoness"
+      },
+      "author": "SeeSee21",
+      "source": "https://huggingface.co/SeeSee21/Z-Anime/blob/main/images/3.png",
+      "prompt": "Create a highly detailed anime-style fantasy illustration of a powerful dragon demon woman, shown solo, radiating confidence and danger. She has long, flowing red hair that moves freely through the heated air, catching warm highlights from the surrounding flames. Her eyes glow a deep, molten gold, intense and piercing, expressing a seductive yet fierce determination. Large, curved black horns rise from her head, framing her face and emphasizing her demonic presence, while massive red dragon wings extend behind her, partially spread and illuminated by firelight.  Her physique is curvy and voluptuous, with confident posture and balanced, elegant anatomy. Her glossy skin reflects the surrounding flames, enhancing her supernatural aura. She wears revealing red-and-black dragon-scale armor crafted from metallic and organic materials. A shiny, sculpted breastplate barely covers her chest, while her midriff remains exposed, highlighting her strength and sensuality. High-cut armored bottoms with dragon motifs and thigh-high armored boots complete the outfit, combining battle readiness with provocative fantasy design. Sharp claws extend from her fingers, reinforcing her dangerous nature.  She holds a glowing fireball in one hand, flames swirling tightly around her palm, while fiery energy and embers coil around her body. The fire casts dynamic highlights and shadows across her armor, skin, and wings, creating dramatic depth.  The background depicts a cinematic volcanic landscape filled with flowing lava, erupting rock formations, thick smoke, and glowing embers drifting through the air. The environment feels vast, hot, and alive with destructive energy. Dramatic anime lighting dominates the scene, with strong warm highlights, deep shadows, and intense contrast, enhancing the epic fantasy mood.  The composition is powerful and commanding, with the character clearly as the focal point. The overall style is a polished, professional anime fantasy illustration — highly detailed, emotionally charged, visually intense, and designed to feel bold, dangerous, and irresistibly striking."
+    },
+    {
+      "title": {
+        "de": "Porträt von Villetta Nu",
+        "en": "Portrait of Villetta Nu"
+      },
+      "author": "SeeSee21",
+      "source": "https://huggingface.co/SeeSee21/Z-Anime/blob/main/images/7.png",
+      "prompt": "Create a refined and highly detailed anime illustration of Villetta Nu from Code Geass, shown sitting indoors on a bed in a composed and elegant pose while looking directly at the viewer. Make her clearly recognizable, with long gray hair tied into a high ponytail, yellow eyes, dark skin, bold lipstick, subtle eye makeup, and a confident mature expression. Her outfit should feel true to her stylish military-inspired aesthetic, including a fitted white shirt, red necktie, dark skirt, black belt, long boots, and long gloves with a sleek polished look. Use warm indoor lamplight and a sophisticated bedroom setting with soft shadows, clean furniture, and a rich color atmosphere. The image should feel classy, commanding, stylish, and unmistakably like Villetta."
+    }
+  ],
+  "z": [
+    {
+      "title": {
+        "de": "Nordische Kriegerin",
+        "en": "Norse Warrior"
+      },
+      "author": "CivitaiOfficial",
+      "source": "https://civitai.com/images/111679194",
+      "prompt": "Horror-themed (extreme close shot of eyes :1.3) of nordic woman, (war face paint:1.2), mohawk blonde haircut wit thin braids, runes  tattoos, sweat, (detailed dirty skin:1.3) shiny, (epic battleground backgroun :1.2), analog, haze, (lens blur :1.3), hard light,  sharp focus on eyes, low saturation, by ilya kuvshinov and flora bosil, eerie, unsettling, dark, spooky, suspenseful, grim, highly detailed"
+    },
+    {
+      "title": {
+        "de": "Krieger im Scherbensturm",
+        "en": "Warrior in a Storm of Shards"
+      },
+      "author": "CivitaiOfficial",
+      "source": "https://civitai.com/images/111679198",
+      "prompt": "concept art hidden face, mysterious, hooded, full body, dark enigmatic warrior, standing, storm of falling shards, glowing ethereal giant heavy thick sword in hand, warrior, intricate armor, tattered cloak that billows in the wind, atmosphere is charged with an otherworldly energy, fantasy realism, dramatic lighting, detailed textures to bring the scene to life, digital artwork, illustrative, painterly, matte painting, highly detailed"
+    },
+    {
+      "title": {
+        "de": "Steingolem im Wald",
+        "en": "Stone Golem in the Forest"
+      },
+      "author": "CivitaiOfficial",
+      "source": "https://civitai.com/images/111679196",
+      "prompt": "giant rock golem with moss growing on his rocky shoulders, rough rocks, rough stone, unpolished, dirty, ancient, standing, photoreal style, dark shadowy forest background"
+    }
+  ],
+  "flux": [
+    {
+      "title": {
+        "de": "Reisende auf dem verschneiten Pass",
+        "en": "Traveler on a Snowy Mountain Pass"
+      },
+      "author": "CivitaiOfficial",
+      "source": "https://civitai.com/images/119138982",
+      "prompt": "Cinematic close-up portrait of a cloaked traveler standing on a mountain pass, snow swirling in the air, distant peaks behind her, wind-tousled hair, cold blue tones, quiet sense of endurance and journey"
+    },
+    {
+      "title": {
+        "de": "Glühende Augen in der Gasse",
+        "en": "Glowing Eyes in the Alley"
+      },
+      "author": "Greebnick",
+      "source": "https://civitai.com/images/129694053",
+      "prompt": "A pale-skinned woman crouching in the deep shadows of an ancient cobblestone alley, completely blending with the darkness. Only her glowing amber eyes and the faint outline of her flexible, athletic body are visible. Her long black hair cascades down like fine silk threads. She wears a tight, shadow-absorbing black leather outfit, her muscular forearms exposed to show intricate ancient tattoos and faint scars. Thick, suffocating magical fog swirls around her legs. Low angle shot, highly detailed, dark fantasy, volumetric lighting, tense and eerie atmosphere."
+    },
+    {
+      "title": {
+        "de": "Grüne Kapuze im Schneesturm",
+        "en": "Green Hood in a Blizzard"
+      },
+      "author": "mbates",
+      "source": "https://civitai.com/images/128248032",
+      "prompt": "medieval fantasy, outdoors, deep forest,snow storm, heavy wind, path,\nwoman, early 20s, red hair, shoulder-length hair, green eyes, medium breasts, green gold trimmed hooded coat, coat hood pulled up, dark blue long sleeve shirt, walking, portrait, looking back at viewer,\n\ntavern in distance along path,"
+    }
+  ]
+}

@@ -45,6 +45,8 @@ class Prompts(unittest.TestCase):
     def test_model_defaults(self):
         self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))
         self.assertEqual(POSITIVE['ponysemi'], POSITIVE['pony'])
+        self.assertEqual(POSITIVE['illsemi'], 'masterpiece, best_quality, high_quality, detailed, realistic')
+        self.assertEqual(NEGATIVE['illsemi'], 'worst_quality, bad_quality')
         self.assertEqual(NEGATIVE['ponysemi'], 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored')
         self.assertTrue(NEGATIVE['cyberxl'].startswith('cartoon, illustration, anime, painting'))
         for key in MODELS:
@@ -64,3 +66,40 @@ class Prompts(unittest.TestCase):
                         self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
                     else:
                         self.assertEqual(graph['4']['inputs']['text'],negative)
+
+    def test_examples_are_complete_and_reach_the_graph(self):
+        from prompting import EXAMPLES
+        from embeddings import OPTIONS, active
+        from storage import CAT
+        from dreamhild_workflows import sizes_for
+        self.assertEqual(EXAMPLES.keys(),MODELS.keys())
+        files=dict(flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
+                   z_model='z',z_text='qwen',z_vae='ae')
+        sources=set()
+        for key,items in EXAMPLES.items():
+            self.assertEqual(len(items),3)
+            for lang in ('de','en'):
+                titles={item['title'][lang] for item in items}
+                self.assertEqual(len(titles),3)
+                self.assertTrue(all(title.strip() and '\n' not in title for title in titles))
+            for item in items:
+                with self.subTest(model=key,source=item['source']):
+                    self.assertTrue(item['author'].strip())
+                    self.assertTrue(item['source'].startswith(('https://civitai.com/images/', 'https://civitai.red/images/',
+                                                              'https://huggingface.co/SeeSee21/Z-Anime/')))
+                    self.assertNotIn(item['source'],sources)
+                    sources.add(item['source'])
+                    self.assertEqual('negative' in item,key not in DISTILLED)
+                    pos,neg=item['prompt'],item.get('negative','')
+                    self.assertTrue(pos.strip())
+                    self.assertNotIn(neg,('Leer','Nicht angegeben'))
+                    self.assertNotRegex((pos+neg).lower(),r'<(?:lora|lyco|hypernet):|[\x80-\x9f\ufffd]')
+                    self.assertLessEqual(active(neg),set(OPTIONS.get(key,())))
+                    self.assertLessEqual(active(neg),CAT.keys())
+                    width,height=sizes_for(key)[0]
+                    graph=base_graph(dict(width=width,height=height,model=key,seed=12,positive=pos,negative=neg),files)
+                    self.assertEqual(graph['3']['inputs']['text'],pos)
+                    if key in DISTILLED:
+                        self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
+                    else:
+                        self.assertEqual(graph['4']['inputs']['text'],neg)

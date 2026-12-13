@@ -1,4 +1,8 @@
-"""Editable model-specific prompt defaults."""
+"""Editable model defaults and the selected, source-attributed prompt examples."""
+import json
+from pathlib import Path
+
+EXAMPLES = json.loads((Path(__file__).parent / 'assets/examples.json').read_text(encoding='utf-8'))
 
 PONY_SCORES = 'score_9, score_8_up, score_7_up'
 PONY_EXCLUSIONS = ('(worst quality:1.2), (low quality:1.2), (normal quality:1.2), lowres, bad anatomy, '
@@ -9,7 +13,7 @@ POSITIVE = {
     'perfect': '', 'cyberxl': '', 'ponysemi': PONY_SCORES,
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
     'pony': PONY_SCORES,
-    'semi11': 'masterpiece, best quality, high quality, ultra-detailed',
+    'illsemi': 'masterpiece, best_quality, high_quality, detailed, realistic',
     'ill': '(masterpiece, best quality), ultra-detailed',
     'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
 }
@@ -27,7 +31,7 @@ NEGATIVE = {
     'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'ponyrealism': 'score_4, score_5, score_6',
     'pony': 'score_6, score_5, score_4, ' + PONY_EXCLUSIONS,
-    'semi11': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
+    'illsemi': 'worst_quality, bad_quality',
 }
 
 for key in ('alb','art','night','par','zanime'):

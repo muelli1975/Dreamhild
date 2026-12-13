@@ -14,11 +14,6 @@ subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
                 '--add-data', 'README.md;.', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'
-# The existing Comfy runtime supplies Torch, Transformers and the HF stack.
-# Keep the CCSR-only modules separate so upgrades work with an installed runtime.
-subprocess.run([sys.executable, '-m', 'pip', 'install', '--no-deps', '--no-compile',
-                '--only-binary=:all:', '--target', dist/'Dreamhild/_internal/vendor/ccsr_lib',
-                'diffusers==0.37.1', 'importlib-metadata==8.7.0', 'zipp==3.23.0'], check=True)
 for relative, source in bundled_upscalers(Store(print, Event())).items():
     destination = dist / 'Dreamhild' / relative
     destination.parent.mkdir(exist_ok=True, parents=True)

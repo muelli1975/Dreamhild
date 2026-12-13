@@ -30,7 +30,7 @@ def alphabetical(keys):
 
 IMAGE_GROUPS = (
     ('SDXL', alphabetical(('real','jug','alb','art','par','night','cyberxl'))),
-    ('Illustrious', alphabetical(('semi11','ill','perfect'))),
+    ('Illustrious', alphabetical(('illsemi','ill','perfect'))),
     ('Pony', alphabetical(('pony','ponyrealism','ponysemi'))),
     ('SD 1.5', alphabetical(SD15)),
     ('Z-Image', alphabetical(Z_MODELS)),

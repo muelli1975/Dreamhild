@@ -15,7 +15,7 @@ MODEL_NAMES = {
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
     'rv': 'RealisticVision', 'cyber': 'CyberRealistic', 'real': 'RealVisXL',
     'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',
-    'par': 'Paradox3', 'night': 'NightVisionXL', 'semi11': 'CyberIllustrious-Semi',
+    'par': 'Paradox3', 'night': 'NightVisionXL', 'illsemi': 'CyberIllustrious-Semi',
     'ill': 'CyberIllustrious', 'pony': 'CyberRealistic-Pony', 'ponyrealism': 'PonyRealism',
     'z': 'Z-Image-Turbo', 'zanime': 'Z-Anime', 'flux': 'FLUX.2-Klein-4B',
 }
@@ -26,7 +26,7 @@ UPSCALER_NAMES = {
     'anime': 'AnimeSharp-4x', 'remacri': 'Remacri', 'webphoto': 'RealWebPhoto-v4',
     'siax': 'Siax', 'nomos2': 'Nomos2-HQ-MoSR', 'face': 'FaceUpDAT',
     'swin': 'SwinIR-S-4x', 'sharpv2': 'UltraSharp-V2', 'esrplus': 'RealESRGAN',
-    'ccsr': 'CCSR-v2', 'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
+    'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
     'lanczos': 'Lanczos', 'nickel': 'NickelbackFS-4x', 'supersp': 'NMKD-Superscale-4x',
     'nmkd8': 'NMKD-8x',
 }

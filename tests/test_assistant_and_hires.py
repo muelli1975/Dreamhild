@@ -24,6 +24,10 @@ class TestUpdates(unittest.TestCase):
         custom = '(score_8_up:0.7), score_9\nBREAK\n'
         self.assertEqual(current_prefix(pony, custom + 'old scene'), custom + body)
         self.assertEqual(current_prefix(pony, POSITIVE['ill']), POSITIVE['ill'] + ', ' + body)
+        semi = POSITIVE['illsemi'] + ', ' + body
+        self.assertEqual(current_prefix(pony, POSITIVE['illsemi']), semi)
+        self.assertEqual(current_prefix(semi, ''), body)
+        self.assertEqual(current_prefix(semi, POSITIVE['illsemi']), semi)
         sign = 'a sign reading "score_9 BREAK"'
         self.assertEqual(current_prefix(sign, ''), sign)
 
@@ -168,7 +172,7 @@ class TestUpdates(unittest.TestCase):
         self.assertEqual(selected_height(SD15_PIXEL,WORK_SIZE,432,768),1536)
 
     def test_model_sampler_in_sdxl_hires(self):
-        for key in ('real','jug','ill','pony','semi11'):
+        for key in ('real','jug','ill','pony','illsemi'):
             graph=output_graph(dict(RECIPE,model=key),'base.png',FILES,'lanczos',2160,True,method=LATENT)
             node=graph['16']['inputs']
             self.assertEqual((node['cfg'],node['sampler_name'],node['scheduler']),BASE[key][1:4])

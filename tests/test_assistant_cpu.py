@@ -107,7 +107,7 @@ class RequestTests(unittest.TestCase):
     def test_call_counts_and_prompt_prefix(self):
         runtime = Mock()
         runtime.start.return_value = (server_process(),'http://localhost','test')
-        def run(brief):
+        def run(brief, *, improve=False, edit_index=None):
             calls=[]
             def respond(req,timeout):
                 if req.full_url.endswith('/health'):
@@ -119,6 +119,8 @@ class RequestTests(unittest.TestCase):
                 kind = data['response_format']['json_schema']['name']
                 if kind=='scene_review':
                     reply = dict(corrections=[])
+                elif improve or edit_index is not None:
+                    reply = dict(title='Nacht',english_prompt='A blue train at the station.')
                 else:
                     reply = dict(action='replace',message='',drafts=[
                         dict(index=1,title='Nacht',english_prompt='A blue train at the station.')])
@@ -127,14 +129,25 @@ class RequestTests(unittest.TestCase):
             with patch('assistant_backend.request.build_opener') as opener:
                 opener.return_value.open.side_effect=respond
                 task=dict(instruction=brief,drafts=[],positive='',negative='')
+                if improve:
+                    task.update(improve=True, positive='A blue train.')
                 complete(None,None,[dict(role='user',content=json.dumps(task))],Event(),Mock(),
-                         runtime=runtime,model_key='dream')
+                         runtime=runtime,model_key='dream',edit_index=edit_index)
             return calls
         ordinary = run('Noch eine Variante bitte.')
         linked = run('Eine Variante der gleichen Szene.')
         self.assertEqual((len(ordinary),len(linked)),(1,2))
         self.assertEqual(linked[1]['response_format']['json_schema']['name'],'scene_review')
         system = ordinary[0]['messages'][0]['content']
+        improved = run('Prompt verbessern', improve=True)
+        edited = run('Ändere Entwurf 1.', edit_index=1)
+        for calls in (ordinary, linked, improved, edited):
+            instruction = calls[0]['messages'][0]['content']
+            self.assertIn("Respect the user's artistic intent", instruction)
+            self.assertIn('Preserve sensuality, eroticism', instruction)
+            self.assertIn('Do not introduce them where they were neither requested nor implied.', instruction)
+        self.assertIn('Improve the positive image prompt.', improved[0]['messages'][0]['content'])
+        self.assertIn('Rewrite the supplied single draft', edited[0]['messages'][0]['content'])
         self.assertNotIn('Creative brief',system)
         self.assertFalse({'temperature','top_p','top_k'}.intersection(ordinary[0]))
         self.assertEqual(ordinary[0]['max_tokens'],6144)

@@ -19,7 +19,7 @@ DESCRIPTIONS = {
     MODELS['ponyrealism']: (
         'Fotografie. Score-Tags und Motiv mit BREAK trennen.',
         'Photography. Separate score tags and subject with BREAK.'),
-    MODELS['semi11']: (
+    MODELS['illsemi']: (
         'Halbrealistische Illustrationen. Pose, Kleidung und Licht als Tags angeben.',
         'Semi-realistic illustration. Use tags for pose, clothing and light.'),
     MODELS['ill']: (
@@ -88,10 +88,6 @@ DESCRIPTIONS = {
     '4× FaceUpDAT': (
         "Spezialisiert auf Gesichter in Fotos guter Ausgangsqualität. Auf dem FaceUp-Datensatz trainiert.",
         "Specializes in faces in good-quality photos. Trained on the FaceUp dataset."),
-    # https://github.com/csslc/CCSR/tree/CCSR-v2.0
-    'CCSR v2': (
-        "Rekonstruiert feine Details in einem Diffusionsschritt. Verarbeitet überlappende Kacheln und gleicht die Farben an die Vorlage an. Kann Texturen verändern.",
-        "Reconstructs fine detail in one diffusion step. Processes overlapping tiles and matches the original colors. May change textures."),
     # https://huggingface.co/ByteDance-Seed/SeedVR2-3B
     'SeedVR2 3B INT8': (
         "Generatives Modell zur Restaurierung von Bildern und Videos in einem Diffusionsschritt. Hier kommt die quantisierte 3B-Variante zum Einsatz.",
