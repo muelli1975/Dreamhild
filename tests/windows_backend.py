@@ -220,7 +220,9 @@ def main():
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
     store.runtime()
-    check_ccsr_and_z(store,event,report)
+    if "--ccsr" in sys.argv:
+        check_ccsr_and_z(store,event,report)
+        return
     check_sd15_hires(store,event,report)
     from assistant_backend import complete, prepare_assistant
     import ctypes

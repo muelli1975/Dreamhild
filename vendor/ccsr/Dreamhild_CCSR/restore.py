@@ -16,7 +16,9 @@ if _lib.is_dir() and str(_lib) not in sys.path:
     sys.path.insert(0, str(_lib))
 
 from diffusers import AutoencoderKL, ControlNetModel, DDPMScheduler, UNet2DConditionModel
-from transformers import CLIPTextConfig, CLIPTextModel, CLIPTokenizer
+from transformers import CLIPTokenizer
+from comfy.clip_model import CLIPTextModel
+from comfy.ops import disable_weight_init
 
 
 def config(path):
@@ -30,9 +32,11 @@ def component(root, name, device, dtype):
     state = load_file(str(directory / (filename+'.safetensors')))
     with torch.device('meta'):
         if name == 'text_encoder':
-            model = CLIPTextModel(CLIPTextConfig.from_dict(settings))
-            # Recent Transformers versions make this buffer non-persistent.
-            model.text_model.embeddings.position_ids = state.pop('text_model.embeddings.position_ids')
+            # Use the pinned Comfy implementation. SD 2.1 needs only token
+            # features, not a pooled projection or stored position indices.
+            model = CLIPTextModel(settings, dtype, 'meta', disable_weight_init).text_model
+            state.pop('text_model.embeddings.position_ids')
+            state = {k.removeprefix('text_model.'): v for k,v in state.items()}
         elif name == 'controlnet':
             for key in ('use_vae_encode_condition','use_image_cross_attention','use_image_cross_attention_only_decoder'):
                 settings.pop(key)
@@ -84,7 +88,7 @@ def restore(root, image, width, height, seed, device, progress):
     tokenizer = CLIPTokenizer.from_pretrained(str(root/'tokenizer'), local_files_only=True)
     tokens = tokenizer('clean, high-resolution, 8k', padding='max_length', max_length=77, return_tensors='pt')
     encoder = component(root, 'text_encoder', device, dtype)
-    text = encoder(tokens.input_ids.to(device))[0]
+    text = encoder(tokens.input_ids.to(device), dtype=dtype)[0]
     del encoder
     tick()
     rgb = torch.nn.functional.interpolate(image[..., :3].movedim(-1,1).float(), size,

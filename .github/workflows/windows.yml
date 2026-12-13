@@ -43,6 +43,8 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
           Get-FileHash dist/Dreamhild_0.5.23_Windows_x64.zip -Algorithm SHA256
+      - name: Test packaged CCSR inference and Z-Image Hires nodes on Windows CPU
+        run: python tests/windows_backend.py --ccsr
       - uses: actions/upload-artifact@v4
         with:
           name: Dreamhild_0.5.23_Windows_x64
