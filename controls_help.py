@@ -32,6 +32,7 @@ GUIDE_COLUMNS = (
     ),
     (
         ('Ausgabe', (
+            ('Auf Modellvorgabe zurücksetzen', 'Setzt beide Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurück.'),
             ('Modellwechsel', 'Grundgröße beibehalten, wenn das neue Modell sie unterstützt'),
             ('Hires · Breite × Höhe', 'Verfeinertes Bild in den angezeigten Pixelmaßen speichern'),
             ('Upscale', 'Gewähltes Hires-Bild skalieren. Für das Grundbild „Base“ wählen.'),
@@ -42,7 +43,6 @@ GUIDE_COLUMNS = (
             ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
         ('Prompt', (
-            ('Prompts → Beispiele', 'Titel anklicken, um beide Promptfelder zu füllen'),
             ('Prompt speichern …', 'Sichert beide vorhandenen Promptfelder.'),
             ('Promptvorgaben wiederherstellen', 'Ersetzt beide Promptfelder durch die Modellvorgaben, auch wenn sie leer sind.'),
             ('Prompt verbessern', 'Einen Vorschlag erstellen und vor dem Übernehmen prüfen'),

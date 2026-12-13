@@ -1,8 +1,4 @@
-"""Model-specific prompt defaults and three offline examples per checkpoint."""
-import json
-from pathlib import Path
-
-EXAMPLES = json.loads((Path(__file__).parent / 'assets' / 'examples.json').read_text(encoding='utf-8'))
+"""Editable model-specific prompt defaults."""
 
 PONY_SCORES = 'score_9, score_8_up, score_7_up'
 PONY_EXCLUSIONS = ('(worst quality:1.2), (low quality:1.2), (normal quality:1.2), lowres, bad anatomy, '

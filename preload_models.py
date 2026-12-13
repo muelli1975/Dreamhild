@@ -4,7 +4,8 @@ from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font, ttk
+from textwrap import fill
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
@@ -82,6 +83,7 @@ def inspect_files(key, store):
 class PreloadDialog(tk.Toplevel):
     def __init__(self, app, start, excluded=()):
         super().__init__(app.win,bg=APP_BG)
+        self.withdraw()
         self.app, self.start = app, start
         self.title(tr('Modelle vorab laden …'))
         self.transient(app.win)
@@ -143,15 +145,22 @@ class PreloadDialog(tk.Toplevel):
         heading(self.upscalers,'Prompt-Assistenz')
         options(self.upscalers,ASSISTANTS)
         self.shared_runtime=tk.StringVar(self)
-        tk.Label(self.upscalers,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
-                 padx=0,anchor='w').pack(anchor='w',pady=(2,0))
+        shared=tk.Label(self.upscalers,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
+                        padx=0,anchor='w')
+        shared.pack(anchor='w',pady=(2,0))
+        # Reserve the wider of the installed and download states before the first map.
+        measure=font.Font(root=self,font=shared.cget('font')).measure
+        states=(tr('Vorhanden'),amount(999_900_000),amount(1_000_000_000))
+        self.shared_runtime.set(max(map(self.runtime_text,states),key=measure))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
         footer.pack(fill='x')
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
         for variable in (self.total,self.runtime):
-            tk.Label(footer,textvariable=variable,bg=APP_BG,fg=MUTED).pack(
-                anchor='w',pady=(0,2 if compact else 8))
+            line=tk.Label(footer,textvariable=variable,bg=APP_BG,fg=MUTED,width=1,anchor='w')
+            line.pack(fill='x',pady=(0,2 if compact else 8))
+            if variable is self.total:
+                attach_tooltip(line,lambda:fill(self.total.get(),80) if self.errors else '')
         actions=tk.Frame(footer,bg=APP_BG)
         actions.pack(fill='x')
         ttk.Button(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
@@ -161,9 +170,16 @@ class PreloadDialog(tk.Toplevel):
         ttk.Button(actions,text=tr('Abbrechen'),command=self.destroy).pack(side='right',padx=6)
         self.bind('<Escape>',lambda _:self.destroy())
         self.bind('<Return>',lambda _:self.apply())
+        self.update_idletasks()
+        body.grid_columnconfigure(1,minsize=self.upscalers.winfo_reqwidth())
+        self.shared_runtime.set('')
         self.scan()
+        self.deiconify()
         self.grab_set()
         self.focus_set()
+
+    def runtime_text(self,size):
+        return tr('Gemeinsame Laufzeit · {} · {}',self.app.assistant_device,size)
 
     def scan(self):
         if self.timer is not None:
@@ -208,7 +224,7 @@ class PreloadDialog(tk.Toplevel):
                         gguf=CAT[k][0]['path']
                         runtime={p:n for p,n in missing.items() if p!=gguf}
                         size=amount(sum(runtime.values())) if runtime else tr('Vorhanden')
-                        self.shared_runtime.set(tr('Gemeinsame Laufzeit · {} · {}', self.app.assistant_device, size))
+                        self.shared_runtime.set(self.runtime_text(size))
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
                 elif kind=='error':
@@ -244,7 +260,7 @@ class PreloadDialog(tk.Toplevel):
         if not selected:
             msg=tr('Keine Downloads erforderlich') if any(v.get() for v in self.values.values()) else tr('Keine Auswahl')
         elif issue:
-            msg=issue
+            msg=' '.join(issue.splitlines())
         elif not ready:
             msg=tr('Modelldateien werden geprüft …')
         else:

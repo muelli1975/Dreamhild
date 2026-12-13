@@ -94,7 +94,7 @@ def check_interface():
             assert widget.winfo_ismapped() and widget.instate(['disabled']),widget
         for widget in (look.check,look.keep_check,look.slider):
             assert widget.winfo_ismapped() and widget.cget('state')=='disabled',widget
-        for widget in (app.start, app.methodbox, app.progress, app.profilebox):
+        for widget in (app.start, app.methodbox, app.progress, app.profilebox,app.defaults_button,app.preload_button):
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
@@ -131,6 +131,10 @@ def check_interface():
         app.method.set(PROCEDURES[1])
         win.update()
         assert app.prompt.winfo_ismapped() and app.prompt.winfo_height() >= app.prompt.winfo_reqheight()
+        assert app.defaults_button.cget('text')==('Auf Modellvorgabe zurücksetzen' if language=='de' else 'Reset to model defaults')
+        for action in (app.preload_button,app.defaults_button):
+            assert action.winfo_width()>=action.winfo_reqwidth()
+        assert app.defaults_button.winfo_rootx()+app.defaults_button.winfo_width()<app.preload_button.winfo_rootx()
         for title, field in [(size_label, app.formatbox), (count_label, app.countbox),
                              ('Upscaler', app.upbox), (target_label, app.height_box)]:
             caption = by_text(title)
@@ -592,7 +596,7 @@ def check_interface():
     # This test pumps Tk with update() instead of mainloop(). Finalize any
     # discarded Tk variables on this thread before the file scan starts.
     gc.collect()
-    from preload_models import BUNDLED_UPSCALERS, NOTES, IMAGE_GROUPS, amount
+    from preload_models import BUNDLED_UPSCALERS, NOTES, IMAGE_GROUPS, amount, inspect_files
     from storage import CAT
     from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
@@ -608,12 +612,25 @@ def check_interface():
                 path.write_bytes(data)
                 specs.append(dict(spec,size=len(data),sha256=sha256(data).hexdigest()))
             CAT[key]=specs
-        app.downloads()
-        dialog=app.preloader.dialog
-        deadline=time.monotonic()+8
-        while dialog.timer is not None and time.monotonic()<deadline:
-            win.update();time.sleep(.02)
-        win.update()
+        # A fast scan can hide a resize between the first frame and the last result.
+        release=threading.Event()
+        def delayed_scan(key,store):
+            release.wait(8)
+            return inspect_files(key,store)
+        with patch('preload_models.inspect_files',delayed_scan):
+            app.downloads()
+            dialog=app.preloader.dialog
+            win.update()
+            def geometry():
+                return dialog.winfo_width(),dialog.winfo_height(),dialog.upscalers.winfo_width()
+            initial=geometry()
+            assert dialog.winfo_ismapped() and not dialog.shared_runtime.get()
+            release.set()
+            deadline=time.monotonic()+8
+            while dialog.timer is not None and time.monotonic()<deadline:
+                win.update();time.sleep(.02)
+            win.update()
+            assert geometry()==initial,(initial,geometry())
     assert list(dialog.values)==expected_keys
     assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(expected_keys)
     labels = {str(w.cget('text')) for w in descendants(dialog) if w.winfo_class() == 'TButton'}
@@ -656,6 +673,8 @@ def check_interface():
     assert len(shared)<sum(len(dialog.plans[key]) for key in ('runtime','z','zanime'))
     assert amount(sum(shared.values())) in dialog.total.get()
     dialog.select_all(True)
+    win.update_idletasks()
+    assert geometry()==initial
     assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.total.get()
     dialog.select_all(False)
     assert dialog.submit.instate(['disabled'])
@@ -669,6 +688,18 @@ def check_interface():
     from tkinter import ttk
     assert ttk.Style(win).lookup('TSpinbox','fieldbackground')=='#181818'
     dialog.destroy()
+    # Cover the longer German CUDA status even on CPU-only runners.
+    with patch.object(app,'assistant_device','NVIDIA (CUDA)'), patch('preload_models.inspect_files',return_value={}):
+        app.downloads()
+        dialog=app.preloader.dialog
+        win.update_idletasks()
+        initial=geometry()
+        for status in ('Vorhanden','605.8 MB'):
+            dialog.shared_runtime.set(dialog.runtime_text(status))
+            win.update_idletasks()
+            assert geometry()==initial,(initial,geometry())
+            assert dialog.winfo_reqwidth()<=initial[0]
+        dialog.destroy()
     from controls_help import GuidePanels
     from language import tr
     app.help()
@@ -819,7 +850,7 @@ def check_interface():
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
     assert app.state()['negative']==''
-    app.examples_menu.invoke(0)
+    app.set_prompt_pair('a clock', 'blur')
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
@@ -834,6 +865,7 @@ def check_interface():
         popup,=app.methodbox.winfo_children()
         tip,=popup.winfo_children()
         assert expected in tip.cget('text') and '3157 × 2160 px' in tip.cget('text')
+        assert app.up.get() in tip.cget('text')
         app.methodbox.event_generate('<Leave>')
         win.update()
         assert not app.methodbox.winfo_children()
@@ -850,6 +882,14 @@ def check_interface():
         app.height.set('2160 px Höhe')
         assert app.upbox.instate(['!disabled'])
     from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS, Z_HIRES
+    for up in ('ccsr','ultra'):
+        app.up.set(UPSCALERS[up])
+        for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
+            assert UPSCALERS[up] in app.method_hint(method)
+    app.format.set('832 × 1216')
+    app.height.set('1080 px Höhe')
+    for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
+        assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
     app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=Z_HIRES,height=WORK_SIZE,up=UPSCALERS['ccsr']))
     win.update()
     assert app.height_box.get()=='Hires · 2728 × 1536' and '2728 × 1536' in app.summary.get()
@@ -943,7 +983,7 @@ def check_interface():
             saved = json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
             assert saved['last']==app.model_defaults()
             assert saved['presets']==app.presets and saved['output']==str(app.output)
-        from prompting import EXAMPLES, POSITIVE, NEGATIVE
+        from prompting import POSITIVE, NEGATIVE
         state = app.state()
         app.put_text(app.prompt,'sea cliffs')
         if key not in DISTILLED:
@@ -959,28 +999,30 @@ def check_interface():
         assert app.prompt_tab.get()==active
         app.update_prompt_menu()
         assert app.prompts_menu.entrycget(reset,'state')=='disabled'
+        app.seed.set('4711')
+        app.count.set('3')
+        app.put_text(app.prompt,'temporary subject')
+        if key not in DISTILLED:app.put_text(app.negative,'temporary exclusion')
+        app.method.set(PROCEDURES[1])
+        app.up.set(UPSCALERS['ccsr'])
+        app.height.set('1080 px Höhe')
+        win.update()
+        assert app.defaults_button.instate(['!disabled'])
+        app.defaults_button.invoke()
+        win.update()
+        assert app.state()==app.model_defaults() and app.defaults_button.instate(['disabled']),key
+        assert app.prompt_tab.get()==active and app.profile.get()=='Modellvorgabe'
+        assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['last']==app.state()
         app.restore(state)
         win.update()
-        with patch('socket.socket.connect',side_effect=AssertionError('Examples must be offline')):
-            menu=app.examples_menu
-            assert menu.index('end')==2
-            assert app.prompts_button.cget('text')=='Prompts'
-            for index,row in enumerate(EXAMPLES[key]):
-                assert menu.type(index)=='command'
-                assert menu.entrycget(index,'label')==row['title']['de']
-                menu.invoke(index)
-                win.update()
-                assert app.state()==dict(state,prompt=row['positive'],negative=row['negative']),key
-                assert app.prompt_tab.get()=='Positiv'
-            app.restore(state)
-            win.update()
-            assert app.state()==state
+        assert app.prompts_button.cget('text')=='Prompts'
+        assert app.prompts_menu.entrycget(0,'label')=='Prompt verbessern'
+        assert app.state()==state
     app.change_language('en')
     win.update()
     assert app.prompts_button.cget('text')=='Prompts'
     assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')=='Restore prompt defaults'
-    assert [app.examples_menu.entrycget(i,'label') for i in range(3)]==[
-        item['title']['en'] for item in EXAMPLES[app.prompt_model]]
+    assert app.prompts_menu.entrycget(0,'label')=='Improve prompt'
     app.change_language('de')
     win.update()
     app.seed.set('321')

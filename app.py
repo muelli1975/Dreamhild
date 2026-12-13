@@ -27,7 +27,7 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height
-from prompting import EXAMPLES, NEGATIVE, POSITIVE
+from prompting import NEGATIVE, POSITIVE
 from engine import Engine
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, original_hires_files, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
@@ -231,6 +231,10 @@ class App:
         label(head,tr('Modell'),True).pack(side='left')
         self.preload_button=button(head,tr('Modelle vorab laden …'),self.downloads,lock=False)
         self.preload_button.pack(side='right')
+        self.defaults_button=button(head,tr('Auf Modellvorgabe zurücksetzen'),self.reset_model)
+        self.defaults_button.pack(side='right',padx=(5,5))
+        attach_tooltip(self.defaults_button,lambda:tr(
+            'Ersetzt beide Promptfelder und setzt Grundgröße, Variantenanzahl und Seed zurück.\nAuch Verfahren, Upscaler und Zielgröße werden zurückgesetzt.'))
         model_area=ttk.Frame(form)
         model_area.grid(row=1,column=0,sticky='ew')
         model_area.columnconfigure(0,weight=1)
@@ -259,7 +263,6 @@ class App:
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
         self.prompts_button=ttk.Menubutton(prompt_head,text='Prompts',style='Input.TMenubutton')
         self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
-        self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
         self.fill_profile_menu()
@@ -527,10 +530,6 @@ class App:
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
         self.embeddings.refresh()
-        self.examples_menu.delete(0,'end')
-        for item in EXAMPLES[key]:
-            self.examples_menu.add_command(label=item['title'][self.language],
-                command=lambda row=item:self.set_prompt_pair(row['positive'],row['negative']))
         sizes=sizes_for(key)
         options=[f'{w} × {h}' for w,h in sizes]
         self.formatbox.configure(values=[SIZE_LABELS[size] for size in options])
@@ -656,11 +655,13 @@ class App:
     def match_preset(self):
         self.preset_update=None
         current=self.state()
+        defaults=current==self.model_defaults()
+        self.defaults_button.configure(state='disabled' if self.busy or defaults else 'normal')
         saved=self.profile.get()
         # Editing a setting must not silently activate a different named preset.
         if saved in self.presets and self.presets[saved] == current:
             return
-        self.profile.set('Modellvorgabe' if current==self.model_defaults() else 'Eigene Einstellungen')
+        self.profile.set('Modellvorgabe' if defaults else 'Eigene Einstellungen')
 
     def fill_profile_menu(self):
         menu=self.profile_menu
@@ -676,7 +677,6 @@ class App:
             for name in self.presets:
                 self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
-        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=tr('Promptvorgaben wiederherstellen'),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
@@ -765,6 +765,11 @@ class App:
         pair=self.prompt_presets[name]
         self.set_prompt_pair(pair.get('prompt',''),pair.get('negative'))
         self.persist()
+
+    def reset_model(self):
+        if self.busy:return
+        self.profile.set('Modellvorgabe')
+        self.apply_profile()
 
     def apply_profile(self):
         if self.busy:return
@@ -1113,7 +1118,10 @@ class App:
                 return tr('Lanczos passt das Bild auf {} an.',target)
             return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
         if method == PROCEDURES[2]:
-            return tr('Zuerst auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.', target)
+            if output == height:
+                return tr('Das Grundbild hat bereits die Zielgröße. Details bei {} ohne Upscaler verfeinern.',target)
+            scaler = self.up.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
+            return tr('Mit {} auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.',scaler,target)
         if method in HIRES_SIZES and output == hires_size(method,width,height)[1]:
             if method == SD15_PIXEL:
                 return tr('{} vergrößert das Bild. Bei {} verfeinern und direkt speichern.',self.up.get(),target)
@@ -1397,6 +1405,7 @@ class App:
                 self.preview_after=0.0
                 self.busy=False
                 for widget,state in self.controls:set_control_state(widget,state)
+                self.schedule_preset_update()
                 self.start.configure(text=tr('Generieren'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
                 if value == 'Fertig':
                     self.status.set(tr('Fertig · {:.1f} s', monotonic() - self.started_at))
