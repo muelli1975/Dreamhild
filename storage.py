@@ -108,6 +108,10 @@ def exclusive(name, event, on_wait=None):
     finally:
         lock.release()
 
+class PendingVerification(Exception):
+    """The quick preload pass must defer this large file."""
+
+
 class Store:
     def __init__(self, status, event, progress=None):
         self.progress = progress or (lambda value: None)
@@ -115,18 +119,23 @@ class Store:
         self.event = event
         self.receipts = ROOT / 'work/verified.json'
         self.verified = load_json(self.receipts, {})
+        if not isinstance(self.verified, dict):
+            self.verified = {}
 
     def record(self, key, receipt, previous=None):
         with _receipts_lock:
-            self.verified=load_json(self.receipts,{})
+            records=load_json(self.receipts,{})
+            self.verified=records if isinstance(records,dict) else {}
             if previous:
                 self.verified.pop(previous,None)
             self.verified[key]=receipt
             write_json(self.receipts,self.verified)
 
-    def verify(self, path, spec):
+    def verify(self, path, spec, *, quick=False):
         stat = path.stat()
-        key = str(path.resolve())
+        if spec.get('size') and stat.st_size != spec['size']:
+            return False
+        key = path.relative_to(ROOT).as_posix()
         receipt = [stat.st_size, stat.st_mtime_ns, spec['sha256']]
         # Windows can report the same timestamp for successive writes. Hash
         # small files in full; also sample both ends of large cached weights.
@@ -138,8 +147,12 @@ class Store:
             receipt.extend([stat.st_ino, sample.hexdigest()])
             if self.verified.get(key) == receipt:
                 return True
-        if spec.get('size') and stat.st_size != spec['size']:
-            return False
+            # A portable folder may have moved. The file identity, timestamp,
+            # expected hash and both end samples must still match.
+            if stat.st_ino and receipt in self.verified.values():
+                return True
+            if quick:
+                raise PendingVerification(stat.st_size)
         self.status(tr('{} wird geprüft …', path.name))
         digest = hashlib.sha256()
         with path.open('rb') as f:
@@ -148,8 +161,16 @@ class Store:
                 digest.update(block)
         if digest.hexdigest() != spec['sha256']:
             return False
-        self.record(key,receipt)
+        if stat.st_size >= 2 * 1024**2:
+            self.record(key,receipt)
         return True
+
+    def finish_download(self, part, path):
+        part.replace(path)
+        key = part.relative_to(ROOT).as_posix()
+        if key in self.verified:
+            self.record(path.relative_to(ROOT).as_posix(),self.verified[key],previous=key)
+        return path
 
     def download(self, spec):
         path = ROOT / spec['path']
@@ -157,8 +178,7 @@ class Store:
         part = path.with_name(path.name + '.part')
         offset = part.stat().st_size if part.exists() else 0
         if offset and spec.get('size') == offset and self.verify(part, spec):
-            part.replace(path)
-            return path
+            return self.finish_download(part, path)
         headers = {'User-Agent':f'Dreamhild/{VERSION}', 'Accept-Encoding':'identity'}
         if offset:
             headers['Range'] = f'bytes={offset}-'
@@ -201,10 +221,7 @@ class Store:
         if not self.verify(part, spec):
             part.unlink(missing_ok=True)
             raise OSError(tr('Die heruntergeladene Datei hat eine andere SHA-256-Prüfsumme: ') + path.name)
-        part.replace(path)
-        key = str(part.resolve())
-        self.record(str(path.resolve()),self.verified[key],previous=key)
-        return path
+        return self.finish_download(part, path)
 
     def ensure(self, key):
         paths = []

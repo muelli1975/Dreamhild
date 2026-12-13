@@ -153,7 +153,7 @@ def check_interface():
             popup = app.up_hints.window
             assert popup is not None
             win.update()
-            assert abs(popup.winfo_rootx() - (app.upbox.winfo_rootx()+app.upbox.winfo_width()+8)) <= 2
+            assert abs(popup.winfo_rootx() - (x+14)) <= 2
             assert abs(popup.winfo_rooty() - y - 18) <= 2
         app.up_hints.hide()
         # A selection close to the right and bottom edges opens its hint on the left.
@@ -165,8 +165,8 @@ def check_interface():
             app.method_hints.show()
             win.update()
             popup=app.method_hints.window
-            assert abs(popup.winfo_rootx()+popup.winfo_width()-792)<=2
-            assert abs(popup.winfo_rooty()+popup.winfo_height()-700)<=2
+            assert abs(popup.winfo_rootx()+popup.winfo_width()-791)<=2
+            assert abs(popup.winfo_rooty()+popup.winfo_height()-681)<=2
             app.method_hints.hide()
         snapshot(win,folder/('Dreamhild-Layout-'+language+'.png'))
     app.method.set(PROCEDURES[0])
@@ -929,6 +929,12 @@ def check_interface():
     before_examples=app.state()
     for lang in ('en','de'):
         app.change_language(lang)
+        from theme import DISABLED, GOLD, TEXT
+        for menu in (app.prompts_menu,app.examples_menu,app.profile_menu,app.delete_prompt_menu):
+            assert str(menu.cget('disabledforeground'))==DISABLED
+            assert str(menu.cget('activeforeground'))==TEXT
+        for menu in (app.model_menu,app.up_menu):
+            assert str(menu.cget('disabledforeground'))==GOLD
         assert app.prompts_menu.type(tr('Beispiele'))=='cascade'
         for key,label in MODELS.items():
             menu,index=app.model_menu.choices[label]

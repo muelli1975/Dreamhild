@@ -117,3 +117,37 @@ class Preloads(unittest.TestCase):
         self.assertEqual(len(set(variation_seeds(None,100))),100)
         self.assertIsNone(parse_seed(str(MAX_SEED+1)))
         self.assertEqual(seed_from_metadata({'prompt':'{"1":{"class_type":"KSampler","inputs":{"seed":9}}}'}),9)
+
+    def test_scan_fast_path_small_first_and_shared_files(self):
+        from queue import Queue
+        from preload_models import scan_models
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'before'
+            root.mkdir()
+            specs={}
+            for name,size in [('large',4),('cached',3),('small',2)]:
+                data=name[0].encode()*(size*1024**2)
+                (root/name).write_bytes(data)
+                specs[name]=[dict(path=name,size=len(data),sha256=hashlib.sha256(data).hexdigest())]
+            with patch.object(storage,'ROOT',root):
+                self.assertTrue(storage.Store(lambda _:None,Event()).verify(root/'cached',specs['cached'][0]))
+            root=root.rename(Path(d)/'moved')
+            specs['shared']=specs['large']
+            events=Queue()
+            with patch.object(storage,'ROOT',root),patch.dict(storage.CAT,specs):
+                with patch.object(storage.Store,'verify',autospec=True,side_effect=storage.Store.verify) as verify:
+                    scan_models(specs,Event(),events)
+                    full=[c.args[1].name for c in verify.call_args_list if not c.kwargs['quick']]
+                    self.assertEqual(full,['small','large'])
+                for name in ('cached','small','large','shared'):
+                    self.assertEqual(events.get_nowait(),('plan',(name,{})))
+                self.assertEqual(events.get_nowait(),('done',None))
+                with (root/'cached').open('r+b') as f:
+                    f.write(b'X')
+                scan_models(['cached'],Event(),events)
+                self.assertEqual(events.get_nowait()[0],'error')
+                self.assertEqual(events.get_nowait(),('done',None))
+                cancel=Event()
+                cancel.set()
+                scan_models(specs,cancel,events)
+                self.assertEqual(events.get_nowait(),('done',None))

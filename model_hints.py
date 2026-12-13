@@ -167,11 +167,27 @@ def pointer_work_area(widget, x, y):
         monitor = nearest(wintypes.POINT(x, y), 2)
         if monitor and user32.GetMonitorInfoW(wintypes.HANDLE(monitor), ctypes.byref(info)):
             return info.work.left, info.work.top, info.work.right, info.work.bottom
-    return 0, 0, widget.winfo_screenwidth(), widget.winfo_screenheight()
+    left, top = widget.winfo_vrootx(), widget.winfo_vrooty()
+    return left, top, left + widget.winfo_vrootwidth(), top + widget.winfo_vrootheight()
+
+
+def position_tooltip(window, control):
+    """Use Scalerina's cursor offsets and flip each axis independently."""
+    window.update_idletasks()
+    px, py = control.winfo_pointerxy()
+    left, top, right, bottom = pointer_work_area(control, px, py)
+    width, height = window.winfo_reqwidth(), window.winfo_reqheight()
+    x, y = px + 14, py + 18
+    if left <= px < right and x + width > right:
+        x = max(left, px - width - 14)
+    if top <= py < bottom and y + height > bottom:
+        y = max(top, py - height - 18)
+    # Tk interprets a leading minus as an offset from the opposite edge.
+    window.geometry(f"+{x}+{y}")
 
 
 class ModelHints:
-    """Align hints beside the selection control as in RestoRenate 1.5."""
+    """Show the hint near the pointer for the selected control or menu row."""
     def __init__(self, control, selected, language, describe=None):
         self.control = control
         self.selected = selected
@@ -209,15 +225,7 @@ class ModelHints:
         text = self.describe(self.key) if self.describe else DESCRIPTIONS[self.key][int(self.language() == "en")]
         tk.Label(window, text=text, fg="#eee9df", bg="#25231f", padx=10, pady=7,
                  wraplength=325, justify="left").pack()
-        window.update_idletasks()
-        width, height = window.winfo_reqwidth(), window.winfo_reqheight()
-        pointer_x, pointer_y = control.winfo_pointerxy()
-        left, top, right, bottom = pointer_work_area(control, pointer_x, pointer_y)
-        x = control.winfo_rootx() + control.winfo_width() + 8
-        if x + width > right:
-            x = max(left, control.winfo_rootx() - width - 8)
-        y = max(top, min(pointer_y + 18, bottom - height))
-        window.geometry(f"+{x}+{y}")
+        position_tooltip(window, control)
         window.deiconify()
 
     def bind_choices(self, values):

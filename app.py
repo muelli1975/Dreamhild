@@ -35,7 +35,7 @@ from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REF
 
 SERIES_PREVIEW_SECONDS = 2.0
 from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
-                   GOLD, GOLD_LIGHT, HOVER_BG, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
+                   GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
 # Presets store just the pixel dimensions. Ratios belong to the display label.
@@ -147,8 +147,9 @@ class App:
         self.subtitle.grid(row=0, column=1, sticky='w', padx=12, pady=(6,0))
         self.profilebox=ttk.Menubutton(header,text='Presets',style='Input.TMenubutton')
         self.profilebox.grid(row=0,column=3)
-        options=dict(tearoff=False,background=PANEL,foreground=TEXT,
-                     activebackground=HOVER_BG,activeforeground=GOLD_LIGHT,disabledforeground=GOLD)
+        options=dict(tearoff=False,background=SECONDARY_BG,foreground=TEXT,
+                     activebackground=HOVER_BG,activeforeground=TEXT,disabledforeground=DISABLED)
+        grouped_options=dict(options,disabledforeground=GOLD)
         self.profile_menu=SelectionMenu(self.profilebox,self.profile,**options)
         self.profilebox.configure(menu=self.profile_menu)
         self.delete_menu=tk.Menu(self.profile_menu,**options)
@@ -241,7 +242,7 @@ class App:
         self.embeddings=EmbeddingPicker(model_area,self)
         self.modelbox = ttk.Menubutton(model_area,textvariable=self.model,style='Input.TMenubutton',width=37)
         self.controls.append((self.modelbox,'normal'))
-        self.model_menu = SelectionMenu(self.modelbox,self.model,**options)
+        self.model_menu = SelectionMenu(self.modelbox,self.model,**grouped_options)
         self.modelbox.configure(menu=self.model_menu)
         for group,keys in IMAGE_GROUPS:
             self.model_menu.add_heading(group)
@@ -339,8 +340,7 @@ class App:
         self.z_up = tk.StringVar(self.win, value='Real-ESRGAN 4× Plus')
         self.upbox = ttk.Menubutton(scaling,textvariable=self.up,style='Input.TMenubutton',width=18)
         self.controls.append((self.upbox,'normal'))
-        menu=SelectionMenu(self.upbox,self.up,tearoff=False,background=PANEL,foreground=TEXT,
-                           activebackground=HOVER_BG,activeforeground=GOLD_LIGHT,disabledforeground=GOLD)
+        menu=SelectionMenu(self.upbox,self.up,**grouped_options)
         self.upbox.configure(menu=menu)
         self.up_menu = menu
         self.fill_upscale_menu()

@@ -80,6 +80,43 @@ def inspect_files(key, store):
     return missing
 
 
+class ScanStore(Store):
+    """Share verification results only within one background scan."""
+    def __init__(self, cancel):
+        super().__init__(lambda _:None,cancel)
+        self.quick=True
+        self.results={}
+
+    def verify(self, path, spec):
+        key=path,spec['sha256'],spec['size']
+        if key not in self.results:
+            self.results[key]=super().verify(path,spec,quick=self.quick)
+        return self.results[key]
+
+
+def scan_models(keys, cancel, events):
+    store=ScanStore(cancel)
+    pending=[]
+    def inspect(key):
+        check(cancel)
+        try:
+            events.put(('plan',(key,inspect_files(key,store))))
+        except storage.PendingVerification as deferred:
+            pending.append((deferred.args[0],key))
+        except (OSError,ValueError) as exc:
+            events.put(('error',(key,str(exc))))
+    try:
+        for key in keys:
+            inspect(key)
+        store.quick=False
+        for _,key in sorted(pending):
+            inspect(key)
+    except Cancelled:
+        pass
+    finally:
+        events.put(('done',None))
+
+
 class PreloadDialog(tk.Toplevel):
     def __init__(self, app, start, excluded=()):
         super().__init__(app.win,bg=APP_BG)
@@ -193,20 +230,8 @@ class PreloadDialog(tk.Toplevel):
         keys=tuple(self.values)
         for k in keys:
             if k not in self.touched:self.values[k].set(False)
-        def work():
-            store=Store(lambda _:None,cancel)
-            try:
-                for k in ('runtime',*keys):
-                    try:
-                        events.put(('plan',(k,inspect_files(k,store))))
-                    except (OSError,ValueError) as exc:
-                        events.put(('error',(k,str(exc))))
-            except Cancelled:
-                return
-            finally:
-                events.put(('done',None))
         self.update_total()
-        Thread(target=work,daemon=True).start()
+        Thread(target=scan_models,args=(('runtime',*keys),cancel,events),daemon=True).start()
         self.timer=self.after(50,self.poll)
 
     def poll(self):
