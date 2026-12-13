@@ -467,7 +467,7 @@ class AssistantRuntime:
             log = ROOT / 'logs/prompt-assistant.log'
             args = [str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
                     '--api-key', token, '-c', str(CONTEXT_TOKENS), '-np', '1']
-            if model == ROOT / CAT['assistant'][0]['path']:
+            if model in (ROOT / CAT[key][0]['path'] for key in ('assistant', 'assistant_bonsai')):
                 args.extend(['--chat-template-kwargs', '{"enable_thinking":false}'])
             # Leave both thread counts to llama.cpp's native CPU detection.
             if device == 'cuda':

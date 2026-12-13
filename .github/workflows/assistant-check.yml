@@ -1,0 +1,21 @@
+name: Dreamhild GGUF compatibility
+on:
+  push:
+    branches: [checks/assistants-0.5.28]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: [assistant_bonsai, assistant_gemma, assistant, assistant_cuda_custom]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -u verify_assistant.py ${{ matrix.bundle }}

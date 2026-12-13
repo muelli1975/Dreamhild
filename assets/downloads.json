@@ -429,10 +429,10 @@
       "sha256": "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c"
     },
     {
-      "path": "tools/llama-b9000-bin-win-cpu-x64.zip",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b9000/llama-b9000-bin-win-cpu-x64.zip",
-      "size": 15918662,
-      "sha256": "8294e287933d3212aa93a32e1ceb800722bede14d9692d405679d4ba77cf05db"
+      "path": "tools/llama-b13171-bin-win-cpu-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
+      "size": 25741203,
+      "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef"
     }
   ],
   "flux": [
@@ -474,14 +474,14 @@
   ],
   "assistant_cuda": [
     {
-      "path": "tools/llama-b9000-bin-win-cuda-12.4-x64.zip",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b9000/llama-b9000-bin-win-cuda-12.4-x64.zip",
-      "sha256": "5fc0ce2cdd5b626edd057441fcf0ac3a9982d92edc442747eff651dcb7ffedc0",
-      "size": 214359395
+      "path": "tools/llama-b13171-bin-win-cuda-12.4-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cuda-12.4-x64.zip",
+      "sha256": "eeb76673d161f9711eccc069628d922ed2e21447f9204908a8b51c48bf07207b",
+      "size": 377856069
     },
     {
       "path": "tools/cudart-llama-bin-win-cuda-12.4-x64.zip",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b9000/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-bin-win-cuda-12.4-x64.zip",
       "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
       "size": 391443627
     }
@@ -612,6 +612,14 @@
       "url": "https://huggingface.co/embed/EasyNegative/resolve/05278ab48b52fddec9b00f43a056f361e5c1a0ea/EasyNegative.safetensors",
       "size": 24655,
       "sha256": "c74b4e810b030f6b75fde959e2db678c268d07115b85356d3c0138ba5eb42340"
+    }
+  ],
+  "assistant_bonsai": [
+    {
+      "path": "models/prompt_assistant/Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+      "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+      "size": 7673194848,
+      "sha256": "84496171ca79d4d33fb45612a2afd8303ec494baf916281023b7dc9cb3b3b9fa"
     }
   ]
 }
