@@ -31,3 +31,10 @@ with ZipFile(sys.argv[1]) as artifact:
                 data=package.read('Dreamhild/_internal/'+str(src))
                 assert data.replace(b'\r\n',b'\n')==src.read_bytes().replace(b'\r\n',b'\n'),src
             print('README + examples + English + downloads + 50 LUTs byte-checked (LF) and 21 upscalers SHA-256 verified.')
+            import json
+            catalog=json.loads(package.read('Dreamhild/_internal/assets/examples.json'))
+            assert sum(map(len,catalog.values()))==63
+            examples=catalog['cyberxl']
+            assert [x['source'].split('/')[-1] for x in examples]==['126837437','126837451','126837450']
+            assert not any('126836873' in e['source'] for l in catalog.values() for e in l)
+            print('63 texts, correct CyberRealistic XL prompts and order verified.')

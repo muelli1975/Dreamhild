@@ -116,6 +116,4 @@ class EmbeddingPicker:
         app=self.app
         text=app.negative.get('1.0','end-1c')
         app.put_text(app.negative,update(app.prompt_model,text,name,self.variables[name].get()))
-        app.prompt_tab.set('Negativ')
-        app.switch_prompt()
         self.refresh()

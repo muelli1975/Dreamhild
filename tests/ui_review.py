@@ -1147,14 +1147,28 @@ def check_interface():
     win.update()
     assert app.state()['prompt']=='' and app.state()['negative']==NEGATIVE['dream']
     app.put_text(app.prompt,'sea cliffs')
+    app.prompt_tabs['Positiv'].invoke()
     app.embeddings.open()
     win.update()
     picker=app.embeddings
     assert picker.popup and all(v.get() for v in picker.variables.values())
     picker.variables['BadDream'].set(False)
     picker.change('BadDream')
+    win.update()
     assert picker.popup and app.state()['negative']=='(embedding:UnrealisticDream:1.2)'
+    assert app.prompt_tab.get()=='Positiv' and app.prompt.winfo_ismapped()
+    assert app.state()['prompt']=='sea cliffs' and '1 von 2' in picker.button.cget('text')
     picker.close()
+    app.prompt_tabs['Negativ'].invoke()
+    picker.open()
+    for checked in (True,False):
+        picker.variables['BadDream'].set(checked)
+        picker.change('BadDream')
+        win.update()
+        assert picker.popup and app.prompt_tab.get()=='Negativ' and app.negative.winfo_ismapped()
+        assert ('embedding:BadDream' in app.state()['negative'])==checked
+    picker.close()
+    app.prompt_tabs['Positiv'].invoke()
     with patch('app.simpledialog.askstring',return_value='Both'):
         app.save_profile(True)
     assert app.prompt_presets['Both']==dict(prompt='sea cliffs',negative='(embedding:UnrealisticDream:1.2)')
