@@ -338,9 +338,38 @@ def check_interface():
     assistant.entry.delete('1.0', 'end')
     win.update()
     instruction = 'Zehn fotografische Motive für eine nächtliche Zugfahrt.'
-    assistant.pending_message = {'content': json.dumps({'instruction':instruction})}
-    assistant.pending_drafts = []
-    assistant.record_turn('Anfrage', instruction)
+    assistant.entry.insert('1.0',instruction)
+    with patch.object(assistant, 'start_worker', return_value=True):
+        assistant.send()
+    geometry = assistant.geometry()
+    assistant.geometry('480x420')
+    win.update()
+    def check_bottom():
+        win.update()
+        assert assistant.chat.yview()[1] == 1.0, assistant.chat.yview()
+        assert assistant.chat.dlineinfo('end-1c') is not None
+    def stream(text):
+        assistant.events.put(('preview',text))
+        win.after(110,win.quit)
+        win.mainloop()
+        assert assistant.live == text
+    line = 'Ein langer Nachtzug fährt durch das Tal und verschwindet im Morgennebel. '
+    for length in (4, 17, 25):
+        stream(line * length)
+        check_bottom()
+    assistant.chat.event_generate('<MouseWheel>',delta=120)
+    win.update()
+    assert assistant.chat.yview()[1] < 1
+    reading = assistant.chat.index('@0,0')
+    stream(line * 40)
+    assert assistant.chat.index('@0,0') == reading
+    assistant.scroll_chat('moveto', 1.0)
+    stream(line * 48)
+    check_bottom()
+    assistant.geometry(geometry)
+    check_bottom()
+    stream(line * 55)
+    check_bottom()
     assistant.close()
     motifs = [
         ('Bahnsteig im Regen','A late train waits at a rain-soaked platform. One yellow carriage window reflects in the wet rails.'),
@@ -360,7 +389,7 @@ def check_interface():
     win.mainloop()
     app.open_assistant()
     assert app.assistant is assistant and len(assistant.drafts) == 10
-    win.update()
+    check_bottom()
     assistant.chat.yview_moveto(0)
     win.update()
     snapshot(assistant, folder/'Dreamhild-Prompt-Assistenz.png')

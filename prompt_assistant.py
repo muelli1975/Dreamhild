@@ -62,6 +62,7 @@ class PromptAssistant(tk.Toplevel):
         self.inline = []
         self.draft_controls = {}
         self.live = ''
+        self.follow_reply = False
         self.transfer = None
         self.phase = ''
         self.started_at = 0
@@ -96,7 +97,7 @@ class PromptAssistant(tk.Toplevel):
         self.chat.grid(row=0, column=0, sticky='nsew')
         attach_text_menu(self.chat)
         self.chat.tag_configure('speaker', font=('Segoe UI',11,'bold'), foreground=GOLD_LIGHT)
-        scroll = ttk.Scrollbar(transcript, orient='vertical', command=self.chat.yview)
+        scroll = ttk.Scrollbar(transcript, orient='vertical', command=self.scroll_chat)
         scroll.grid(row=0, column=1, sticky='ns')
         self.chat.configure(yscrollcommand=scroll.set)
         self.chat.configure(state='disabled')
@@ -168,6 +169,8 @@ class PromptAssistant(tk.Toplevel):
         self.entry.bind('<<Modified>>', self.text_changed)
         self.redraw_chat()
         self.chat.bind('<Configure>', self.resize_drafts, add='+')
+        for key in ('<KeyRelease>', '<ButtonRelease-1>'):
+            self.chat.bind(key, self.sync_follow, add='+')
         self.bind('<MouseWheel>', self.scroll_inline, add='+')
         if self.tk.call('tk','windowingsystem') == 'x11':
             for key in ('<Button-4>', '<Button-5>'):
@@ -245,10 +248,22 @@ class PromptAssistant(tk.Toplevel):
             self.send()
         return 'break'
 
+    def sync_follow(self, _event=None):
+        # Only user navigation should pause following. Wrapping or showing the
+        # draft controls can move the bottom even when the user hasn't scrolled.
+        self.follow_reply = self.chat.yview()[1] >= 1.0
+
+    def scroll_chat(self, *args):
+        self.chat.yview(*args)
+        self.sync_follow()
+
     def scroll_inline(self, event):
         # The Text class already scrolls text and editors. Embedded controls
         # are separate Tk windows and do not inherit that wheel binding.
         widget = event.widget
+        if widget is self.chat:
+            self.sync_follow()  # The Text wheel binding runs before this one.
+            return
         if widget is self.editor or not str(widget).startswith(str(self.chat) + '.'):
             return
         if event.num in (4, 5):
@@ -286,9 +301,12 @@ class PromptAssistant(tk.Toplevel):
         self.draw_live(live)
         self.selection_changed()
         if focus_draft is not None:
+            self.follow_reply = False
             self.chat.see(f'draft_{focus_draft}')
             if self.editor is not None:
                 self.editor.focus_set()
+        elif self.follow_reply:
+            self.chat.yview('end')
         else:
             self.chat.yview(top)
             if line and line[1] < 0:
@@ -351,11 +369,13 @@ class PromptAssistant(tk.Toplevel):
             unit = font.Font(self,font=self.editor.cget('font')).measure('0')
             self.editor.configure(width=max(20,(self.chat.winfo_width()-52)//max(1,unit)))
 
+        if _event is not None and self.follow_reply:
+            self.chat.yview('end')
+
     def draw_live(self,text):
         previous = self.live
         if text == previous:
             return
-        follow = self.chat.yview()[1] >= 1.0
         self.live = text
         self.chat.configure(state='normal')
         if previous and text.startswith(previous):
@@ -366,8 +386,8 @@ class PromptAssistant(tk.Toplevel):
                 self.chat.insert('end',speaker_label(ASSISTANT_ROLE)+'\n','speaker')
                 self.chat.insert('end',text)
         self.chat.configure(state='disabled')
-        if follow:
-            self.chat.see('end')
+        if self.follow_reply:
+            self.chat.yview('end')
 
     def update_checkpoint(self, key):
         self.model_key = key
@@ -521,6 +541,7 @@ class PromptAssistant(tk.Toplevel):
                 tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self):
             return
         self.include_prompt.set(False)
+        self.follow_reply = False
         self.turns.clear()
         self.messages.clear()
         self.drafts.clear()
@@ -645,8 +666,8 @@ class PromptAssistant(tk.Toplevel):
             if not improve:
                 self.entry.delete('1.0','end')
             self.record_turn(USER_ROLE,instruction + ('\n' + positive if improve else ''))
+            self.follow_reply = True
             self.redraw_chat()
-            self.chat.see('end')
             self.save_session()
 
     def add_reply(self, value):
@@ -740,8 +761,8 @@ class PromptAssistant(tk.Toplevel):
                         self.phase=tr('Antwort wird erstellt …')
                         self.draw_live(value)
                     continue
-                follow_end = self.chat.yview()[1] >= 1.0
-                self.draw_live('')
+                if kind == 'error' or self.transfer:
+                    self.draw_live('')
                 self.cancel_button.configure(state='disabled')
                 self.new_button.configure(state='normal')
                 self.working=False
@@ -772,11 +793,11 @@ class PromptAssistant(tk.Toplevel):
                 try:
                     self.add_reply(value)
                 except (KeyError,ValueError,TypeError) as exc:
+                    self.draw_live('')
                     self.status.set(str(exc))
                     continue
+                self.live = ''
                 self.redraw_chat()
-                if follow_end:
-                    self.chat.see('end')
                 if value['drafts']:
                     duration = monotonic() - self.started_at
                     count = len(value['drafts'])

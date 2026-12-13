@@ -6,7 +6,7 @@ from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
-from assistant_backend import AssistantRuntime, compact_history, complete, review_scene
+from assistant_backend import AssistantRuntime, PROMPT_STYLE, compact_history, complete, review_scene
 
 
 def server_process():
@@ -118,7 +118,7 @@ class RequestTests(unittest.TestCase):
     def test_call_counts_and_system_instructions(self):
         runtime = Mock()
         runtime.start.return_value = (server_process(),'http://localhost','test')
-        def run(brief, *, improve=False, edit_index=None):
+        def run(brief, *, improve=False, edit_index=None, model_key='dream'):
             calls=[]
             def respond(req,timeout):
                 if req.full_url.endswith('/health'):
@@ -143,8 +143,16 @@ class RequestTests(unittest.TestCase):
                 if improve:
                     task.update(improve=True, positive='A blue train.')
                 complete(None,None,[dict(role='user',content=json.dumps(task))],Event(),Mock(),
-                         runtime=runtime,model_key='dream',edit_index=edit_index)
+                         runtime=runtime,model_key=model_key,edit_index=edit_index)
             return calls
+        from assistant_backend import MODELS
+        self.assertEqual(PROMPT_STYLE.keys(), MODELS.keys())
+        self.assertEqual(PROMPT_STYLE['art'],
+                         'Give a visual art direction with a clear subject, palette, composition and medium.')
+        for key, style in PROMPT_STYLE.items():
+            with self.subTest(model=key):
+                request, = run('Ein Zug im Mondschein.', model_key=key)
+                self.assertIn(style, request['messages'][0]['content'])
         ordinary = run('Noch eine Variante bitte.')
         linked = run('Eine Variante der gleichen Szene.')
         self.assertEqual((len(ordinary),len(linked)),(1,2))
@@ -154,6 +162,8 @@ class RequestTests(unittest.TestCase):
         edited = run('Ändere Entwurf 1.', edit_index=1)
         for calls in (ordinary, linked, improved, edited):
             instruction = calls[0]['messages'][0]['content']
+            self.assertIn('Preserve poetic imagery, symbolism, ambiguity and artistic intent.', instruction)
+            self.assertIn('Respect explicit requests for concise or elaborate prompts.', instruction)
             self.assertIn("Respect the user's artistic intent", instruction)
             self.assertIn('Preserve sensuality, eroticism', instruction)
             self.assertIn('Do not introduce them where they were neither requested nor implied.', instruction)

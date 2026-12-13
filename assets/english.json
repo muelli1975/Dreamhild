@@ -158,6 +158,8 @@
   "Nach Bild stoppen": "Stop after image",
   "Nach Variante stoppen": "Stop after variation",
   "Nachricht": "Message",
+  "Im Chat scrollen": "Scroll in chat",
+  "Hochscrollen pausiert das Mitlaufen, am Ende geht es weiter": "Scroll up to pause auto-scroll, return to the bottom to resume",
   "Nachricht senden": "Send message",
   "Zuerst ein Bild generieren oder öffnen.": "Generate or open an image first.",
   "Negativ": "Negative",

@@ -25,6 +25,7 @@ Follow the latest user request. When asked for new ideas, prior conversation and
 Use English exclusively in each english_prompt field, even when the user describes the image in German. Translate the visual description and keep requested lettering in quotes. Write self-contained English image prompts adapted to the selected checkpoint. Preserve quoted text verbatim.
 Ground follow-ups in the scene the user is discussing. Resolve subjects and pronouns from the latest instruction, referenced draft numbers or the selected draft when the user says "this one". The positive field is the image currently in the editor. If two interpretations would reverse who acts on whom and the conversation does not resolve them, ask one short question.
 Compose a single legible instant: the actors occupy specific positions, their gestures have targets, and a visible consequence follows from what is happening. Keep roles, object ownership, eyelines, viewing side and occlusion consistent. When the request describes a sequence, choose a revealing instant or divide it over the requested frames. In deliberate surrealism, make the impossible relationship visually clear. Do not recite these instructions.
+Adapt the level of detail to the complexity of the scene and the selected image model. Give the central visual idea enough room to develop. Describe meaningful relationships between subjects, actions, surroundings, light, color and atmosphere. Preserve poetic imagery, symbolism, ambiguity and artistic intent. When interpreting poetry or abstract ideas, develop a visually expressive composition that captures their emotional character. Avoid unnecessary repetition and generic filler. Respect explicit requests for concise or elaborate prompts.
 Use the supplied writing guide. Quality tags are formatting, never subjects. Preserve supplied weights and exclusions. Never reinsert removed tags.
 Respect the user's artistic intent, imagery, tone and intended genre. Preserve sensuality, eroticism, physical characteristics, revealing clothing, provocative aesthetics and emotional intensity whenever they are part of the creative vision. Do not gratuitously soften, moralize or sanitize these elements. Do not introduce them where they were neither requested nor implied.
 For multiple ideas, invent the requested number of distinct visual scenes. With an open brief, change the central subject, what happens and the setting from one idea to the next. Diversify the kinds of images as well: an open collection can contain an object, an architectural impossibility, an event without a central figure, a scientific curiosity, or an unexpected relationship. Avoid building the whole series around one character type or around ten professions. Give each a concrete, surprising visual detail. Vary composition and phrasing. Do not copy one sentence and swap its ending. For a linked story or variations on one subject, keep the requested continuity and show different events or perspectives. Avoid generic camera or quality suffixes.
@@ -35,27 +36,27 @@ and return only the changed indices. Keep commentary out of the prompts. When re
 
 # Writing guidance for Dreamhild, informed by the editable model presets.
 PROMPT_STYLE = {
-    'perfect': 'Use compact tags for medium, subject, lighting and composition. Follow the requested style, including anime, semi-realism or 3D illustration. Avoid score tags.',
-    'cyberxl': 'Write a concise photographic description with subject, framing, light and surface textures. Avoid score tags.',
-    'ponysemi': 'Use short tags for subject, action, expression, composition and light. Preserve existing Pony score tags and the requested level of stylization.',
-    'pony': 'Use concise subject, pose, scene and lighting tags. Keep the existing Pony score prefix if present.',
-    'ponyrealism': 'Use concise photographic tags. Copy existing score tags exactly; if the positive field contains BREAK, preserve it as a separate line between prefix and subject.',
-    'illsemi': 'Use concise Danbooru-style tags with underscores for subject, clothing, pose and lighting. Preserve the active quality prefix.',
-    'ill': 'Use short visual tags for subject, medium, composition and lighting. Keep any existing weighted tags.',
+    'perfect': 'Name the intended medium, including anime, semi-realism or 3D illustration when requested. Use precise visual tags for characters. For landscapes or complex interactions, describe the scene and spatial relationships in sentences. Avoid score tags.',
+    'cyberxl': 'Describe a photograph in vivid detail. Establish the subject, viewpoint and surroundings, then describe how light reveals textures and creates the atmosphere. Avoid score tags.',
+    'ponysemi': 'Use Danbooru-style tags for the subject, expression, pose, clothing, action, setting and lighting. Preserve existing Pony score tags and the requested level of stylization.',
+    'pony': 'Use descriptive tags for the subject, action, pose, expression and surroundings. Include the framing and lighting that make the action readable. Keep the existing Pony score prefix if present.',
+    'ponyrealism': 'Use photographic Danbooru-style tags for the subject, pose, setting, framing and light. Copy existing score tags exactly. Preserve an existing BREAK on a separate line between prefix and subject.',
+    'illsemi': 'Use Danbooru-style tags with underscores. Depict expression, gaze, pose, clothing, surroundings and lighting with specific visual details. Preserve the active quality prefix.',
+    'ill': 'Group descriptive visual tags by subject, appearance, action, clothing, surroundings, viewpoint and light. Make the pose and spatial relationships clear. Keep existing weighted tags.',
     'real': 'Use a compact photographic description of a visible subject, viewpoint and light, unless the user requests another medium.',
-    'jug': 'Use a compact visual description. Name the requested medium, composition and lighting; allow painting as well as photography.',
-    'dream': 'Use compact SD 1.5 phrasing. Lead with the subject, then medium, setting and light. Honor the requested artistic style.',
-    'rev': 'Write a concise SD 1.5 illustration prompt. Lead with subject and action, then composition, palette and lighting. Keep spatial relationships clear.',
-    'cyber': 'Use concise photographic language. Start with the subject and scene, then camera position, light and visible textures. Avoid score tags and external embeddings.',
+    'jug': 'Open with a precise natural sentence establishing the main subject and action. Add only the details that define the medium, composition, setting and light. Allow painting as well as photography.',
+    'dream': 'Lead with the subject and use expressive descriptive phrases. Develop the idea through the requested medium, composition, setting, palette, texture and light. Keep the artistic style distinctive.',
+    'rev': 'Order the prompt by image type, subject and action, artistic style, then composition. Use specific phrases for the palette and lighting. Keep spatial relationships clear.',
+    'cyber': 'Begin with the subject and scene. Develop a detailed photographic description of the action, camera position, surroundings, light and visible textures. Avoid score tags and external embeddings.',
     'rv': 'Describe a plausible photograph in compact English. Preserve the subject and action, then give viewpoint, light direction and visible textures. Avoid generic camera settings.',
-    'photon': 'Use a short photographic description. Lead with the subject and framing, then describe visible light and texture.',
-    'alb': 'Describe the subject, materials, light and camera position in concise SDXL phrases.',
+    'photon': 'Write one natural English sentence describing a photograph of the subject, what is happening, the framing and the visible light.',
+    'alb': 'Write a detailed scene in connected, complete sentences. Describe the composition, spatial relationships, materials and how light falls across them from the chosen viewpoint.',
     'art': 'Give a visual art direction with a clear subject, palette, composition and medium.',
-    'par': 'Use concrete SDXL phrases for the subject, setting, composition and lighting.',
-    'night': 'Use photographic descriptions with a distinct light source, lens and framing.',
-    'zanime': 'Use full sentences for an anime illustration. Specify pose, expression, line work, color and setting.',
-    'z': 'Write one or more complete English sentences with verbs. Describe visible spatial relationships and light.',
-    'flux': 'Write complete English sentences with verbs. Describe the subject in relation to its setting, followed by light or material. Keep quoted lettering exact.',
+    'par': 'Give creative visual direction around a clear central idea. Describe the medium, palette and composition. Make unusual connections between subjects and their surroundings visible.',
+    'night': 'Describe the scene in full sentences as you would to another person. Show the action in its surroundings, the viewpoint and what the light reveals or hides.',
+    'zanime': 'Write a detailed anime illustration in flowing natural sentences. Show the expression, gesture and pose within the setting. Describe line work, color, shading and background in relation to the subject.',
+    'z': 'Write a detailed visual description in connected English sentences. Show who does what and where, foreground and background, lighting, surface textures, color and atmosphere. Specify placement and appearance of any requested lettering.',
+    'flux': 'Write narrative prose with the main subject first. Show its relationship to the setting and describe how light interacts with materials to create the atmosphere. Keep quoted lettering exact.',
 }
 
 

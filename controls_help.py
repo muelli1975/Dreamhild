@@ -42,6 +42,7 @@ GUIDE_COLUMNS = (
             ('Negative Embeddings', 'Per Häkchen wählen. Maus über einen Eintrag halten, um die Wirkung zu sehen.'),
         )),
         ('Prompt-Assistenz', (
+            ('Im Chat scrollen', 'Hochscrollen pausiert das Mitlaufen, am Ende geht es weiter'),
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
             ('Neue markieren', 'Nur die zuletzt vorgeschlagenen Entwürfe auswählen'),
