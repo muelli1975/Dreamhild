@@ -1,0 +1,25 @@
+name: Verify the published 0.5.27 test archive
+on:
+  push:
+    branches: [checks/portable-0.5.27]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and verify the exact Actions download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16678322794/zip" > test.zip
+          echo "8e3ead86ec20addd3b95d25f7e6391eeba22f781b2d7d0329d08013acf9c677f  test.zip" | sha256sum -c -
+          PYTHONPATH=. python tests/check_archive.py test.zip
