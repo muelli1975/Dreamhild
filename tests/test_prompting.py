@@ -6,12 +6,20 @@ from dreamhild_workflows import DISTILLED, MODELS, base_graph
 class Prompts(unittest.TestCase):
     def test_selected_example_prompts(self):
         self.assertEqual(set(EXAMPLES),set(MODELS))
-        for key,ids in {'perfect':[151973193,149158817,142391213],
+        for key,ids in {'perfect':[151973193,141978165,149158817],
                         'cyberxl':[126836873,126837437,126837451],
                         'ponysemi':[126529099,126529098,126602346]}.items():
             self.assertEqual([it['id'] for it in EXAMPLES[key]],ids)
             for item in EXAMPLES[key]:
                 self.assertNotRegex(item['positive']+item['negative'],r'(?i)<lora:|embedding:|urn:air:')
+        landscape,parasol,forest = EXAMPLES['perfect']
+        self.assertTrue(landscape['positive'].startswith('The image is of a Japanese style building.'))
+        self.assertNotIn('source character',landscape['positive'])
+        self.assertIn('(pink parasol:2)',parasol['positive'])
+        self.assertNotRegex(parasol['positive'],r'(?i)lightrider|yui_amane|Korean_female')
+        self.assertIn('\nBREAK\n',forest['positive'])
+        self.assertNotIn('_sidn3y_sw4nson_',forest['positive'])
+        self.assertTrue(all(i['negative'] for i in EXAMPLES['perfect']))
         self.assertEqual([it['id'] for it in EXAMPLES['rev']], [506097,506103,506110])
         self.assertEqual([it['id'] for it in EXAMPLES['rv']], [1804580,46673993,66625434])
         for key, items in EXAMPLES.items():
