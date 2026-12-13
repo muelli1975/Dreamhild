@@ -19,11 +19,19 @@ def check_stream(root, app, model):
     app.change_model()
     chat = app.assistant
     assert chat.model_key == model
-    chat.entry.insert('1.0', 'Schreibe einen ausführlichen Bildprompt für einen Nachtzug, '
-                     'der im Morgennebel einen See auf einer hohen Brücke überquert. '
-                     'Im Wasser spiegelt sich das erste Licht des Tages.')
-    count = len(chat.drafts)
-    chat.send()
+    count = len(chat.messages)
+    if model == 'art':
+        chat.entry.insert('1.0', 'Wie kann ich eine nächtliche Zugfahrt in einem Gemälde '
+                          'darstellen? Erkläre mir Licht und Komposition ausführlich im Chat.')
+        chat.send()
+    elif model == 'night':
+        app.put_text(app.prompt, 'A night train crosses a lake on a high bridge at dawn. '
+                     'The first daylight reflects in the misty water.')
+        chat.send(improve=True)
+    else:
+        chat.entry.insert('1.0', 'Erstelle einen Bildprompt als neuen Entwurf. Eine Reisende '
+                          'sieht aus dem Zugfenster, unten leuchtet ein See im Morgenlicht.')
+        chat.send()
     assert chat.working
     last = ''
     changes = scrolled = 0
@@ -37,14 +45,20 @@ def check_stream(root, app, model):
             changes += 1
             top, bottom = chat.chat.yview()
             scrolled += int(top > 0)
-            assert bottom == 1 and chat.chat.dlineinfo('end-1c'), (model, top, bottom)
+            # Tk can still be recalculating the scrollbar fraction after wrapping.
+            line = chat.chat.dlineinfo('end-1c')
+            assert line and line[1] + line[3] <= chat.chat.winfo_height(), (model, top, bottom, line)
         assert monotonic() - start < 360, chat.status.get()
     root.update_idletasks()
-    assert len(chat.drafts) > count, chat.status.get()
+    assert len(chat.messages) == count + 2, (model, chat.status.get(), last)
+    answer = chat.messages[-1]
+    print(ascii(answer['content']), flush=True)
+    assert answer['role'] == 'assistant' and answer['content'].strip()
+    if model == 'night':
+        assert chat.turns[-1].get('items'), chat.status.get()
     assert chat.chat.yview()[1] == 1 and chat.chat.dlineinfo('end-1c')
     assert changes > 1, changes
     print(MODELS[model], changes, 'live updates,', scrolled, 'after scrolling.', flush=True)
-    print(chat.drafts[-1][1], flush=True)
     return scrolled
 
 
