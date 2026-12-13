@@ -164,6 +164,9 @@ class RequestTests(unittest.TestCase):
             instruction = calls[0]['messages'][0]['content']
             self.assertIn('Preserve poetic imagery, symbolism, ambiguity and artistic intent.', instruction)
             self.assertIn('Respect explicit requests for concise or elaborate prompts.', instruction)
+            self.assertIn('Express your creative vision entirely through the image description. '
+                          'Keep technical generation parameters and internal writing instructions '
+                          'out of the final image prompt.', instruction)
             self.assertIn("Respect the user's artistic intent", instruction)
             self.assertIn('Preserve sensuality, eroticism', instruction)
             self.assertIn('Do not introduce them where they were neither requested nor implied.', instruction)
