@@ -6,6 +6,12 @@ from dreamhild_workflows import DISTILLED, MODELS, base_graph
 class Prompts(unittest.TestCase):
     def test_selected_example_prompts(self):
         self.assertEqual(set(EXAMPLES),set(MODELS))
+        for key,ids in {'perfect':[151973193,149158817,142391213],
+                        'cyberxl':[126836873,126837437,126837451],
+                        'ponysemi':[126529099,126529098,126602346]}.items():
+            self.assertEqual([it['id'] for it in EXAMPLES[key]],ids)
+            for item in EXAMPLES[key]:
+                self.assertNotRegex(item['positive']+item['negative'],r'(?i)<lora:|embedding:|urn:air:')
         self.assertEqual([it['id'] for it in EXAMPLES['rev']], [506097,506103,506110])
         self.assertEqual([it['id'] for it in EXAMPLES['rv']], [1804580,46673993,66625434])
         for key, items in EXAMPLES.items():
