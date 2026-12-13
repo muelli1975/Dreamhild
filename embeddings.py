@@ -4,16 +4,36 @@ import tkinter as tk
 from tkinter import ttk
 
 from language import tr
+from model_hints import ModelHints
 from prompting import NEGATIVE
 from theme import BORDER, PANEL_BG, checkbox, set_control_state
 
 PAIR = ('BadDream', 'UnrealisticDream')
 ALTERNATIVES = {'cyber':'CyberRealistic_Negative_New', 'pony':'CyberRealistic_Negative_PONY',
-                'cyberxl':'CyberRealistic_Negative_SDXL'}
+                'cyberxl':'sdxl_cyberrealistic_simpleneg'}
 OPTIONS = {'dream':PAIR, 'rv':PAIR, 'rev':('EasyNegative',),
            **{key:(name,) for key,name in ALTERNATIVES.items()}}
 NAMES = tuple(dict.fromkeys(name for names in OPTIONS.values() for name in names))
+LABELS = {ALTERNATIVES['cyberxl']: 'CyberRealistic Negative SDXL v2.0'}
 TOKEN = re.compile(r'(?<![\w:])embedding:('+'|'.join(NAMES)+r')(?:\.(?:pt|safetensors))?(?![\w.-])')
+
+
+def picker_hint(key):
+    if key not in OPTIONS:
+        return tr('Für dieses Modell ist in Dreamhild kein negatives Embedding vorgesehen.')
+    return tr('Negative Embeddings können unerwünschte Bildmerkmale abschwächen. Sie können auch Stil und Bildaufbau verändern. Die Häkchen ändern den Negativprompt.')
+
+
+def embedding_hint(name):
+    if name == 'BadDream':
+        return tr('Soll unter anderem Unschärfe und zusätzliche Gliedmaßen reduzieren. Kann auch den Zeichenstil beeinflussen.')
+    if name == 'UnrealisticDream':
+        return tr('Für realistischere Bilder. Kann Zeichnungen und Nahaufnahmen abschwächen. Mit BadDream oder eigenem Negativtext kombinieren. Startgewicht 1,2.')
+    if name == 'EasyNegative':
+        return tr('Option für stilisierte Bilder mit ReV Animated. Ergänzt den Negativprompt und kann den Zeichenstil verändern.')
+    if name in ALTERNATIVES.values():
+        return tr('Für realistischere Bilder. Ersetzt die unveränderte Negativvorgabe des Modells. Eigene Zusätze bleiben erhalten.')
+    return ''
 
 
 def active(text):
@@ -53,10 +73,14 @@ class EmbeddingPicker:
         self.popup=None
         self.button=ttk.Button(parent,style='Input.TButton',command=self.open)
         self.button.grid(row=1,column=0,sticky='ew',pady=(4,0))
+        self.hint=ModelHints(self.button,lambda:app.prompt_model,lambda:app.language,picker_hint)
+        self.item_hints={}
         self.variables={}
 
     def refresh(self):
         names=OPTIONS.get(self.app.prompt_model,())
+        if self.hint.key is not None and self.hint.key != self.app.prompt_model:
+            self.hint.hide()
         selected=active(self.app.negative.get('1.0','end-1c'))
         if self.popup and tuple(self.variables)!=names:
             self.close()
@@ -70,15 +94,19 @@ class EmbeddingPicker:
         names=OPTIONS.get(self.app.prompt_model,())
         if self.popup or not names:
             return
+        self.hint.hide()
         win=self.popup=tk.Toplevel(self.app.win,bg=PANEL_BG,highlightthickness=1,highlightbackground=BORDER)
         win.withdraw()
         win.overrideredirect(True)
         win.transient(self.app.win)
         for name in names:
             var=self.variables[name]=tk.BooleanVar(win)
-            item=checkbox(win,name,var,lambda n=name:self.change(n))
+            row=tk.Frame(win,bg=PANEL_BG)
+            row.pack(fill='x',padx=9,pady=4)
+            item=checkbox(row,LABELS.get(name,name),var,lambda n=name:self.change(n))
             set_control_state(item,'normal')
-            item.pack(fill='x',padx=9,pady=4)
+            item.pack(fill='x')
+            self.item_hints[name]=ModelHints(row,lambda n=name:n,lambda:self.app.language,embedding_hint)
         self.refresh()
         win.update_idletasks()
         b=self.button
@@ -107,6 +135,9 @@ class EmbeddingPicker:
     def close(self,_=None):
         if self.popup:
             win,self.popup=self.popup,None
+            for hint in self.item_hints.values():
+                hint.hide()
+            self.item_hints.clear()
             self.variables.clear()
             win.grab_release()
             win.destroy()
@@ -114,6 +145,7 @@ class EmbeddingPicker:
 
     def change(self,name):
         app=self.app
+        self.item_hints[name].hide()
         text=app.negative.get('1.0','end-1c')
         app.put_text(app.negative,update(app.prompt_model,text,name,self.variables[name].get()))
         self.refresh()

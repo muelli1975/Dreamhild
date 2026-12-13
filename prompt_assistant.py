@@ -12,9 +12,9 @@ from tkinter import filedialog, messagebox, ttk
 
 from dreamhild_workflows import DISTILLED, MODELS
 
-from assistant_backend import split_prefix, complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
+from assistant_backend import complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
-from theme import (APP_BG, BORDER, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
+from theme import (APP_BG, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
                    MUTED, attach_text_menu, attach_tooltip, bind_editor_focus, checkbox, prompt_editor)
 
 
@@ -69,7 +69,7 @@ class PromptAssistant(tk.Toplevel):
         self.events = Queue()
         self.working = False
         self.protocol('WM_DELETE_WINDOW', self.close)
-        self.body = body = ttk.Frame(self, padding=10)
+        body = ttk.Frame(self, padding=10)
         body.pack(fill='both', expand=True)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(1, weight=1)
@@ -100,41 +100,22 @@ class PromptAssistant(tk.Toplevel):
         scroll.grid(row=0, column=1, sticky='ns')
         self.chat.configure(yscrollcommand=scroll.set)
         self.chat.configure(state='disabled')
-        self.splitter = tk.Canvas(body, height=10, width=1, bg=PANEL_BG, highlightthickness=0,
-                                  cursor=self.tk.call('ttk::cursor','vresize'))
-        self.splitter.grid(row=3,column=0,sticky='ew')
-        self.splitter.create_line(0,5,1,5,fill=BORDER,tags='line')
-        self.splitter.create_line(0,5,1,5,width=3,fill=MUTED,tags='grip')
-        self.splitter.bind('<Configure>', self.draw_splitter)
-        self.splitter.bind('<Enter>',lambda _:self.splitter.itemconfigure('grip',fill=GOLD_LIGHT))
-        self.splitter.bind('<Leave>',lambda _:self.splitter.itemconfigure('grip',fill=MUTED))
-        self.splitter.bind('<ButtonPress-1>', self.start_resize)
-        self.splitter.bind('<B1-Motion>', self.drag_resize)
-        self.splitter.bind('<ButtonRelease-1>', self.finish_resize)
         message_bar = ttk.Frame(body)
-        message_bar.grid(row=4,column=0,sticky='ew',pady=(2,3))
+        message_bar.grid(row=3,column=0,sticky='ew',pady=(6,3))
         self.message_label = tk.Label(message_bar, text=tr('Nachricht'), bg=PANEL_BG, fg=TEXT,
                                       font=('Segoe UI',10,'bold'), anchor='w')
         self.message_label.pack(side='left')
         self.include_prompt = tk.BooleanVar(self, value=False)
         self.include_box = checkbox(message_bar, tr('Aktuellen Prompt einbeziehen'), self.include_prompt)
         self.include_box.pack(side='right')
-        self.entry_panel = panel = ttk.Frame(body)
-        panel.grid(row=5,column=0,sticky='ew')
+        panel = ttk.Frame(body)
+        panel.grid(row=4,column=0,sticky='ew')
         panel.columnconfigure(0,weight=1)
         panel.rowconfigure(0,weight=1)
         self.entry = prompt_editor(panel, height=5, width=1)
         bind_editor_focus(self, (self.entry,))
         self.entry_scroll = ttk.Scrollbar(panel,orient='vertical',command=self.entry.yview)
         self.entry.configure(yscrollcommand=self.scroll_entry)
-        panel.grid_propagate(False)
-        default = self.entry.winfo_reqheight()
-        saved = app.settings.get('assistant_entry_height')
-        self.entry_height = saved if type(saved) is int and saved>0 else default
-        self.min_entry_height = default // 2
-        panel.configure(height=default)
-        self.resize_origin = None
-        body.bind('<Configure>', self.fit_entry)
         # Reuse the text widget's normal newline handling, including selection and undo.
         newline = self.entry.bind_class('Text', '<Return>')
         for key in ('Return','KP_Enter'):
@@ -142,7 +123,7 @@ class PromptAssistant(tk.Toplevel):
             self.entry.bind(f'<Shift-{key}>', newline + '\nbreak')
             self.entry.bind(f'<Control-{key}>', lambda _: 'break')
         actions = ttk.Frame(body)
-        actions.grid(row=6,column=0,sticky='ew',pady=4)
+        actions.grid(row=5,column=0,sticky='ew',pady=4)
         self.status = tk.StringVar()
         status_label = ttk.Label(actions,textvariable=self.status,foreground=MUTED,width=1,anchor='w')
         self.send_button=ttk.Button(actions,text=tr('Senden'),command=self.send)
@@ -164,7 +145,7 @@ class PromptAssistant(tk.Toplevel):
         self.generate_button.grid(row=0,column=2,sticky='e')
         footer.bind('<Configure>', self.layout_actions)
         toolbar = ttk.Frame(body)
-        toolbar.grid(row=7, column=0, sticky='ew', pady=(3,0))
+        toolbar.grid(row=6, column=0, sticky='ew', pady=(3,0))
         ttk.Label(options,text=tr('Gerät')).grid(row=0,column=2,padx=(12,5))
         devices = ('NVIDIA (CUDA)','CPU') if app.has_cuda else ('CPU',)
         self.device_box = ttk.Combobox(options,textvariable=app.assistant_device_label,
@@ -211,37 +192,6 @@ class PromptAssistant(tk.Toplevel):
         if self.generate_button.grid_info()['row'] != row:
             self.generate_button.grid_configure(row=row,column=0 if compact else 2,
                                                 columnspan=3 if compact else 1,pady=(4*row,0))
-        self.fit_entry()
-
-    def draw_splitter(self, event):
-        mid = event.width // 2
-        self.splitter.coords('line',0,5,event.width,5)
-        self.splitter.coords('grip',mid-21,5,mid+21,5)
-
-    def fit_entry(self, _event=None):
-        # Let the transcript absorb window resizes without losing the user's preference.
-        if self.body.winfo_height() <= 1:
-            return
-        space = self.body.winfo_height() - self.body.winfo_reqheight() + self.entry_panel.winfo_reqheight()
-        height = max(self.min_entry_height, min(self.entry_height,space))
-        if self.entry_panel.winfo_reqheight()!=height:
-            self.entry_panel.configure(height=height)
-
-    def start_resize(self, event):
-        self.resize_origin = event.y_root, self.entry_panel.winfo_height()
-
-    def drag_resize(self, event):
-        if self.resize_origin:
-            y,height = self.resize_origin
-            self.entry_height = height + y - event.y_root
-            self.fit_entry()
-
-    def finish_resize(self, event):
-        if self.resize_origin:
-            self.resize_origin = None
-            self.entry_height = self.entry_panel.winfo_reqheight()
-            self.app.settings['assistant_entry_height'] = self.entry_height
-            self.app.persist()
 
     def update_model_label(self):
         if self.app.use_custom_gguf:
@@ -659,11 +609,10 @@ class PromptAssistant(tk.Toplevel):
         if improve:
             instruction = tr('Prompt verbessern')
         if not instruction:return
-        positive = self.app.prompt.get('1.0','end-1c')
-        prefix, _ = split_prefix(positive)
         include = improve or self.include_prompt.get()
+        positive = self.app.prompt.get('1.0','end-1c') if include else ''
         negative = self.app.negative.get('1.0','end-1c') if include and self.model_key not in DISTILLED else ''
-        context = dict(checkpoint=MODELS[self.model_key], positive=positive if include else prefix,
+        context = dict(checkpoint=MODELS[self.model_key], positive=positive,
                        negative=negative, instruction=instruction)
         # Include the current series and only explicitly selected older drafts.
         # The model uses local numbers, never offsets into the chat archive.

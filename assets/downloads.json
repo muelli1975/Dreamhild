@@ -184,6 +184,14 @@
       "size": 335304388
     }
   ],
+  "glasses": [
+    {
+      "path": "models/loras/3DGlasses.safetensors",
+      "url": "https://civitai.com/api/download/models/266148",
+      "size": 228459668,
+      "sha256": "17c9be06ca3eedf069b80aa2eb5289cc1664e5a27d197eb5bb88b1f3b10ebd15"
+    }
+  ],
   "dmd": [
     {
       "path": "models/loras/dmd2_sdxl_4step_lora_fp16.safetensors",
@@ -586,12 +594,12 @@
       "sha256": "5c6e0ba4ddec726268c347f0d18b0831da635f182c1748e0ab5fb7d8ab6f4e1d"
     }
   ],
-  "CyberRealistic_Negative_SDXL": [
+  "sdxl_cyberrealistic_simpleneg": [
     {
-      "path": "models/embeddings/CyberRealistic_Negative_SDXL.safetensors",
-      "url": "https://huggingface.co/cyberdelia/CyberRealistic_Negative/resolve/bafe36d0db0263c16fea1ad7dcdf634d14ce2ed3/CyberRealistic_Negative_SDXL.safetensors",
-      "size": 319640,
-      "sha256": "46d71b282f035d9f0891a10512c471cfb02e3d4336d94acd8264b4821b9b32c3"
+      "path": "models/embeddings/sdxl_cyberrealistic_simpleneg.safetensors",
+      "url": "https://huggingface.co/cyberdelia/essential_textual_inversions/resolve/960c50a1b17d9593f4a215dc1327ec0d2ceec2f5/sdxl_cyberrealistic_simpleneg.safetensors",
+      "size": 360600,
+      "sha256": "b61708208326b26fc804e8540930819b47841a17524c12748edd4adab8acddb8"
     }
   ],
   "EasyNegative": [

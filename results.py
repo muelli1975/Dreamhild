@@ -4,7 +4,7 @@ from seeds import png_values
 from storage import CAT
 from pathlib import Path
 from PIL import Image
-from dreamhild_workflows import sizes_for, MODELS
+from dreamhild_workflows import sizes_for, MODELS, GLASSES_MODELS
 
 
 def checkpoint_key(filename):
@@ -29,6 +29,8 @@ def read_base(path):
             recipe=dict(model=key,checkpoint=MODELS[key],width=image.width,height=image.height,
                         positive=values['positive'],negative=values['negative'],
                         subject=values['positive'],seed=values['seed'])
+            if values.get('glasses') and key in GLASSES_MODELS:
+                recipe['glasses']=True
             if 'base_pass' in values:
                 recipe['base_pass']=values['base_pass']
             return recipe,image.convert('RGB')

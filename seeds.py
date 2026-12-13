@@ -52,6 +52,8 @@ def _workflow_graph(workflow):
                 inputs['text']=widgets[0]
             elif kind in ('PrimitiveNode','PrimitiveInt','PrimitiveString','PrimitiveStringMultiline'):
                 inputs['value']=widgets[0]
+            elif kind=='LoraLoader' and len(widgets)>=3:
+                inputs.update(lora_name=widgets[0],strength_model=widgets[1],strength_clip=widgets[2])
             elif kind in ('CheckpointLoaderSimple','UNETLoader'):
                 inputs['ckpt_name' if kind=='CheckpointLoaderSimple' else 'unet_name']=widgets[0]
             elif kind.startswith('Empty') and 'Latent' in kind and len(widgets)>1:
@@ -145,6 +147,11 @@ def _comfy_values(graph):
         row={'seed':parse_seed(seed),'positive':text(inputs.get('positive',inputs.get('conditioning'))),
              'negative':text(inputs.get('negative'))}
         models=upstream(source(inputs.get('model')))
+        for n in models:
+            node,params=graph[n]
+            if (node=='LoraLoader' and params.get('lora_name')=='3DGlasses.safetensors'
+                    and params.get('strength_model')==1 and params.get('strength_clip')==1):
+                row['glasses']=True
         for name,ids in [('checkpoint',models),('size',latent)]:
             candidates=set()
             for node_id in ids:

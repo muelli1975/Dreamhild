@@ -18,14 +18,14 @@ class Prompts(unittest.TestCase):
         self.assertTrue(checkpoint['path'].startswith('models/checkpoints/'))
         self.assertEqual({e['path'] for e in embeddings},
                          {'models/embeddings/BadDream.pt','models/embeddings/UnrealisticDream.pt'})
-        names={Path(e['path']).stem for e in embeddings}
+        self.assertEqual({Path(e['path']).stem for e in embeddings}, {'BadDream','UnrealisticDream'})
         for item in embeddings:
             self.assertEqual(len(bytes.fromhex(item['sha256'])),32)
             self.assertIn('huggingface.co/Lykon/DreamShaper/resolve/',item['url'])
         for key,text in NEGATIVE.items():
             self.assertNotIn('lazyneg',text.lower())
-            self.assertEqual(set(re.findall(r'embedding:(\w+)',text)),names if key=='dream' else set())
-        self.assertEqual(NEGATIVE['dream'],'embedding:BadDream, (embedding:UnrealisticDream:1.2)')
+            self.assertEqual(set(re.findall(r'embedding:(\w+)',text)),{'BadDream'} if key=='dream' else set())
+        self.assertEqual(NEGATIVE['dream'],'embedding:BadDream')
         self.assertTrue(NEGATIVE['rv'].startswith('(deformed iris, deformed pupils'))
         self.assertTrue(NEGATIVE['real'].endswith('open mouth)'))
         self.assertTrue(NEGATIVE['pony'].startswith('score_6, score_5, score_4,'))

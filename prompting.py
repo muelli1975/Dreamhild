@@ -27,7 +27,7 @@ NEGATIVE = {
     'rv': '(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime, mutated hands and fingers:1.4), (deformed, distorted, disfigured:1.3), poorly drawn, bad anatomy, wrong anatomy, extra limb, missing limb, floating limbs, disconnected limbs, mutation, mutated, ugly, disgusting, amputation',
     'flux': '', 'jug': '', 'z': '',
     'ill': 'worst quality, bad quality, 3 fingers, bad hands, missing fingers',
-    'dream': 'embedding:BadDream, (embedding:UnrealisticDream:1.2)',
+    'dream': 'embedding:BadDream',
     'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'ponyrealism': 'score_4, score_5, score_6',
     'pony': 'score_6, score_5, score_4, ' + PONY_EXCLUSIONS,

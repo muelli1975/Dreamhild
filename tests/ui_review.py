@@ -227,15 +227,14 @@ def check_interface():
     assistant.entry.event_generate('<MouseWheel>',delta=-120)
     win.update()
     assert assistant.entry.yview()[0]>0
-    divider=assistant.splitter
-    divider.event_generate('<ButtonPress-1>',x=100,y=4)
-    divider.event_generate('<B1-Motion>',x=100,y=-86)
+    chat_height=assistant.chat.winfo_height()
+    assistant.geometry('820x780')
     win.update()
-    divider.event_generate('<ButtonRelease-1>',x=100,y=4)
+    assert assistant.entry.winfo_height()==initial_height
+    assert assistant.chat.winfo_height()>chat_height
+    assistant.geometry('820x680')
     win.update()
-    saved_height=assistant.entry.winfo_height()
-    assert saved_height==initial_height+90
-    assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['assistant_entry_height']==saved_height
+    assert assistant.entry.winfo_height()==initial_height
     assistant.entry.delete('1.0','end')
     win.update()
     assert not assistant.entry_scroll.winfo_ismapped()
@@ -380,7 +379,7 @@ def check_interface():
     app.open_assistant()
     assistant = app.assistant
     win.update()
-    assert assistant.entry.winfo_height()==saved_height
+    assert assistant.entry.winfo_height()==initial_height
     for code, title, user in [('de','Prompt-Assistenz','Anfrage'), ('en','Prompt Assistant','Request'),
                               ('de','Prompt-Assistenz','Anfrage')]:
         app.change_language(code)
@@ -417,6 +416,17 @@ def check_interface():
     app.open_assistant()
     assert assistant is app.assistant and assistant.title().endswith(MODELS['ponyrealism'])
     assert assistant.entry.get('1.0','end-1c') == 'Neue Perspektive'
+    assert app.state()['prompt']=='Shared scene'
+    tagged = '(score_8_up:0.7), score_9\nBREAK\nShared scene  '
+    app.set_prompt_pair(tagged,'own negative')
+    with patch.object(assistant, 'start_worker', return_value=False) as worker:
+        for include in (False, True):
+            assistant.include_prompt.set(include)
+            assistant.send()
+            task = json.loads(worker.call_args.args[0][-1]['content'])
+            assert task['positive'] == (tagged if include else '')
+            assert task['negative'] == ('own negative' if include else '')
+        assistant.include_prompt.set(False)
     assistant.entry.delete('1.0','end')
     app.restore(original)
     assert len(assistant.drafts) == 10 and instruction in assistant.transcript()
@@ -535,12 +545,15 @@ def check_interface():
     assert assistant.selected=={12,13}
     assistant.geometry('480x420')
     win.update()
+    assert assistant.entry.winfo_height()==initial_height
+    assert assistant.chat.winfo_height()>1
+    assert assistant.new_button.winfo_rooty()+assistant.new_button.winfo_height()<=assistant.winfo_rooty()+assistant.winfo_height()
     assert assistant.draft_controls[12][1].master.winfo_reqwidth()<=assistant.chat.winfo_width()-24
     for button in (assistant.select_button,assistant.clear_button,assistant.generate_button):
         assert button.winfo_ismapped() and button.winfo_x()+button.winfo_width()<=assistant.draft_actions.winfo_width()
     assistant.geometry('820x680')
     win.update()
-    assert assistant.entry.winfo_height()==saved_height
+    assert assistant.entry.winfo_height()==initial_height
     assistant.edit_draft(10)
     assistant.editor.insert('end',' Frost.')
     assistant.edit_draft(None)
@@ -604,7 +617,7 @@ def check_interface():
     from storage import CAT
     from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma','bonsai')]
-    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','dmd',*assistants]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','glasses','dmd',*assistants]
     # Exercise the actual background size check without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
         for key in BUNDLED_UPSCALERS:
@@ -860,11 +873,20 @@ def check_interface():
         finish_job()
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
-    for key in ('ill','ponyrealism','dream','zanime','flux','jug','perfect','cyberxl','ponysemi'):
-        menu,index=app.model_menu.choices[MODELS[key]]
-        menu.invoke(index)
-        win.update()
-        assert app.model.get()==MODELS[key] and app.prompt_model==key
+    glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
+    assert len(glasses_models)==13
+    # No rewriting: preserve even a blank editor, manual weights and whitespace.
+    for text in ('', '  (score_8_up:0.7), score_9\nBREAK\nSea cliffs  \n', 'A lighthouse'):
+        app.put_text(app.prompt,text)
+        app.prompt.mark_set('insert','1.0')
+        for key,label in MODELS.items():
+            menu,index=app.model_menu.choices[label]
+            menu.invoke(index)
+            win.update()
+            assert app.model.get()==label and app.prompt_model==key
+            assert bool(app.glasses_row.winfo_ismapped()) == (key in glasses_models), key
+            assert app.state()['prompt']==text, key
+            assert app.prompt.index('insert')=='1.0'
     app.restore({'model':MODELS['ponyrealism'], 'prompt':'old camera', 'negative':''})
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
@@ -1001,8 +1023,10 @@ def check_interface():
             assert str(menu.cget('disabledforeground'))==GOLD
         assert app.prompts_menu.type(tr('Beispiele'))=='cascade'
         for key,label in MODELS.items():
+            previous_prompt=app.state()['prompt']
             menu,index=app.model_menu.choices[label]
             menu.invoke(index)
+            assert app.state()['prompt']==previous_prompt
             app.seed.set('4711')
             app.count.set('3')
             app.method.set(PROCEDURES[1])
@@ -1199,10 +1223,45 @@ def check_interface():
     app.put_text(app.negative,'')
     saved=app.state()
     app.model.set(MODELS['real']);app.change_model()
-    assert app.state()['prompt']=='sea cliffs'
+    assert app.state()['prompt']==saved['prompt']
+    app.put_text(app.negative,'custom exclusions')
+    app.put_text(app.prompt,POSITIVE['illsemi']+', new subject')
     app.model.set(MODELS['pony']);app.change_model()
-    assert app.state()['prompt']==saved['prompt'] and app.state()['negative']==''
+    assert app.state()['prompt']==POSITIVE['illsemi']+', new subject'
+    assert app.state()['negative']==''
+    app.model.set(MODELS['real']);app.change_model()
+    assert app.state()['negative']=='custom exclusions'
+    app.restore(saved)
+    app.model.set(MODELS['illsemi']);app.change_model()
+    win.update()
+    assert not app.glasses.get()
+    before = app.state()
+    app.glasses_check.toggle()
+    win.update()
+    assert app.state()==dict(before,glasses=True)
+    enabled = app.state()
+    for lang in ('en','de'):
+        app.change_language(lang)
+        for width,height in ((860,555),(1280,860)):
+            win.geometry(f'{width}x{height}+0+0')
+            win.update()
+            box,button = app.glasses_check,app.embeddings.button
+            assert box.winfo_ismapped() and box.winfo_width()>=box.winfo_reqwidth()
+            assert box.cget('text')==('3D-Brille' if lang=='de' else '3D glasses')
+            assert box.winfo_rootx()>=button.winfo_rootx()+button.winfo_width()
+            assert abs(box.winfo_rooty()+box.winfo_height()/2-button.winfo_rooty()-button.winfo_height()/2)<4
+            assert button.winfo_width()>=button.winfo_reqwidth()
+            if width==860:
+                snapshot(win,folder/f'Dreamhild-3D-{lang}.png')
+    app.defaults_button.invoke()
+    win.update()
+    assert not app.glasses.get()
+    app.restore(enabled)
+    win.update()
+    assert app.glasses.get()
     app.model.set(MODELS['dream']);app.change_model()
+    win.update()
+    assert not app.glasses.get() and not app.glasses_row.winfo_ismapped()
     app.prompt_defaults()
     win.update()
     assert app.state()['prompt']=='' and app.state()['negative']==NEGATIVE['dream']
@@ -1211,7 +1270,19 @@ def check_interface():
     app.embeddings.open()
     win.update()
     picker=app.embeddings
-    assert picker.popup and all(v.get() for v in picker.variables.values())
+    assert picker.popup and picker.variables['BadDream'].get()
+    assert not picker.variables['UnrealisticDream'].get()
+    assert set(picker.item_hints)==set(picker.variables)
+    for name,hint in picker.item_hints.items():
+        assert hint.describe(name)
+    picker.item_hints['UnrealisticDream'].schedule('UnrealisticDream')
+    assert '1 von 2' in picker.button.cget('text')
+    picker.variables['UnrealisticDream'].set(True)
+    picker.change('UnrealisticDream')
+    win.update()
+    assert app.state()['negative']=='embedding:BadDream, (embedding:UnrealisticDream:1.2)'
+    assert '2 von 2' in picker.button.cget('text')
+    assert picker.item_hints['UnrealisticDream'].timer is None
     picker.variables['BadDream'].set(False)
     picker.change('BadDream')
     win.update()

@@ -264,12 +264,13 @@ def main():
     check_classic_hires(store,event,report)
     from prompting import NEGATIVE, POSITIVE
     checkpoint, = store.ensure('ponyrealism')
+    glasses, = store.ensure('glasses')
     positive = POSITIVE['ponyrealism'] + 'a clock on a wooden table'
     negative = NEGATIVE['ponyrealism']
-    recipe = dict(model='ponyrealism', seed=12, width=128, height=128, positive=positive, negative=negative)
+    recipe = dict(model='ponyrealism', glasses=True, seed=12, width=128, height=128, positive=positive, negative=negative)
     try:
-        engine.start({'checkpoint': checkpoint}, report, event, cpu=True)
-        graph = base_graph(recipe, checkpoint.name)
+        engine.start({'checkpoint': checkpoint, 'glasses': glasses}, report, event, cpu=True)
+        graph = base_graph(recipe, dict(checkpoint=checkpoint.name,glasses=glasses.name))
         assert graph['6']['inputs']['steps'] == 30 and graph['6']['inputs']['cfg'] == 6.5
         graph['6']['inputs']['steps'] = 2
         result, _ = engine.render(graph, recipe, storage.ROOT/'work/qa',
@@ -278,10 +279,11 @@ def main():
             from seeds import png_values
             for field in ('prompt','workflow'):
                 values=png_values({field:image.text[field]})
-                assert values['seed']==12 and values['positive'].split()==positive.split(), (field,values)
+                assert values['seed']==12 and values.get('glasses'), (field,values)
+                assert values['positive'].split()==(positive+', 3dglasses').split(), (field,values)
             low, high = image.convert('L').getextrema()
             assert image.size == (128, 128) and low < high
-        print('Pony Realism v2.3 Main: real checkpoint, two separately encoded sections, two sampling steps.', flush=True)
+        print('Pony Realism v2.3 Main: real checkpoint and 3D Glasses LoRA, two separately encoded sections, two sampling steps.', flush=True)
     finally:
         engine.stop()
 

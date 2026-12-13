@@ -29,6 +29,7 @@ GUIDE_COLUMNS = (
     ),
     (
         ('Modell und Prompts', (
+            ('Modell wechseln', 'Positivprompt beibehalten, Negativprompt je Modell verwenden'),
             ('Auf Modellvorgabe zurücksetzen', 'Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurücksetzen'),
             ('Promptvorgaben wiederherstellen', 'Nur die Promptfelder zurücksetzen, auch bei leeren Vorgaben'),
             ('Prompts → Beispiele', 'Ein Motiv wählen und die verfügbaren Promptfelder ersetzen'),
@@ -36,12 +37,12 @@ GUIDE_COLUMNS = (
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
             ('Hires-Upscaler', 'Vor der Verfeinerung auf die doppelte Grundgröße skalieren'),
             ('Ausgabe-Upscaler', 'Nach der Verfeinerung bei Bedarf weiter vergrößern'),
-            ('Negative Embeddings', 'Einträge im Negativprompt per Häkchen hinzufügen oder entfernen'),
+            ('3D-Brille', 'LoRA für SDXL, Illustrious und Pony ein- oder ausschalten'),
+            ('Negative Embeddings', 'Per Häkchen wählen. Maus über einen Eintrag halten, um die Wirkung zu sehen.'),
         )),
         ('Prompt-Assistenz', (
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
-            ('Trennlinie ziehen', 'Höhe des Nachrichtenfelds ändern'),
             ('Neue markieren', 'Nur die zuletzt vorgeschlagenen Entwürfe auswählen'),
             ('Auswahl aufheben', 'Alle Markierungen entfernen'),
             ('Bearbeiten', 'Entwurf direkt im Chat ändern'),

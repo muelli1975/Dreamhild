@@ -5,7 +5,7 @@ from threading import Event
 from unittest.mock import Mock, patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from assistant_backend import complete, current_prefix, local_gguf
+from assistant_backend import complete, local_gguf
 from prompting import POSITIVE
 from assistant_backend import normalize_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, decode_reply, fit_chat
 from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
@@ -14,22 +14,27 @@ from test_workflows import FILES, RECIPE
 
 
 class TestUpdates(unittest.TestCase):
-    def test_shared_chat_uses_current_quality_tags(self):
-        body = 'a violin maker repairing a red violin, snow outside'
-        pony = POSITIVE['ponyrealism'] + body
-        self.assertEqual(current_prefix(pony, ''), body)
-        self.assertEqual(current_prefix(POSITIVE['pony'] + '\n' + body, ''), body)
-        self.assertEqual(current_prefix(body, POSITIVE['ponyrealism']), pony)
-        self.assertEqual(current_prefix(pony, POSITIVE['pony']), POSITIVE['pony'] + ', ' + body)
-        custom = '(score_8_up:0.7), score_9\nBREAK\n'
-        self.assertEqual(current_prefix(pony, custom + 'old scene'), custom + body)
-        self.assertEqual(current_prefix(pony, POSITIVE['ill']), POSITIVE['ill'] + ', ' + body)
-        semi = POSITIVE['illsemi'] + ', ' + body
-        self.assertEqual(current_prefix(pony, POSITIVE['illsemi']), semi)
-        self.assertEqual(current_prefix(semi, ''), body)
-        self.assertEqual(current_prefix(semi, POSITIVE['illsemi']), semi)
-        sign = 'a sign reading "score_9 BREAK"'
-        self.assertEqual(current_prefix(sign, ''), sign)
+    def test_chat_does_not_replace_or_inject_tags(self):
+        for editor,draft in [
+            ('', 'score_9, score_8_up\nBREAK\na red violin'),
+            (POSITIVE['illsemi'] + ', old scene', 'a snowy mountain'),
+            ('(score_8_up:0.7), sea cliffs', POSITIVE['ill'] + ', a lighthouse'),
+        ]:
+            with self.subTest(editor=editor,draft=draft):
+                runtime = Mock()
+                runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+                runtime.start.return_value[0].poll.return_value = None
+                task = dict(instruction='Ein neues Motiv', drafts=[], positive=editor)
+                reply = dict(action='replace',message='',drafts=[
+                    dict(index=1,title='Motiv',english_prompt=draft)])
+                chunk = dict(choices=[dict(delta=dict(content=json.dumps(reply)))])
+                stream = 'data: '+json.dumps(chunk)+'\n'+'data: [DONE]\n'
+                with patch('assistant_backend.request.build_opener') as opener:
+                    opener.return_value.open.side_effect = [
+                        io.BytesIO(b'{"status":"ok"}'),io.BytesIO(b'{}'),io.BytesIO(stream.encode())]
+                    result = complete(None,None,[dict(role='user',content=json.dumps(task))],
+                                      Event(),Mock(),runtime=runtime,model_key='pony')
+                self.assertEqual(result['drafts'][0]['prompt'],draft)
 
     def test_local_gguf_validates_file_and_resolves_split_model(self):
         with TemporaryDirectory() as folder:

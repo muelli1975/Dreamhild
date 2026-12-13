@@ -59,34 +59,6 @@ PROMPT_STYLE = {
 }
 
 
-SCORE_PREFIX = re.compile(
-    r'^(?:(?:score_\d+(?:_up)?\b|\(score_\d+(?:_up)?(?::[+-]?[\d.]+)?\))[\s,]*)+'
-    r'(?:BREAK\b[\s,]*)?', re.I)
-
-
-def split_prefix(prompt):
-    prompt = prompt.strip()
-    scores = SCORE_PREFIX.match(prompt)
-    if scores:
-        return scores.group().rstrip(', \n\r\t'), prompt[scores.end():]
-    for key in ('ill', 'illsemi'):
-        prefix = POSITIVE[key]
-        rest = prompt[len(prefix):]
-        if prompt.casefold().startswith(prefix) and (not rest or rest[0] in ', \r\n\t'):
-            return prompt[:len(prefix)], rest.lstrip(', \n\r\t')
-    return '', prompt
-
-
-def current_prefix(text, positive):
-    """Keep the editor's leading checkpoint tags when revising a shared draft."""
-    prefix, _ = split_prefix(positive)
-    _, body = split_prefix(text)
-    if not prefix or not body:
-        return body or text
-    separator = '\n' if prefix.endswith('BREAK') else ', '
-    return prefix + separator + body
-
-
 def clean_draft(text, checkpoint):
     """Remove a checkpoint label echoed as a heading before the actual image description."""
     text = re.sub(r'^\s*(?:positive )?prompt:\s*','',text,flags=re.I)
@@ -655,8 +627,6 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                             result['message'] = result.get('message','') + ' ' + tr('Übersetzung ausstehend. Beim Übernehmen wird sie erneut versucht.')
                 if model_key:
                     prompt = clean_draft(prompt, MODELS[model_key])
-                    if 'positive' in task:
-                        prompt = current_prefix(prompt, task['positive'])
                 row['prompt'] = prompt
             if edit_index is not None:
                 return {'message':tr('Entwurf {} überarbeitet.', edit_index) + result.get('message',''), 'action':'edit',

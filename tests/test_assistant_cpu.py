@@ -115,7 +115,7 @@ class RequestTests(unittest.TestCase):
                      'Five variations of the same subject','Continue the story.'):
             self.assertTrue(review_scene(text))
 
-    def test_call_counts_and_prompt_prefix(self):
+    def test_call_counts_and_system_instructions(self):
         runtime = Mock()
         runtime.start.return_value = (server_process(),'http://localhost','test')
         def run(brief, *, improve=False, edit_index=None):

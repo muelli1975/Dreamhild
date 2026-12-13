@@ -12,7 +12,7 @@ from seeds import MAX_SEED, parse_seed, seed_from_metadata, variation_seeds
 
 class Preloads(unittest.TestCase):
     def test_image_group_coverage(self):
-        from preload_models import IMAGE_GROUPS, ASSISTANTS, HIRES, OPTIONAL_UPSCALERS, LABELS
+        from preload_models import IMAGE_GROUPS, ASSISTANTS, EXTRAS, OPTIONAL_UPSCALERS, LABELS
         from dreamhild_workflows import MODELS
         images=[k for _,keys in IMAGE_GROUPS for k in keys]
         self.assertCountEqual(images,list(MODELS))
@@ -23,8 +23,8 @@ class Preloads(unittest.TestCase):
         self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('flux',))
         self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr'))
-        self.assertEqual(HIRES,('dmd',))
-        all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(HIRES)
+        self.assertEqual(EXTRAS,('glasses','dmd'))
+        all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(EXTRAS)
         self.assertTrue(set(all_keys) <= LABELS.keys())
         self.assertFalse(any(s['path'].startswith('models/upscale_models/') for k in all_keys for s in storage.CAT[k]))
 

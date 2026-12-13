@@ -13,6 +13,16 @@ from storage import CAT, RES, Cancelled
 
 
 class EmbeddingTests(unittest.TestCase):
+    def test_cyberxl_v2(self):
+        from preload_models import LABELS
+        key = ALTERNATIVES['cyberxl']
+        spec, = CAT[key]
+        self.assertIn('v2.0', LABELS[key])
+        self.assertIn('huggingface.co/cyberdelia/essential_textual_inversions/resolve/', spec['url'])
+        self.assertEqual(spec['sha256'], 'b61708208326b26fc804e8540930819b47841a17524c12748edd4adab8acddb8')
+        self.assertEqual(spec['size'], 360600)
+        self.assertEqual(update('cyberxl', NEGATIVE['cyberxl'], key, True), 'embedding:sdxl_cyberrealistic_simpleneg')
+
     def test_select_individual_weighted_tokens(self):
         text = '(embedding:UnrealisticDream:0.65), (my words:1.3)'
         self.assertEqual(update('dream',text,'UnrealisticDream',True),text)

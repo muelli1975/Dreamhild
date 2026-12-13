@@ -21,12 +21,12 @@ from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
 from results import read_base, SettingsOnly, checkpoint_key
-from assistant_backend import AssistantRuntime, cuda_available, split_prefix
+from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from embeddings import EmbeddingPicker, active as active_embeddings
@@ -114,6 +114,7 @@ class App:
         self.method=tk.StringVar(value=PROCEDURES[0])
         self.height=tk.StringVar(value='2160 px Höhe')
         self.up=tk.StringVar(value=UPSCALERS['ultra'])
+        self.glasses=tk.BooleanVar(value=False)
         self.final_up=tk.StringVar(value=UPSCALERS['ultra'])
         self.seed=tk.StringVar()
         self.profile=tk.StringVar(value='Modellvorgabe')
@@ -129,11 +130,12 @@ class App:
             # Latent already had an output choice. The other two used UltraSharp.
             previous = preset.get('up') if preset.get('method')==SD15_LATENT else None
             preset.setdefault('final_up', previous or UPSCALERS['ultra'])
+            preset.setdefault('glasses',False)
         self.prompt_presets=saved_entries('prompt_presets')
         active=self.settings.get('preset_selection')
         if isinstance(active,str) and active in self.presets:
             self.profile.set(active)
-        self.prompt_formats = {}
+        self.negatives_by_model = {}
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.prompt_model = 'pony'
         self.controls = []
@@ -247,6 +249,14 @@ class App:
         model_area.grid(row=1,column=0,sticky='ew')
         model_area.columnconfigure(0,weight=1)
         self.embeddings=EmbeddingPicker(model_area,self)
+        self.glasses_row=tk.Frame(model_area,bg=PANEL)
+        self.glasses_row.grid(row=1,column=1,sticky='e',pady=(4,0),padx=(8,0))
+        self.glasses_check=checkbox(self.glasses_row,tr('3D-Brille'),self.glasses)
+        self.glasses_check.configure(width=1,checkbox_height=19,checkbox_width=19)
+        self.glasses_check.pack()
+        self.controls.append((self.glasses_check,'normal'))
+        self.glasses_hint=ModelHints(self.glasses_row,lambda:'glasses',lambda:self.language,
+                                     lambda _:tr('Lädt die LoRA „3D Glasses“ mit Stärke 1,0 und ergänzt beim Generieren das Auslösewort 3dglasses. Der Prompt im Eingabefeld bleibt unverändert.'))
         self.modelbox = ttk.Menubutton(model_area,textvariable=self.model,style='Input.TMenubutton',width=37)
         self.controls.append((self.modelbox,'normal'))
         self.model_menu = SelectionMenu(self.modelbox,self.model,**grouped_options)
@@ -257,7 +267,7 @@ class App:
                 name=MODELS[key]
                 self.model_menu.add_choice(name,name,self.change_model,menu=self.model_menu)
         self.model_menu.update_marks()
-        self.modelbox.grid(row=0,column=0,sticky='ew')
+        self.modelbox.grid(row=0,column=0,columnspan=2,sticky='ew')
         self.model_hints = ModelHints(self.modelbox, self.model.get, lambda: self.language)
         self.model_hints.bind_menu(self.model_menu)
         prompt_head = ttk.Frame(form)
@@ -435,7 +445,7 @@ class App:
             self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
         self.refresh()
         self.preset_update=None
-        for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.seed,self.count):
+        for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.seed,self.count,self.glasses):
             variable.trace_add('write',self.schedule_preset_update)
         for field in (self.prompt,self.negative):
             field.edit_modified(False)
@@ -473,7 +483,7 @@ class App:
             return
         self.language = configure_language(code)
         self.language_button.configure(text=LANGUAGES[self.language])
-        for hint in (self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.target_hints):
+        for hint in (self.glasses_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.target_hints):
             hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
@@ -505,12 +515,6 @@ class App:
         field.delete('1.0','end')
         field.insert('1.0',value)
 
-    @staticmethod
-    def format_prompt(prefix,body):
-        if not prefix or not body:
-            return prefix or body
-        return prefix.rstrip() + ('\n' if prefix.rstrip().endswith('BREAK') else ', ') + body
-
     def update_prompt_menu(self):
         key=self.prompt_model
         changed=(self.prompt.get('1.0','end-1c')!=POSITIVE[key] or
@@ -527,7 +531,7 @@ class App:
         self.persist()
 
     def improve_prompt(self):
-        if not split_prefix(self.prompt.get('1.0','end-1c'))[1]:
+        if not self.prompt.get('1.0','end-1c').strip():
             self.status.set(tr('Bitte einen positiven Prompt eingeben.'))
             return
         self.open_assistant()
@@ -537,12 +541,8 @@ class App:
         model = identity(MODELS,self.model.get())
         if model==self.prompt_model:
             return
-        prefix,body=split_prefix(self.prompt.get('1.0','end-1c'))
-        self.prompt_formats[self.prompt_model]=(prefix,self.negative.get('1.0','end-1c'))
-        prefix,neg=self.prompt_formats.get(model,(POSITIVE[model],NEGATIVE[model]))
-        pos=self.format_prompt(prefix,body)
-        self.put_text(self.prompt,pos)
-        self.put_text(self.negative,neg)
+        self.negatives_by_model[self.prompt_model] = self.negative.get('1.0','end-1c')
+        self.put_text(self.negative, self.negatives_by_model.get(model, NEGATIVE[model]))
         self.profile.set('Modellvorgabe')
         self.prompt_model = model
         self.sync_model()
@@ -550,6 +550,12 @@ class App:
 
     def sync_model(self):
         key=identity(MODELS,self.model.get())
+        self.glasses_check.configure(text=tr('3D-Brille'))
+        if key in GLASSES_MODELS:
+            self.glasses_row.grid()
+        else:
+            self.glasses.set(False)
+            self.glasses_row.grid_remove()
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
         self.examples_menu.delete(0,'end')
@@ -643,7 +649,7 @@ class App:
         self.switch_prompt()
 
     def state(self):
-        return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),
+        return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),glasses=self.glasses.get(),
                     height=self.height.get(),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
@@ -660,6 +666,7 @@ class App:
                                 ('final_up',self.final_up,UPSCALERS.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
+        self.glasses.set(d.get("glasses") is True)
         self.sync_model()
         self.put_text(self.negative,d.get('negative',NEGATIVE[self.prompt_model]))
         self.seed.set(d.get('seed',''))
@@ -669,7 +676,7 @@ class App:
     def model_defaults(self):
         key=identity(MODELS,self.model.get())
         w,h = sizes_for(key)[0]
-        return dict(model=self.model.get(),size=f'{w} × {h}',method=PROCEDURES[0],
+        return dict(model=self.model.get(),size=f'{w} × {h}',method=PROCEDURES[0],glasses=False,
                     height='2160 px Höhe',up=UPSCALERS['ultra'],final_up=UPSCALERS['ultra'],seed='',variants=1,
                     prompt=POSITIVE[key],negative=NEGATIVE[key])
 
@@ -733,7 +740,7 @@ class App:
                       assistant_gguf=self.gguf_path,
                       last=current,output=str(self.output),presets=self.presets,
                       preset_selection=active,prompt_presets=self.prompt_presets)
-        for key in ('input_folder','assistant_device','assistant_entry_height'):
+        for key in ('input_folder','assistant_device'):
             if key in self.settings:
                 settings[key]=self.settings[key]
         try:
@@ -851,6 +858,7 @@ class App:
         self.accept_base((path, recipe, None), image)
         self.model.set(MODELS[recipe['model']])
         self.prompt_model = recipe['model']
+        self.glasses.set(use_glasses(recipe))
         self.sync_model()
         self.format.set(f"{recipe['width']} × {recipe['height']}")
         self.seed.set(str(recipe['seed']))
@@ -921,6 +929,7 @@ class App:
             total = recipe.get('variation_count', 1)
             prefix = f"Prompt {recipe['prompt_index']} · " if 'prompt_index' in recipe else ''
             label = 'DMD2 · Base' if recipe.get('base_pass') == 'dmd' else 'Base'
+            if use_glasses(recipe):label += ' · ' + tr('3D-Brille')
             if total > 1:
                 label += f" {recipe['variation']}/{total} · Seed {recipe['seed']}"
             return prefix + label
@@ -1046,6 +1055,8 @@ class App:
             if model:
                 checks['model'].trace_add('write',sync_size)
             sync_size()
+        if values.get('glasses') and model in GLASSES_MODELS:
+            option('glasses',tr('3D-Brille'))
         if 'seed' in values:
             option('seed',f"Seed · {values['seed']}")
         else:
@@ -1072,6 +1083,8 @@ class App:
                 self.model.set(MODELS[model])
                 self.prompt_model=model
                 self.sync_model()
+            if 'glasses' in selected and self.prompt_model in GLASSES_MODELS:
+                self.glasses.set(True)
             if 'size' in selected:
                 self.format.set(f'{size[0]} × {size[1]}')
             if 'seed' in selected:
@@ -1118,7 +1131,7 @@ class App:
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k.endswith('_hires'):
                 files['classic_first'],files['siax']=paths
-            elif k=='dmd':files['dmd']=paths[0]
+            elif k in ('dmd','glasses'):files[k]=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
             elif k=='vosr':
@@ -1332,6 +1345,8 @@ class App:
             w,h=map(int,self.format.get().split(' × '))
             neg='' if key in DISTILLED else self.negative.get('1.0','end-1c')
             recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=seed,subject=subject,positive=subject,negative=neg)
+            if self.glasses.get() and key in GLASSES_MODELS:
+                recipe['glasses']=True
             base_path=None
         seeds=[recipe['seed']] if reuse else variation_seeds(seed,self.variant_count)
         subjects=tuple(prompts or [recipe['positive']])
@@ -1349,6 +1364,7 @@ class App:
         if not reuse or refine:
             keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
             keys.extend(sorted(active_embeddings(recipe['negative'])))
+            if use_glasses(recipe):keys.append('glasses')
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
         elif method==Z_HIRES:keys.append('esrplus')

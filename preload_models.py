@@ -9,17 +9,17 @@ from textwrap import fill
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
-from dreamhild_workflows import MODELS, SD15, Z_MODELS, UPSCALERS
+from dreamhild_workflows import MODELS, SD15, SDXL_MODELS, ILLUSTRIOUS_MODELS, PONY_MODELS, Z_MODELS, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state, attach_tooltip
 from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
-from embeddings import NAMES
+from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
 
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA', **MODELS, 'dream_checkpoint':MODELS['dream'],
-          **{key:'Embedding · '+key for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)',
+          **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0',
@@ -30,14 +30,14 @@ def alphabetical(keys):
     return tuple(sorted(keys, key=lambda k: MODELS[k].split(' · ')[0].casefold()))
 
 IMAGE_GROUPS = (
-    ('SDXL', alphabetical(('real','jug','alb','art','par','night','cyberxl'))),
-    ('Illustrious', alphabetical(('illsemi','ill','perfect'))),
-    ('Pony', alphabetical(('pony','ponyrealism','ponysemi'))),
+    ('SDXL', alphabetical(SDXL_MODELS)),
+    ('Illustrious', alphabetical(ILLUSTRIOUS_MODELS)),
+    ('Pony', alphabetical(PONY_MODELS)),
     ('SD 1.5', alphabetical(SD15)),
     ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', ('flux',)),
 )
-HIRES = ('dmd',)
+EXTRAS = ('glasses','dmd')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma','assistant_bonsai')
@@ -130,6 +130,8 @@ class PreloadDialog(tk.Toplevel):
                 if compact:
                     control.configure(height=20,checkbox_height=19,checkbox_width=19)
                 control.pack(side='left')
+                if key=='glasses':
+                    attach_tooltip(control,lambda:tr('Optionale 3D-Brille für SDXL, Illustrious und Pony.'))
                 if key=='dmd':
                     attach_tooltip(control,lambda:tr('Für „DMD2 · Base“ und „DMD2 · Hires Fix“.'))
                 note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=6)
@@ -142,6 +144,7 @@ class PreloadDialog(tk.Toplevel):
                     self.notes[key]=note
                     note.configure(text=NOTES.get(key.removesuffix('_cuda'),tr('Modellhinweise')),cursor='hand2')
                     url=CAT[key][0]['url'].split('/resolve/')[0]
+                    if key=='glasses':url='https://civitai.com/models/236047?modelVersionId=266148'
                     note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
 
         def groups(panel,sections):
@@ -154,8 +157,8 @@ class PreloadDialog(tk.Toplevel):
         groups(self.images,IMAGE_GROUPS)
         heading(self.upscalers,'Upscaler')
         options(self.upscalers,(*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS))
-        heading(self.upscalers,'Zusatzmodell')
-        options(self.upscalers,HIRES)
+        heading(self.upscalers,'Zusatzmodelle')
+        options(self.upscalers,EXTRAS)
         heading(self.upscalers,'Prompt-Assistenz')
         options(self.upscalers,ASSISTANTS)
         self.shared_runtime=tk.StringVar(self)

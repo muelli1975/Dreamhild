@@ -39,6 +39,8 @@ STAGES = {
 
 def stage_label(node_id, node, recipe):
     kind = node['class_type']
+    if kind=='LoraLoader' and node_id=='9':
+        return tr('3D-Brillen-LoRA wird geladen')
     if kind in SAMPLERS:
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
@@ -91,7 +93,7 @@ class Engine:
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
-                               ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),
+                               ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),
                                ('seed_vae','vae'),('seed_model','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}

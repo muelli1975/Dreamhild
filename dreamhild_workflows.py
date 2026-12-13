@@ -20,6 +20,10 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'cyber': 'CyberRealistic Final · SD 1.5',
           'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B'}
+SDXL_MODELS = ('real','jug','alb','art','par','night','cyberxl')
+ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
+PONY_MODELS = ('pony','ponyrealism','ponysemi')
+GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 DISTILLED = (*Z_MODELS,'flux')
 from upscalers import UPSCALERS
@@ -125,6 +129,12 @@ def methods_for(key):
         return (*PROCEDURES[:2], *SD15_HIRES, CLASSIC)
     return (*PROCEDURES, LATENT, TURBO_BASE, TURBO)
 
+
+
+def use_glasses(recipe):
+    return recipe.get('glasses') is True and recipe['model'] in GLASSES_MODELS
+
+
 def conditioning(recipe, files, turbo=False):
     key = recipe['model']
     if key in Z_MODELS:
@@ -136,14 +146,22 @@ def conditioning(recipe, files, turbo=False):
                 '11':node('VAELoader',vae_name=files['z_vae'])}
     graph = {'1': node('CheckpointLoaderSimple', ckpt_name=files['checkpoint'])}
     clip = ['1', 1]
+    model = ['1', 0]
+    if use_glasses(recipe):
+        graph['9'] = node('LoraLoader',model=model,clip=clip,lora_name=files['glasses'],
+                          strength_model=1.0,strength_clip=1.0)
+        model,clip = ['9',0],['9',1]
     if turbo:
-        graph['10'] = node('LoraLoader',model=['1',0],clip=clip,lora_name=files['dmd'],
+        graph['10'] = node('LoraLoader',model=model,clip=clip,lora_name=files['dmd'],
                            strength_model=.5,strength_clip=.5)
         clip = ['10',1]
-    if key in ('pony', 'ponyrealism', 'ponysemi', 'rev'):
+    if key in PONY_MODELS or key=='rev':
         graph['2'] = node('CLIPSetLastLayer', clip=clip, stop_at_clip_layer=-2)
         clip = ['2', 0]
     text = recipe['positive']
+    if use_glasses(recipe) and not re.search(r'(?i)\b3dglasses\b',text):
+        # Keep Pony's score tags and any initial BREAK section in place.
+        text = text + ', 3dglasses' if key in PONY_MODELS else '3dglasses, ' + text
     if key == 'ponyrealism' and re.search(r'\bBREAK\b', text):
         sections = [chunk.strip() for chunk in re.split(r'\bBREAK\b', text) if chunk.strip()] or ['']
         parts = []
@@ -175,7 +193,7 @@ def sample(recipe, latent, *, second_pass=None, turbo=False):
             denoise=.6
     if turbo:
         steps,cfg,sampler,scheduler,denoise = (4 if second_pass is not None else 8),1.5,'euler_ancestral','beta',(.6 if second_pass is not None else 1)
-    return node('KSampler',model=['10' if turbo or key in Z_MODELS else '1',0],positive=['3',0],negative=['4',0],
+    return node('KSampler',model=['10' if turbo or key in Z_MODELS else '9' if use_glasses(recipe) else '1',0],positive=['3',0],negative=['4',0],
                 latent_image=latent,seed=recipe['seed'],steps=steps,cfg=cfg,sampler_name=sampler,
                 scheduler=scheduler,denoise=denoise)
 
