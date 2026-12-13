@@ -221,8 +221,8 @@ def base_graph(recipe, files):
 def resize(image, width, height):
     return node('ImageScale', image=image, width=width, height=height, upscale_method='lanczos', crop='disabled')
 
-def classic_graph(recipe,filename,files,*,fresh=False):
-    """Model-specific 2× refinement, tiled Siax pass and final UltraSharp resize."""
+def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra"):
+    """Model-specific 2× refinement, tiled Siax pass and selectable output scaling."""
     key=recipe['model']
     if key not in ORIGINAL_HIRES:
         raise ValueError(tr('Hires Fix · Ultimate ist nur für SD 1.5 verfügbar.'))
@@ -249,14 +249,7 @@ def classic_graph(recipe,filename,files,*,fresh=False):
                      tile_height=768,mask_blur=8,tile_padding=32,seam_fix_mode='None',seam_fix_denoise=1.,
                      seam_fix_width=64,seam_fix_mask_blur=8,seam_fix_padding=16,force_uniform_tiles=True,
                      tiled_decode=False,batch_size=1)
-    final_loader = '45'
-    if files['classic_first'] != files['ultra']:
-        final_loader = '50'
-        graph['50']=node('UpscaleModelLoader',model_name=files['ultra'])
-    graph['49']=node('ImageUpscaleWithModel',image=['47',0],upscale_model=[final_loader,0])
-    graph['48']=resize(['49',0],*target_size(recipe['width'],recipe['height'],2160))
-    graph['99']=save(['48',0],'variant')
-    return graph
+    return finish_sd15(graph, ['47',0], recipe, files, CLASSIC, 2160, final_upscaler)
 
 def sdxl_hires_size(width, height):
     # LatentUpscaleBy rounds in latent space; SDXL decodes each unit to 8 pixels.
@@ -267,6 +260,9 @@ def hires_size(method, width, height):
         # Comfy normalizes to 1 MP, scales 4× then 0.5× and crops at VAEEncode.
         ratio = sqrt(1024**2 / (width*height))
         return tuple(2 * round(n*ratio) // 8 * 8 for n in (width, height))
+    if method == CLASSIC:
+        # Model-specific 2x pass followed by Ultimate SD Upscale at 1.5x.
+        return width * 3, height * 3
     if method in SD15_HIRES:
         return width * 2, height * 2
     if method in (LATENT, TURBO):
@@ -285,41 +281,80 @@ def weight_role(upscaler, width, height, target_w, target_h):
     return upscaler
 
 
-def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe, *, upscale_needed):
-    if upscale_needed and upscaler != 'lanczos':
-        if upscaler in UPSCALERS and upscaler not in ('vosr','seedvr'):
-            graph['20'] = node('UpscaleModelLoader', model_name=files[weight_role(upscaler, input_width, input_height, w, h)])
-            graph['21'] = node('ImageUpscaleWithModel', image=image, upscale_model=['20', 0])
-            image = ['21', 0]
-        elif upscaler == 'vosr':
-            graph['20'] = node('VOSR2ModelLoader', model='VOSR2', dtype='default')
-            graph['21'] = node('VOSR2Upscale', model=['20', 0], image=image,
-                               upscale=max(ceil(w / input_width), ceil(h / input_height)), seed=recipe['seed'],
-                               color_alignment='wavelet', tile_size=512, tile_overlap=64,
-                               vae_tile_size=1024, vae_tile_overlap=128)
-            image = ['21', 0]
-        elif upscaler == 'seedvr':
-            tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
-            graph['40'] = resize(image, w + w % 2, h + h % 2)
-            graph['41'] = node('SeedVR2Preprocess', resized_images=['40', 0])
-            graph['42'] = node('VAELoader', vae_name=files['seed_vae'])
-            graph['43'] = node('UNETLoader', unet_name=files['seed_model'], weight_dtype='default')
-            graph['44'] = node('VAEEncodeTiled', vae=['42', 0], pixels=['41', 0], **tiles)
-            graph['45'] = node('SeedVR2Conditioning', model=['43', 0], vae_conditioning=['44', 0])
-            graph['46'] = node('KSampler', model=['43', 0], positive=['45', 0], negative=['45', 1],
-                               latent_image=['44', 0], seed=recipe['seed'], steps=1, cfg=1,
-                               sampler_name='euler', scheduler='simple', denoise=1)
-            graph['47'] = node('VAEDecodeTiled', vae=['42', 0], samples=['46', 0], **tiles)
-            graph['48'] = node('SeedVR2PostProcessing', images=['47', 0],
-                               original_resized_images=['40', 0], color_correction_method='none')
-            image = ['48', 0]
-        else:
-            raise ValueError(tr('Unbekannter Upscaler: {}', upscaler))
-    return image
+def output_scaler(method, width, height, target, choice):
+    """Effective output stage after refinement. None means save at working size."""
+    working = hires_size(method, width, height)[1]
+    if target == working:
+        return None
+    return choice if target > working else 'lanczos'
 
-def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False):
+
+def finish_sd15(graph, image, recipe, files, method, height, choice):
+    width, base_height = recipe['width'], recipe['height']
+    working = hires_size(method, width, base_height)
+    target = target_size(width, base_height, height)
+    final = output_scaler(method, width, base_height, height, choice)
+    if final is not None:
+        loader, operation, scale = ('50','49','48') if method == CLASSIC else ('55','56','54')
+        image = upscale_stage(graph, image, files, final, *working, *target, recipe,
+                              upscale_needed=True, loader=loader, operation=operation, seed_start=60)
+        graph[scale] = resize(image, *target)
+        image = [scale, 0]
+    graph['99'] = save(image, 'variant')
+    return graph
+
+
+def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe, *,
+                  upscale_needed, loader='20', operation='21', seed_start=40):
+    if not upscale_needed or upscaler == 'lanczos':
+        return image
+
+    def load(slot, kind, **inputs):
+        # Reuse the actual weights, including Ultimate's fixed loaders. Real-ESRGAN
+        # can resolve to different files for the two enlargement factors.
+        spec = node(kind, **inputs)
+        for key, existing in graph.items():
+            if existing == spec:
+                return [key, 0]
+        graph[slot] = spec
+        return [slot, 0]
+
+    if upscaler == 'seedvr':
+        resized, pre, vae_id, model_id, encode, cond, sampler, decode, post = (
+            str(i) for i in range(seed_start, seed_start+9))
+        tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
+        graph[resized] = resize(image, w + w % 2, h + h % 2)
+        graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
+        vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
+        model = load(model_id, 'UNETLoader', unet_name=files['seed_model'], weight_dtype='default')
+        graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], **tiles)
+        graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
+        graph[sampler] = node('KSampler', model=model, positive=[cond, 0], negative=[cond, 1],
+                              latent_image=[encode, 0], seed=recipe['seed'], steps=1, cfg=1,
+                              sampler_name='euler', scheduler='simple', denoise=1)
+        graph[decode] = node('VAEDecodeTiled', vae=vae, samples=[sampler, 0], **tiles)
+        graph[post] = node('SeedVR2PostProcessing', images=[decode, 0],
+                           original_resized_images=[resized, 0], color_correction_method='none')
+        return [post, 0]
+    if upscaler == 'vosr':
+        model = load(loader, 'VOSR2ModelLoader', model='VOSR2', dtype='default')
+        graph[operation] = node('VOSR2Upscale', model=model, image=image,
+                                upscale=max(ceil(w / input_width), ceil(h / input_height)), seed=recipe['seed'],
+                                color_alignment='wavelet', tile_size=512, tile_overlap=64,
+                                vae_tile_size=1024, vae_tile_overlap=128)
+    elif upscaler in UPSCALERS:
+        role = weight_role(upscaler, input_width, input_height, w, h)
+        model = load(loader, 'UpscaleModelLoader', model_name=files[role])
+        graph[operation] = node('ImageUpscaleWithModel', image=image, upscale_model=model)
+    else:
+        raise ValueError(tr('Unbekannter Upscaler: {}', upscaler))
+    return [operation, 0]
+
+
+def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
+                 final_upscaler='ultra'):
     if method==CLASSIC:
-        return classic_graph(recipe,filename,files,fresh=fresh)
+        return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
         raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
     graph = {'8': node('LoadImage', image=filename)}
@@ -375,20 +410,12 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['51'] = node('VAEEncode', pixels=['50',0], vae=['1',2])
         graph['52'] = sample(recipe, ['51',0], second_pass=SD15_PIXEL)
         graph['53'] = node('VAEDecode', samples=['52',0], vae=['1',2])
-        image = ['53',0]
-        if h > working[1]:
-            if upscaler == 'ultra':
-                loader = '20'
-            else:
-                loader = '55'
-                graph[loader] = node('UpscaleModelLoader',model_name=files['ultra'])
-            graph['56'] = node('ImageUpscaleWithModel',image=image,upscale_model=[loader,0])
-            image = ['56',0]
-        graph['54'] = resize(image, w, h)
-        graph['99'] = save(['54',0], 'variant')
-        return graph
+        return finish_sd15(graph, ['53',0], recipe, files, method, height, final_upscaler)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
                           upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h))
+    if method == SD15_LATENT and (input_width,input_height) == (w,h):
+        graph['99'] = save(image, 'variant')
+        return graph
     graph['50'] = resize(image, w, h)
     image = ['50', 0]
     if refine and method not in (LATENT,TURBO,SD15_LATENT):

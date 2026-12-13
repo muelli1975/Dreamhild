@@ -51,7 +51,6 @@
   "Das Grundbild hat bereits die Zielgröße. Es wird nur einmal gespeichert.": "The base image already has the target size. It is saved only once.",
   "Variante verkleinern · {} × {}": "Reduce variant · {} × {}",
   "Variante vergrößern · {} × {}": "Enlarge variant · {} × {}",
-  "{} vergrößert das Bild. Bei {} × {} px verfeinern, dann mit UltraSharp auf {} vergrößern.": "{} enlarges the image. Refine at {} × {} px, then enlarge to {} with UltraSharp.",
   "Berechnung fehlgeschlagen. Details: logs/backend.log": "Rendering failed. See logs/backend.log for details.",
   "Bereit": "Ready",
   "Zurück": "Previous",
@@ -225,7 +224,6 @@
   "Die kürzere Seite erhält 2160 Pixel. Das Seitenverhältnis bleibt erhalten · {}": "Set the short side to 2160 pixels and keep the aspect ratio · {}",
   "DMD2 beschleunigt die Generierung. Das Grundbild entsteht in 8 Schritten.": "DMD2 generates the base image in 8 steps.",
   "Das Grundbild wird direkt mit {} × {} px gespeichert.": "Save the base image at {} × {} px.",
-  "Auf {} abgestimmt. Mit {} auf die doppelte Grundgröße verfeinern, dann mit Ultimate SD Upscale (Siax) um 1,5× vergrößern. UltraSharp und Lanczos liefern {}.": "Tuned for {}. Refine at twice the base size with {}, then enlarge by 1.5× using Ultimate SD Upscale (Siax). UltraSharp and Lanczos produce {}.",
   "{} vergrößert das Bild auf {}.": "{} enlarges the image to {}.",
   "Mit {} auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.": "Use {} to resize the image to {}, then refine details at that size.",
   "Das Grundbild hat bereits die Zielgröße. Details bei {} ohne Upscaler verfeinern.": "The base image is already at the target size. Refine details at {} without an upscaler.",
@@ -336,5 +334,14 @@
   "Entwurf direkt im Chat ändern": "Edit a draft in the chat",
   "Strg + Enter": "Ctrl + Enter",
   "Bearbeitung des Entwurfs abschließen": "Finish editing the draft",
-  "Entwurf ins Promptfeld übertragen": "Copy the draft to the prompt field"
+  "Entwurf ins Promptfeld übertragen": "Copy the draft to the prompt field",
+  "Hires-Upscaler": "Hires upscaler",
+  "Ausgabe-Upscaler": "Output upscaler",
+  "Direkt speichern": "Save directly",
+  "Auf {} abgestimmt. Mit {} auf die doppelte Grundgröße verfeinern, dann mit Ultimate SD Upscale (Siax) um 1,5× vergrößern.": "Tuned for {}. Refine at twice the base size with {}, then enlarge by 1.5× using Ultimate SD Upscale (Siax).",
+  "Bei {} direkt speichern.": "Save directly at {}.",
+  "Ausgabe mit {} · {}": "Output with {} · {}",
+  "{} vergrößert das Bild. Bei {} × {} px verfeinern, dann mit {} auf {} vergrößern.": "{} enlarges the image. Refine at {} × {} px, then use {} to enlarge to {}.",
+  "Vor der Verfeinerung auf die doppelte Grundgröße skalieren": "Scale to twice the base size before refinement",
+  "Nach der Verfeinerung bei Bedarf weiter vergrößern": "Enlarge after refinement if needed"
 }

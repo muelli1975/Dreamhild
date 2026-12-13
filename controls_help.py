@@ -34,6 +34,8 @@ GUIDE_COLUMNS = (
             ('Prompts → Beispiele', 'Ein Motiv wählen und die verfügbaren Promptfelder ersetzen'),
             ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
+            ('Hires-Upscaler', 'Vor der Verfeinerung auf die doppelte Grundgröße skalieren'),
+            ('Ausgabe-Upscaler', 'Nach der Verfeinerung bei Bedarf weiter vergrößern'),
             ('Negative Embeddings', 'Einträge im Negativprompt per Häkchen hinzufügen oder entfernen'),
         )),
         ('Prompt-Assistenz', (

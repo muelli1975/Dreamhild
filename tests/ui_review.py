@@ -897,10 +897,62 @@ def check_interface():
         assert app.output_height()==expected
         assert app.height_box.get()==('Hires · 1024 × 1536' if model=='dream' else 'Hires · 1824 × 1248')
         assert 'direkt speichern' in app.method_hint(method)
-        assert app.upbox.instate(['disabled'])==(method!=SD15_PIXEL)
+        output_box=app.final_box if method in (SD15_PIXEL,SD15_LATENT) else app.upbox
+        assert output_box.winfo_ismapped() and output_box.instate(['disabled'])
+        if method==SD15_PIXEL:
+            assert app.upbox.instate(['!disabled'])
         app.height.set('2160 px Höhe')
-        assert app.upbox.instate(['!disabled'])
+        assert output_box.instate(['!disabled'])
     from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS, Z_HIRES
+    original = app.state()
+    app.restore(dict(model=MODELS['dream'],method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
+    for menu,key in [(app.up_menu,'remacri'),(app.final_menu,'seedvr')]:
+        option,index=menu.choices[UPSCALERS[key]]
+        option.invoke(index)
+    win.update()
+    assert app.up.get()==UPSCALERS['remacri'] and app.final_up.get()==UPSCALERS['seedvr']
+    assert all(UPSCALERS[key] in app.method_hint(SD15_PIXEL) for key in ('remacri','seedvr'))
+    app.method.set(SD15_LATENT)
+    win.update()
+    assert not app.upbox.winfo_ismapped() and app.final_box.cget('text')==UPSCALERS['seedvr']
+    assert UPSCALERS['seedvr'] in app.method_hint(SD15_LATENT)
+    app.method.set(SD15_PIXEL)
+    saved_pair=app.state()
+    with patch.dict(app.presets,{'Two stages':saved_pair}):
+        app.reset_model()
+        assert app.final_up.get()==app.up.get()==UPSCALERS['ultra']
+        app.fill_profile_menu()
+        app.profile_menu.invoke('Two stages')
+        win.update()
+        assert app.state()==saved_pair and app.profile.get()=='Two stages'
+    app.fill_profile_menu()
+    for lang,width,height in [('en',980,670),('de',1280,860),('de',860,555)]:
+        app.change_language(lang)
+        win.geometry(f'{width}x{height}+0+0')
+        win.update()
+        scroll=app.scaling.master.master
+        scroll.yview_moveto(1)
+        win.update()
+        assert app.up_label.cget('text')==tr('Hires-Upscaler')
+        assert app.final_label.cget('text')==tr('Ausgabe-Upscaler')
+        assert app.final_box.instate(['!disabled']) and app.final_box.cget('text')==UPSCALERS['seedvr']
+        def scale_geometry():
+            return [(w.winfo_rootx(),w.winfo_rooty(),w.winfo_width()) for w in
+                    (app.upbox,app.final_box,app.height_box)]
+        geo=scale_geometry()
+        assert len({x for x,y,w in geo})==1 and len({w for x,y,w in geo})==1
+        assert scroll.winfo_rooty() <= geo[0][1] < geo[1][1] < geo[2][1]
+        assert geo[2][1]+app.height_box.winfo_height()<=scroll.winfo_rooty()+scroll.winfo_height()+1
+        snapshot(win,folder/f'Dreamhild-SD15-{lang}-{width}.png')
+        app.height.set(WORK_SIZE)
+        win.update()
+        assert app.final_box.instate(['disabled']) and app.final_box.cget('text')==tr('Direkt speichern')
+        assert geo==scale_geometry()
+        app.height.set('2160 px Höhe')
+        win.update()
+        assert app.final_up.get()==UPSCALERS['seedvr'] and geo==scale_geometry()
+    app.restore(original)
+    win.update()
     for up in ('vosr','ultra'):
         app.up.set(UPSCALERS[up])
         for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
@@ -945,7 +997,7 @@ def check_interface():
         for menu in (app.prompts_menu,app.examples_menu,app.profile_menu,app.delete_prompt_menu):
             assert str(menu.cget('disabledforeground'))==DISABLED
             assert str(menu.cget('activeforeground'))==TEXT
-        for menu in (app.model_menu,app.up_menu):
+        for menu in (app.model_menu,app.up_menu,app.final_menu):
             assert str(menu.cget('disabledforeground'))==GOLD
         assert app.prompts_menu.type(tr('Beispiele'))=='cascade'
         for key,label in MODELS.items():
@@ -971,7 +1023,7 @@ def check_interface():
                 assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['last']==expected
     app.restore(before_examples)
     win.update()
-    for missing in ('model','up'):
+    for missing in ('model','up','final_up'):
         unavailable=dict(before_examples,prompt='wrong model')
         unavailable[missing]='Unknown'
         with patch.dict(app.presets,{'Unavailable':unavailable}):
@@ -1006,22 +1058,30 @@ def check_interface():
             assert app.methodbox['values'][-1] == 'Hires Fix · Ultimate'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
-            assert f'{first} → Siax → UltraSharp' in app.summary.get()
+            assert f'{first} → Siax' in app.summary.get()
+            assert 'UltraSharp' in app.method_hint(CLASSIC)
             for method in (SD15_LATENT,SD15_PIXEL):
                 app.method.set(method)
                 app.refresh()
                 win.update()
                 assert app.scaling.winfo_ismapped() and app.up.get()==UPSCALERS['ultra']
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
-            assert app.output_height()==2160 and not app.scaling.winfo_ismapped()
+            assert app.output_height()==2160 and app.scaling.winfo_ismapped()
+            assert app.final_box.winfo_ismapped() and app.final_box.instate(['!disabled'])
+            assert not app.height_box.winfo_ismapped() and '4× UltraSharp' in app.method_hint(CLASSIC)
             assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
                 app.restore(dict(model=label,size=size,method=CLASSIC))
                 win.update()
                 assert app.formatbox.get()==f'{size} ({ratio})' and f'{width} × 2160' in app.summary.get()
+                assert app.final_box.instate(['disabled'])==(ratio=='9:16')
+                if ratio=='9:16':
+                    assert app.final_box.cget('text')=='Lanczos' and 'Lanczos' in app.method_hint(CLASSIC)
                 if key=='dream' and ratio=='16:9':
                     win.geometry('980x670+0+0')
+                    win.update()
+                    app.scaling.master.master.yview_moveto(1)
                     win.update()
                     snapshot(win,folder/'Dreamhild-Ultimate-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in DISTILLED)
@@ -1038,7 +1098,7 @@ def check_interface():
             app.method.set(CLASSIC if key in SD15 else PROCEDURES[0])
             app.persist()
             win.update()
-            assert not app.scaling.winfo_ismapped()
+            assert bool(app.scaling.winfo_ismapped())==(key in SD15)
             app.profile_menu.invoke(0)
             win.update()
             assert app.state()==app.model_defaults() and app.profile.get()=='Modellvorgabe'

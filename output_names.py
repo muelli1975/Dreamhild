@@ -43,15 +43,17 @@ def variant_label(recipe):
         return f"LUT-{'-'.join(name.split())}-{recipe['lut']['strength']}"
     if method == Z_HIRES:
         return 'Hires-RealESRGAN-4x'
+    final = recipe.get('final_upscaler')
+    suffix = '-' + UPSCALER_NAMES[final] if final else ''
     if method == CLASSIC:
-        return 'Ultimate'
+        return 'Ultimate' + suffix
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']
     if method == PROCEDURES[1]:
         return up
     if method == PROCEDURES[2]:
         return 'Refine-' + up
     if method == SD15_PIXEL:
-        return 'Hires-' + up
+        return 'Hires-' + up + suffix
     prefix = {LATENT: 'Hires', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
     return prefix + '-' + up if recipe.get('upscaler') else prefix
 

@@ -188,7 +188,10 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(uses_upscaler(method,w,h,target),expected)
                     graph=output_graph(recipe,'saved.png',dict(FILES,dmd='dmd'),'ultra',target,True,method=method)
                     self.assertEqual('20' in graph,expected)
-                    self.assertEqual(graph['54' if method==SD15_PIXEL else '50']['inputs']['height'],target)
+                    if sd15 and target==work:
+                        self.assertEqual(graph['99']['inputs']['images'],['53' if method==SD15_PIXEL else '17',0])
+                    else:
+                        self.assertEqual(graph['54' if method==SD15_PIXEL else '50']['inputs']['height'],target)
 
     def test_new_sd15_checkpoints_and_hires(self):
         from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
@@ -293,6 +296,61 @@ class Workflows(unittest.TestCase):
                     graph=output_graph(recipe,'saved.png',files,None,2160,True,method=CLASSIC,fresh=fresh)
                     end=graph['48']['inputs']
                     self.assertEqual((end['width'],end['height'],end['crop']),(output_w,2160,'disabled'))
+
+    def test_independent_sd15_upscalers(self):
+        from dreamhild_workflows import CLASSIC, SD15_PIXEL, UPSCALERS
+        recipe=dict(RECIPE,model='dream',width=768,height=512)
+        files={key:key+'.pth' for key in UPSCALERS}
+        files.update(FILES,classic_first=files['nmkd8'],esrplus2='2x',esrplus4='4x')
+        for method in (SD15_PIXEL,CLASSIC):
+            for first in (UPSCALERS if method==SD15_PIXEL else [None]):
+                for final in UPSCALERS:
+                    with self.subTest(method=method,first=first,final=final):
+                        g=output_graph(recipe,'saved.png',files,first,2160,True,
+                                       method=method,final_upscaler=final)
+                        self.assert_connected(g)
+                        # No cyclic links, including when both passes use SeedVR2.
+                        pending=set(g)
+                        while pending:
+                            ready={n for n in pending if not any(isinstance(v,list) and v[0] in pending
+                                   for v in g[n]['inputs'].values())}
+                            self.assertTrue(ready)
+                            pending-=ready
+                        loaders=[json.dumps(n,sort_keys=True) for n in g.values() if 'Loader' in n['class_type']]
+                        self.assertEqual(len(loaders),len(set(loaders)))
+                        classic=method==CLASSIC
+                        out=g['48' if classic else '54']['inputs']
+                        source=['47' if classic else '53',0]
+                        self.assertEqual((out['width'],out['height']),(3240,2160))
+                        if final=='lanczos':
+                            self.assertEqual(out['image'],source)
+                        elif final=='seedvr':
+                            self.assertEqual(g['60']['inputs']['image'],source)
+                            self.assertEqual(out['image'],['68',0])
+                        else:
+                            op=g[out['image'][0]]['inputs']
+                            self.assertEqual(op['image'],source)
+                            if final=='vosr':
+                                self.assertEqual(op['upscale'],2 if classic else 3)
+                            else:
+                                name=files[final] if final!='esrplus' else ('2x' if classic else '4x')
+                                self.assertEqual(g[op['upscale_model'][0]]['inputs']['model_name'],name)
+
+    def test_no_final_model_for_smaller_or_equal_sd15_target(self):
+        from dreamhild_workflows import CLASSIC, SD15_PIXEL
+        files=dict(checkpoint='a',classic_first='first',siax='second')
+        for method,height,target,source in [(CLASSIC,768,2160,'47'),(CLASSIC,720,2160,'47'),
+                                            (SD15_PIXEL,768,1080,'53'),(SD15_PIXEL,768,1536,'53')]:
+            recipe=dict(RECIPE,model='dream',width=512,height=height)
+            g=output_graph(recipe,'image.png',files,'lanczos',target,True,method=method,final_upscaler='seedvr')
+            self.assert_connected(g)
+            self.assertNotIn('SeedVR2',str(g))
+            saved=g['99']['inputs']['images'][0]
+            if height*(3 if method==CLASSIC else 2)==target:
+                self.assertEqual(saved,source)
+            else:
+                self.assertEqual(g[saved]['inputs']['image'],[source,0])
+                self.assertEqual(g[saved]['inputs']['upscale_method'],'lanczos')
 
     def test_file_verification_and_reuse(self):
         import hashlib

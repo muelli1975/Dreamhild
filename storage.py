@@ -17,7 +17,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.28'
+VERSION = '0.5.29'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -27,9 +27,9 @@ for embedding in CAT['dream'][1:]:
     CAT[Path(embedding['path']).stem] = [embedding]
 # Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
 CAT['zanime'].extend(CAT['z'][1:])
-# Each bundle contains unique files. Realistic Vision uses UltraSharp twice.
-CAT['cyber_hires'] = CAT['nickel'] + CAT['siax'] + CAT['ultra']
-CAT['rev_hires'] = CAT['remacri'] + CAT['siax'] + CAT['ultra']
+# Only the fixed Ultimate passes belong in these bundles.
+CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
+CAT['rev_hires'] = CAT['remacri'] + CAT['siax']
 CAT['rv_hires'] = CAT['ultra'] + CAT['siax']
 for key in ('assistant_gemma', 'assistant_bonsai'):
     CAT[key + '_cuda'] = CAT[key] + CAT['assistant_cuda']
@@ -54,13 +54,6 @@ def bundled_upscalers(store):
                 raise ValueError(f'Conflicting hashes for {name}')
             files[name] = (spec['sha256'], path)
     return {name: path for name, (_, path) in sorted(files.items())}
-
-
-def original_hires_files(bundle, paths):
-    if bundle == 'rv_hires':
-        ultra, siax = paths
-        return dict(classic_first=ultra, siax=siax, ultra=ultra)
-    return dict(zip(('classic_first','siax','ultra'), paths, strict=True))
 
 
 class Cancelled(Exception):

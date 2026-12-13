@@ -42,7 +42,7 @@ def stage_label(node_id, node, recipe):
     if kind in SAMPLERS:
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
-        name = 'SeedVR2' if node_id == '43' else recipe.get('checkpoint', tr('Bildmodell'))
+        name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
         return tr('{} wird geladen', name)
     if kind == 'LatentUpscaleBy':
         scale = node['inputs']['scale_by']

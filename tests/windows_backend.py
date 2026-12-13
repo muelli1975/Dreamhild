@@ -92,11 +92,13 @@ def check_classic_hires(store,event,report):
     # Use every original model and execute the real custom node on the CPU runner.
     # Reduce the intermediate canvas, tile size and sampling steps for this smoke image.
     from dreamhild_workflows import CLASSIC
+    from app import App
     for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
                                           ('rev',128,72,3840),('rv',72,128,1215),
                                           ('cyber',72,128,1215)]:
         checkpoint=store.ensure(key)[0]
-        paths=storage.original_hires_files(key+'_hires',store.ensure(key+'_hires'))
+        final = 'remacri' if key=='dream' else 'ultra'
+        paths=App.prepare(None,store,[key+'_hires',final])
         paths['checkpoint']=checkpoint
         engine=Engine()
         try:
@@ -106,7 +108,7 @@ def check_classic_hires(store,event,report):
             ImageDraw.Draw(im).ellipse((20,8,66,54),fill='gold')
             im.save(engine.input/'classic.png')
             recipe=dict(model=key,width=width,height=height,seed=12,positive='a red apple',negative='')
-            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC)
+            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC,final_upscaler=final)
             graph['41']['inputs']['height']=64
             if key not in ('rev','rv','cyber'):
                 graph['10']['inputs']['steps']=2
@@ -120,7 +122,7 @@ def check_classic_hires(store,event,report):
                     latest=nodes[-1][0]
                     assert latest != tr('Bilddetails werden kachelweise verfeinert')
                     assert not latest.startswith(tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',1,1,1).split('1')[0])
-            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=CLASSIC),storage.ROOT/'work/qa',node_status,preview,event)
+            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=CLASSIC,final_upscaler=final),storage.ROOT/'work/qa',node_status,preview,event)
             first_step = tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,hires_steps)
             assert (first_step,100/hires_steps) in nodes,nodes
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
@@ -128,6 +130,7 @@ def check_classic_hires(store,event,report):
             assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')
             with Image.open(result) as image:
+                assert paths[final].name in image.info['workflow'] and paths[final].name in image.info['prompt']
                 assert image.size==(output_width,2160) and image.convert('L').getextrema()[0]<image.convert('L').getextrema()[1]
             print(f'{key}: all three real upscalers and UltimateSDUpscale executed; reduced intermediate test, final {output_width}x2160 ({duration:.1f}s).')
         finally:engine.stop()
@@ -135,13 +138,16 @@ def check_classic_hires(store,event,report):
 def check_sd15_hires(store,event,report):
     """Run both SD 1.5 passes with the real checkpoint and its integrated VAE."""
     from dreamhild_workflows import SD15_LATENT, SD15_PIXEL, MODELS
-    ultra, = store.ensure("ultra")
+    from app import App
     from prompting import NEGATIVE
     for key in ('rev','rv','cyber'):
         checkpoint, = store.ensure(key)
         engine = Engine()
+        final = 'remacri' if key=='rev' else 'ultra'
+        files=App.prepare(None,store,dict.fromkeys(['ultra',final]))
+        files['checkpoint']=checkpoint
         try:
-            engine.start({'checkpoint':checkpoint,'ultra':ultra},report,event,cpu=True)
+            engine.start(files,report,event,cpu=True)
             recipe = dict(model=key,width=128,height=96,seed=12,
                           positive='a clock on a wooden table',negative=NEGATIVE[key])
             graph = output_graph(recipe,'unused.png',{'checkpoint':checkpoint.name},'lanczos',
@@ -158,17 +164,18 @@ def check_sd15_hires(store,event,report):
                 assert low < high
                 image.resize((128,96)).save(engine.input/'sd15.png')
             print(f'{MODELS[key]}: CPU base (2 steps) + latent 2x (20 steps, denoise 0.55), PNG verified ({elapsed:.1f}s).',flush=True)
-            graph = output_graph(recipe,'sd15.png',{'checkpoint':checkpoint.name,'ultra':ultra.name},
-                                 'ultra',288,True,method=SD15_PIXEL)
+            graph = output_graph(recipe,'sd15.png',{k:p.name for k,p in files.items()},
+                                 'ultra',288,True,method=SD15_PIXEL,final_upscaler=final)
             pixel = graph['52']['inputs']
             assert (pixel['steps'],pixel['denoise']) == (15,.35)
-            result, elapsed = engine.render(graph,dict(recipe,source='sd15.png',method=SD15_PIXEL,upscaler='ultra'),storage.ROOT/'work/qa',
+            result, elapsed = engine.render(graph,dict(recipe,source='sd15.png',method=SD15_PIXEL,upscaler='ultra',final_upscaler=final),storage.ROOT/'work/qa',
                                             lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
                 assert image.size==(384,288) and 'workflow' in image.info and 'prompt' in image.info
+                assert files[final].name in image.info['workflow'] and files[final].name in image.info['prompt']
                 low,high=image.convert('L').getextrema()
                 assert low < high
-            print(f'{MODELS[key]}: UltraSharp + 15 steps (denoise 0.35) + UltraSharp, PNG verified ({elapsed:.1f}s).',flush=True)
+            print(f'{MODELS[key]}: UltraSharp + 15 steps (denoise 0.35) + {final}, PNG verified ({elapsed:.1f}s).',flush=True)
         finally:
             engine.stop()
 

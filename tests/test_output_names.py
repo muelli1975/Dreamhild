@@ -98,6 +98,11 @@ class OutputNames(unittest.TestCase):
                                 (PROCEDURES[2],'clear','Refine-ClearRealityV1-SPAN-4x')):
             self.assertEqual(variant_label(dict(method=method,upscaler=up)),label)
 
+    def test_separate_upscaler_names(self):
+        self.assertEqual(variant_label(dict(method=SD15_PIXEL,upscaler='remacri',final_upscaler='seedvr')),
+                         'Hires-Remacri-SeedVR2-3B-INT8')
+        self.assertEqual(variant_label(dict(method=CLASSIC,final_upscaler='vosr')), 'Ultimate-VOSR-2.0')
+
     def test_concurrent_saves_do_not_reuse_numbers(self):
         with ThreadPoolExecutor(max_workers=6) as pool:
             bases=list(pool.map(lambda key:self.save(model=key),MODELS))

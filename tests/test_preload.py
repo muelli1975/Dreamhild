@@ -77,12 +77,13 @@ class Preloads(unittest.TestCase):
             paths = App.prepare(None,store,[key,bundle])
             self.assertEqual(paths['classic_first'], Path(storage.CAT[first][0]['path']))
             self.assertEqual(paths['siax'], Path(storage.CAT['siax'][0]['path']))
-            self.assertEqual(paths['ultra'], Path(storage.CAT['ultra'][0]['path']))
+            self.assertNotIn('ultra',paths)
             self.assertEqual(len(storage.CAT[bundle]),len(set(paths.values())-{paths['checkpoint']}))
+            paths = App.prepare(None,store,[key,bundle,'ultra'])
             recipe=dict(model=key,seed=1,width=768,height=512,positive='sunset',negative='')
             graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=CLASSIC)
             self.assertEqual(graph['49']['inputs']['upscale_model'],['45' if key=='rv' else '50',0])
-            self.assertEqual(sum(n['class_type']=='UpscaleModelLoader' for n in graph.values()),len(storage.CAT[bundle]))
+            self.assertEqual(sum(n['class_type']=='UpscaleModelLoader' for n in graph.values()),len(set(paths.values())-{paths['checkpoint']}))
 
     def test_partial_bytes_resume_and_verified_local(self):
         data=b'0123456789'*10000

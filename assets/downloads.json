@@ -204,12 +204,6 @@
       "size": 66957746,
       "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
       "url": "https://huggingface.co/gemasai/4x_NMKD-Siax_200k/resolve/6a21e0d6db5fe699873c9d1a6ae05c7dfe038171/4x_NMKD-Siax_200k.pth?download=true"
-    },
-    {
-      "path": "models/upscale_models/4x-UltraSharp.pth",
-      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/920fe218c211f831b43cb30327f203e2b59f5dab/4x-UltraSharp.pth?download=true",
-      "sha256": "a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01",
-      "size": 66961958
     }
   ],
   "photon_hires": [
@@ -224,12 +218,6 @@
       "size": 66957746,
       "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
       "url": "https://huggingface.co/gemasai/4x_NMKD-Siax_200k/resolve/6a21e0d6db5fe699873c9d1a6ae05c7dfe038171/4x_NMKD-Siax_200k.pth?download=true"
-    },
-    {
-      "path": "models/upscale_models/4x-UltraSharp.pth",
-      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/920fe218c211f831b43cb30327f203e2b59f5dab/4x-UltraSharp.pth?download=true",
-      "sha256": "a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01",
-      "size": 66961958
     }
   ],
   "clear": [
