@@ -11,7 +11,7 @@ from upscalers import GROUPS as UPSCALER_GROUPS
 from dreamhild_workflows import MODELS, SD15, Z_MODELS, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
-from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state
+from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state, attach_tooltip
 from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
 from embeddings import NAMES
@@ -36,10 +36,19 @@ IMAGE_GROUPS = (
     ('FLUX', ('flux',)),
 )
 HIRES = ('dmd',)
+BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
-NOTES = {'assistant':'Apache 2.0','nickel':'GPL-3.0-only','supersp':'WTFPL','real':'OpenRAIL++', 'z':'Apache 2.0', 'vosr':'Apache 2.0','seedvr':'Apache 2.0',
-         'dmd':'CC BY-NC 4.0','ultra':'CC BY-NC-SA 4.0','photon':'OpenRAIL-M'}
+# Same labels as RestoRenate 1.5 for the common upscalers.
+NOTES = {
+    'assistant':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
+    'dmd':'CC BY-NC 4.0', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
+    'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
+    'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
+    **dict.fromkeys(('clear','seedvr','vosr','swin','flux'),'Apache 2.0'),
+    **dict.fromkeys(('face','nomos2','multi','nomos8','webphoto'),'CC BY 4.0'),
+    **dict.fromkeys(('ultra','sharpv2','lite','anime','remacri'),'CC BY-NC-SA 4.0'),
+}
 
 
 def amount(size):
@@ -76,26 +85,21 @@ class PreloadDialog(tk.Toplevel):
         self.app, self.start = app, start
         self.title(tr('Modelle vorab laden …'))
         self.transient(app.win)
+        self.resizable(False,False)
         self.protocol('WM_DELETE_WINDOW',self.destroy)
-        self.file_labels={}
         self.values, self.notes, self.plans, self.errors = {}, {}, {}, {}
         self.touched=set()
         self.timer=None
-        compact=min(self.maxsize()[1],self.winfo_screenheight())<830
+        compact=min(self.maxsize()[1],self.winfo_screenheight())<920
         body=tk.Frame(self,bg=APP_BG,padx=14,pady=8 if compact else 12)
         body.pack(fill='both',expand=True)
-        for column in range(2):
-            body.columnconfigure(column,weight=1)
-        for row in range(3):
-            body.rowconfigure(row,weight=1)
+        self.images=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
+        self.upscalers=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
+        self.images.grid(row=0,column=0,padx=(0,8),sticky='nsew')
+        self.upscalers.grid(row=0,column=1,sticky='nsew')
 
-        def section(title,col,top,*,columns=1,rows=1):
-            box=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
-            box.grid(row=top,column=col,columnspan=columns,rowspan=rows,sticky='nsew',
-                     padx=(8 if col else 0,0),pady=(8 if top else 0,0))
-            tk.Label(box,text=tr(title),bg=PANEL_BG,fg=GOLD_LIGHT,
-                     font=('Segoe UI',10,'bold'),padx=0,pady=0).pack(anchor='w',pady=(0,3))
-            return box
+        def heading(panel,title):
+            ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(0,4))
 
         def options(panel,keys):
             for key in keys:
@@ -103,24 +107,25 @@ class PreloadDialog(tk.Toplevel):
                 if key.startswith('assistant'):
                     key = app.assistant_bundle('gemma' if key == 'assistant_gemma' else 'qwen')
                 row=tk.Frame(panel,bg=PANEL_BG)
-                row.pack(fill='x',pady=(0,0 if compact else 2))
+                spacing=5 if panel is self.images else 2
+                row.pack(fill='x',pady=(0,0 if compact else spacing))
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))
-                if compact and panel is self.images:
+                if compact:
                     control.configure(height=20,checkbox_height=19,checkbox_width=19)
                 control.pack(side='left')
-                note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=5)
+                if key=='dmd':
+                    attach_tooltip(control,lambda:tr('Für „DMD2 · Base“ und „DMD2 · Hires Fix“.'))
+                note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=6)
                 note.pack(side='right')
-                self.file_labels[key]=note
                 if key in excluded:
                     set_control_state(control,'disabled')
                     note.configure(text=tr('Im Bildauftrag'))
                 else:
                     self.values[key]=value
                     self.notes[key]=note
-                    note.configure(text=NOTES.get(key,tr('Modellhinweise')),cursor='hand2')
-                    url=('https://github.com/ggml-org/llama.cpp/releases/tag/b9000' if key.endswith('_custom')
-                         else CAT[key][0]['url'].split('/resolve/')[0])
+                    note.configure(text=NOTES.get(key.removesuffix('_cuda'),tr('Modellhinweise')),cursor='hand2')
+                    url=CAT[key][0]['url'].split('/resolve/')[0]
                     note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
 
         def groups(panel,sections):
@@ -129,32 +134,24 @@ class PreloadDialog(tk.Toplevel):
                     anchor='w',pady=((2 if compact else 5) if idx else 0,1))
                 options(panel,keys)
 
-        def note(panel, message):
-            tk.Label(panel,text=tr(message),bg=PANEL_BG,fg=MUTED,padx=0,
-                     anchor='w').pack(anchor='w',pady=(6,0))
-
-        self.images=section('Bildmodelle',0,0,rows=3)
+        heading(self.images,'Bildmodelle')
         groups(self.images,IMAGE_GROUPS)
-        upscalers=section('Upscaler',1,0)
-        options(upscalers,OPTIONAL_UPSCALERS)
-        note(upscalers,'Die klassischen Upscaler sind enthalten.')
-        hires=section('Zusatzmodell',1,1)
-        options(hires,HIRES)
-        note(hires,'Für „DMD2 · Base“ und „DMD2 · Hires Fix“.')
-        note(hires,'Ultimate verwendet die mitgelieferten Upscaler.')
-        assistants=section('Prompt-Assistenz',1,2)
-        options(assistants,ASSISTANTS)
+        heading(self.upscalers,'Upscaler')
+        options(self.upscalers,(*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS))
+        heading(self.upscalers,'Zusatzmodell')
+        options(self.upscalers,HIRES)
+        heading(self.upscalers,'Prompt-Assistenz')
+        options(self.upscalers,ASSISTANTS)
         self.shared_runtime=tk.StringVar(self)
-        tk.Label(assistants,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
-                 padx=0,anchor='w').pack(anchor='w',pady=(6,0))
+        tk.Label(self.upscalers,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
+                 padx=0,anchor='w').pack(anchor='w',pady=(2,0))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
         footer.pack(fill='x')
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
-        info=tk.Frame(footer,bg=APP_BG)
-        info.pack(fill='x',pady=(0,5))
-        tk.Label(info,textvariable=self.total,bg=APP_BG,fg=MUTED,anchor='w',wraplength=620).pack(side='left')
-        tk.Label(info,textvariable=self.runtime,bg=APP_BG,fg=MUTED).pack(side='right')
+        for variable in (self.total,self.runtime):
+            tk.Label(footer,textvariable=variable,bg=APP_BG,fg=MUTED).pack(
+                anchor='w',pady=(0,2 if compact else 8))
         actions=tk.Frame(footer,bg=APP_BG)
         actions.pack(fill='x')
         ttk.Button(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
@@ -207,15 +204,11 @@ class PreloadDialog(tk.Toplevel):
                 if kind=='plan':
                     k,missing=data
                     self.plans[k]=missing
-                    if k in self.notes:
-                        shown=missing
-                        if k.startswith('assistant'):
-                            gguf=CAT[k][0]['path']
-                            shown={p:n for p,n in missing.items() if p==gguf}
-                            runtime={p:n for p,n in missing.items() if p!=gguf}
-                            size=amount(sum(runtime.values())) if runtime else tr('Vorhanden')
-                            self.shared_runtime.set(tr('Gemeinsame Laufzeit · {} · {}', self.app.assistant_device, size))
-                        self.notes[k].configure(text=amount(sum(shown.values())) if shown else tr('Vorhanden'))
+                    if k.startswith('assistant'):
+                        gguf=CAT[k][0]['path']
+                        runtime={p:n for p,n in missing.items() if p!=gguf}
+                        size=amount(sum(runtime.values())) if runtime else tr('Vorhanden')
+                        self.shared_runtime.set(tr('Gemeinsame Laufzeit · {} · {}', self.app.assistant_device, size))
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
                 elif kind=='error':
@@ -236,15 +229,20 @@ class PreloadDialog(tk.Toplevel):
             option.set(value)
         self.update_total()
 
+    def selected_keys(self):
+        # Checked, verified package contents never start a ComfyUI installation.
+        return tuple(k for k,v in self.values.items() if v.get()
+                     and not (k in BUNDLED_UPSCALERS and self.plans.get(k)=={}))
+
     def update_total(self):
-        selected=[k for k,v in self.values.items() if v.get()]
+        selected=self.selected_keys()
         needs_comfy=any(not k.startswith('assistant') for k in selected)
-        required=(['runtime'] if needs_comfy else [])+selected
+        required=('runtime',*selected) if needs_comfy else selected
         issue=next((self.errors[k] for k in required if k in self.errors),None)
         ready=bool(selected) and all(k in self.plans for k in required)
         missing={p:n for k in required for p,n in self.plans.get(k,{}).items()}
         if not selected:
-            msg=tr('Keine Auswahl')
+            msg=tr('Keine Downloads erforderlich') if any(v.get() for v in self.values.values()) else tr('Keine Auswahl')
         elif issue:
             msg=issue
         elif not ready:
@@ -252,14 +250,15 @@ class PreloadDialog(tk.Toplevel):
         else:
             size=sum(missing.values())
             msg=tr('Noch etwa {} Download', amount(size)) if size else tr('Keine Downloads erforderlich')
-        self.total.set(msg)
+        compute='NVIDIA' if needs_comfy or not selected else self.app.assistant_device
+        self.total.set(tr('Berechnung: {}',compute)+' · '+msg)
         self.runtime.set((tr('ComfyUI · bereits eingerichtet') if runtime_ready() else
                           tr('ComfyUI · wird mitgeladen') if self.plans.get('runtime') else tr('ComfyUI · wird eingerichtet')) if needs_comfy else '')
         self.submit.configure(state='normal' if ready else 'disabled')
 
     def apply(self):
         if 'disabled' not in self.submit.state():
-            selected=tuple(k for k,v in self.values.items() if v.get())
+            selected=self.selected_keys()
             self.destroy()
             self.start(selected)
 

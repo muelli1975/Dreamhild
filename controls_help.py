@@ -37,6 +37,7 @@ GUIDE_COLUMNS = (
             ('Upscale', 'Gewähltes Hires-Bild skalieren. Für das Grundbild „Base“ wählen.'),
         )),
         ('Navigation', (
+            ('Zoom und LUTs', 'Nach dem Generieren oder Öffnen eines Bildes verfügbar.'),
             ('Bild auf / Bild ab', 'Durch die Ergebnisse blättern, auch mit „Zurück“ und „Weiter“.'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),

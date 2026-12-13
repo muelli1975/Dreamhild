@@ -75,12 +75,25 @@ def check_interface():
     folder = Path('work/ui')
     folder.mkdir(parents=True,exist_ok=True)
     max_w,max_h=win.maxsize()
+    def panel_geometry():
+        widgets=(app.canvas, app.navigation, app.detail_line, app.result_actions, app.look_controls.frame)
+        assert all(w.winfo_ismapped() for w in widgets)
+        return tuple((w.winfo_x(),w.winfo_y(),w.winfo_width(),w.winfo_height()) for w in widgets)
+    empty_geometry={}
     for width,height,name in [(min(1280,max_w),min(860,max_h),'Dreamhild-Startgroesse'),(980,670,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
         win.geometry(f'{width}x{height}+0+0')
         win.update()
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
         assert not win.cget('menu')
-        assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped() and not app.navigation.winfo_ismapped()
+        assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped()
+        empty_geometry[width,height]=panel_geometry()
+        assert not app.history.get() and not app.caption.get()
+        look=app.look_controls
+        for widget in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button,
+                       app.apply,look.choose,look.save_button):
+            assert widget.winfo_ismapped() and widget.instate(['disabled']),widget
+        for widget in (look.check,look.keep_check,look.slider):
+            assert widget.winfo_ismapped() and widget.cget('state')=='disabled',widget
         for widget in (app.start, app.methodbox, app.progress, app.profilebox):
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
@@ -567,35 +580,58 @@ def check_interface():
     # This test pumps Tk with update() instead of mainloop(). Finalize any
     # discarded Tk variables on this thread before the file scan starts.
     gc.collect()
-    app.downloads()
-    dialog = next(c for c in win.winfo_children() if isinstance(c,tk.Toplevel) and c is not app.assistant)
-    from preload_models import IMAGE_GROUPS, amount
+    from preload_models import BUNDLED_UPSCALERS, NOTES, IMAGE_GROUPS, amount
     from storage import CAT
+    from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
-    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+['ccsr','vosr','seedvr','dmd',*assistants]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'ccsr','vosr','seedvr','dmd',*assistants]
+    # Exercise the actual background verification without downloading the package on the UI runner.
+    with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
+        for key in BUNDLED_UPSCALERS:
+            specs=[]
+            for spec in CAT[key]:
+                path=Path(test_root)/spec['path']
+                path.parent.mkdir(parents=True,exist_ok=True)
+                data=path.name.encode()
+                path.write_bytes(data)
+                specs.append(dict(spec,size=len(data),sha256=sha256(data).hexdigest()))
+            CAT[key]=specs
+        app.downloads()
+        dialog=app.preloader.dialog
+        deadline=time.monotonic()+8
+        while dialog.timer is not None and time.monotonic()<deadline:
+            win.update();time.sleep(.02)
+        win.update()
     assert list(dialog.values)==expected_keys
     assert len([w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox)]) == len(expected_keys)
     labels = {str(w.cget('text')) for w in descendants(dialog) if w.winfo_class() == 'TButton'}
     assert labels == {'Alle auswählen', 'Auswahl leeren', 'Vorab laden', 'Abbrechen'}, labels
     tag_box=next(w for w in descendants(dialog) if isinstance(w,ctk.CTkCheckBox))
     assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
-    win.update()
-    deadline=time.monotonic()+8
-    while len(dialog.plans)<len(expected_keys)+1 and time.monotonic()<deadline:
-        win.update();time.sleep(.02)
     assert set(dialog.plans)=={'runtime',*expected_keys},dialog.errors
+    assert all(dialog.values[k].get() for k in BUNDLED_UPSCALERS)
+    assert all(dialog.notes[k].cget('text')==NOTES.get(k,'Modellhinweise') for k in BUNDLED_UPSCALERS)
+    assert dialog.images.winfo_y()==dialog.upscalers.winfo_y()
+    assert dialog.upscalers.winfo_x()-dialog.images.winfo_x()-dialog.images.winfo_width()==8
+    assert not dialog.runtime.get() and not dialog.selected_keys() and dialog.submit.instate(['disabled'])
+    assert dialog.images.winfo_height()==dialog.upscalers.winfo_height()
+    assert dialog.winfo_reqheight()<=dialog.winfo_height()
+    assert dialog.winfo_reqwidth()<=dialog.winfo_width()
+    dialog.values[assistants[0]].set(True)
+    dialog.changed(assistants[0])
+    assert dialog.selected_keys()==(assistants[0],) and not dialog.runtime.get()
     assert 'runtime' not in dialog.values
     dialog.select_all(False)
     for k in assistants:
         dialog.values[k].set(True)
         dialog.changed(k)
-        assert dialog.notes[k].cget('text')==amount(CAT[k][0]['size'])
+        assert dialog.notes[k].cget('text')==NOTES.get(k.removesuffix('_cuda'),'Modellhinweise')
     assert amount(sum(s['size'] for s in CAT[assistants[0]][1:])) in dialog.shared_runtime.get()
     unique={p:n for key in assistants for p,n in dialog.plans[key].items()}
     assert amount(sum(unique.values())) in dialog.total.get()
     assert not dialog.runtime.get()
     from dreamhild_workflows import MODELS as catalog
-    assert [w.cget('text') for w in dialog.images.winfo_children() if isinstance(w,tk.Label)] == [
+    assert [w.cget('text') for w in dialog.images.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
         'Bildmodelle','SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX']
     assert [w.cget('text') for w in descendants(dialog.images) if isinstance(w,ctk.CTkCheckBox)] == [
         catalog[key] for _,keys in IMAGE_GROUPS for key in keys]
@@ -611,7 +647,10 @@ def check_interface():
     assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.total.get()
     dialog.select_all(False)
     assert dialog.submit.instate(['disabled'])
-    dialog.values['dream'].set(True);dialog.changed('dream')
+    for key in (*BUNDLED_UPSCALERS,'dream'):
+        dialog.values[key].set(True)
+        dialog.changed(key)
+    assert dialog.selected_keys()==('dream',)
     win.update()
     snapshot(dialog,folder/'Dreamhild-Modelldownload.png')
     assert not app.canvas.find_all()
@@ -1073,6 +1112,8 @@ def check_interface():
     for width,height in ((1280,860),(980,670),(860,555)):
         win.geometry(f'{min(max_w,width)}x{min(max_h,height)}+0+0')
         win.update()
+        size=(win.winfo_width(),win.winfo_height())
+        assert panel_geometry()==empty_geometry[size],(size,empty_geometry[size],panel_geometry())
         original=preview_geometry()
         look=app.look_controls
         assert look.frame.winfo_ismapped() and look.available
@@ -1101,8 +1142,8 @@ def check_interface():
             app.method.set(method)
             win.update()
             assert preview_geometry()==original,(width,height,method,preview_geometry(),original)
-            if app.apply.winfo_ismapped():
-                assert app.apply.winfo_height()==app.apply.winfo_reqheight()
+            assert app.apply.winfo_ismapped() and app.apply.winfo_height()==app.apply.winfo_reqheight()
+            assert panel_geometry()==empty_geometry[size]
         app.method.set(PROCEDURES[0])
         win.update()
         assert preview_geometry()==original
@@ -1169,7 +1210,7 @@ def check_interface():
     assert app.history.current()==0 and app.variant is None and app.canvas.left is fixture
     app.methodbox.current(0); app.method.set(PROCEDURES[0])
     win.update()
-    assert not app.apply.winfo_ismapped() and app.output_height()==0
+    assert app.apply.winfo_ismapped() and app.apply.instate(['disabled']) and app.output_height()==0
     # Pure Upscale uses the displayed Hires result, not a resampled base.
     app.restore(dict(model=MODELS['dream'],method=PROCEDURES[1],size='768 × 512',height='2160 px Höhe'))
     base_recipe=dict(model='dream',width=768,height=512,seed=12,subject='sky',positive='sky',negative='')
@@ -1214,7 +1255,7 @@ def check_interface():
             assert graph['50']['inputs']['height']==1080
             app.variant_image=Image.new('RGB',(720,1080))
             app.refresh()
-            assert not app.apply.winfo_manager()
+            assert app.apply.winfo_ismapped() and app.apply.instate(['disabled'])
             render.reset_mock()
             app.submit(True)
             render.assert_not_called()

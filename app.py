@@ -381,7 +381,6 @@ class App:
         self.next_button.grid(row=0,column=1,padx=(0,4))
         self.history = ttk.Combobox(nav,state='disabled',width=6)
         self.history.grid(row=0,column=2,sticky='ew')
-        self.history.set('Base')
         self.history.bind('<<ComboboxSelected>>',self.select_variant)
         def result_hint():
             label = self.history.get()
@@ -402,9 +401,7 @@ class App:
         self.result_actions = files = ttk.Frame(right)
         files.grid(row=4,column=0,sticky='ew',pady=(2,0))
         self.apply = button(files,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
-        # Reserve one action row as soon as a base image is visible.
-        files.configure(height=self.apply.winfo_reqheight())
-        files.pack_propagate(False)
+        self.apply.pack(side='left')
         attach_tooltip(self.apply,self.variant_hint)
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
@@ -460,8 +457,6 @@ class App:
             index = self.history.current()
             self.history.configure(values=[self.result_label(base, variant, size) for (base, variant), size in zip(self.results, self.result_sizes)])
             self.history.current(index)
-        else:
-            self.history.set('Base')
         self.show_caption()
         self.refresh()
         self.update_seed_controls()
@@ -1136,6 +1131,8 @@ class App:
                 and self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,PROCEDURES[2]))
 
     def variant_hint(self):
+        if not self.base:
+            return tr('Zuerst ein Bild generieren oder öffnen.')
         if self.scale_variant():
             if self.output_height(self.variant_image.size) < self.variant_image.height:
                 return tr('Das gewählte Ergebnis mit Lanczos verkleinern. Für das Grundbild „Base“ auswählen.')
@@ -1156,11 +1153,6 @@ class App:
         else:
             self.scaling.grid_remove()
         self.look_controls.update_image()
-        for tools in (self.navigation,self.detail_line,self.result_actions,self.look_controls.frame):
-            if self.base:
-                tools.grid()
-            else:
-                tools.grid_remove()
         a,b=target_size(w,h,target,self.method.get())
         summary = tr('Ausgabe  {} × {} px', a, b)
         if self.method.get() == PROCEDURES[2]:
@@ -1175,6 +1167,7 @@ class App:
         can_apply = bool(self.base and target and method in methods_for(self.base[1]['model'])
                          and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
+        variant_text=tr('Variante berechnen')
         if can_apply:
             extend=self.scale_variant()
             source_size=self.variant_image.size if extend else self.base_image.size
@@ -1184,11 +1177,11 @@ class App:
             label='Variante berechnen · {} × {}'
             if extend:
                 label=('Variante verkleinern · {} × {}' if bh<source_size[1] else 'Variante vergrößern · {} × {}')
-            self.apply.configure(text=tr(label,bw,bh))
-        if can_apply:
-            self.apply.pack(side='left')
-        else:
-            self.apply.pack_forget()
+            if can_apply:
+                variant_text=tr(label,bw,bh)
+        # Keep every row in place, including the empty preview and the first render.
+        self.apply.configure(text=variant_text,
+                             state='normal' if can_apply and not self.busy else 'disabled')
         self.upbox.configure(textvariable=self.z_up if method==Z_HIRES else self.up,
                              state='normal' if needs_up and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
@@ -1202,7 +1195,6 @@ class App:
         self.prev_button.configure(state='normal' if available and index>0 else 'disabled')
         self.next_button.configure(state='normal' if available and 0<=index<len(self.results)-1 else 'disabled')
         self.history.configure(state='readonly' if available else 'disabled')
-        self.apply.configure(state='normal' if can_apply and not self.busy else 'disabled')
 
     @contextmanager
     def gpu_for_inference(self, *, image, event, status):
