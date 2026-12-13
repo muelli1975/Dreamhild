@@ -745,10 +745,16 @@ def check_interface():
     app.change_language('de')
     def finish_job():
         deadline=time.monotonic()+3
-        while app.busy and time.monotonic()<deadline:
-            win.update()
-            time.sleep(.01)
-        assert not app.busy
+        # Run the same Tk dispatcher as the application while the worker exits.
+        # update() alone cannot dispatch other threads' Tk finalizers on Windows.
+        def poll_job():
+            if not app.busy or time.monotonic() >= deadline:
+                win.quit()
+            else:
+                win.after(10, poll_job)
+        win.after(0, poll_job)
+        win.mainloop()
+        assert not app.busy, app.status.get()
     # Exercise the normal chat and image entry points without a physical GPU.
     # Hold the image's model preparation, then release it during a CUDA reply.
     from contextlib import ExitStack
@@ -816,6 +822,8 @@ def check_interface():
             downloaded.set()
             replied.set()
         assistant.close()
+    # Collect closed chat windows on the UI thread before starting another job.
+    gc.collect()
     with patch.object(app,'play_ready_sound') as sound:
         gate=threading.Event()
         seed_entry = next(w for w in app.editors if w.winfo_class()=='TEntry')
