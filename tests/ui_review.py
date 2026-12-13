@@ -717,6 +717,27 @@ def check_interface():
             assert geometry()==initial,(initial,geometry())
             assert dialog.winfo_reqwidth()<=initial[0]
         dialog.destroy()
+    # The footer must also fit a short desktop after reserving the taskbar.
+    for desktop_height in (680, 728, 1040):
+        with patch('preload_models.pointer_work_area',return_value=(0,0,1280,desktop_height)), patch('preload_models.inspect_files',return_value={}):
+            app.downloads()
+            dialog=app.preloader.dialog
+            win.update()
+            assert dialog.winfo_height()<=desktop_height-64,(desktop_height,dialog.winfo_height())
+            assert dialog.winfo_rooty()+dialog.winfo_height()<=desktop_height
+            assert dialog.submit.winfo_ismapped()
+            footer_y=dialog.submit.winfo_rooty()
+            if desktop_height==680:
+                assert dialog.list_canvas.yview()[1]<1
+                dialog.event_generate('<MouseWheel>',delta=-120)
+                win.update()
+                assert dialog.list_canvas.yview()[0]>0
+                dialog.list_canvas.yview_moveto(1)
+                win.update()
+                assert dialog.list_canvas.yview()[1]>=.999
+                assert dialog.submit.winfo_rooty()==footer_y
+                snapshot(dialog,folder/'Dreamhild-Preload-small.png')
+            dialog.destroy()
     from controls_help import GUIDE_COLUMNS, GuidePanels
     from language import tr
     app.help()

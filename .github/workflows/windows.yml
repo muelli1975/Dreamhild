@@ -44,15 +44,6 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
           Get-FileHash dist/Dreamhild_0.5.30_Windows_x64.zip -Algorithm SHA256
-      - name: Verify the optional 3D Glasses LoRA and CyberRealistic Negative SDXL v2
-        shell: python
-        run: |
-          from threading import Event
-          from storage import Store
-          store = Store(print, Event())
-          for key in ('sdxl_cyberrealistic_simpleneg', 'glasses'):
-              path, = store.ensure(key)
-              print(path.name, path.stat().st_size, 'bytes verified')
       - name: Check Z-Image Hires nodes on Windows CPU
         run: python tests/windows_backend.py --z-hires
       - uses: actions/upload-artifact@v4
@@ -61,6 +52,18 @@ jobs:
           path: dist/Dreamhild_0.5.30_Windows_x64.zip
           retention-days: 7
           compression-level: 0
+      - name: Verify the optional 3D Glasses LoRA and CyberRealistic Negative SDXL v2
+        shell: python
+        run: |
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, str(Path.cwd()))
+          from threading import Event
+          from storage import Store
+          store = Store(print, Event())
+          for key in ('sdxl_cyberrealistic_simpleneg', 'glasses'):
+              path, = store.ensure(key)
+              print(path.name, path.stat().st_size, 'bytes verified')
       - name: Exercise automatic installation and real Comfy inference on Windows CPU
         run: python tests/windows_backend.py
       - name: Show backend failure details

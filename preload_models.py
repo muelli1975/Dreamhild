@@ -13,6 +13,7 @@ from dreamhild_workflows import MODELS, SD15, SDXL_MODELS, ILLUSTRIOUS_MODELS, P
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state, attach_tooltip
+from model_hints import pointer_work_area
 from progress_track import ProgressTrack
 from assistant_backend import prepare_assistant
 from embeddings import NAMES, LABELS as EMBEDDING_LABELS
@@ -106,9 +107,17 @@ class PreloadDialog(tk.Toplevel):
         self.values, self.notes, self.plans, self.errors = {}, {}, {}, {}
         self.touched=set()
         self.timer=None
-        compact=min(self.maxsize()[1],self.winfo_screenheight())<920
-        body=tk.Frame(self,bg=APP_BG,padx=14,pady=8 if compact else 12)
-        body.pack(fill='both',expand=True)
+        center_x = app.win.winfo_rootx() + app.win.winfo_width()//2
+        center_y = app.win.winfo_rooty() + app.win.winfo_height()//2
+        left,top,right,bottom = pointer_work_area(self,center_x,center_y)
+        compact = bottom-top < 960
+        # Reserve the status and action rows even on short screens or at high DPI.
+        viewport = tk.Frame(self,bg=APP_BG)
+        viewport.pack(fill='both',expand=True)
+        self.list_canvas = canvas = tk.Canvas(viewport,bg=APP_BG,highlightthickness=0,bd=0)
+        canvas.pack(side='left',fill='both',expand=True)
+        body=tk.Frame(canvas,bg=APP_BG,padx=14,pady=5 if compact else 12)
+        canvas.create_window(0,0,window=body,anchor='nw')
         self.images=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
         self.upscalers=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
         self.images.grid(row=0,column=0,padx=(0,8),sticky='nsew')
@@ -128,13 +137,14 @@ class PreloadDialog(tk.Toplevel):
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))
                 if compact:
-                    control.configure(height=20,checkbox_height=19,checkbox_width=19)
+                    control.configure(height=18,checkbox_height=17,checkbox_width=17)
                 control.pack(side='left')
                 if key=='glasses':
                     attach_tooltip(control,lambda:tr('Optionale 3D-Brille für SDXL, Illustrious und Pony.'))
                 if key=='dmd':
                     attach_tooltip(control,lambda:tr('Für „DMD2 · Base“ und „DMD2 · Hires Fix“.'))
                 note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=6)
+                if compact:note.configure(pady=0,bd=0)
                 note.pack(side='right')
                 if key in excluded:
                     set_control_state(control,'disabled')
@@ -189,7 +199,24 @@ class PreloadDialog(tk.Toplevel):
         self.bind('<Return>',lambda _:self.apply())
         self.update_idletasks()
         body.grid_columnconfigure(1,minsize=self.upscalers.winfo_reqwidth())
+        self.update_idletasks()
+        width,height = body.winfo_reqwidth(),body.winfo_reqheight()
+        limit = bottom-top-64-footer.winfo_reqheight()
+        canvas.configure(width=width,height=min(height,max(1,limit)),scrollregion=(0,0,width,height))
+        if height > limit:
+            bar = ttk.Scrollbar(viewport,orient='vertical',command=canvas.yview)
+            bar.pack(side='right',fill='y')
+            canvas.configure(yscrollcommand=bar.set,yscrollincrement=1)
+            self.bind('<MouseWheel>',lambda e:canvas.yview_scroll(-50 if e.delta>0 else 50,'units'))
+            if self.tk.call('tk','windowingsystem')=='x11':
+                self.bind('<Button-4>',lambda _:canvas.yview_scroll(-50,'units'))
+                self.bind('<Button-5>',lambda _:canvas.yview_scroll(50,'units'))
         self.shared_runtime.set('')
+        self.update_idletasks()
+        width,height = self.winfo_reqwidth(),self.winfo_reqheight()
+        x = max(left+8,min(center_x-width//2,right-width-8))
+        y = max(top+8,min(center_y-height//2,bottom-height-56))
+        self.geometry(f'+{x}+{y}')
         self.scan()
         self.deiconify()
         self.grab_set()
