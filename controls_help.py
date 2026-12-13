@@ -6,55 +6,44 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 
 GUIDE_COLUMNS = (
     (
-        ('Vorschau', (
-            ('Linke Maustaste + Ziehen', 'Trennlinie verschieben'),
-            ('← / →', 'Trennlinie nach Klick ins Bild fein verschieben'),
+        ('Ansicht und Ergebnisse', (
+            ('Bild auf / Bild ab', 'Zum vorherigen oder nächsten Ergebnis wechseln'),
+            ('Linke Maustaste + Ziehen', 'Trennlinie im Vergleich verschieben'),
+            ('← / →', 'Nach einem Klick ins Bild die Trennlinie fein verschieben'),
             ('Mausrad', 'Am Mauszeiger zoomen'),
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
+            ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
         ('LUT', (
             ('C', 'LUT ein- oder ausschalten'),
             ('C halten + ← / →', 'Vorherige oder nächste LUT auswählen'),
             ('C halten + ↑ / ↓', 'Stärke um 5 Prozentpunkte ändern'),
-            ('Umschalt + Mausrad', 'Stärke am Regler ändern. Doppelklick setzt sie auf 100 %.'),
-            ('Beibehalten', 'LUT und Stärke für weitere Bilder übernehmen.'),
-            ('LUT anwenden', 'Beim Generieren zusätzlich eine LUT-Variante speichern.'),
-            ('Variante mit LUT erstellen', 'Angezeigtes Bild mit LUT als neue PNG speichern.'),
-        )),
-        ('Modelle vorab laden …', (
-            ('Upscaler', 'Klassische Upscaler sind bereits enthalten.'),
-            ('CCSR v2', 'Optionaler Download für Detailrekonstruktion'),
-            ('Z-Image Turbo', 'Hires Fix nutzt das mitgelieferte Real-ESRGAN 4× Plus.'),
-            ('Prompt-Assistenz', 'Qwen und Gemma nutzen dieselbe Laufzeit.'),
+            ('Umschalt + Mausrad', 'Über dem Regler die Stärke um 5 Prozentpunkte ändern'),
+            ('Doppelklick auf den Regler', 'Stärke auf 100 % zurücksetzen'),
+            ('Beibehalten', 'LUT und Stärke für weitere Bilder übernehmen'),
+            ('LUT anwenden', 'Beim Generieren zusätzlich eine Variante mit LUT speichern'),
+            ('Variante mit LUT erstellen', 'Angezeigtes Bild mit LUT als neue PNG-Datei speichern'),
         )),
     ),
     (
-        ('Ausgabe', (
-            ('Auf Modellvorgabe zurücksetzen', 'Setzt beide Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurück.'),
-            ('Modellwechsel', 'Grundgröße beibehalten, wenn das neue Modell sie unterstützt'),
-            ('Hires · Breite × Höhe', 'Verfeinertes Bild in den angezeigten Pixelmaßen speichern'),
-            ('Upscale', 'Gewähltes Hires-Bild skalieren. Für das Grundbild „Base“ wählen.'),
-        )),
-        ('Navigation', (
-            ('Zoom und LUTs', 'Nach dem Generieren oder Öffnen eines Bildes verfügbar.'),
-            ('Bild auf / Bild ab', 'Durch die Ergebnisse blättern, auch mit „Zurück“ und „Weiter“.'),
-            ('F1', 'Bedienhilfe öffnen oder schließen'),
-        )),
-        ('Prompt', (
-            ('Prompt speichern …', 'Sichert beide vorhandenen Promptfelder.'),
-            ('Promptvorgaben wiederherstellen', 'Ersetzt beide Promptfelder durch die Modellvorgaben, auch wenn sie leer sind.'),
-            ('Prompt verbessern', 'Einen Vorschlag erstellen und vor dem Übernehmen prüfen'),
-            ('Negative Embeddings', 'Häkchen ändern den sichtbaren Negativprompt.'),
+        ('Modell und Prompts', (
+            ('Auf Modellvorgabe zurücksetzen', 'Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurücksetzen'),
+            ('Promptvorgaben wiederherstellen', 'Nur die Promptfelder zurücksetzen, auch bei leeren Vorgaben'),
+            ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
+            ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
+            ('Negative Embeddings', 'Einträge im Negativprompt per Häkchen hinzufügen oder entfernen'),
         )),
         ('Prompt-Assistenz', (
-            ('Sprachmodell', 'Eigene GGUF aus der Liste entfernen. Die Datei bleibt erhalten.'),
-            ('Neue markieren', 'Nur die Entwürfe der letzten Antwort mit Prompts markieren'),
-            ('Trennlinie ziehen', 'Höhe des Nachrichtenfelds ändern'),
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
-            ('Strg + Enter im Entwurf', 'Bearbeitung abschließen'),
+            ('Trennlinie ziehen', 'Höhe des Nachrichtenfelds ändern'),
+            ('Neue markieren', 'Nur die zuletzt vorgeschlagenen Entwürfe auswählen'),
+            ('Auswahl aufheben', 'Alle Markierungen entfernen'),
+            ('Bearbeiten', 'Entwurf direkt im Chat ändern'),
+            ('Strg + Enter', 'Bearbeitung des Entwurfs abschließen'),
+            ('Prompt übernehmen', 'Entwurf ins Promptfeld übertragen'),
         )),
     ),
 )

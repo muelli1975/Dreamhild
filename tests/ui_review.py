@@ -700,7 +700,7 @@ def check_interface():
             assert geometry()==initial,(initial,geometry())
             assert dialog.winfo_reqwidth()<=initial[0]
         dialog.destroy()
-    from controls_help import GuidePanels
+    from controls_help import GUIDE_COLUMNS, GuidePanels
     from language import tr
     app.help()
     for code in ('de', 'en'):
@@ -721,8 +721,15 @@ def check_interface():
         with patch('app.filedialog.askopenfilename', return_value='') as choose:
             opener.invoke()
             choose.assert_called_once()
-        for heading in ('Vorschau','Navigation','Prompt-Assistenz'):
-            assert any(label.cget('text') == tr(heading) for label,key in panels.labels if key == heading)
+        assert [[heading for heading, _ in column] for column in GUIDE_COLUMNS] == [
+            ['Ansicht und Ergebnisse', 'LUT'], ['Modell und Prompts', 'Prompt-Assistenz']]
+        for column, panel in zip(GUIDE_COLUMNS, panels.panels, strict=True):
+            expected = []
+            for heading, rows in column:
+                expected.append(heading)
+                expected.extend(text for pair in rows for text in pair)
+            actual = [label.cget('text') for label, _ in panels.labels if label.master is panel]
+            assert actual == [tr(text) for text in expected], (code, actual)
         snapshot(guide,folder/('Dreamhild-Bedienhilfe-'+code+'.png'))
         guide.geometry('460x350')
         win.update()
