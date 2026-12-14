@@ -150,7 +150,8 @@ class PreloadDialog(tk.Toplevel):
         center_x = app.win.winfo_rootx() + app.win.winfo_width()//2
         center_y = app.win.winfo_rooty() + app.win.winfo_height()//2
         left,top,right,bottom = pointer_work_area(self,center_x,center_y)
-        compact = bottom-top < 960 * max(1, self.winfo_fpixels('1i') / 96)
+        scale = max(1, self.winfo_fpixels('1i') / 96)
+        compact = bottom-top < 960 * scale or right-left < 1100 * scale
         # Reserve the status and action rows even on short screens or at high DPI.
         viewport = tk.Frame(self,bg=APP_BG)
         viewport.pack(fill='both',expand=True)
@@ -253,15 +254,26 @@ class PreloadDialog(tk.Toplevel):
         self.bind('<Escape>',lambda _:self.destroy())
         self.bind('<Return>',lambda _:self.apply())
         self.update_idletasks()
-        # Keep space for the shared runtime status after its placeholder is cleared.
-        columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
-        self.update_idletasks()
-        width,height = body.winfo_reqwidth(),body.winfo_reqheight()
         limit = bottom-top-64-footer.winfo_reqheight()
-        # Keep all three columns accessible on narrow or highly scaled displays.
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
         scrollbar_width = bar.winfo_reqwidth()
         usable_width = right - left - 24
+        if body.winfo_reqwidth() > usable_width:
+            body.configure(padx=4)
+            self.images.configure(padx=4)
+            self.upscalers.configure(padx=4)
+            first.grid_configure(padx=(0,6))
+            for note in self.notes.values():
+                note.configure(padx=2)
+            # Let the runtime summary wrap within the model column.
+            shared.configure(wraplength=1)
+            self.update_idletasks()
+            shared.configure(wraplength=second.winfo_reqwidth())
+            self.update_idletasks()
+        # Reserve space for the widest status before starting the background scan.
+        columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
+        self.update_idletasks()
+        width,height = body.winfo_reqwidth(),body.winfo_reqheight()
         if width + (scrollbar_width if height > limit else 0) > usable_width:
             horizontal = ttk.Scrollbar(viewport, orient='horizontal', command=canvas.xview)
             horizontal.pack(side='bottom', fill='x', before=canvas)

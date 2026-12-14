@@ -842,8 +842,8 @@ def check_interface():
             assert dialog.winfo_reqwidth()<=initial[0]
         dialog.destroy()
     # The footer must also fit a short desktop after reserving the taskbar.
-    for desktop_height in (480, 680, 728, 1040):
-        with patch('preload_models.pointer_work_area',return_value=(0,0,1280,desktop_height)), patch('preload_models.inspect_files',return_value={}):
+    for desktop_width, desktop_height in ((900,480), (1280,680), (1024,728), (1280,1040)):
+        with patch('preload_models.pointer_work_area',return_value=(0,0,desktop_width,desktop_height)), patch('preload_models.inspect_files',return_value={}):
             app.downloads()
             dialog=app.preloader.dialog
             win.update()
@@ -851,8 +851,9 @@ def check_interface():
             assert dialog.winfo_rooty()+dialog.winfo_height()<=desktop_height
             assert dialog.submit.winfo_ismapped()
             footer_y=dialog.submit.winfo_rooty()
-            assert dialog.winfo_width() <= 1280
+            assert dialog.winfo_width() <= desktop_width
             if desktop_height >= 728:
+                assert dialog.list_canvas.xview() == (0.0, 1.0), (desktop_width, dialog.list_canvas.xview())
                 assert dialog.list_canvas.yview() == (0.0, 1.0), (desktop_height, dialog.list_canvas.yview())
             if desktop_height==480:
                 assert dialog.list_canvas.yview()[1]<1
