@@ -771,6 +771,9 @@ def check_interface():
     assert tag_box.cget('fg_color') == '#9c7c38' and tag_box.cget('checkmark_color') == '#f2f2f2'
     assert set(dialog.plans)=={'runtime',*expected_keys},dialog.errors
     assert all(dialog.values[k].get() for k in BUNDLED_UPSCALERS)
+    dialog.select_all(False)
+    for k in BUNDLED_UPSCALERS:
+        assert dialog.bundled_controls[k].cget('state') == 'disabled' and dialog.values[k].get()
     assert all(dialog.notes[k].cget('text')==NOTES.get(k,'Modellhinweise') for k in BUNDLED_UPSCALERS)
     assert dialog.images.winfo_y()==dialog.upscalers.winfo_y()
     assert dialog.upscalers.winfo_x()-dialog.images.winfo_x()-dialog.images.winfo_width()==8
@@ -792,10 +795,16 @@ def check_interface():
     assert amount(sum(unique.values())) in dialog.total.get()
     assert not dialog.runtime.get()
     from dreamhild_workflows import MODELS as catalog
-    assert [w.cget('text') for w in dialog.images.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
-        'Bildmodelle','SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX']
-    assert [w.cget('text') for w in descendants(dialog.images) if isinstance(w,ctk.CTkCheckBox)] == [
-        catalog[key] for _,keys in IMAGE_GROUPS for key in keys]
+    first, second = dialog.model_columns
+    assert first.winfo_rootx() < second.winfo_rootx() < dialog.upscalers.winfo_rootx()
+    assert [w.cget('text') for w in first.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
+        'SDXL', 'Illustrious', 'Pony']
+    assert [w.cget('text') for w in second.winfo_children() if w.winfo_class() in ('TLabel','Label') and not w.cget('textvariable')] == [
+        'SD 1.5', 'Z-Image', 'FLUX', 'Zusatzmodelle', 'Prompt-Assistenz']
+    model_names = [w.cget('text') for w in descendants(dialog.images) if isinstance(w, ctk.CTkCheckBox)]
+    expected_names = [catalog[key] for _, keys in IMAGE_GROUPS for key in keys]
+    assert model_names[:len(expected_names)] == expected_names
+    assert len(model_names) == len(expected_names) + 4
     assert dialog.submit.winfo_rooty()+dialog.submit.winfo_height()-dialog.winfo_rooty() <= dialog.winfo_height()
     dialog.select_all(False)
     for k in ('z','zanime'):
@@ -833,7 +842,7 @@ def check_interface():
             assert dialog.winfo_reqwidth()<=initial[0]
         dialog.destroy()
     # The footer must also fit a short desktop after reserving the taskbar.
-    for desktop_height in (680, 728, 1040):
+    for desktop_height in (480, 680, 728, 1040):
         with patch('preload_models.pointer_work_area',return_value=(0,0,1280,desktop_height)), patch('preload_models.inspect_files',return_value={}):
             app.downloads()
             dialog=app.preloader.dialog
@@ -842,7 +851,10 @@ def check_interface():
             assert dialog.winfo_rooty()+dialog.winfo_height()<=desktop_height
             assert dialog.submit.winfo_ismapped()
             footer_y=dialog.submit.winfo_rooty()
-            if desktop_height==680:
+            assert dialog.winfo_width() <= 1280
+            if desktop_height >= 728:
+                assert dialog.list_canvas.yview() == (0.0, 1.0), (desktop_height, dialog.list_canvas.yview())
+            if desktop_height==480:
                 assert dialog.list_canvas.yview()[1]<1
                 dialog.event_generate('<MouseWheel>',delta=-120)
                 win.update()

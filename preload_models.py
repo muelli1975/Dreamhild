@@ -41,11 +41,11 @@ EXTRAS = ('glasses','dmd')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
-# Same labels as RestoRenate 1.5 for the common upscalers.
+# Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
     'kandinsky':'MIT / Apache 2.0',
-    'assistant':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
-    'dmd':'CC BY-NC 4.0', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
+    'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
+    'zanime':'Apache 2.0', 'dream':'OpenRAIL-M', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esr4':'BSD 3-Clause',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
@@ -54,6 +54,44 @@ NOTES = {
     **dict.fromkeys(('ultra','sharpv2','lite','anime','remacri'),'CC BY-NC-SA 4.0'),
 }
 
+
+MODEL_PAGES = {
+    'alb': 'https://civitai.com/models/140737?modelVersionId=1041855',
+    'art': 'https://civitai.com/models/123313?modelVersionId=2653358',
+    'cyberxl': 'https://civitai.com/models/312530?modelVersionId=2840768',
+    'jug': 'https://civitai.com/models/133005?modelVersionId=1759168',
+    'night': 'https://civitai.com/models/128607?modelVersionId=577919',
+    'par': 'https://civitai.com/models/424460?modelVersionId=472912',
+    'real': 'https://civitai.com/models/139562?modelVersionId=789646',
+    'ill': 'https://civitai.com/models/1125067?modelVersionId=2657063',
+    'illsemi': 'https://civitai.com/models/1991867?modelVersionId=2382874',
+    'perfect': 'https://civitai.com/models/24350?modelVersionId=3187704',
+    'pony': 'https://civitai.com/models/443821?modelVersionId=2884631',
+    'ponysemi': 'https://civitai.com/models/709404?modelVersionId=2833750',
+    'ponyrealism': 'https://civitai.com/models/372465?modelVersionId=1763661',
+    'cyber': 'https://civitai.com/models/15003?modelVersionId=2681234',
+    'dream': 'https://civitai.com/models/4384?modelVersionId=128713',
+    'photon': 'https://civitai.com/models/84728?modelVersionId=90072',
+    'rv': 'https://civitai.com/models/4201?modelVersionId=130072',
+    'rev': 'https://civitai.com/models/7371?modelVersionId=428862',
+    'z': 'https://huggingface.co/Tongyi-MAI/Z-Image-Turbo',
+    'flux': 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B',
+    'glasses': 'https://civitai.com/models/236047?modelVersionId=266148',
+    'dmd': 'https://huggingface.co/tianweiy/DMD2#license',
+    'assistant': 'https://huggingface.co/Qwen/Qwen3.5-4B',
+    'pure': 'https://github.com/starinspace/StarinspaceUpscale',
+    'animeplus': 'https://github.com/xinntao/Real-ESRGAN',
+    'remacri': 'https://openmodeldb.info/models/4x-Remacri',
+    'siax': 'https://openmodeldb.info/models/4x-NMKD-Siax-CX',
+    'swin': 'https://github.com/JingyunLiang/SwinIR',
+    'esr4': 'https://github.com/ai-forever/Real-ESRGAN',
+    'esrplus': 'https://github.com/xinntao/Real-ESRGAN',
+    'vosr': 'https://huggingface.co/CSWRY/VOSR#license',
+    'kandinsky': 'https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0#license',
+    'nickel': 'https://openmodeldb.info/models/4x-NickelbackFS',
+    'supersp': 'https://openmodeldb.info/models/4x-NMKD-Superscale',
+    'nmkd8': 'https://huggingface.co/uwg/upscaler/blob/main/ESRGAN/8x_NMKD-Superscale_150000_G.pth',
+}
 
 def amount(size):
     return f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{size / 1e6:.1f} MB'
@@ -107,11 +145,12 @@ class PreloadDialog(tk.Toplevel):
         self.protocol('WM_DELETE_WINDOW',self.destroy)
         self.values, self.notes, self.plans, self.errors = {}, {}, {}, {}
         self.touched=set()
+        self.bundled_controls = {}
         self.timer=None
         center_x = app.win.winfo_rootx() + app.win.winfo_width()//2
         center_y = app.win.winfo_rooty() + app.win.winfo_height()//2
         left,top,right,bottom = pointer_work_area(self,center_x,center_y)
-        compact = bottom-top < 960
+        compact = bottom-top < 960 * max(1, self.winfo_fpixels('1i') / 96)
         # Reserve the status and action rows even on short screens or at high DPI.
         viewport = tk.Frame(self,bg=APP_BG)
         viewport.pack(fill='both',expand=True)
@@ -133,7 +172,7 @@ class PreloadDialog(tk.Toplevel):
                 if key.startswith('assistant'):
                     key = app.assistant_bundle('qwen' if key == 'assistant' else key.removeprefix('assistant_'))
                 row=tk.Frame(panel,bg=PANEL_BG)
-                spacing=5 if panel is self.images else 2
+                spacing=2 if panel is self.upscalers else 5
                 row.pack(fill='x',pady=(0,0 if compact else spacing))
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))
@@ -148,14 +187,21 @@ class PreloadDialog(tk.Toplevel):
                 if compact:note.configure(pady=0,bd=0)
                 note.pack(side='right')
                 if key in excluded:
+                    if key in BUNDLED_UPSCALERS:
+                        try:
+                            value.set(not inspect_files(key, Event()))
+                        except (OSError, ValueError):
+                            pass
                     set_control_state(control,'disabled')
                     note.configure(text=tr('Im Bildauftrag'))
                 else:
                     self.values[key]=value
+                    if key in BUNDLED_UPSCALERS:
+                        self.bundled_controls[key] = control
+                        control.configure(text_color_disabled=TEXT)
                     self.notes[key]=note
                     note.configure(text=NOTES.get(key.removesuffix('_cuda'),tr('Modellhinweise')),cursor='hand2')
-                    url=CAT[key][0]['url'].split('/resolve/')[0]
-                    if key=='glasses':url='https://civitai.com/models/236047?modelVersionId=266148'
+                    url = MODEL_PAGES.get(key.removesuffix('_cuda'), CAT[key][0]['url'].split('/resolve/')[0])
                     note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
 
         def groups(panel,sections):
@@ -165,16 +211,23 @@ class PreloadDialog(tk.Toplevel):
                 options(panel,keys)
 
         heading(self.images,'Bildmodelle')
-        groups(self.images,IMAGE_GROUPS)
+        columns = tk.Frame(self.images, bg=PANEL_BG)
+        columns.pack(fill='both', expand=True)
+        self.model_columns = tuple(tk.Frame(columns, bg=PANEL_BG) for _ in range(2))
+        first, second = self.model_columns
+        first.grid(row=0, column=0, sticky='nw', padx=(0,12))
+        second.grid(row=0, column=1, sticky='nw')
+        groups(first, IMAGE_GROUPS[:3])
+        groups(second, IMAGE_GROUPS[3:])
         heading(self.upscalers,'Upscaler')
         options(self.upscalers,tuple(k for k in (*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS)
                                      if k in app.available_upscalers))
-        heading(self.upscalers,'Zusatzmodelle')
-        options(self.upscalers,EXTRAS)
-        heading(self.upscalers,'Prompt-Assistenz')
-        options(self.upscalers,ASSISTANTS)
+        heading(second,'Zusatzmodelle')
+        options(second,EXTRAS)
+        heading(second,'Prompt-Assistenz')
+        options(second,ASSISTANTS)
         self.shared_runtime=tk.StringVar(self)
-        shared=tk.Label(self.upscalers,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
+        shared=tk.Label(second,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
                         padx=0,anchor='w')
         shared.pack(anchor='w',pady=(2,0))
         # Reserve the wider of the installed and download states before the first map.
@@ -200,13 +253,24 @@ class PreloadDialog(tk.Toplevel):
         self.bind('<Escape>',lambda _:self.destroy())
         self.bind('<Return>',lambda _:self.apply())
         self.update_idletasks()
-        body.grid_columnconfigure(1,minsize=self.upscalers.winfo_reqwidth())
+        # Keep space for the shared runtime status after its placeholder is cleared.
+        columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
         self.update_idletasks()
         width,height = body.winfo_reqwidth(),body.winfo_reqheight()
         limit = bottom-top-64-footer.winfo_reqheight()
-        canvas.configure(width=width,height=min(height,max(1,limit)),scrollregion=(0,0,width,height))
+        # Keep all three columns accessible on narrow or highly scaled displays.
+        bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
+        scrollbar_width = bar.winfo_reqwidth()
+        usable_width = right - left - 24
+        if width + (scrollbar_width if height > limit else 0) > usable_width:
+            horizontal = ttk.Scrollbar(viewport, orient='horizontal', command=canvas.xview)
+            horizontal.pack(side='bottom', fill='x', before=canvas)
+            canvas.configure(xscrollcommand=horizontal.set)
+            limit -= horizontal.winfo_reqheight()
+            usable_width -= scrollbar_width if height > limit else 0
+        canvas.configure(width=min(width,max(1,usable_width)),height=min(height,max(1,limit)),
+                         scrollregion=(0,0,width,height))
         if height > limit:
-            bar = ttk.Scrollbar(viewport,orient='vertical',command=canvas.yview)
             bar.pack(side='right',fill='y')
             canvas.configure(yscrollcommand=bar.set,yscrollincrement=1)
             self.bind('<MouseWheel>',lambda e:canvas.yview_scroll(-50 if e.delta>0 else 50,'units'))
@@ -259,6 +323,10 @@ class PreloadDialog(tk.Toplevel):
                         runtime={p:n for p,n in missing.items() if p!=gguf}
                         size=amount(sum(runtime.values())) if runtime else tr('Vorhanden')
                         self.shared_runtime.set(self.runtime_text(size))
+                    if k in self.bundled_controls:
+                        set_control_state(self.bundled_controls[k], 'disabled' if not missing else 'normal')
+                        if not missing:
+                            self.values[k].set(True)
                     if k in self.values and k not in self.touched:
                         self.values[k].set(not missing)
                 elif kind=='error':
@@ -275,8 +343,9 @@ class PreloadDialog(tk.Toplevel):
 
     def select_all(self,value):
         self.touched.update(self.values)
-        for option in self.values.values():
-            option.set(value)
+        for key, option in self.values.items():
+            if key not in self.bundled_controls or self.plans.get(key) != {}:
+                option.set(value)
         self.update_total()
 
     def selected_keys(self):
