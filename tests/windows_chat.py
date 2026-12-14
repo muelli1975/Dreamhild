@@ -1,4 +1,6 @@
 """Check the real local model stream in the compact Windows assistant window."""
+import json
+from urllib import request
 from pathlib import Path
 import sys
 import tkinter as tk
@@ -63,6 +65,36 @@ def check_stream(root, app, model):
     return scrolled
 
 
+def check_long_series(root, chat):
+    # Reproduce a length stop on a real model without 20 long drafts on a CPU runner.
+    http_request = request.Request
+    limits = []
+    def limit_first_reply(url, data=None, **options):
+        if url.endswith('/v1/chat/completions'):
+            body = json.loads(data)
+            if not limits:
+                body['max_tokens'] = 320
+            limits.append(body['max_tokens'])
+            data = json.dumps(body).encode()
+        return http_request(url, data=data, **options)
+
+    chat.entry.insert('1.0','Erstelle 20 Bildprompts zu unterschiedlichen Alltagsgegenständen. '
+                            'Pro Motiv einen englischen Satz mit einer konkreten Farbe und einem Material.')
+    with patch('assistant_backend.request.Request', side_effect=limit_first_reply):
+        chat.send()
+        assert chat.working
+        start = monotonic()
+        while chat.working:
+            root.after(100, root.quit)
+            root.mainloop()
+            assert monotonic() - start < 1000, chat.status.get()
+    assert len(limits) >= 2 and limits[0] == 320, limits
+    assert len(chat.messages) == 2 and len(chat.active) == 20, (chat.status.get(), len(chat.active))
+    assert [i for i, _ in chat.turns[-1]['items']] == list(range(1,21))
+    assert len({chat.drafts[i][1].casefold() for i in chat.active}) == 20
+    print(f'20 complete prompts in one chat turn, {len(limits)} model calls.', flush=True)
+
+
 def main():
     language_model = 'gemma' if '--gemma' in sys.argv else 'qwen'
     with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)), \
@@ -77,6 +109,9 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
+            if '--series' in sys.argv:
+                check_long_series(root, app.assistant)
+                return
             project = Path(temp) / 'project.txt'
             project.write_text('For image drafts in this project, include a visible brass compass. '
                                'Use the English word compass in each image draft.', encoding='utf-8')

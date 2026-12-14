@@ -120,6 +120,56 @@ class TestUpdates(unittest.TestCase):
         self.assertEqual(requested_drafts('Gib mir fünf phantasievolle Variationen meines Motivs.'),5)
         self.assertEqual(requested_drafts('Give me 4 more ideas.'),4)
 
+    def test_twenty_drafts_continue_after_token_limit(self):
+        def row(i):
+            return dict(index=i,title=f'Motiv {i}',english_prompt=f'A copper key marked {i}.')
+
+        def stream(indices, cut=False):
+            body = json.dumps(dict(action='replace', message='', drafts=[row(i) for i in indices]))
+            if cut:
+                body = body[:-2] + ',{"index":99,"title":"unfinished'
+            chunk = dict(choices=[dict(delta=dict(content=body), finish_reason='length' if cut else 'stop')])
+            return io.BytesIO(('data: '+json.dumps(chunk)+'\ndata: [DONE]\n').encode())
+
+        runtime = Mock()
+        runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+        runtime.start.return_value[0].poll.return_value = None
+        task = dict(instruction='Erstelle zwanzig Bildprompts.', drafts=[], positive='Etchings')
+        status, preview = Mock(), Mock()
+        with patch('assistant_backend.request.build_opener') as opener:
+            send = opener.return_value.open
+            send.side_effect = [io.BytesIO(b'{"status":"ok"}'),io.BytesIO(b'{}'),
+                                stream(range(1,13),cut=True), stream((12,13,14,15,16)),
+                                stream(range(17,21))]
+            result = complete(None, None, [dict(role='user',content=json.dumps(task))], Event(), status,
+                              runtime=runtime, system_prompt='Use copper.', preview=preview)
+            pages = [json.loads(call.args[0].data) for call in send.call_args_list[3:]]
+        self.assertEqual(len(pages), 2)
+        for page, first, last in zip(pages,(13,17),(17,20)):
+            self.assertIn('Use copper.', page['messages'][0]['content'])
+            args = json.loads(page['messages'][-1]['content'])
+            self.assertEqual(args['instruction'], task['instruction'])
+            self.assertEqual(args['positive'], 'Etchings')
+            self.assertEqual(args['next_indices'], list(range(first,last+1)))
+            self.assertEqual(args['completed_titles'], [row(i)['title'] for i in range(1,first)])
+        self.assertFalse(result['partial'])
+        self.assertEqual(result['action'], 'replace')
+        self.assertEqual(result['message'], '')
+        self.assertEqual([r['index'] for r in result['drafts']],list(range(1,21)))
+        self.assertEqual([r['prompt'] for r in result['drafts']], [row(i)['english_prompt'] for i in range(1,21)])
+        self.assertIn('Motiv 1', preview.call_args.args[0])
+
+    def test_continuation_keeps_finished_rows_on_failure_or_no_progress(self):
+        from assistant_backend import finish_counted_series
+        row = dict(index=1,title='Nacht',english_prompt='Night train.')
+        first = dict(action='replace',message='',drafts=[row])
+        for page in [Mock(return_value=first),Mock(side_effect=OSError('offline'))]:
+            result = finish_counted_series(first, 20, page, Mock(), Event())
+            self.assertTrue(result['partial'])
+            self.assertEqual(result['drafts'], [row])
+            self.assertIn('20', result['message'])
+            page.assert_called_once()
+
     def test_keep_only_complete_drafts(self):
         partial = '{"message":"","action":"edit","drafts":[{"index":8,"title":"A","english_prompt":"A train."},{"index":9,"title":"B","english_prompt":"A'
         result = decode_reply(partial, 'length')
