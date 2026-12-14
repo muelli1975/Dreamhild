@@ -95,14 +95,14 @@ def check_interface():
     sizes = [(min(1280,max_w),min(860,max_h),'Dreamhild-Startgroesse'),
              (max(min_w,980),670,'Dreamhild'),(min_w,555,'Dreamhild-kompakt')]
     def panel_geometry():
-        widgets=(app.canvas, app.navigation, app.detail_line, app.result_actions, app.look_controls.frame)
+        widgets=(app.canvas, app.navigation, app.detail_line, app.look_controls.frame)
         assert all(w.winfo_ismapped() for w in widgets)
         return tuple((w.winfo_x(),w.winfo_y(),w.winfo_width(),w.winfo_height()) for w in widgets)
     empty_geometry={}
     win.update_idletasks()
     variant_button_size = app.apply.winfo_width(), app.apply.winfo_height()
     from tkinter import ttk
-    reference = ttk.Button(app.result_actions, style=app.apply.cget('style'), width=-1)
+    reference = ttk.Button(app.navigation, style=app.apply.cget('style'), width=-1)
     from language import tr
     for lang in ('de', 'en'):
         app.change_language(lang)
@@ -122,6 +122,10 @@ def check_interface():
         assert not win.cget('menu')
         assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped()
         assert app.start.cget('text')=='Start'
+        assert app.prev_button.winfo_rootx() < app.next_button.winfo_rootx()
+        assert app.apply.winfo_rootx() == app.next_button.winfo_rootx() + app.next_button.winfo_width() + 4
+        assert app.apply.winfo_rooty() == app.next_button.winfo_rooty()
+        assert app.apply.winfo_rootx() + app.apply.winfo_width() <= app.navigation.winfo_rootx() + app.navigation.winfo_width()
         empty_geometry[width,height]=panel_geometry()
         assert not app.history.get() and not app.caption.get()
         look=app.look_controls
@@ -217,6 +221,8 @@ def check_interface():
     app.method.set(PROCEDURES[0])
     win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
+    assert app.prompts_button.grid_info()['column'] == 0
+    assert as_font(style.lookup(app.prompts_button.cget('style'),'font')) == as_font(('Segoe UI',10,'bold'))
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
     assert as_font(by_text('Ausgabeordner').cget('font'))==as_font(('Segoe UI',10,'bold'))
     assert as_font(by_text('Seed').cget('font'))==as_font('TkDefaultFont')
@@ -237,7 +243,7 @@ def check_interface():
     assistant.entry.delete('1.0','end')
     win.update()
     assert assistant.message_label.cget('text') == 'Nachricht'
-    assert as_font(assistant.message_label.cget('font')) == as_font(by_text('Prompt').cget('font'))
+    assert as_font(assistant.message_label.cget('font')) == as_font(style.lookup(app.prompts_button.cget('style'),'font'))
     for option in ('font', 'background', 'foreground', 'insertbackground', 'selectbackground',
                    'selectforeground', 'highlightbackground', 'highlightcolor', 'highlightthickness',
                    'padx', 'pady', 'wrap', 'relief', 'undo', 'cursor'):
@@ -1437,12 +1443,12 @@ def check_interface():
         assert json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))['last']==app.state()
         app.restore(state)
         win.update()
-        assert app.prompts_button.cget('text')=='Prompts'
+        assert app.prompts_button.cget('text')=='Prompt'
         assert app.prompts_menu.entrycget(0,'label')=='Prompt verbessern'
         assert app.state()==state
     app.change_language('en')
     win.update()
-    assert app.prompts_button.cget('text')=='Prompts'
+    assert app.prompts_button.cget('text')=='Prompt'
     assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')==('Reset prompt' if app.prompt_model in DISTILLED else 'Reset both prompts')
     assert app.prompts_menu.entrycget(0,'label')=='Improve prompt'
     app.change_language('de')
@@ -1755,7 +1761,7 @@ def check_interface():
         assert app.canvas.look is None and not app.canvas.coords('handle')
         for control in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button):
             assert control.winfo_ismapped() and control.winfo_width()>=control.winfo_reqwidth()
-            assert control.winfo_x()+control.winfo_width()<=app.navigation.winfo_width()
+            assert control.winfo_rootx()+control.winfo_width()<=app.navigation.winfo_rootx()+app.navigation.winfo_width()
         for method in methods_for('illsemi'):
             app.method.set(method)
             win.update()

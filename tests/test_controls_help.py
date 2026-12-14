@@ -15,7 +15,7 @@ class ControlsHelp(unittest.TestCase):
                                         'Strg + 1', 'Strg + 0 / Doppelklick / Esc'},
             'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
                     'Doppelklick auf den Regler'},
-            'Modell und Prompts': {'Prompts / Presets'},
+            'Modell und Prompts': {'Prompt / Presets'},
             'Prompt-Assistenz': {'Enter im Chat', 'Umschalt + Enter im Chat',
                                   'Strg + Enter beim Bearbeiten eines Entwurfs'},
         }

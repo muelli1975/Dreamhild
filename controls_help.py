@@ -29,7 +29,7 @@ GUIDE_COLUMNS = (
             ('Doppelklick auf den Regler', 'Stärke auf 100 % zurücksetzen'),
         )),
         ('Modell und Prompts', (
-            ('Prompts / Presets', 'Eine Prompt-Vorlage speichert Text. Ein Preset enthält auch Modell, Seed und 3D-Brille.'),
+            ('Prompt / Presets', 'Eine Prompt-Vorlage speichert Text. Ein Preset enthält auch Modell, Seed und 3D-Brille.'),
         )),
         ('Prompt-Assistenz', (
             ('Enter im Chat', 'Nachricht senden'),

@@ -316,19 +316,18 @@ class App:
         prompt_head = ttk.Frame(form)
         prompt_head.grid(row=2,column=0,sticky='ew',pady=(9,3))
         prompt_head.columnconfigure(2,weight=1)
-        label(prompt_head,'Prompt',True).grid(row=0,column=0,padx=(0,8))
         self.prompt_tabs = {}
         for column,tab in enumerate(('Positiv','Negativ'),1):
             self.prompt_tabs[tab] = opt = ttk.Radiobutton(prompt_head,text=tr(tab),variable=self.prompt_tab,value=tab,
                             style='Mode.TRadiobutton',command=self.switch_prompt)
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
-        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompts',style='Input.TMenubutton')
+        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompt',style='Heading.Input.TMenubutton')
         self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
         self.fill_profile_menu()
-        self.prompts_button.grid(row=0,column=4)
+        self.prompts_button.grid(row=0,column=0,padx=(0,8),sticky='w')
         button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0,3))
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
@@ -450,22 +449,47 @@ class App:
         self.canvas.grid(row=1,column=0,sticky='nsew')
         self.navigation = nav = ttk.Frame(right)
         nav.grid(row=2,column=0,sticky='ew',pady=(6,0))
-        nav.columnconfigure(2,weight=1)
+        nav.columnconfigure(3,weight=1)
         self.prev_button = button(nav,tr('Zurück'),lambda:self.move_result(-1),lock=False)
         self.prev_button.grid(row=0,column=0,padx=(0,4))
         self.next_button = button(nav,tr('Weiter'),lambda:self.move_result(1),lock=False)
         self.next_button.grid(row=0,column=1,padx=(0,4))
-        self.history = ttk.Combobox(nav,state='disabled',width=6)
-        self.history.grid(row=0,column=2,sticky='ew')
+        self.apply = button(nav,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
+        # Reserve the longest localized caption, including five-digit output dimensions.
+        button_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TButton', 'font'))
+        dimension = str(sizes.MAX_SIDE)
+        captions = ('Variante berechnen · {} × {}', 'Variante verkleinern · {} × {}', 'Variante vergrößern · {} × {}')
+        text_width = max(button_font.measure(label.format(dimension, dimension))
+                         for caption in captions for label in (caption, ENGLISH[caption]))
+        self.apply.configure(width=-ceil(text_width / button_font.measure('0')))
+        self.apply.grid(row=0,column=2,sticky='w')
+        attach_tooltip(self.apply,self.variant_hint)
+        tools = ttk.Frame(nav)
+        tools.grid(row=0,column=3,sticky='ew',padx=(6,0))
+        tools.columnconfigure(0,weight=1)
+        self.history = ttk.Combobox(tools,state='disabled',width=6)
+        self.history.grid(row=0,column=0,sticky='ew')
         self.history.bind('<<ComboboxSelected>>',self.select_variant)
         def result_hint():
             label = self.history.get()
             return label if field_font.measure(label) + 24 > self.history.winfo_width() else ''
         attach_tooltip(self.history,result_hint)
-        self.zoom_button = button(nav,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
-        self.zoom_button.grid(row=0,column=3,padx=(6,0))
-        self.fit_button = button(nav,tr('Einpassen'),self.fit_view,lock=False)
-        self.fit_button.grid(row=0,column=4,padx=(4,0))
+        self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
+        self.zoom_button.grid(row=0,column=1,padx=(6,0))
+        self.fit_button = button(tools,tr('Einpassen'),self.fit_view,lock=False)
+        self.fit_button.grid(row=0,column=2,padx=(4,0))
+        def browsing_width():
+            return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 8
+
+        def fit_navigation(_event=None):
+            compact = nav.winfo_width() < browsing_width() + 6 + tools.winfo_reqwidth()
+            if tools.grid_info()['row'] != int(compact):
+                tools.grid_configure(row=int(compact),column=0 if compact else 3,
+                                     columnspan=4 if compact else 1,sticky='ew',
+                                     padx=(0 if compact else 6,0),pady=(4 if compact else 0,0))
+
+        nav.bind('<Configure>',fit_navigation)
+        self.fit_navigation = fit_navigation
         self.detail_line = ttk.Label(right,textvariable=self.caption,foreground=MUTED,anchor='w',width=1)
         self.detail_line.grid(row=3,column=0,sticky='ew',pady=(4,2))
         dest = ttk.Frame(form)
@@ -474,18 +498,6 @@ class App:
         label(dest,tr('Ausgabeordner'),True).grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=1,column=0,sticky='ew')
         button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(4,0))
-        self.result_actions = files = ttk.Frame(right)
-        files.grid(row=4,column=0,sticky='ew',pady=(2,0))
-        self.apply = button(files,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
-        # Reserve the longest localized caption, including five-digit output dimensions.
-        button_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TButton', 'font'))
-        dimension = str(sizes.MAX_SIDE)
-        captions = ('Variante berechnen · {} × {}', 'Variante verkleinern · {} × {}', 'Variante vergrößern · {} × {}')
-        text_width = max(button_font.measure(label.format(dimension, dimension))
-                         for caption in captions for label in (caption, ENGLISH[caption]))
-        self.apply.configure(width=-ceil(text_width / button_font.measure('0')))
-        self.apply.pack(side='left')
-        attach_tooltip(self.apply,self.variant_hint)
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
         for v in (self.height,self.side_pixels,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
@@ -515,7 +527,7 @@ class App:
         def fit_minimum_width(_event=None):
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
-                          look.save_button.winfo_reqwidth(), nav.winfo_reqwidth(),
+                          look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
                           view_head.winfo_reqwidth())
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
@@ -581,6 +593,7 @@ class App:
         self.update_compute_label()
         self.look_controls.localize()
         self.win.after_idle(self.fit_minimum_width)
+        self.win.after_idle(self.fit_navigation)
         self.sync_model()
         self.fill_profile_menu()
         if self.results:
