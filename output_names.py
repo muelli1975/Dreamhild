@@ -36,6 +36,17 @@ LABEL = r'(?:[^\W_]|[.&-])+'
 BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2)?_[0-9]+x[0-9]+', re.I)
 
 
+def result_group(base):
+    stem = Path(base).stem
+    match = BASE_STEM.fullmatch(stem)
+    # Imported images keep their literal stem, leaving room for the suffix.
+    return match[1] if match else stem.encode('utf-8')[:180].decode('utf-8', 'ignore')
+
+
+def variant_pattern(group):
+    return re.compile(rf'{re.escape(group)}_([0-9]{{2,}})_({LABEL})_([0-9]+)x([0-9]+)\.png', re.I)
+
+
 def variant_label(recipe):
     method = recipe['method']
     if method == 'lut':
@@ -67,11 +78,8 @@ def save_png(source, folder, recipe, size):
     width, height = size
     base = recipe.get('original_base') or recipe.get('source')
     if base:
-        stem = Path(base).stem
-        match = BASE_STEM.fullmatch(stem)
-        # Imported PNGs keep their own stem. Leave room for the result suffix.
-        group = match[1] if match else stem.encode('utf-8')[:180].decode('utf-8', 'ignore')
-        pattern = re.compile(rf'{re.escape(group)}_([0-9]{{2,}})_{LABEL}_[0-9]+x[0-9]+\.png', re.I)
+        group = result_group(base)
+        pattern = variant_pattern(group)
         label = variant_label(recipe)
     else:
         group = date.today().strftime('%Y%m%d')

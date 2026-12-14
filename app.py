@@ -20,7 +20,7 @@ from PIL import Image
 from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
-from results import read_base, SettingsOnly, checkpoint_key
+from results import read_group, SettingsOnly, checkpoint_key
 from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
@@ -433,7 +433,7 @@ class App:
         self.view_title = label(view_head,tr('Vorschau'),True)
         self.view_title.pack(side='left')
         self.compare_title = label(view_head,'',muted=True)
-        button(view_head,tr('Grundbild öffnen …'),self.open_base).pack(side='right')
+        button(view_head,tr('Bild öffnen …'),self.open_base).pack(side='right')
         self.compare_title.pack(side='right',padx=8)
         self.canvas = Comparison(right,self.fit_view)
         self.canvas.grid(row=1,column=0,sticky='nsew')
@@ -922,20 +922,34 @@ class App:
     def open_base(self):
         if self.busy:
             return
-        fn = filedialog.askopenfilename(title=tr('Grundbild öffnen'), initialdir=self.settings.get('input_folder',str(ROOT/'output')),
+        fn = filedialog.askopenfilename(title=tr('Bild öffnen'), initialdir=self.settings.get('input_folder',str(ROOT/'output')),
                                         parent=self.win, filetypes=[('PNG', '*.png')])
         if not fn:
             return
         path = Path(fn)
         try:
-            recipe, image = read_base(path)
+            group = read_group(path)
         except SettingsOnly as exc:
             return self.import_values(exc.values,path,seed_only=False)
-        except (OSError, ValueError, Image.DecompressionBombError) as exc:
-            messagebox.showerror(tr('Grundbild öffnen'), str(exc))
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            messagebox.showerror(tr('Bild öffnen'), str(exc))
             return
         self.settings['input_folder'] = str(path.parent)
-        self.accept_base((path, recipe, None), image)
+        recipe = group.base[1]
+        self.pending_preview = None
+        self.follow_latest = True
+        self.last_seed = recipe['seed']
+        self.base, self.base_image = group.base, group.image
+        self.results = [(group.base,None)] + [(group.base,item) for item,_ in group.variants]
+        self.result_sizes = [group.image.size] + [size for _,size in group.variants]
+        self.history.configure(values=[self.result_label(base, item, size)
+                                       for (base,item),size in zip(self.results,self.result_sizes)])
+        self.history.current(group.selected)
+        self.variant = self.results[group.selected][1]
+        self.variant_image = group.selected_image
+        self.look_controls.load_input(use_kept=not self.variant or self.variant[1]['method']!='lut')
+        self.canvas.set_images(self.base_image, self.variant_image, reset=True)
+        self.show_caption()
         self.model.set(MODELS[recipe['model']])
         self.prompt_model = recipe['model']
         self.glasses.set(use_glasses(recipe))
@@ -947,7 +961,7 @@ class App:
         self.prompt_tab.set('Positiv')
         self.switch_prompt()
         self.profile.set('Modellvorgabe')
-        self.status.set(tr('Grundbild geöffnet · ') + path.name)
+        self.status.set(tr('Bild geöffnet · ') + path.name)
         self.refresh()
 
     def create_lut_variant(self):
@@ -968,7 +982,10 @@ class App:
             self.job_source = (result, image)
         self.last_seed = result[1]['seed']
         first = result[1].get('variation', 1) == 1
-        if first and self.follow_latest:
+        if first:
+            # The first completed base starts a new job, even if the user was
+            # browsing a previous job while waiting. Keep the rest of a series.
+            self.follow_latest = True
             self.results.clear()
             self.result_sizes.clear()
             self.history.configure(values=())
@@ -1014,10 +1031,13 @@ class App:
                 label += f" {recipe['variation']}/{total} · Seed {recipe['seed']}"
             return prefix + label
         recipe = variant[1]
+        number = f"{recipe['file_number']:02d} · " if 'file_number' in recipe else ''
+        if 'saved_label' in recipe:
+            return f"{number}{recipe['saved_label']} · {size[0]} × {size[1]}"
         if recipe['method']=='lut':
             look = recipe['lut']
             name = lut_label(catalog()[look['id']])
-            return f"LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
+            return f"{number}LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
         method=recipe['method']
         label = METHOD_NAMES.get(method, method)
         if method == CLASSIC:
@@ -1032,7 +1052,8 @@ class App:
             label += ' → ' + UPSCALERS[recipe['final_upscaler']]
         prefix=tr('Bild {} · ', recipe.get('variation', 1)) if recipe.get('variation_count',1)>1 else ''
         width, height = size
-        return f'{prefix}{label} · {width} × {height} · {variant[2]:.1f} s'
+        duration = f' · {variant[2]:.1f} s' if variant[2] is not None else ''
+        return f'{prefix}{number}{label} · {width} × {height}{duration}'
 
     def browse(self, event, delta):
         if len(self.results)<2 or isinstance(event.widget,(tk.Text,ttk.Entry,ttk.Combobox)):
@@ -1059,7 +1080,7 @@ class App:
                 base_image=self.base_image
             if result:
                 with Image.open(result[0]) as source:image=source.convert('RGB')
-        except OSError as exc:
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             self.history.current(self.results.index((self.base,self.variant)))
             messagebox.showerror(tr('Ergebnis öffnen'),str(exc),parent=self.win)
             return

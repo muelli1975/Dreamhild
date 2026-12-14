@@ -1,5 +1,9 @@
-"""Recover a compatible base from ComfyUI PNGs."""
+"""Open compatible ComfyUI base images and their numbered Dreamhild variants."""
+import re
+from typing import NamedTuple
 from language import tr
+from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
+from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO
 from seeds import png_values
 from storage import CAT
 from pathlib import Path
@@ -35,3 +39,105 @@ def read_base(path):
                 recipe['base_pass']=values['base_pass']
             return recipe,image.convert('RGB')
         raise SettingsOnly(values)
+
+
+class ImageGroup(NamedTuple):
+    base: tuple
+    image: Image.Image
+    variants: list
+    selected: int
+    selected_image: Image.Image | None
+
+
+_VARIANT = re.compile(rf'(.+)_([0-9]{{2,}})_({LABEL})_[0-9]+x[0-9]+', re.I)
+
+
+def saved_variant(base, number, label):
+    """Recover the operation for further processing without running an imported graph."""
+    recipe = dict(base, file_number=number)
+    if label.startswith('LUT-'):
+        from looks import catalog
+        name, _, strength = label[4:].rpartition('-')
+        for key, entry in catalog().items():
+            if (strength.isdecimal() and 0 <= int(strength) <= 100 and
+                    name in ('-'.join(entry[field].split()) for field in ('name', 'name_en'))):
+                return dict(recipe, method='lut', lut={'id':key, 'strength':int(strength)})
+        return dict(recipe, method='lut', saved_label=label)
+    sd15 = base['model'] in SD15
+    method = PROCEDURES[1]
+    rest = label
+    for prefix, operation in [('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
+                              ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
+        if label == prefix or label.startswith(prefix+'-'):
+            method, rest = operation, label[len(prefix):].lstrip('-')
+            break
+    # A name may contain a Hires upscaler and a separate output upscaler.
+    keys = []
+    for _ in range(2):
+        if not rest:
+            break
+        match = next(((key, name) for key, name in UPSCALER_NAMES.items()
+                      if rest == name or rest.startswith(name+'-')), None)
+        if not match:
+            break
+        keys.append(match[0])
+        rest = rest[len(match[1]):].lstrip('-')
+    if rest or (method == CLASSIC and not sd15):
+        # Keep older, no longer selectable methods viewable by their file label.
+        return dict(recipe, method=method, saved_label=label)
+    if method == SD15_LATENT and keys:
+        method = SD15_PIXEL
+    if keys and method != CLASSIC:
+        recipe['upscaler'] = keys.pop(0)
+    if keys:
+        recipe['final_upscaler'] = keys[0]
+    return dict(recipe, method=method)
+
+
+def read_group(path):
+    """Open one PNG group in numeric order. Keep only the selected pair in memory."""
+    path = Path(path)
+    chosen = _VARIANT.fullmatch(path.stem)
+    is_variant = chosen is not None and int(chosen[2]) > 0
+    group = chosen[1] if is_variant else result_group(path)
+    pattern = variant_pattern(group)
+    bases, files = [], []
+    for item in path.parent.iterdir():
+        if item.suffix.lower() != '.png' or not item.stem.casefold().startswith(group.casefold()):
+            continue
+        if item.is_symlink() or not item.is_file():
+            continue
+        match = pattern.fullmatch(item.name)
+        if match and int(match[1]) > 0:
+            files.append((int(match[1]), item, match[2], (int(match[3]), int(match[4]))))
+        elif is_variant and result_group(item).casefold() == group.casefold():
+            bases.append(item)
+    if is_variant:
+        if len(bases) != 1:
+            # Do not mistake a LUT copy of a base PNG for the original.
+            with Image.open(path) as source:
+                source.load()
+                raise SettingsOnly(png_values(source.info))
+        original = bases[0]
+    else:
+        original = path
+    recipe, image = read_base(original)
+    base = (original, recipe, None)
+    variants, selected, selected_image = [], 0, None
+    for number, item, label, size in sorted(files):
+        try:
+            with Image.open(item) as source:
+                if source.format != 'PNG' or source.size != size:
+                    raise ValueError(tr('Die Bildgröße stimmt nicht mit dem Dateinamen überein.'))
+                if item == path:
+                    selected_image = source.convert('RGB')
+                    selected = len(variants) + 1
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+            if item == path:
+                raise
+            continue
+        details = saved_variant(recipe, number, label)
+        variants.append(((item, details, None), size))
+    if is_variant and not selected:
+        raise ValueError(tr('Die gewählte Variante konnte nicht geöffnet werden.'))
+    return ImageGroup(base, image, variants, selected, selected_image)

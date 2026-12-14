@@ -7,6 +7,7 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 GUIDE_COLUMNS = (
     (
         ('Ansicht und Ergebnisse', (
+            ('Bild öffnen …', 'Grundbild und Varianten im selben Ordner gemeinsam öffnen'),
             ('Bild auf / Bild ab', 'Auch beim Generieren durch Ergebnisse blättern'),
             ('Linke Maustaste + Ziehen', 'Trennlinie im Vergleich verschieben'),
             ('← / →', 'Nach einem Klick ins Bild die Trennlinie fein verschieben'),

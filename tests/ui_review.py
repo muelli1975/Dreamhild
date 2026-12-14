@@ -808,7 +808,7 @@ def check_interface():
             assert not panels.scrollbar.winfo_ismapped()
         assert not win.bind('<Control-o>')
         opener = next(w for w in descendants(win) if w.winfo_class() == 'TButton'
-                      and w.cget('text') == tr('Grundbild öffnen …'))
+                      and w.cget('text') == tr('Bild öffnen …'))
         assert opener.winfo_ismapped()
         with patch('app.filedialog.askopenfilename', return_value='') as choose:
             opener.invoke()
@@ -1791,7 +1791,50 @@ def check_interface():
             assert not app.scale_variant() and 'Variante berechnen' in app.apply.cget('text')
     finally:
         hires.unlink(missing_ok=True)
+    check_open_group(app,win)
     win.destroy()
+
+
+def check_open_group(app, win):
+    from test_groups import make_base, make_variant
+    from dreamhild_workflows import SD15_PIXEL
+    with TemporaryDirectory() as tmp:
+        base = make_base(Path(tmp))
+        hires = make_variant(base,method=SD15_PIXEL,upscaler='ultra')
+        final = make_variant(base,method=PROCEDURES[1],upscaler='seedvr7')
+        next_base = make_base(Path(tmp),seed=71)
+        for path,selected in ((base,0),(final,2),(hires,1)):
+            with patch('app.filedialog.askopenfilename',return_value=str(path)):
+                app.open_base()
+            win.update()
+            assert app.base[0]==base and app.history.current()==selected
+            assert len(app.results)==3 and app.seed.get()=='11'
+            assert app.canvas.left is app.base_image and app.canvas.right is app.variant_image
+            assert (app.variant[0] if app.variant else app.base[0])==path
+        app.method.set(PROCEDURES[1])
+        assert app.scale_variant()
+        app.prev_button.invoke()
+        assert app.history.current()==0 and app.variant is None
+        app.next_button.invoke()
+        assert app.history.current()==1 and app.variant[0]==hires
+        app.history.current(2)
+        app.select_variant()
+        assert app.variant[0]==final and app.next_button.instate(['disabled'])
+        # In a previous job's results when the next single generation finishes.
+        app.busy=True
+        app.move_result(-1)
+        assert not app.follow_latest
+        app.canvas.set_zoom(True)
+        recipe=dict(app.base[1],seed=71,variation=1,variation_count=1)
+        app.accept_base((next_base,recipe,1),app.base_image)
+        assert len(app.results)==1 and app.history.current()==0 and app.base[0]==next_base
+        assert app.variant is None and app.canvas.actual
+        app.busy=False
+        app.job_source=None
+        app.refresh()
+        assert app.prev_button.instate(['disabled']) and app.next_button.instate(['disabled'])
+        assert app.history.instate(['disabled'])
+
 
 if __name__ == '__main__':
     main()
