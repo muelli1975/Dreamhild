@@ -22,6 +22,10 @@ Embedding evaluation backlog · Keep DreamShaper 8's BadDream and UnrealisticDre
 
 For model examples use the user's selected sources in order. Extract the actual positive and negative fields from the image metadata. Keep the menu text-only with short German and English titles. Flag missing sources, missing prompt data or resource dependencies to the user before filling gaps or adapting prompts. Never invent examples to reach a target count.
 
+## F1 help
+
+Keep the four agreed sections for results and navigation, LUTs, models and prompts, and the prompt assistant. Include shortcuts, gestures and practical consequences that the control label leaves unclear. Omit button paraphrases, model descriptions, downloads and setup. When a feature changes, review the whole guide in both languages and remove redundant entries. A new control does not automatically need an F1 entry.
+
 ## Shared desktop conventions
 
 1. Follow the target operating system's conventions for common tasks, keyboard shortcuts, focus, navigation and dialogs.

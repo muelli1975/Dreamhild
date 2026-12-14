@@ -841,8 +841,10 @@ def check_interface():
         panels.canvas.yview_moveto(1)
         win.update()
         assert panels.canvas.yview()[1] >= .99
-        if code == 'de':
-            snapshot(guide,folder/'Dreamhild-Bedienhilfe-kompakt.png')
+        for shortcut, description in panels.rows:
+            assert shortcut.winfo_rootx()+shortcut.winfo_width() <= description.winfo_rootx()
+            assert description.winfo_rootx()+description.winfo_width() <= panels.canvas.winfo_rootx()+panels.canvas.winfo_width()
+        snapshot(guide,folder/f'Dreamhild-Bedienhilfe-kompakt-{code}.png')
     app.help()
     assert not app.controls_help.winfo_exists()
     app.change_language('de')
