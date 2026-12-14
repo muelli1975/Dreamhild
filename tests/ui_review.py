@@ -99,6 +99,22 @@ def check_interface():
         assert all(w.winfo_ismapped() for w in widgets)
         return tuple((w.winfo_x(),w.winfo_y(),w.winfo_width(),w.winfo_height()) for w in widgets)
     empty_geometry={}
+    win.update_idletasks()
+    variant_button_size = app.apply.winfo_width(), app.apply.winfo_height()
+    from tkinter import ttk
+    reference = ttk.Button(app.result_actions, style=app.apply.cget('style'), width=-1)
+    from language import tr
+    for lang in ('de', 'en'):
+        app.change_language(lang)
+        for label in ('Variante berechnen · {} × {}', 'Variante verkleinern · {} × {}', 'Variante vergrößern · {} × {}'):
+            caption = tr(label, 16384, 1000)
+            reference.configure(text=caption)
+            app.apply.configure(text=caption)
+            win.update_idletasks()
+            assert (app.apply.winfo_width(), app.apply.winfo_height()) == variant_button_size
+            assert reference.winfo_reqwidth() <= app.apply.winfo_width()
+    reference.destroy()
+    app.change_language('de')
     for width,height,name in sizes:
         win.geometry(f'{width}x{height}+0+0')
         win.update()
@@ -1898,6 +1914,7 @@ def check_interface():
         app.accept_variant((hires,dict(base_recipe,method=SD15_PIXEL,upscaler='ultra'),1),hires_image)
         win.update()
         assert app.scale_variant() and '3240 × 2160' in app.apply.cget('text')
+        assert (app.apply.winfo_width(), app.apply.winfo_height()) == variant_button_size
         app.height.set('1080 px Höhe')
         assert app.scale_variant()
         app.method.set(SD15_LATENT)

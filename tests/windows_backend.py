@@ -1,10 +1,11 @@
 """Verify the shipped setup, native Comfy API and real UltraSharp model on CPU."""
 from pathlib import Path
+import shutil
 import json
 import sys
 import threading
 import time
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from language import tr
@@ -196,6 +197,9 @@ def check_two_pass(store, event, report):
                   positive=POSITIVE['illsemi'] + ', red apple on a wooden table',negative=NEGATIVE['illsemi'])
     try:
         engine.start({'checkpoint':checkpoint}, report, event)
+        base, _ = engine.render(base_graph(recipe, checkpoint.name), recipe, storage.ROOT/'work/qa',
+                                lambda msg,percent:report(msg), lambda im:None, event)
+        shutil.copyfile(base, engine.input/'saved.png')
         for method,target in ((LATENT_TWO_PASS,192),(PROCEDURES[2],144)):
             graph = output_graph(recipe,'saved.png',{'checkpoint':checkpoint.name},'lanczos',
                                  target,True,method=method,fresh=method==LATENT_TWO_PASS)
@@ -217,9 +221,20 @@ def check_two_pass(store, event, report):
                     if node['class_type']=='KSampler':
                         assert actual[k]['inputs']==node['inputs']
                         assert node['inputs']['scheduler']=='karras' and node['inputs']['sampler_name']=='dpmpp_sde'
-                if method==LATENT_TWO_PASS:
-                    image.resize((128,96)).save(engine.input/'saved.png')
                 print(f'V1.1 {method} {image.size} CPU {elapsed:.1f}s, PNG and sampler settings verified.',flush=True)
+            if method == LATENT_TWO_PASS:
+                reused = output_graph(recipe, 'saved.png', {'checkpoint':checkpoint.name}, 'lanczos',
+                                      target, True, method=method, fresh=False)
+                for k in ('16', '19'):
+                    assert reused[k] == graph[k]
+                rebuilt, _ = engine.render(reused, dict(recipe, source='saved.png', method=method),
+                                           storage.ROOT/'work/qa', lambda msg,percent:report(msg), lambda im:None, event)
+                with Image.open(result) as direct, Image.open(rebuilt) as from_png:
+                    assert direct.size == from_png.size
+                    difference = ImageChops.difference(direct.convert('RGB'), from_png.convert('RGB'))
+                    assert difference.getbbox()
+                    print(f'Direct vs PNG latent refinement: seed 12, {direct.size}, '
+                          f'mean absolute RGB difference {sum(ImageStat.Stat(difference).mean)/3:.2f} / 255.', flush=True)
     finally:
         engine.stop()
 

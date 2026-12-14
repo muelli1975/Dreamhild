@@ -1,5 +1,5 @@
 """Dreamhild – portable Windows front end."""
-from language import ChoiceLabels, LANGUAGES, configure_language, lut_label, relabel_controls, tr
+from language import ChoiceLabels, ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
 from pathlib import Path
@@ -477,6 +477,13 @@ class App:
         self.result_actions = files = ttk.Frame(right)
         files.grid(row=4,column=0,sticky='ew',pady=(2,0))
         self.apply = button(files,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
+        # Reserve the longest localized caption, including five-digit output dimensions.
+        button_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TButton', 'font'))
+        dimension = str(sizes.MAX_SIDE)
+        captions = ('Variante berechnen · {} × {}', 'Variante verkleinern · {} × {}', 'Variante vergrößern · {} × {}')
+        text_width = max(button_font.measure(label.format(dimension, dimension))
+                         for caption in captions for label in (caption, ENGLISH[caption]))
+        self.apply.configure(width=-ceil(text_width / button_font.measure('0')))
         self.apply.pack(side='left')
         attach_tooltip(self.apply,self.variant_hint)
         self.look_controls=LookControls(self,right,options)

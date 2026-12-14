@@ -1,4 +1,4 @@
-# Dreamhild 0.5.45
+# Dreamhild 0.5.47
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie läuft unter Windows x64. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
