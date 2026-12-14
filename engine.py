@@ -31,7 +31,6 @@ STAGES = {
     'VAEDecode': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert',
     'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
-    'DreamhildHYPIR': 'Bild wird mit HYPIR vergrößert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
     'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
@@ -107,7 +106,7 @@ class Engine:
         if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
-                  ('sr_tools','hypir_root','kandinsky_root') if key in files}
+                  ('sr_tools','kandinsky_root') if key in files}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
         signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
@@ -234,7 +233,7 @@ class Engine:
                                     message=tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',tile_number,value,total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
-                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildHYPIR','DreamhildKandinskySR'):
+                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR'):
                                     message=tr('{} · Kachel {:g} von {:g}',title,value,total)
                                 else:
                                     message=tr('{} · {:g} von {:g}',title,value,total)

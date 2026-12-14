@@ -18,7 +18,6 @@ UPSCALERS = {'clear': '4× ClearRealityV1',
  'seedvr': 'SeedVR2 3B INT8',
  'seedvr7': 'SeedVR2 7B INT8',
  'kandinsky': 'Kandinsky ImageSR 2.0 Q8',
- 'hypir': 'HYPIR',
  'ultra': '4× UltraSharp',
  'lanczos': 'Lanczos',
  'nickel': '4× NickelbackFS',
@@ -28,4 +27,4 @@ UPSCALERS = {'clear': '4× ClearRealityV1',
 GROUPS = (('Klassische Upscaler', ('ultra', 'esrplus', 'siax', 'remacri', 'nmkd8', 'supersp', 'nickel')),
  ('Realistische Motive', ('clear', 'pure', 'face', 'nomos2', 'webphoto', 'multi', 'nomos8')),
  ('Illustration und Allround', ('anime', 'animeplus', 'sharpv2', 'lite', 'swin')),
- ('Detailrekonstruktion', ('vosr', 'seedvr', 'seedvr7', 'kandinsky', 'hypir')))
+ ('Detailrekonstruktion', ('vosr', 'seedvr', 'seedvr7', 'kandinsky')))

@@ -1,10 +1,9 @@
-"""Run optional upscalers through the real portable Windows Comfy runtime."""
+"""Validate both optional upscalers against the portable Windows Comfy runtime."""
 from pathlib import Path
 import sys
 import subprocess
 import threading
 import time
-from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import App
@@ -29,9 +28,6 @@ def main(key):
     engine = Engine(storage.CPU)
     try:
         engine.start(files, report, event)
-        img = Image.new('RGB', (128, 128), 'navy')
-        ImageDraw.Draw(img).ellipse((15, 20, 100, 108), fill='red')
-        img.save(engine.input/'test.png')
         recipe = dict(model='z', width=128, height=128, seed=7, positive='a red apple', negative='')
         graph = output_graph(recipe, 'test.png', {k:p.name for k,p in files.items()}, key, 256, False)
         for name in set(n['class_type'] for n in graph.values()):
@@ -62,13 +58,7 @@ print('Kandinsky Q8 transformer, VAE and default creativity verified (CUDA rende
                 assert files[role].name in info[field][0]
             print('SeedVR2 7B weights, VAE and ComfyUI graph nodes verified (no render).')
             return
-        path, elapsed = engine.render(graph, dict(recipe, source='test.png', method=PROCEDURES[1], upscaler=key),
-                                      storage.ROOT/'work/qa', report, lambda _:None, event)
-        with Image.open(path) as out:
-            assert out.size == (256, 256)
-            assert 'prompt' in out.text and 'workflow' in out.text
-            assert max(high-low for low, high in out.convert('RGB').getextrema()) > 60
-        print(key, 'render OK', elapsed)
+        raise ValueError(key)
     finally:
         engine.stop()
 

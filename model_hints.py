@@ -164,10 +164,6 @@ DESCRIPTIONS = {
     UPSCALERS['kandinsky']: (
         'Ergänzt Details in Flächen und Texturen anhand des Bildes. Bei Kreativität 4 können sich feine Muster und Schrift verändern. Benötigt NVIDIA mit BF16.',
         'Adds detail to surfaces and textures using the image alone. At creativity 4, fine patterns and lettering can change. Requires NVIDIA with BF16.'),
-    # https://github.com/XPixelGroup/HYPIR
-    UPSCALERS['hypir']: (
-        'Nutzt den Bildprompt, um etwa Haut, Haare und Stoffe zu verfeinern. Kann neue Strukturen erfinden. Nur für nichtkommerzielle Nutzung.',
-        'Uses the image prompt to refine skin, hair and fabrics. May invent new textures. For non-commercial use only.'),
     UPSCALERS['lanczos']: (
         'Passt die Bildgröße ohne KI an. Gut, wenn der vorhandene Zeichenstil oder das Filmkorn erhalten bleiben soll und keine neuen Details gewünscht sind.',
         'Resizes without AI. Useful when you want to retain the drawing style or film grain without generating new detail.'),

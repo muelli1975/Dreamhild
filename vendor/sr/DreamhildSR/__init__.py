@@ -1,4 +1,4 @@
-"""Optional local SR nodes. Only Dreamhild's checked packages are added to sys.path."""
+"""Optional local Kandinsky ImageSR node. Only Dreamhild's checked packages are added to sys.path."""
 import gc
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ def tick(progress):
     progress.update(1)
 
 
-class Restore:
+class Kandinsky:
     CATEGORY = 'Dreamhild'
     RETURN_TYPES = ('IMAGE',)
     FUNCTION = 'upscale'
@@ -34,8 +34,6 @@ class Restore:
             gc.collect()
             mm.soft_empty_cache()
 
-
-class Kandinsky(Restore):
     @classmethod
     def INPUT_TYPES(cls):
         return {'required': {'image': ('IMAGE',), 'factor': ('INT', {'min': 2, 'max': 4}),
@@ -60,17 +58,4 @@ class Kandinsky(Restore):
             hook.remove()
 
 
-class Hypir(Restore):
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {'required': {'image': ('IMAGE',), 'width': ('INT', {'min': 1}),
-                             'height': ('INT', {'min': 1}), 'prompt': ('STRING', {'multiline': True}),
-                             'seed': ('INT', {'min': 0, 'max': 0xffffffffffffffff})}}
-
-    def run(self, images, device, width, height, prompt, seed):
-        from .hypir import restore
-        return restore(Path(os.environ['DREAMHILD_HYPIR_ROOT']), images, device, width, height,
-                       prompt, seed, ProgressBar, tick)
-
-
-NODE_CLASS_MAPPINGS = {'DreamhildKandinskySR': Kandinsky, 'DreamhildHYPIR': Hypir}
+NODE_CLASS_MAPPINGS = {'DreamhildKandinskySR': Kandinsky}

@@ -26,7 +26,7 @@ UPSCALER_NAMES = {
     'anime': 'AnimeSharp-4x', 'remacri': 'Remacri', 'webphoto': 'RealWebPhoto-v4',
     'siax': 'Siax', 'nomos2': 'Nomos2-HQ-MoSR', 'face': 'FaceUpDAT',
     'swin': 'SwinIR-S-4x', 'sharpv2': 'UltraSharp-V2', 'esrplus': 'RealESRGAN',
-    'seedvr7': 'SeedVR2-7B-INT8', 'kandinsky': 'Kandinsky-ImageSR-2.0-Q8', 'hypir': 'HYPIR',
+    'seedvr7': 'SeedVR2-7B-INT8', 'kandinsky': 'Kandinsky-ImageSR-2.0-Q8',
     'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
     'lanczos': 'Lanczos', 'nickel': 'NickelbackFS-4x', 'supersp': 'NMKD-Superscale-4x',
     'nmkd8': 'NMKD-8x',

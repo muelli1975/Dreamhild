@@ -43,7 +43,7 @@ OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 # Same labels as RestoRenate 1.5 for the common upscalers.
 NOTES = {
-    'kandinsky':'MIT / Apache 2.0', 'hypir':'HYPIR (NC)',
+    'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
     'dmd':'CC BY-NC 4.0', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
@@ -154,7 +154,6 @@ class PreloadDialog(tk.Toplevel):
                     self.notes[key]=note
                     note.configure(text=NOTES.get(key.removesuffix('_cuda'),tr('Modellhinweise')),cursor='hand2')
                     url=CAT[key][0]['url'].split('/resolve/')[0]
-                    if key=='hypir':url='https://github.com/XPixelGroup/HYPIR/blob/main/LICENSE'
                     if key=='glasses':url='https://civitai.com/models/236047?modelVersionId=266148'
                     note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
 

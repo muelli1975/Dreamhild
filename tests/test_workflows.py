@@ -121,7 +121,7 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(graph['99']['inputs']['images'],['17',0])
                     self.assertEqual(sum(n['class_type']=='VAEDecode' for n in graph.values()),1)
                     self.assertNotIn('20',graph)
-                    for zoom,sampler,factor,strength in [('15','16',1.5,.65),('18','19',2,.45)]:
+                    for zoom,sampler,factor,strength in [('15','16',1.5,.55),('18','19',2,.45)]:
                         self.assertEqual(graph[zoom]['class_type'],'LatentUpscale')
                         scale=graph[zoom]['inputs']
                         self.assertEqual((scale['width'],scale['height'],scale['upscale_method']),
@@ -388,8 +388,6 @@ class Workflows(unittest.TestCase):
                             self.assertEqual(op['image'],source)
                             if final=='kandinsky':
                                 self.assertEqual(op['factor'],2 if classic else 4)
-                            elif final=='hypir':
-                                self.assertEqual((op['width'],op['height'],op['prompt']),(3240,2160,recipe['positive']))
                             elif final=='vosr':
                                 self.assertEqual(op['upscale'],2 if classic else 3)
                             else:

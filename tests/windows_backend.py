@@ -54,7 +54,7 @@ def generate_during_download():
     assert 'kandinsky' not in app.available_upscalers
     assert all(UPSCALERS['kandinsky'] not in m.choices for m in (app.up_menu,app.final_menu))
     assert app.unavailable_choice(dict(up=UPSCALERS['kandinsky']))
-    assert not app.unavailable_choice(dict(up=UPSCALERS['hypir']))
+    assert not app.unavailable_choice(dict(up=UPSCALERS['seedvr7']))
     app.output=storage.ROOT/'work/qa'
     sampler_updates=[]
     app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if tr('Bild wird generiert') in app.status.get() else None)
@@ -200,7 +200,7 @@ def check_two_pass(store, event, report):
             graph = output_graph(recipe,'saved.png',{'checkpoint':checkpoint.name},'lanczos',
                                  target,True,method=method,fresh=method==LATENT_TWO_PASS)
             if method == LATENT_TWO_PASS:
-                assert [graph[k]['inputs']['denoise'] for k in ('6','16','19')] == [1,.65,.45]
+                assert [graph[k]['inputs']['denoise'] for k in ('6','16','19')] == [1,.55,.45]
                 assert [graph[k]['inputs']['steps'] for k in ('6','16','19')] == [30,15,15]
             else:
                 assert graph['51']['class_type']=='VAEEncode' and graph['53']['class_type']=='VAEDecode'

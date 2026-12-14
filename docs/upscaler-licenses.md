@@ -1,19 +1,16 @@
-# Dreamhild 0.5.35 · Lizenzen der Upscaler
+# Dreamhild 0.5.36 · Lizenzen der Upscaler
 
 Stand 14. Dezember 2026. Diese Übersicht bezieht sich auf die [in Dreamhild verwendeten Dateien](../assets/downloads.json). Wo eine ausdrückliche Angabe für die Gewichte fehlt, ist die Quelle als Projektangabe oder Verzeichniseintrag gekennzeichnet. Die Lizenzen der Bildgeneratoren, der Laufzeit und der übrigen Software sind getrennt zu prüfen. Aus einem Modellnamen allein lässt sich keine Freigabe für den Verkauf eines Bildes ableiten.
 
 ## Detailrekonstruktion
 
-Alle fünf Verfahren werden bei Bedarf heruntergeladen.
+Alle vier Verfahren werden bei Bedarf heruntergeladen.
 
 | Verfahren | Lizenz und Quelle |
 | --- | --- |
 | [SeedVR2 3B INT8](https://huggingface.co/ByteDance-Seed/SeedVR2-3B) und [7B INT8](https://huggingface.co/ByteDance-Seed/SeedVR2-7B) | Apache 2.0, auch für das [Comfy-Org-Paket](https://huggingface.co/Comfy-Org/SeedVR2) mit dem gemeinsamen VAE. |
 | [Kandinsky ImageSR 2.0 Q8](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF) | MIT für das Modell und den Code. Das [mitgelieferte VAE](https://github.com/kandinskylab/kandinsky-image-sr#license) stammt aus FLUX.1 schnell und steht unter Apache 2.0. |
 | [VOSR 2.0](https://huggingface.co/CSWRY/VOSR) | Apache 2.0 für die eigenen Gewichte. Die verwendeten Komponenten [Qwen-Image](https://huggingface.co/Qwen/Qwen-Image), [Wan 2.1](https://github.com/Wan-Video/Wan2.1) und [DINOv2](https://github.com/facebookresearch/dinov2) haben eigene Apache-2.0-Hinweise. Dreamhild lädt für VOSR 2.0 kein SD 2.1 herunter. |
-| [HYPIR](https://github.com/XPixelGroup/HYPIR#non-commercial-use-only-declaration) | Eigene Bedingungen von SupPixel. Für kommerzielle Nutzung ist eine schriftliche Erlaubnis erforderlich. Das [SD-2.1-Basismodell](https://huggingface.co/sd2-community/stable-diffusion-2-1-base) steht unter CreativeML Open RAIL++-M. |
-
-Bei **HYPIR** widerspricht die Apache-2.0-Kennzeichnung des [Downloads](https://huggingface.co/lxq007/HYPIR) der [Projektlizenz](https://github.com/XPixelGroup/HYPIR/blob/main/LICENSE). Abschnitt 2b verlangt für proprietäre Netzkomponenten eine schriftliche Erlaubnis, Abschnitt 3a spricht von nichtkommerzieller Nutzung. Der Text nennt ausdrücklich die Bearbeitung von Bildern, die verkauft werden sollen. Die Kennzeichnung „NC“ in Dreamhild ist ein Warnhinweis. Vor dem Weitervertrieb der Gewichte oder einer kommerziellen Nutzung sollte SupPixel die Rechte schriftlich bestätigen. Das Windows-Paket enthält weder diese Gewichte noch den Originalcode von HYPIR.
 
 ## Mitgelieferte Upscaler
 

@@ -187,7 +187,7 @@ def sample(recipe, latent, *, second_pass=None, turbo=False, pass_index=0):
         if second_pass == LATENT:
             denoise=.6
         elif second_pass == LATENT_TWO_PASS:
-            denoise=(.65, .45)[pass_index]
+            denoise=(.55, .45)[pass_index]
     if turbo:
         steps,cfg,sampler,scheduler,denoise = (4 if second_pass is not None else 8),1.5,'euler_ancestral','beta',(.6 if second_pass is not None else 1)
     return node('KSampler',model=['10' if turbo or key in Z_MODELS else '9' if use_glasses(recipe) else '1',0],positive=['3',0],negative=['4',0],
@@ -334,10 +334,6 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         # The model provides native 2x and 4x. Avoid a 4x pass when 2x suffices.
         factor = 2 if w <= 2*input_width and h <= 2*input_height else 4
         graph[operation] = node('DreamhildKandinskySR', image=image, factor=factor, creativity=4)
-        return [operation, 0]
-    if upscaler == 'hypir':
-        graph[operation] = node('DreamhildHYPIR', image=image, width=w, height=h,
-                                prompt=recipe.get('positive',''), seed=recipe['seed'])
         return [operation, 0]
     if upscaler in ('seedvr', 'seedvr7'):
         resized, pre, vae_id, model_id, encode, cond, sampler, decode, post = (
