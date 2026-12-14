@@ -32,7 +32,7 @@ from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -146,6 +146,8 @@ class App:
                     and all(isinstance(v.get(field,''),str) for field in ('prompt','negative'))}
         self.presets=saved_entries('presets')
         for preset in [self.settings['last'], *self.presets.values()]:
+            if preset.get('model') == 'CyberIllustrious Semi-Realistic · V1.5':
+                preset['model'] = MODELS['illsemi']
             # Latent already had an output choice. The other two used UltraSharp.
             previous = preset.get('up') if preset.get('method')==SD15_LATENT else None
             preset.setdefault('final_up', previous or UPSCALERS['ultra'])
@@ -1275,6 +1277,12 @@ class App:
                 return tr('Das Grundbild hat bereits die Zielgröße. Details bei {} ohne Upscaler verfeinern.',target)
             scaler = self.up.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
             return tr('Mit {} auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.',scaler,target)
+        if method == LATENT_TWO_PASS:
+            w, h = hires_size(method,width,height)
+            hint = tr('Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.',w,h)
+            if output == h:
+                return hint + ' ' + tr('Bei {} direkt speichern.',target)
+            return hint + ' ' + tr('Ausgabe mit {} · {}', self.up.get() if output > h else 'Lanczos',target)
         if method in HIRES_SIZES and output == hires_size(method,width,height)[1]:
             if method == SD15_PIXEL:
                 return tr('{} vergrößert das Bild. Bei {} verfeinern und direkt speichern.',self.up.get(),target)
@@ -1511,7 +1519,7 @@ class App:
                     check(self.cancel)
                     inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
                     try:
-                        if reuse or method not in (CLASSIC,LATENT,TURBO,SD15_LATENT):
+                        if reuse or method not in (CLASSIC,*LATENT_METHODS):
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', METHOD_NAMES[method]))
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse,

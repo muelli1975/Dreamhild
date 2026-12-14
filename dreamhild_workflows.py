@@ -9,7 +9,7 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'cyberxl': 'CyberRealistic XL · v10.0',
           'perfect': 'PerfectDeliberate · v10',
           'ponyrealism': 'Pony Realism · v2.3 Main',
-          'illsemi': 'CyberIllustrious Semi-Realistic · V1.5',
+          'illsemi': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok',
           'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
@@ -53,6 +53,7 @@ def node(kind, **inputs):
 
 SDXL_HIRES_SCALE = 1.5
 LATENT = 'Latent verfeinern und hochskalieren'
+LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
 CLASSIC = 'Hires Fix · Ultimate'
 TURBO_BASE = 'DMD2 · Base'
@@ -60,7 +61,8 @@ SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
 Z_HIRES = 'Z-Image Turbo · Hires Fix'
-HIRES_SIZES = (*SD15_HIRES, LATENT, TURBO, Z_HIRES)
+LATENT_METHODS = (LATENT, LATENT_TWO_PASS, TURBO, SD15_LATENT)
+HIRES_SIZES = (*SD15_HIRES, LATENT, LATENT_TWO_PASS, TURBO, Z_HIRES)
 
 
 class OriginalHires(NamedTuple):
@@ -110,7 +112,7 @@ SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',
-    LATENT: 'Hires Fix · Latent', TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
+    LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     CLASSIC: 'Hires Fix · Ultimate', Z_HIRES: 'Hires Fix · Real-ESRGAN',
 }
@@ -127,7 +129,7 @@ def methods_for(key):
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], *SD15_HIRES, CLASSIC)
-    return (*PROCEDURES, LATENT, TURBO_BASE, TURBO)
+    return (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
 
 
 
@@ -179,7 +181,7 @@ def conditioning(recipe, files, turbo=False):
     graph['4'] = node('CLIPTextEncode', clip=clip, text=recipe['negative'])
     return graph
 
-def sample(recipe, latent, *, second_pass=None, turbo=False):
+def sample(recipe, latent, *, second_pass=None, turbo=False, pass_index=0):
     key = recipe['model']
     steps,cfg,sampler,scheduler,denoise = BASE[key]
     if second_pass == CLASSIC:
@@ -191,6 +193,8 @@ def sample(recipe, latent, *, second_pass=None, turbo=False):
         steps,cfg,sampler,scheduler,denoise = REFINE[key]
         if second_pass == LATENT:
             denoise=.6
+        elif second_pass == LATENT_TWO_PASS:
+            denoise=(.65, .45)[pass_index]
     if turbo:
         steps,cfg,sampler,scheduler,denoise = (4 if second_pass is not None else 8),1.5,'euler_ancestral','beta',(.6 if second_pass is not None else 1)
     return node('KSampler',model=['10' if turbo or key in Z_MODELS else '9' if use_glasses(recipe) else '1',0],positive=['3',0],negative=['4',0],
@@ -281,7 +285,7 @@ def hires_size(method, width, height):
     if method == CLASSIC:
         # Model-specific 2x pass followed by Ultimate SD Upscale at 1.5x.
         return width * 3, height * 3
-    if method in SD15_HIRES:
+    if method in (*SD15_HIRES, LATENT_TWO_PASS):
         return width * 2, height * 2
     if method in (LATENT, TURBO):
         return sdxl_hires_size(width, height)
@@ -340,17 +344,16 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
     if upscaler == 'seedvr':
         resized, pre, vae_id, model_id, encode, cond, sampler, decode, post = (
             str(i) for i in range(seed_start, seed_start+9))
-        tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
         graph[resized] = resize(image, w + w % 2, h + h % 2)
         graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
         vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
         model = load(model_id, 'UNETLoader', unet_name=files['seed_model'], weight_dtype='default')
-        graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], **tiles)
+        graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
         graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
         graph[sampler] = node('KSampler', model=model, positive=[cond, 0], negative=[cond, 1],
                               latent_image=[encode, 0], seed=recipe['seed'], steps=1, cfg=1,
                               sampler_name='euler', scheduler='simple', denoise=1)
-        graph[decode] = node('VAEDecodeTiled', vae=vae, samples=[sampler, 0], **tiles)
+        graph[decode] = node('VAEDecode', vae=vae, samples=[sampler, 0])
         graph[post] = node('SeedVR2PostProcessing', images=[decode, 0],
                            original_resized_images=[resized, 0], color_correction_method='none')
         return [post, 0]
@@ -401,7 +404,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
             image = ['50',0]
         graph['99'] = save(image,'variant')
         return graph
-    if method in (LATENT,TURBO,SD15_LATENT):
+    if method in LATENT_METHODS:
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):
             raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
@@ -414,9 +417,20 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
             graph.update(conditioning(recipe,files,turbo))
             graph['14']=node('VAEEncode',pixels=image,vae=['1',2])
             latent=['14',0]
-        graph['15']=node('LatentUpscaleBy',samples=latent,upscale_method='nearest-exact',scale_by=2.0 if method==SD15_LATENT else SDXL_HIRES_SCALE)
-        graph['16']=sample(recipe,['15',0],second_pass=method,turbo=turbo)
-        graph['17']=node('VAEDecode',samples=['16',0],vae=['1',2])
+        if method == LATENT_TWO_PASS:
+            # Both targets refer to the original canvas. Keep the intermediate result latent.
+            for index, stage in enumerate((LATENT, LATENT_TWO_PASS)):
+                width_px, height_px = hires_size(stage, input_width, input_height)
+                scale_id, sample_id = ('15', '16') if index == 0 else ('18', '19')
+                graph[scale_id] = node('LatentUpscale', samples=latent, upscale_method='nearest-exact',
+                                       width=width_px, height=height_px, crop='disabled')
+                graph[sample_id] = sample(recipe, [scale_id, 0], second_pass=method, pass_index=index)
+                latent = [sample_id, 0]
+        else:
+            graph['15']=node('LatentUpscaleBy',samples=latent,upscale_method='nearest-exact',scale_by=2.0 if method==SD15_LATENT else SDXL_HIRES_SCALE)
+            graph['16']=sample(recipe,['15',0],second_pass=method,turbo=turbo)
+            latent=['16',0]
+        graph['17']=node('VAEDecode',samples=latent,vae=['1',2])
         image=['17',0]
         input_width, input_height = hires_size(method, input_width, input_height)
     if method == SD15_PIXEL:
@@ -431,17 +445,16 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         return finish_sd15(graph, ['53',0], recipe, files, method, height, final_upscaler)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
                           upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h))
-    if method == SD15_LATENT and (input_width,input_height) == (w,h):
+    if method in (SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
         graph['99'] = save(image, 'variant')
         return graph
     graph['50'] = resize(image, w, h)
     image = ['50', 0]
-    if refine and method not in (LATENT,TURBO,SD15_LATENT):
+    if refine and method not in LATENT_METHODS:
         graph.update(conditioning(recipe, files))
-        tiles = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
-        graph['51'] = node('VAEEncodeTiled', pixels=image, vae=['1', 2], **tiles)
+        graph['51'] = node('VAEEncode', pixels=image, vae=['1', 2])
         graph['52'] = sample(recipe, ['51', 0], second_pass=PROCEDURES[2])
-        graph['53'] = node('VAEDecodeTiled', samples=['52', 0], vae=['1', 2], **tiles)
+        graph['53'] = node('VAEDecode', samples=['52', 0], vae=['1', 2])
         graph['54'] = resize(['53', 0], w, h)
         image = ['54', 0]
     graph['99'] = save(image, 'variant')

@@ -36,6 +36,7 @@ GUIDE_COLUMNS = (
             ('Prompts → Beispiele', 'Ein Motiv wählen und die verfügbaren Promptfelder ersetzen'),
             ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
+            ('Hires Fix · Latent 2-Pass', 'Zweimal verfeinern. Den Upscaler nur für größere Ausgaben wählen.'),
             ('Hires-Upscaler', 'Vor der Verfeinerung auf die doppelte Grundgröße skalieren'),
             ('Ausgabe-Upscaler', 'Nach der Verfeinerung weiter vergrößern. Maus über den Namen halten, um die Wirkung zu sehen.'),
             ('3D-Brille', 'LoRA für SDXL, Illustrious und Pony ein- oder ausschalten'),

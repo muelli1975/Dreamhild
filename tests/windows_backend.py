@@ -180,6 +180,43 @@ def check_sd15_hires(store,event,report):
             engine.stop()
 
 
+def check_two_pass(store, event, report):
+    """Render a small real V1.1 image and verify the saved ComfyUI graphs on Windows."""
+    from dreamhild_workflows import LATENT_TWO_PASS
+    from prompting import NEGATIVE, POSITIVE
+    checkpoint, = store.ensure('illsemi')
+    assert checkpoint.name == 'CyberIllustrious_Semi-Real_V1.1.safetensors'
+    engine = Engine(storage.CPU)
+    recipe = dict(model='illsemi',width=128,height=96,seed=12,
+                  positive=POSITIVE['illsemi'] + ', red apple on a wooden table',negative=NEGATIVE['illsemi'])
+    try:
+        engine.start({'checkpoint':checkpoint}, report, event)
+        for method,target in ((LATENT_TWO_PASS,192),(PROCEDURES[2],144)):
+            graph = output_graph(recipe,'saved.png',{'checkpoint':checkpoint.name},'lanczos',
+                                 target,True,method=method,fresh=method==LATENT_TWO_PASS)
+            if method == LATENT_TWO_PASS:
+                assert [graph[k]['inputs']['denoise'] for k in ('6','16','19')] == [1,.65,.45]
+                assert [graph[k]['inputs']['steps'] for k in ('6','16','19')] == [30,15,15]
+            else:
+                assert graph['51']['class_type']=='VAEEncode' and graph['53']['class_type']=='VAEDecode'
+            result,elapsed = engine.render(graph,dict(recipe,source='saved.png',method=method),
+                                           storage.ROOT/'work/qa',lambda msg,percent:report(msg),lambda im:None,event)
+            with Image.open(result) as image:
+                assert image.size == (target*4//3,target) and 'workflow' in image.info
+                assert image.convert('L').getextrema()[0] < image.convert('L').getextrema()[1]
+                actual = json.loads(image.info['prompt'])
+                assert actual['1']['inputs']['ckpt_name']==checkpoint.name
+                for k, node in graph.items():
+                    if node['class_type']=='KSampler':
+                        assert actual[k]['inputs']==node['inputs']
+                        assert node['inputs']['scheduler']=='karras' and node['inputs']['sampler_name']=='dpmpp_sde'
+                if method==LATENT_TWO_PASS:
+                    image.resize((128,96)).save(engine.input/'saved.png')
+                print(f'V1.1 {method} {image.size} CPU {elapsed:.1f}s, PNG and sampler settings verified.',flush=True)
+    finally:
+        engine.stop()
+
+
 def check_z_hires(store,event,report):
     """Check Z-Image Hires inputs against native Comfy."""
     from app import App
@@ -210,6 +247,9 @@ def main():
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
     store.runtime()
+    if "--two-pass" in sys.argv:
+        check_two_pass(store,event,report)
+        return
     if "--z-hires" in sys.argv:
         check_z_hires(store,event,report)
         return

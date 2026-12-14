@@ -13,7 +13,7 @@ POSITIVE = {
     'perfect': '', 'cyberxl': '', 'ponysemi': PONY_SCORES,
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
     'pony': PONY_SCORES,
-    'illsemi': 'masterpiece, best_quality, high_quality, detailed, realistic',
+    'illsemi': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
     'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
 }
@@ -31,7 +31,7 @@ NEGATIVE = {
     'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',
     'ponyrealism': 'score_4, score_5, score_6',
     'pony': 'score_6, score_5, score_4, ' + PONY_EXCLUSIONS,
-    'illsemi': 'worst_quality, bad_quality',
+    'illsemi': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 
 for key in ('alb','art','night','par','zanime'):

@@ -6,7 +6,7 @@ import unittest
 
 from PIL import Image, PngImagePlugin
 
-from dreamhild_workflows import (GLASSES_MODELS, LATENT, MODELS, PROCEDURES, TURBO,
+from dreamhild_workflows import (GLASSES_MODELS, LATENT, LATENT_TWO_PASS, MODELS, PROCEDURES, TURBO,
                                 base_graph, output_graph, sizes_for, use_glasses)
 from results import read_base
 from seeds import png_values
@@ -66,7 +66,7 @@ class Glasses(unittest.TestCase):
             self.assertEqual(values.get('base_pass')=='dmd',turbo)
 
     def test_refine_and_dmd(self):
-        for method,fresh in [(LATENT,True),(LATENT,False),(TURBO,True),(TURBO,False),(PROCEDURES[2],False)]:
+        for method,fresh in [(LATENT,True),(LATENT,False),(LATENT_TWO_PASS,True),(LATENT_TWO_PASS,False),(TURBO,True),(TURBO,False),(PROCEDURES[2],False)]:
             with self.subTest(method=method,fresh=fresh):
                 recipe = dict(self.recipe,positive='forest, (3DGlasses:1.1)')
                 turbo = method==TURBO
@@ -79,7 +79,7 @@ class Glasses(unittest.TestCase):
                 for n in ('3','4'):
                     self.assertEqual(graph[n]['inputs']['clip'],[last,1])
                 samplers=[n['inputs']['model'] for n in graph.values() if n['class_type']=='KSampler']
-                self.assertEqual(samplers,[[last,0]]*(2 if fresh else 1))
+                self.assertEqual(samplers,[[last,0]]*(1 + fresh + (method==LATENT_TWO_PASS)))
                 if turbo:
                     self.assertEqual(graph['10']['inputs']['model'],['9',0])
                     self.assertEqual(graph['10']['inputs']['clip'],['9',1])

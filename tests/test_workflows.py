@@ -105,6 +105,70 @@ class Workflows(unittest.TestCase):
                     inputs = next(n['inputs'] for n in graph.values() if n['class_type']==kind)
                     self.assertEqual((inputs['width'], inputs['height']), (width, height))
 
+    def test_two_pass_latent_routes_and_samplers(self):
+        from dreamhild_workflows import (BASE, LATENT_TWO_PASS, MODELS, SDXL_MODELS, ILLUSTRIOUS_MODELS,
+                                         PONY_MODELS, SIZES, WORK_SIZE, methods_for, selected_height, uses_upscaler)
+        for key in MODELS:
+            recipe = dict(RECIPE, model=key, seed=274)
+            if key not in (*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS):
+                self.assertNotIn(LATENT_TWO_PASS, methods_for(key))
+                with self.assertRaises(ValueError):
+                    output_graph(recipe,'saved.png',FILES,'ultra',2160,True,method=LATENT_TWO_PASS)
+                continue
+            self.assertIn(LATENT_TWO_PASS, methods_for(key))
+            for fresh in (True, False):
+                for w,h in SIZES:
+                    recipe.update(width=w, height=h)
+                    target = selected_height(LATENT_TWO_PASS, WORK_SIZE, w, h)
+                    self.assertEqual(target, 2*h)
+                    self.assertFalse(uses_upscaler(LATENT_TWO_PASS,w,h,target))
+                    graph = output_graph(recipe,'saved.png',FILES,'ultra',target,True,
+                                         method=LATENT_TWO_PASS,fresh=fresh)
+                    self.assert_connected(graph)
+                    self.assertEqual('8' in graph,not fresh)
+                    self.assertEqual('14' in graph,not fresh)
+                    self.assertEqual('6' in graph,fresh)
+                    self.assertEqual(graph['15']['inputs']['samples'],['6' if fresh else '14',0])
+                    self.assertEqual(graph['18']['inputs']['samples'],['16',0])
+                    self.assertEqual(graph['17']['inputs']['samples'],['19',0])
+                    self.assertEqual(graph['99']['inputs']['images'],['17',0])
+                    self.assertEqual(sum(n['class_type']=='VAEDecode' for n in graph.values()),1)
+                    self.assertNotIn('20',graph)
+                    for zoom,sampler,factor,strength in [('15','16',1.5,.65),('18','19',2,.45)]:
+                        self.assertEqual(graph[zoom]['class_type'],'LatentUpscale')
+                        scale=graph[zoom]['inputs']
+                        self.assertEqual((scale['width'],scale['height'],scale['upscale_method']),
+                                         (int(w*factor),int(h*factor),'nearest-exact'))
+                        values=graph[sampler]['inputs']
+                        self.assertEqual(values['latent_image'],[zoom,0])
+                        self.assertEqual((values['seed'], values['steps'], values['denoise']),(274,15,strength))
+                        self.assertEqual((values['cfg'],values['sampler_name'],values['scheduler']),BASE[key][1:4])
+
+    def test_cyberillustrious_11_and_two_pass_output(self):
+        from dreamhild_workflows import LATENT_TWO_PASS, MODELS, uses_upscaler
+        spec, = storage.CAT['illsemi']
+        self.assertTrue(MODELS['illsemi'].endswith('V1.1'))
+        self.assertEqual(Path(spec['path']).name, 'CyberIllustrious_Semi-Real_V1.1.safetensors')
+        self.assertEqual(spec['sha256'],'850275de7d8f7e2916377c1519d1fb26eb869bfdde6c3c1975b23dd02f7cbdb2')
+        for up in ('ultra','seedvr','vosr','lanczos'):
+            for target in (1080,2160):
+                recipe = dict(RECIPE, model='illsemi')
+                graph = output_graph(recipe,'unused.png',FILES,up,target,True,method=LATENT_TWO_PASS,fresh=True)
+                self.assert_connected(graph)
+                for k in ('6','16','19'):
+                    values=graph[k]['inputs']
+                    self.assertEqual((values['cfg'],values['sampler_name'],values['scheduler']),(5,'dpmpp_sde','karras'))
+                self.assertEqual(graph['50']['inputs']['height'],target)
+                self.assertEqual(uses_upscaler(LATENT_TWO_PASS,1216,832,target),target>1664)
+                if target==1080 or up=='lanczos':
+                    self.assertEqual(graph['50']['inputs']['image'],['17',0])
+                elif up=='seedvr':
+                    self.assertEqual(graph['40']['inputs']['image'],['17',0])
+                    self.assertEqual(graph['50']['inputs']['image'],['48',0])
+                else:
+                    self.assertEqual(graph['21']['inputs']['image'],['17',0])
+                    self.assertEqual(graph['50']['inputs']['image'],['21',0])
+
     def test_same_input_all_output_graphs(self):
         for up in ('ultra','vosr','seedvr'):
             for refine in (True,False):
@@ -113,7 +177,12 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(g['8']['inputs']['image'],'one.png')
                 self.assertEqual(g['50']['inputs']['width'],3157)
                 self.assertEqual(g['50']['inputs']['height'],2160)
+                if up=='seedvr':
+                    self.assertEqual(g['44'],dict(class_type='VAEEncode',inputs=dict(vae=['42',0],pixels=['41',0])))
+                    self.assertEqual(g['47'],dict(class_type='VAEDecode',inputs=dict(vae=['42',0],samples=['46',0])))
                 if refine:
+                    self.assertEqual(g['51'],dict(class_type='VAEEncode',inputs=dict(vae=['1',2],pixels=['50',0])))
+                    self.assertEqual(g['53'],dict(class_type='VAEDecode',inputs=dict(vae=['1',2],samples=['52',0])))
                     self.assertEqual(g['52']['inputs']['steps'],15)
                     self.assertEqual(g['52']['inputs']['denoise'],0.30)
                 else:self.assertNotIn('CheckpointLoaderSimple',str(g))

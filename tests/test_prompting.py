@@ -45,8 +45,8 @@ class Prompts(unittest.TestCase):
     def test_model_defaults(self):
         self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))
         self.assertEqual(POSITIVE['ponysemi'], POSITIVE['pony'])
-        self.assertEqual(POSITIVE['illsemi'], 'masterpiece, best_quality, high_quality, detailed, realistic')
-        self.assertEqual(NEGATIVE['illsemi'], 'worst_quality, bad_quality')
+        self.assertEqual(POSITIVE['illsemi'], 'masterpiece, best quality, high quality, ultra-detailed')
+        self.assertEqual(NEGATIVE['illsemi'], '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands')
         self.assertEqual(NEGATIVE['ponysemi'], 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored')
         self.assertTrue(NEGATIVE['cyberxl'].startswith('cartoon, illustration, anime, painting'))
         for key in MODELS:

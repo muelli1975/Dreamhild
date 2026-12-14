@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from language import lut_label
-from dreamhild_workflows import CLASSIC, LATENT, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, Z_HIRES
+from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, Z_HIRES
 
 MODEL_NAMES = {
     'perfect': 'PerfectDeliberate', 'cyberxl': 'CyberRealisticXL', 'ponysemi': 'CyberRealistic-Pony-Semi',
@@ -54,7 +54,7 @@ def variant_label(recipe):
         return 'Refine-' + up
     if method == SD15_PIXEL:
         return 'Hires-' + up + suffix
-    prefix = {LATENT: 'Hires', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
+    prefix = {LATENT: 'Hires', LATENT_TWO_PASS: 'Hires-2-Pass', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
     return prefix + '-' + up if recipe.get('upscaler') else prefix
 
 

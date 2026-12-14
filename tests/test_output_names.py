@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from dreamhild_workflows import (CLASSIC, LATENT, MODELS, PROCEDURES, SD15_LATENT, SD15_PIXEL,
+from dreamhild_workflows import (CLASSIC, LATENT, LATENT_TWO_PASS, MODELS, PROCEDURES, SD15_LATENT, SD15_PIXEL,
                                  TURBO, UPSCALERS)
 from output_names import MODEL_NAMES, UPSCALER_NAMES, save_png, variant_label
 
@@ -93,6 +93,8 @@ class OutputNames(unittest.TestCase):
             for label in names.values():
                 self.assertRegex(label,r'^[A-Za-z0-9.-]+$')
         for method,up,label in ((SD15_PIXEL,'ultra','Hires-UltraSharp-4x'),
+                                (LATENT_TWO_PASS,None,'Hires-2-Pass'),
+                                (LATENT_TWO_PASS,'ultra','Hires-2-Pass-UltraSharp-4x'),
                                 (LATENT,None,'Hires'),(TURBO,None,'DMD2'),
                                 (TURBO,'lite','DMD2-UltraSharp-V2-Lite'),
                                 (PROCEDURES[2],'clear','Refine-ClearRealityV1-SPAN-4x')):

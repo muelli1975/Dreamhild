@@ -966,8 +966,8 @@ def check_interface():
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
-    from dreamhild_workflows import LATENT
-    for method,expected in [(LATENT,'1824 × 1248'),(PROCEDURES[2],'Zielgröße')]:
+    from dreamhild_workflows import LATENT, LATENT_TWO_PASS
+    for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'Zielgröße')]:
         app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
         win.update()
         app.methodbox.event_generate('<Enter>')
@@ -984,11 +984,12 @@ def check_interface():
     from dreamhild_workflows import WORK_SIZE, TURBO, SD15_LATENT, SD15_PIXEL
     for model,method,size,expected in [('dream',SD15_LATENT,'512 × 768',1536),
             ('dream',SD15_PIXEL,'512 × 768',1536),('jug',LATENT,'1216 × 832',1248),
-            ('jug',TURBO,'1216 × 832',1248)]:
+            ('illsemi',LATENT_TWO_PASS,'1216 × 832',1664),('jug',TURBO,'1216 × 832',1248)]:
         app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
         win.update()
         assert app.output_height()==expected
-        assert app.height_box.get()==('Hires · 1024 × 1536' if model=='dream' else 'Hires · 1824 × 1248')
+        assert app.height_box.get()==('Hires · 1024 × 1536' if model=='dream' else
+                                       'Hires · 2432 × 1664' if method==LATENT_TWO_PASS else 'Hires · 1824 × 1248')
         assert 'direkt speichern' in app.method_hint(method)
         output_box=app.final_box if method in (SD15_PIXEL,SD15_LATENT) else app.upbox
         assert output_box.winfo_ismapped() and output_box.instate(['disabled'])
@@ -1080,11 +1081,11 @@ def check_interface():
     win.update()
     for up in ('vosr','ultra'):
         app.up.set(UPSCALERS[up])
-        for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
+        for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
     app.height.set('1080 px Höhe')
-    for method in (PROCEDURES[1],PROCEDURES[2],LATENT,TURBO):
+    for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
     app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=Z_HIRES,height=WORK_SIZE,up=UPSCALERS['vosr']))
     win.update()

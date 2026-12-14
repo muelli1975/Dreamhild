@@ -29,8 +29,8 @@ STAGES = {
     'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
     'ImageScaleToTotalPixels': 'Ausgabegröße wird angepasst', 'ImageScaleBy': 'Ausgabegröße wird angepasst',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
-    'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
-    'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
+    'VAEDecode': 'Bild wird dekodiert',
+    'VAEEncode': 'Bild wird kodiert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
     'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
@@ -46,6 +46,8 @@ def stage_label(node_id, node, recipe):
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
         name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
         return tr('{} wird geladen', name)
+    if kind == 'LatentUpscale':
+        return tr('Bild wird auf {} × {} px vergrößert', node['inputs']['width'], node['inputs']['height'])
     if kind == 'LatentUpscaleBy':
         scale = node['inputs']['scale_by']
         width, height = (round(recipe[edge] / 8 * scale) * 8 for edge in ('width', 'height'))
