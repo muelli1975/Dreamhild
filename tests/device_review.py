@@ -53,6 +53,24 @@ def review(folder,index):
         menu.invoke(i)
         win.update()
         assert app.state()['prompt']==positive and app.state()['negative']==negative
+        if index==1:
+            app.glasses_check.toggle()
+            assert app.glasses.get()
+            with patch('app.simpledialog.askstring',return_value='3D'):
+                app.save_profile()
+                app.save_profile(prompt_only=True)
+            assert app.presets['3D']['glasses'] is True
+            assert 'glasses' not in app.prompt_presets['3D']
+        elif index==2:
+            assert app.glasses.get() and app.presets['3D']['glasses'] is True
+            current_settings=app.state()
+            app.glasses_check.toggle()
+            app.apply_prompt_pair(app.prompt_presets['3D'])
+            assert not app.glasses.get()
+            app.profile.set('3D')
+            app.apply_profile()
+            assert app.glasses.get()
+            app.restore(current_settings)
         if index+1<len(sequence):
             with patch('app.messagebox.showinfo') as info:
                 app.compute_menu.invoke(tuple(COMPUTE_DEVICES).index(sequence[index+1]))
@@ -60,7 +78,7 @@ def review(folder,index):
             assert '↻' in app.compute_button.cget('text')
             assert app.active_compute==app.engine.compute==current
         assert app.persist()
-        win.destroy()
+        app.close()
 
 
 if __name__=='__main__':

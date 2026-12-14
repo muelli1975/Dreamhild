@@ -131,10 +131,14 @@ def export_variant(source, base, folder, recipe, look, event):
             for field in ('prompt','workflow'):
                 if isinstance(image.info.get(field), str):
                     text = image.info[field]
-                    if field == 'workflow' and recipe.get('group_id'):
-                        workflow = json.loads(text)
-                        workflow['extra']['dreamhild'] = {'id':recipe['group_id'], 'role':'variant'}
-                        text = json.dumps(workflow, ensure_ascii=False)
+                    # Do not propagate the short-lived 0.5.40 addition to a new LUT export.
+                    if field == 'workflow' and '"dreamhild"' in text:
+                        from seeds import _json_object
+                        workflow = _json_object(text)
+                        extra = workflow.get('extra')
+                        if isinstance(extra,dict) and 'dreamhild' in extra:
+                            del extra['dreamhild']
+                            text = json.dumps(workflow,ensure_ascii=False)
                     metadata.add_text(field, text)
             with image.convert('RGB') as pixels, apply_look(pixels, look) as result:
                 check(event)

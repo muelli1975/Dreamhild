@@ -1,4 +1,6 @@
 {
+  "Beim Generieren": "While generating",
+  "Prompts, Seed, Variantenanzahl und 3D-Brille für den nächsten Start ändern": "Edit prompts, seed, variation count and 3D glasses for the next run",
   "Kein eindeutiges Grundbild im Ordner · Nur Ansicht": "No unique base image in this folder · View only",
   "Bildreihe öffnen, auch ohne Grundbild ansehen": "Open a set, view variants even without the base",
   "Bild wird mit Kandinsky ImageSR vergrößert": "Upscaling with Kandinsky ImageSR",

@@ -9,11 +9,11 @@ from PIL import Image, PngImagePlugin
 from dreamhild_workflows import (base_graph, CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
                                  SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
-from results import read_base, read_group, SettingsOnly
+from results import read_base, read_group
 from storage import CAT
 
 
-def make_base(folder, key='dream', seed=11, group_id=None):
+def make_base(folder, key='dream', seed=11):
     w,h = sizes_for(key)[0]
     recipe = dict(model=key, width=w, height=h, positive='a blue glass apple',
                   negative='', seed=seed)
@@ -22,8 +22,6 @@ def make_base(folder, key='dream', seed=11, group_id=None):
                                      z_vae='v', flux_model=filename, flux_text='t', flux_vae='v'))
     metadata = PngImagePlugin.PngInfo()
     metadata.add_text('prompt', json.dumps(graph))
-    if group_id:
-        metadata.add_text('workflow',json.dumps({'extra':{'dreamhild':{'id':group_id,'role':'base'}}}))
     source = folder/'temporary.png'
     Image.new('RGB',(w,h),'blue').save(source, pnginfo=metadata)
     return save_png(source,folder,recipe,(w,h))
@@ -142,34 +140,33 @@ class ResultGroups(unittest.TestCase):
                         if not missing:
                             self.assertEqual(group.variants[index][0][1]['method'],cases[index][0])
 
-    def test_renamed_base_matching_id_ambiguity_and_missing_original(self):
-        from looks import Look,export_variant
-        from threading import Event
-        base=make_base(self.folder,group_id='a'*32)
-        recipe=read_group(base).base[1]
-        variants=[export_variant(base,base,self.folder,recipe,Look('portra160nc',strength),Event())[0]
-                  for strength in (40,65)]
-        old=base.rename(self.folder/'Mein Foto.png')
-        # A visually identical base with the same seed and old filename must not be used.
-        make_base(self.folder,group_id='b'*32).replace(base)
-        for index,path in enumerate([old,*variants]):
-            group=read_group(path)
-            self.assertEqual(group.base[0],old)
-            self.assertEqual(group.selected,index)
-            self.assertEqual(len(group.variants),2)
-        self.assertFalse(read_group(base).variants)
-        with self.assertRaises(SettingsOnly):
-            read_base(variants[0])
-        copy=self.folder/'Kopie.png'
-        copy.write_bytes(old.read_bytes())
-        self.assertIsNone(read_group(variants[0]).base)
-        old.unlink()
-        copy.unlink()
-        for index,path in enumerate(variants):
-            group=read_group(path)
-            self.assertIsNone(group.base)
-            self.assertEqual(group.selected,index)
-            self.assertEqual(len(group.variants),2)
+    def test_numbering_alone_links_mixed_versions_and_missing_base(self):
+        base=make_base(self.folder)
+        group=result_group(base)
+        first=make_variant(base,method=PROCEDURES[1],upscaler='seedvr')
+        second=make_variant(base,method=PROCEDURES[1],upscaler='kandinsky')
+        # A foreign or obsolete workflow field must never override the file number.
+        info=PngImagePlugin.PngInfo()
+        info.add_text('workflow',json.dumps({'extra':{'dreamhild':{'id':'a'*32,'role':'base'}}}))
+        Image.new('RGB',(128,96)).save(second,pnginfo=info)
+        for i,path in enumerate((base,first,second)):
+            result=read_group(path)
+            self.assertEqual(result.selected,i)
+            self.assertEqual(result.base[0],base)
+            self.assertEqual([x[0][0] for x in result.variants],[first,second])
+        renamed=base.rename(self.folder/'Mein Foto.png')
+        self.assertFalse(read_group(renamed).variants)
+        for i,path in enumerate((first,second)):
+            result=read_group(path)
+            self.assertIsNone(result.base)
+            self.assertEqual(result.selected,i)
+            self.assertEqual(len(result.variants),2)
+        renamed.rename(base)
+        duplicate=self.folder/f'{group}_00_Base-DMD2_768x512.png'
+        duplicate.write_bytes(base.read_bytes())
+        self.assertIsNone(read_group(second).base)
+        duplicate.unlink()
+        self.assertEqual(read_group(second).base[0],base)
 
     def test_unusable_base_keeps_numbered_variants_viewable(self):
         base=make_base(self.folder)

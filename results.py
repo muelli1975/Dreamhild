@@ -2,7 +2,7 @@
 import re
 from typing import NamedTuple
 from language import tr
-from output_names import BASE_STEM, LABEL, UPSCALER_NAMES, result_group, variant_pattern
+from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
 from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO
 from seeds import png_values, _json_object
 from storage import CAT
@@ -21,45 +21,18 @@ class SettingsOnly(ValueError):
         self.values=values
 
 
-def series_marker(info):
-    """Only use a local ID. Never follow a file name or path from a PNG."""
-    extra = _json_object(info.get('workflow')).get('extra')
-    link = extra.get('dreamhild') if isinstance(extra,dict) else None
-    if isinstance(link,dict) and link.get('role') in ('base','variant'):
-        identifier = link.get('id')
-        if isinstance(identifier,str) and re.fullmatch('[a-f0-9]{32}',identifier):
-            return identifier,link['role']
-    return None,None
-
-
-_IMAGE_ERRORS = (OSError,ValueError,SyntaxError,Image.DecompressionBombError)
-
-
-def file_marker(path):
-    try:
-        with Image.open(path) as source:
-            return series_marker(source.info)
-    except _IMAGE_ERRORS:
-        return None,None
-
-
 def read_base(path):
     with Image.open(path) as image:
         if image.format!='PNG':
             raise ValueError(tr('Bitte eine PNG-Datei wählen.'))
         image.load()
         values=png_values(image.info)
-        group_id, role = series_marker(image.info)
-        if role == 'variant':
-            raise SettingsOnly(values)
         key=checkpoint_key(values.get('checkpoint',''))
         if (key and values.get('base') and values.get('size')==image.size and image.size in sizes_for(key)
                 and 'seed' in values and 'positive' in values and 'negative' in values):
             recipe=dict(model=key,checkpoint=MODELS[key],width=image.width,height=image.height,
                         positive=values['positive'],negative=values['negative'],
                         subject=values['positive'],seed=values['seed'])
-            if group_id:
-                recipe['group_id'] = group_id
             if values.get('glasses') and key in GLASSES_MODELS:
                 recipe['glasses']=True
             if 'base_pass' in values:
@@ -122,61 +95,38 @@ def saved_variant(base, number, label, *, latent=False):
 
 
 def read_group(path):
-    """Names group legacy PNGs. New files can also identify a renamed base by ID."""
+    """Open one PNG group in numeric order. Keep only the selected pair in memory."""
     path = Path(path)
-    group_id, role = file_marker(path)
     chosen = _VARIANT.fullmatch(path.stem)
-    numbered = chosen is not None and int(chosen[2]) > 0
-    is_variant = role == 'variant' or (not role and numbered)
-    group = chosen[1] if is_variant and numbered else result_group(path)
+    is_variant = chosen is not None and int(chosen[2]) > 0
+    group = chosen[1] if is_variant else result_group(path)
     pattern = variant_pattern(group)
-    members = [p for p in path.parent.iterdir() if p.suffix.lower()=='.png'
-               and not p.is_symlink() and p.is_file()]
-    original = path
-    if is_variant:
-        bases = [p for p in members if p != path and result_group(p).casefold()==group.casefold()]
-        if group_id:
-            bases = [p for p in bases if file_marker(p)==(group_id,'base')]
-            if not bases:
-                # Read only PNG headers on the recovery path. Never match by seed.
-                bases = [p for p in members if p!=path and not pattern.fullmatch(p.name)
-                         and file_marker(p)==(group_id,'base')]
-        original = bases[0] if len(bases)==1 else None
-    base = image = None
-    if original:
-        try:
-            recipe,original_image = read_base(original)
-            if recipe.get('group_id') == group_id:
-                base = (original,recipe,None)
-                image = original_image
-        except _IMAGE_ERRORS:
-            if not is_variant:
-                raise
-    # A renamed base may have variants under both the old and new names.
-    recover = group_id and (not original or not BASE_STEM.fullmatch(original.stem) or (not numbered and is_variant))
-    files = []
-    for item in members:
-        if item == original:
+    bases, files = [], []
+    for item in path.parent.iterdir():
+        if item.suffix.lower() != '.png' or not item.stem.casefold().startswith(group.casefold()):
+            continue
+        if item.is_symlink() or not item.is_file():
             continue
         match = pattern.fullmatch(item.name)
         if match and int(match[1]) > 0:
-            files.append((int(match[1]), item, match[2], (int(match[3]),int(match[4]))))
-        elif recover:
-            candidate = _VARIANT.fullmatch(item.stem)
-            if candidate and int(candidate[2]) > 0 and file_marker(item)==(group_id,'variant'):
-                files.append((int(candidate[2]),item,candidate[3],None))
-    if is_variant and not numbered and role=='variant':
-        files.append((0,path,path.stem,None))
+            files.append((int(match[1]), item, match[2], (int(match[3]), int(match[4]))))
+        elif is_variant and result_group(item).casefold() == group.casefold():
+            bases.append(item)
+    original = path if not is_variant else (bases[0] if len(bases)==1 else None)
+    base = image = None
+    if original is not None:
+        try:
+            recipe,image = read_base(original)
+            base = (original,recipe,None)
+        except (OSError,ValueError,SyntaxError,Image.DecompressionBombError):
+            if not is_variant:
+                raise
     variants, selected, selected_image = [], 0, None
     for number, item, label, size in sorted(files):
         try:
             with Image.open(item) as source:
-                if source.format != 'PNG' or (size and source.size != size):
+                if source.format != 'PNG' or source.size != size:
                     raise ValueError(tr('Die Bildgröße stimmt nicht mit dem Dateinamen überein.'))
-                other_id, other_role = series_marker(source.info)
-                if other_role=='base' or other_id != group_id:
-                    continue
-                size = source.size
                 # SD 1.5 pixel and latent passes share the old Hires-<upscaler> label.
                 latent = (base and base[1]['model'] in SD15 and label.startswith('Hires-') and
                           any(isinstance(node,dict) and node.get('class_type') in ('LatentUpscaleBy','LatentUpscale')
@@ -184,16 +134,14 @@ def read_group(path):
                 if item == path:
                     selected_image = source.convert('RGB')
                     selected = len(variants) + int(base is not None)
-        except _IMAGE_ERRORS:
+        except (OSError,ValueError,SyntaxError,Image.DecompressionBombError):
             if item == path:
                 raise
             continue
-        if base and number:
+        if base:
             details = saved_variant(base[1], number, label, latent=latent)
         else:
-            details = dict(method='view',saved_label=label)
-            if number:
-                details['file_number'] = number
+            details = dict(method='view',saved_label=label,file_number=number)
         variants.append(((item, details, None), size))
     if is_variant and selected_image is None:
         raise ValueError(tr('Die gewählte Variante konnte nicht geöffnet werden.'))

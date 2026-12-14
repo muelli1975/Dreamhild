@@ -102,13 +102,12 @@ class ComfyPNG(unittest.TestCase):
                 event('execution_success')]
             result={'outputs':{'99':{'images':[{'filename':'sample.png'}]}},'status':{'status_str':'success'}}
             engine.api=Mock(side_effect=[{'prompt_id':'task'},{'task':result}])
-            output,_=engine.render(graph,dict(source='sea.png',method=PROCEDURES[1],upscaler='vosr',group_id='b'*32),Path(folder),lambda m,p:messages.append(m),None,threading.Event())
+            output,_=engine.render(graph,dict(source='sea.png',method=PROCEDURES[1],upscaler='vosr'),Path(folder),lambda m,p:messages.append(m),None,threading.Event())
             self.assertEqual(output.name,'sea_01_VOSR-2.0_8x8.png')
             self.assertEqual(output.read_bytes(),original)
             with Image.open(output) as saved:
                 self.assertEqual(set(saved.text),{'prompt','workflow'})
             extra=engine.api.call_args_list[0].args[1]['extra_data']['extra_pnginfo']
-            self.assertEqual(set(extra),{'workflow'})
-            self.assertEqual(extra['workflow']['extra']['dreamhild'],{'id':'b'*32,'role':'variant'})
+            self.assertEqual(extra,{'workflow':editable_workflow(graph,engine.definitions,'sea.png')})
             self.assertEqual(messages[:4],['Bild wird hochskaliert','Bild wird hochskaliert · Kachel 1 von 2',
                                            'Bild wird dekodiert','Farben werden angeglichen'])

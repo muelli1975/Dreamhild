@@ -296,7 +296,6 @@ class App:
         self.glasses_row.grid(row=1,column=1,sticky='e',pady=(4,0),padx=(8,0))
         self.glasses_check=checkbox(self.glasses_row,tr('3D-Brille'),self.glasses)
         self.glasses_check.pack()
-        self.controls.append((self.glasses_check,'normal'))
         self.glasses_hint=ModelHints(self.glasses_row,lambda:'glasses',lambda:self.language,
                                      lambda _:tr('Lädt die LoRA „3D Glasses“ mit Stärke 1,0 und ergänzt beim Generieren das Auslösewort 3dglasses. Der Prompt im Eingabefeld bleibt unverändert.'))
         self.modelbox = ttk.Menubutton(model_area,textvariable=self.model,style='Input.TMenubutton')
@@ -357,7 +356,6 @@ class App:
                                   validate='key',validatecommand=(validate,'%P'))
         self.countbox.pack(side='left')
         label(counts,'1–100',muted=True).pack(side='left',padx=(6,0))
-        self.controls.append((self.countbox,'normal'))
         self.countbox.bind('<FocusOut>',self.finish_count)
         self.countbox.bind('<Return>',self.finish_count)
         seed_fields=ttk.Frame(base_fields)
@@ -366,12 +364,11 @@ class App:
         entry=ttk.Entry(seed_fields,textvariable=self.seed,width=1,style='Seed.TEntry')
         entry.pack(side='left',fill='x',expand=True,padx=(0,4))
         attach_tooltip(entry,lambda:tr('Leer lassen für zufällige Seeds. Bei festem Seed zählt jede Variante um eins weiter.'))
-        self.controls.append((entry,'normal'))
-        self.clear_seed=button(seed_fields,tr('Leeren'),lambda:self.seed.set(''))
+        self.clear_seed=button(seed_fields,tr('Leeren'),lambda:self.seed.set(''),lock=False)
         self.clear_seed.pack(side='right')
         seed_actions=ttk.Frame(base_fields)
         seed_actions.grid(row=3,column=1,sticky='w',pady=(4,0))
-        self.seed_button=button(seed_actions,tr('Letzten übernehmen'),self.reuse_seed)
+        self.seed_button=button(seed_actions,tr('Letzten übernehmen'),self.reuse_seed,lock=False)
         self.seed_button.pack(side='left')
         button(seed_actions,tr('Aus PNG übernehmen …'),self.import_seed).pack(side='left',padx=(6,0))
 
@@ -1123,7 +1120,7 @@ class App:
 
     def update_seed_controls(self):
         self.variant_count=VARIANT_COUNTS.get(self.count.get(),self.variant_count)
-        self.clear_seed.configure(state='normal' if self.seed.get() and not self.busy else 'disabled')
+        self.clear_seed.configure(state='normal' if self.seed.get() else 'disabled')
         if not self.busy:
             self.soft_stop.configure(text=tr('Nach Variante stoppen') if self.variant_count>1 else tr('Nach Bild stoppen'),state='disabled')
 
@@ -1234,7 +1231,7 @@ class App:
         return dialog
 
     def reuse_seed(self):
-        if not self.busy and self.last_seed is not None:self.seed.set(str(self.last_seed))
+        if self.last_seed is not None:self.seed.set(str(self.last_seed))
 
     def downloads(self):
         self.preloader.open()
@@ -1496,7 +1493,7 @@ class App:
         self.upbox.configure(state='normal' if needs_up and not self.busy else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
                                  state='normal' if needs_output and not self.busy else 'disabled')
-        self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
+        self.seed_button.configure(state='normal' if self.last_seed is not None else 'disabled')
         for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base or self.variant else 'disabled')
         # Showing the scaling rows changes the requested form height without
@@ -1610,7 +1607,7 @@ class App:
                     self.events.put(('next_image',None))
                 current=dict(recipe,seed=current_seed,subject=subject,positive=subject)
                 if prompts:current.update(prompt_index=index, prompt_count=len(subjects),prompt_variation=(n-1)%len(seeds)+1)
-                if not reuse:current.update(variation=n,variation_count=len(jobs),group_id=uuid.uuid4().hex)
+                if not reuse:current.update(variation=n,variation_count=len(jobs))
                 prefix=tr('Bild {}/{} · ', n, len(jobs)) if len(jobs)>1 else ''
                 def report(msg):store.status(prefix+msg)
                 def node_status(msg,percent):self.events.put(('node_status',(prefix+msg,percent)))

@@ -8,7 +8,9 @@ Use the shared checkbox() and set_control_state() for every checkbox, including 
 
 Follow the reference for focus, zoom, panning, result navigation and separate input/output folder memory. Update the actual controls, F1 help and Windows GUI checks together. Keep the portable onedir, windowed EXE as the application's entry point.
 
-Keep positive and negative prompt editors usable during rendering. Capture both strings before launching the worker. A click outside the active editor releases text focus as in RestoRenate. Test both while a job is running.
+Keep generated PNGs byte-identical to the ComfyUI output. Never add application metadata, including inside the ComfyUI workflow. Use only the shared filename prefix and numeric suffixes for grouping. Preserve the ComfyUI prompt and workflow on LUT export.
+
+Keep positive and negative prompt editors, seed, variation count and 3D glasses usable during rendering. Capture all of them before launching the worker. A click outside the active editor releases text focus as in RestoRenate. Test both while a job is running.
 
 For preloading compare both RestoRenate v1.5 preload_models.py and Scalerina release-candidate/1.1 src/preload_models.py. Verify partial-file accounting, background verification, an independent download window and generating with another installed model. The empty preview is black. Compare F1, focus/shortcuts, file and preset handling, busy controls, cancellation and progress with their actual reference implementations.
 

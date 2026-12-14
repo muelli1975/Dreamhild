@@ -931,7 +931,8 @@ def check_interface():
         gate=threading.Event()
         seed_entry = next(w for w in app.editors if w.winfo_class()=='TEntry')
         app.run(lambda _:gate.wait(2),play_sound=True)
-        assert all(str(field.cget('cursor'))==standard for field in (seed_entry,app.countbox))
+        assert all(field.instate(['!disabled']) for field in (seed_entry,app.countbox))
+        assert str(seed_entry.cget('cursor'))==win.tk.call('ttk::cursor','text')
         app.events.put(('node_status',('Bild wird generiert · Schritt 3 von 8',37.5)))
         win.wait_variable(app.status)
         assert app.status.get()=='Bild wird generiert · Schritt 3 von 8' and app.progress.value==37.5
@@ -1537,7 +1538,6 @@ def check_interface():
     entered=threading.Event()
     release=threading.Event()
     rendered=[]
-    group_ids=[]
     fixture_path=folder.parent/'prompt-pair.png'
     Image.new('RGB',(1216,832)).save(fixture_path)
     def prepare(*args):
@@ -1545,7 +1545,7 @@ def check_interface():
         assert release.wait(5)
         return {'checkpoint':Path('fixture.safetensors')}
     def render(graph,recipe,*args):
-        group_ids.append(recipe['group_id'])
+        assert not recipe.get('glasses') and recipe['variation_count']==3
         rendered.append((graph['3']['inputs']['text'],graph['4']['inputs']['text'],recipe['positive'],recipe['negative']))
         return fixture_path,0.1
     with ExitStack() as stack:
@@ -1557,7 +1557,17 @@ def check_interface():
         app.submit(False)
         assert app.busy and entered.wait(2)
         assert all(w.instate(['disabled']) for w in (app.modelbox,app.methodbox,app.formatbox,
-                   app.countbox,app.size_button,app.upbox,app.profilebox,app.language_button,app.apply))
+                   app.size_button,app.upbox,app.profilebox,app.language_button,app.apply))
+        assert all(w.instate(['!disabled']) for w in (seed_entry,app.countbox,app.clear_seed))
+        assert app.glasses_check.cget('state')=='normal' and not app.glasses.get()
+        app.clear_seed.invoke()
+        assert not app.seed.get()
+        seed_entry.insert(0,'73')
+        app.countbox.delete(0,'end')
+        app.countbox.insert(0,'1')
+        app.glasses_check.toggle()
+        assert app.glasses.get() and app.variant_count==1 and app.seed.get()=='73'
+        assert app.soft_stop.cget('text')==tr('Nach Variante stoppen')
         assert app.preload_button.instate(['!disabled']) and app.soft_stop.instate(['!disabled'])
         assert app.prompts_button.instate(['!disabled'])
         app.examples_menu.invoke(0)
@@ -1587,7 +1597,8 @@ def check_interface():
         release.set()
         finish_job()
         assert app.start.cget('text')=='Start' and app.start.instate(['!disabled'])
-        assert len(set(group_ids))==3
+        assert app.state()['glasses'] and app.state()['variants']==1 and app.state()['seed']=='73'
+        assert app.soft_stop.cget('text')==tr('Nach Bild stoppen')
         assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3
         assert [base[1]['seed'] for base,_ in app.results]==[2**64-1,0,1]
         assert app.last_seed==1 and not app.busy
@@ -1918,6 +1929,9 @@ def check_open_group(app, win):
         assert app.variant[0]==final and app.next_button.instate(['disabled'])
         # In a previous job's results when the next single generation finishes.
         app.busy=True
+        app.seed.set('')
+        app.seed_button.invoke()
+        assert app.seed.get()=='11'
         app.move_result(-1)
         assert not app.follow_latest
         app.canvas.set_zoom(True)

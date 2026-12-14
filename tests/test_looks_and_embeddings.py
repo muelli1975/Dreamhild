@@ -59,6 +59,23 @@ class LookTests(unittest.TestCase):
             self.assertEqual(apply_look(image, Look(key,100)).size,image.size)
         self.assertEqual(apply_look(image,Look(key,0)).tobytes(),image.tobytes())
 
+    def test_lut_does_not_propagate_obsolete_identifier(self):
+        import json
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            base=folder/'image.png'
+            info=PngImagePlugin.PngInfo()
+            metadata={'extra':{'ds':{'scale':0.75},'dreamhild':{'role':'base','id':'a'*32}}}
+            info.add_text('workflow',json.dumps(metadata))
+            info.add_text('prompt','{}')
+            Image.new('RGB',(16,16)).save(base,pnginfo=info)
+            original=base.read_bytes()
+            out,_,_=export_variant(base,base,folder,{},Look('portra160nc',50),Event())
+            self.assertEqual(original,base.read_bytes())
+            with Image.open(out) as image:
+                self.assertEqual(set(image.text),{'prompt','workflow'})
+                self.assertEqual(json.loads(image.text['workflow']),{'extra':{'ds':{'scale':0.75}}})
+
     def test_variant_and_metadata(self):
         with TemporaryDirectory() as tmp:
             folder=Path(tmp)

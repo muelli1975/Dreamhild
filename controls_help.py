@@ -33,6 +33,7 @@ GUIDE_COLUMNS = (
     (
         ('Modell und Prompts', (
             ('Berechnung', 'Gerät für die Bildgenerierung wählen und Dreamhild neu starten'),
+            ('Beim Generieren', 'Prompts, Seed, Variantenanzahl und 3D-Brille für den nächsten Start ändern'),
             ('Modell wechseln', 'Beide Promptfelder unverändert beibehalten'),
             ('Auf Modellvorgabe zurücksetzen', 'Prompts, Grundgröße, Variantenanzahl, Seed und Ausgabe zurücksetzen'),
             ('Beide Prompts zurücksetzen', 'Nur die Promptfelder zurücksetzen, auch bei leeren Vorgaben'),
