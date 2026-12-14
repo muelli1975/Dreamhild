@@ -1071,7 +1071,6 @@ class App:
             total = recipe.get('variation_count', 1)
             prefix = f"Prompt {recipe['prompt_index']} · " if 'prompt_index' in recipe else ''
             label = 'DMD2 · Base' if recipe.get('base_pass') == 'dmd' else 'Base'
-            if use_glasses(recipe):label += ' · ' + tr('3D-Brille')
             if total > 1:
                 label += f" {recipe['variation']}/{total} · Seed {recipe['seed']}"
             return prefix + label

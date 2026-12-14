@@ -88,6 +88,8 @@ class Glasses(unittest.TestCase):
         self.assertNotIn('9',plain)
 
     def test_comfy_base_roundtrip(self):
+        from app import App
+
         graph=base_graph(self.recipe,self.files)
         with TemporaryDirectory() as folder:
             path=Path(folder)/'base.png'
@@ -96,6 +98,8 @@ class Glasses(unittest.TestCase):
             Image.new('RGB',(self.recipe['width'],self.recipe['height'])).save(path,pnginfo=info)
             recipe,_=read_base(path)
             self.assertTrue(use_glasses(recipe))
+            for settings in (self.recipe, recipe):
+                self.assertEqual(App.result_label(None, (path, settings, None), None, sizes_for('illsemi')[0]), 'Base')
             self.assertEqual(base_graph(recipe,self.files)['3']['inputs']['text'],'3dglasses, forest')
             graph['9']['inputs']['strength_model']=.5
             self.assertNotIn('glasses',png_values(dict(prompt=json.dumps(graph))))
