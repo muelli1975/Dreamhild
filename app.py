@@ -26,7 +26,7 @@ from prompt_assistant import PromptAssistant
 from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, Z_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
@@ -390,7 +390,6 @@ class App:
         self.final_label.grid(row=1,column=0,sticky='w')
         self.height_label_widget = label(scaling,tr('Zielgröße'))
         self.height_label_widget.grid(row=2,column=0,sticky='w',pady=(4,0))
-        self.z_up = tk.StringVar(self.win, value='Real-ESRGAN 4× Plus')
         self.inactive_output = tk.StringVar(self.win)
 
         def scaler_control(row, variable):
@@ -398,8 +397,7 @@ class App:
             self.controls.append((box,'normal'))
             menu=SelectionMenu(box,variable,**grouped_options)
             box.configure(menu=menu)
-            hints=ModelHints(box,lambda: UPSCALERS['esrplus'] if row==0 and self.method.get()==Z_HIRES
-                             else box.cget('text'),lambda:self.language)
+            hints=ModelHints(box,lambda:box.cget('text'),lambda:self.language)
             hints.bind_menu(menu)
             box.grid(row=row,column=1,sticky='ew')
             return box,menu,hints
@@ -1021,7 +1019,7 @@ class App:
         label = METHOD_NAMES.get(method, method)
         if method == CLASSIC:
             label += ' · ' + ORIGINAL_HIRES[recipe['model']].first + ' → Siax'
-        elif method != Z_HIRES:
+        else:
             up=recipe.get('upscaler')
             if up:
                 label += ' · ' + UPSCALERS[up]
@@ -1238,7 +1236,7 @@ class App:
     def height_hint(self, choice):
         width, height = map(int, self.format.get().split(' × '))
         target = selected_height(self.method.get(), choice, width, height)
-        size = '{} × {} px'.format(*target_size(width, height, target, self.method.get()))
+        size = '{} × {} px'.format(*target_size(width, height, target))
         if choice == WORK_SIZE:
             return tr('In der Auflösung der Verfeinerung speichern · {}', size)
         if choice == SHORT_EDGE:
@@ -1255,9 +1253,7 @@ class App:
         if choice == WORK_SIZE and method not in HIRES_SIZES:
             choice = '2160 px Höhe'
         output = selected_height(method, choice, width, height)
-        target = '{} × {} px'.format(*target_size(width, height, output, method))
-        if method == Z_HIRES:
-            return tr('Real-ESRGAN 4× Plus und Lanczos bereiten das Bild vor. Z-Image Turbo verfeinert bei {} × {} px in 5 Schritten. Ausgabe mit Lanczos bei abweichender Zielgröße · {}',*hires_size(method,width,height),target)
+        target = '{} × {} px'.format(*target_size(width, height, output))
         if method == CLASSIC:
             checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
@@ -1354,7 +1350,7 @@ class App:
             else:
                 control.grid()
         self.look_controls.update_image()
-        a,b=target_size(w,h,target,self.method.get())
+        a,b=target_size(w,h,target)
         summary = tr('Ausgabe  {} × {} px', a, b)
         if self.method.get() == PROCEDURES[2]:
             steps,_,_,_,denoise=REFINE[identity(MODELS,self.model.get())]
@@ -1372,7 +1368,7 @@ class App:
         if can_apply:
             extend=self.scale_variant()
             source_size=self.variant_image.size if extend else self.base_image.size
-            bw,bh=target_size(*source_size,self.output_height(source_size),method)
+            bw,bh=target_size(*source_size,self.output_height(source_size))
             needs_up |= uses_upscaler(method,*source_size,bh)
             needs_output |= separate_output and bh > hires_size(method,*source_size)[1]
             can_apply = method!=PROCEDURES[1] or bh!=source_size[1]
@@ -1385,9 +1381,7 @@ class App:
         self.apply.configure(text=variant_text,
                              state='normal' if can_apply and not self.busy else 'disabled')
         self.inactive_output.set(tr('Direkt speichern') if target==hires_size(method,w,h)[1] else 'Lanczos')
-        shown_up = self.z_up if method==Z_HIRES else self.up
-        self.upbox.configure(textvariable=shown_up,
-                             state='normal' if needs_up and not self.busy else 'disabled')
+        self.upbox.configure(state='normal' if needs_up and not self.busy else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
                                  state='normal' if needs_output and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
@@ -1462,7 +1456,6 @@ class App:
             if use_glasses(recipe):keys.append('glasses')
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
-        elif method==Z_HIRES:keys.append('esrplus')
         elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height):keys.append(up)
         final_up = None
         if method in (SD15_PIXEL,CLASSIC):
@@ -1471,9 +1464,7 @@ class App:
             if final_up and final_up!='lanczos' and final_up not in keys:
                 keys.append(final_up)
         applied_up = None
-        if method==Z_HIRES:
-            applied_up = 'esrplus'
-        elif method!=CLASSIC and (up in keys or method==SD15_PIXEL):
+        if method!=CLASSIC and (up in keys or method==SD15_PIXEL):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]
@@ -1527,7 +1518,7 @@ class App:
                         variant=dict(current,source=base.name,method=method,upscaler=applied_up,height_output=height)
                         if final_up:
                             variant['final_upscaler']=final_up
-                        preview_size=target_size(current['width'],current['height'],height,method)
+                        preview_size=target_size(current['width'],current['height'],height)
                         result,elapsed=self.engine.render(graph,variant,self.output,node_status,preview,self.cancel)
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:

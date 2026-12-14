@@ -1,6 +1,6 @@
 """Comfy API graphs for the original workflows and the RestoRenate upscalers."""
 from language import tr
-from math import ceil, sqrt
+from math import ceil
 from typing import NamedTuple
 import re
 
@@ -41,11 +41,7 @@ def selected_height(method, choice, width, height):
     if choice == SHORT_EDGE and height > width: return round(2160 * height / width)
     return HEIGHTS.get(choice, 2160)
 
-def target_size(width, height, output_height, method=None):
-    if method == Z_HIRES:
-        working = hires_size(method, width, height)
-        if output_height == working[1]:
-            return working
+def target_size(width, height, output_height):
     return (round(width * output_height / height), output_height) if output_height else (width, height)
 
 def node(kind, **inputs):
@@ -60,9 +56,8 @@ TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
-Z_HIRES = 'Z-Image Turbo · Hires Fix'
 LATENT_METHODS = (LATENT, LATENT_TWO_PASS, TURBO, SD15_LATENT)
-HIRES_SIZES = (*SD15_HIRES, LATENT, LATENT_TWO_PASS, TURBO, Z_HIRES)
+HIRES_SIZES = (*SD15_HIRES, LATENT, LATENT_TWO_PASS, TURBO)
 
 
 class OriginalHires(NamedTuple):
@@ -114,7 +109,7 @@ METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
-    CLASSIC: 'Hires Fix · Ultimate', Z_HIRES: 'Hires Fix · Real-ESRGAN',
+    CLASSIC: 'Hires Fix · Ultimate',
 }
 
 def sizes_for(key):
@@ -123,8 +118,6 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key == "z":
-        return (*PROCEDURES[:2], Z_HIRES)
     if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
@@ -278,10 +271,6 @@ def sdxl_hires_size(width, height):
     return tuple(8 * round((edge // 8) * SDXL_HIRES_SCALE) for edge in (width, height))
 
 def hires_size(method, width, height):
-    if method == Z_HIRES:
-        # Comfy normalizes to 1 MP, scales 4× then 0.5× and crops at VAEEncode.
-        ratio = sqrt(1024**2 / (width*height))
-        return tuple(2 * round(n*ratio) // 8 * 8 for n in (width, height))
     if method == CLASSIC:
         # Model-specific 2x pass followed by Ultimate SD Upscale at 1.5x.
         return width * 3, height * 3
@@ -293,7 +282,7 @@ def hires_size(method, width, height):
 
 def uses_upscaler(method, width, height, output_height):
     """The SD 1.5 pixel pass uses the selected upscaler BEFORE refinement."""
-    if method in (CLASSIC, Z_HIRES, PROCEDURES[0], TURBO_BASE):
+    if method in (CLASSIC, PROCEDURES[0], TURBO_BASE):
         return False
     return method == SD15_PIXEL or output_height > hires_size(method, width, height)[1]
 
@@ -381,29 +370,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     input_width, input_height = recipe['width'], recipe['height']
-    w, h = target_size(input_width, input_height, height, method)
-    if method == Z_HIRES:
-        if recipe['model'] != 'z':
-            raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
-        # Comfy-Org utility_z_image_turbo_2k_upscaler, using the saved base and seed.
-        graph.update(conditioning(dict(recipe, positive='masterpiece, 8k'),files))
-        graph['4'] = node('CLIPTextEncode',clip=['2',0],text='')
-        graph['18'] = node('ImageScaleToTotalPixels',image=image,upscale_method='lanczos',
-                           megapixels=1.0,resolution_steps=1)
-        graph['20'] = node('UpscaleModelLoader',model_name=files['esrplus4'])
-        graph['21'] = node('ImageUpscaleWithModel',image=['18',0],upscale_model=['20',0])
-        graph['22'] = node('ImageScaleBy',image=['21',0],upscale_method='lanczos',scale_by=.5)
-        graph['23'] = node('VAEEncode',pixels=['22',0],vae=['11',0])
-        graph['24'] = node('KSampler',model=['10',0],positive=['3',0],negative=['4',0],
-                           latent_image=['23',0],seed=recipe['seed'],steps=5,cfg=1,
-                           sampler_name='dpmpp_2m_sde',scheduler='beta',denoise=.33)
-        graph['25'] = node('VAEDecode',samples=['24',0],vae=['11',0])
-        image = ['25',0]
-        if (w,h) != hires_size(method,input_width,input_height):
-            graph['50'] = resize(image,w,h)
-            image = ['50',0]
-        graph['99'] = save(image,'variant')
-        return graph
+    w, h = target_size(input_width, input_height, height)
     if method in LATENT_METHODS:
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):

@@ -217,27 +217,6 @@ def check_two_pass(store, event, report):
         engine.stop()
 
 
-def check_z_hires(store,event,report):
-    """Check Z-Image Hires inputs against native Comfy."""
-    from app import App
-    from dreamhild_workflows import Z_HIRES
-    paths=App.prepare(None,store,['esrplus'])
-    engine=Engine(storage.CPU)
-    try:
-        engine.start(paths,report,event)
-        recipe=dict(model='z',positive='a clock',negative='',width=144,height=128,seed=7)
-        files=dict(z_model='z',z_text='qwen',z_vae='ae',esrplus4=paths['esrplus4'].name)
-        graph=output_graph(recipe,'source.png',files,'esrplus',2160,True,method=Z_HIRES)
-        for node in graph.values():
-            kind=node['class_type']
-            definition=engine.api('/object_info/'+kind)[kind]['input']
-            assert set(definition.get('required',{})) <= set(node['inputs']), kind
-            assert set(node['inputs']) <= set(definition.get('required',{})) | set(definition.get('optional',{})), kind
-        print('Z-Image Turbo Hires graph matches the available node inputs.',flush=True)
-    finally:
-        engine.stop()
-
-
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -249,9 +228,6 @@ def main():
     store.runtime()
     if "--two-pass" in sys.argv:
         check_two_pass(store,event,report)
-        return
-    if "--z-hires" in sys.argv:
-        check_z_hires(store,event,report)
         return
     check_sd15_hires(store,event,report)
     from assistant_backend import complete, prepare_assistant

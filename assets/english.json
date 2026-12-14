@@ -288,7 +288,6 @@
   "{} · leer": "{} · empty",
   "Einstellungen übernommen · {}": "Settings applied · {}",
   "1 Entwurf": "1 draft",
-  "Real-ESRGAN 4× Plus und Lanczos bereiten das Bild vor. Z-Image Turbo verfeinert bei {} × {} px in 5 Schritten. Ausgabe mit Lanczos bei abweichender Zielgröße · {}": "Real-ESRGAN 4× Plus and Lanczos prepare the image. Z-Image Turbo refines it at {} × {} px in 5 steps. Lanczos resizes the result if needed · {}",
   "Z-Image Turbo": "Z-Image Turbo",
   "Beibehalten": "Keep",
   "C": "C",

@@ -27,7 +27,6 @@ STAGES = {
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageCrop': 'Bildränder werden entfernt', 'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
-    'ImageScaleToTotalPixels': 'Ausgabegröße wird angepasst', 'ImageScaleBy': 'Ausgabegröße wird angepasst',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert',

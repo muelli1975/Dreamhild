@@ -21,33 +21,20 @@ class Workflows(unittest.TestCase):
         visit('99')
         self.assertEqual(set(g),visited)
 
-    def test_z_hires_template_and_formats(self):
-        from dreamhild_workflows import Z_SIZES, Z_HIRES, MODELS, methods_for, hires_size, uses_upscaler
-        files=dict(z_model='z',z_text='qwen',z_vae='ae',esrplus4='RealESRGAN_x4plus.pth')
-        self.assertEqual([k for k in MODELS if Z_HIRES in methods_for(k)],['z'])
-        self.assertEqual(hires_size(Z_HIRES,1920,1080),(2728,1536))
-        self.assertEqual(hires_size(Z_HIRES,1080,1920),(1536,2728))
-        for w,h in Z_SIZES:
-            recipe=dict(RECIPE, model='z',width=w,height=h,seed=321)
-            ww,hh=hires_size(Z_HIRES,w,h)
-            self.assertEqual(target_size(w,h,hh,Z_HIRES),(ww,hh))
-            self.assertEqual((ww%8,hh%8),(0,0))
-            for target in (1080,hh,2160):
-                self.assertFalse(uses_upscaler(Z_HIRES,w,h,target))
-                g=output_graph(recipe,'saved.png',files,'vosr',target,True,method=Z_HIRES)
-                self.assert_connected(g)
-                self.assertEqual(g['18']['inputs']['megapixels'],1)
-                self.assertEqual(g['20']['inputs']['model_name'],files['esrplus4'])
-                self.assertEqual(g['22']['inputs']['scale_by'],.5)
-                self.assertEqual(g['3']['inputs']['text'],'masterpiece, 8k')
-                self.assertEqual(g['4']['inputs']['text'],'')
-                self.assertEqual(g['24']['inputs'],dict(model=['10',0],positive=['3',0],negative=['4',0],
-                    latent_image=['23',0],seed=321,steps=5,cfg=1,sampler_name='dpmpp_2m_sde',scheduler='beta',denoise=.33))
-                self.assertEqual('50' in g, target!=hh)
-                if target!=hh:
-                    self.assertEqual(g['50']['inputs']['width'],round(w*target/h))
-        with self.assertRaises(ValueError):
-            output_graph(RECIPE,'one.png',files,'vosr',2160,True,method=Z_HIRES)
+    def test_z_image_base_and_regular_upscale(self):
+        from dreamhild_workflows import Z_SIZES, Z_MODELS, PROCEDURES, methods_for
+        for model in Z_MODELS:
+            self.assertEqual(methods_for(model), PROCEDURES[:2])
+            for w,h in Z_SIZES:
+                recipe = dict(RECIPE,model=model,width=w,height=h)
+                for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
+                    graph = output_graph(recipe,'saved.png',dict(FILES,esrplus2='2x',esrplus4='4x'),
+                                         up,2*h,False,method=PROCEDURES[1])
+                    self.assert_connected(graph)
+                    self.assertEqual(graph['20']['inputs']['model_name'],expected)
+                    self.assertEqual(graph['21']['inputs']['image'],['8',0])
+                    self.assertEqual(graph['50']['inputs']['width'],2*w)
+                    self.assertFalse(any(n['class_type']=='KSampler' for n in graph.values()))
 
     def test_base_model_presets(self):
         for model in ('pony','illsemi'):

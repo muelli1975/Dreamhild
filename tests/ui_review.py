@@ -15,7 +15,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
-from dreamhild_workflows import DISTILLED, METHOD_NAMES, PROCEDURES, SIZES
+from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES
 
 
 def snapshot(win, dest):
@@ -188,6 +188,15 @@ def check_interface():
             assert abs(popup.winfo_rooty()+popup.winfo_height()-681)<=2
             app.method_hints.hide()
         snapshot(win,folder/('Dreamhild-Layout-'+language+'.png'))
+        app.method.set(LATENT_TWO_PASS)
+        for width,height,name in (sizes[0],sizes[-1]):
+            win.geometry(f'{width}x{height}+0+0')
+            win.update()
+            assert app.methodbox.get() == 'Hires Fix · Latent 2-Pass'
+            x, _, glyph, _ = app.methodbox.bbox(len(app.methodbox.get())-1)
+            assert glyph > 0 and x+glyph <= app.methodbox.winfo_width()-12
+            assert ('länger' if language=='de' else 'longer') in app.method_hint(LATENT_TWO_PASS)
+            snapshot(win,folder/(name+'-2-Pass-'+language+'.png'))
     app.method.set(PROCEDURES[0])
     win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
@@ -966,7 +975,7 @@ def check_interface():
     assert app.state()['negative'] and app.prompt_tab.get()=='Positiv'
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
-    from dreamhild_workflows import LATENT, LATENT_TWO_PASS
+    from dreamhild_workflows import LATENT
     for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'Zielgröße')]:
         app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
         win.update()
@@ -997,7 +1006,7 @@ def check_interface():
             assert app.upbox.instate(['!disabled'])
         app.height.set('2160 px Höhe')
         assert output_box.instate(['!disabled'])
-    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS, Z_HIRES
+    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS
     original = app.state()
     app.restore(dict(model=MODELS['dream'],method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
     for menu,key in [(app.up_menu,'remacri'),(app.final_menu,'seedvr')]:
@@ -1087,15 +1096,10 @@ def check_interface():
     app.height.set('1080 px Höhe')
     for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
-    app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=Z_HIRES,height=WORK_SIZE,up=UPSCALERS['vosr']))
+    app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert app.height_box.get()=='Hires · 2728 × 1536' and '2728 × 1536' in app.summary.get()
-    assert app.upbox.instate(['disabled']) and app.upbox.cget('text')=='Real-ESRGAN 4× Plus'
-    assert '2728 × 1536' in app.method_hint(Z_HIRES)
-    snapshot(win,folder/'Dreamhild-Z-Image-Hires.png')
-    app.method.set(PROCEDURES[1])
-    app.height.set('2160 px Höhe')
-    win.update()
+    assert tuple(app.methodbox['values']) == ('Base','Upscale')
+    assert WORK_SIZE not in app.height_choices.values
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']
     snapshot(win,folder/'Dreamhild-VOSR.png')
