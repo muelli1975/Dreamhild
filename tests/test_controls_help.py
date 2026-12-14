@@ -10,12 +10,14 @@ class ControlsHelp(unittest.TestCase):
         sections = {heading: [key for key, _ in rows]
                     for column in GUIDE_COLUMNS for heading, rows in column}
         shortcuts = {
-            'Ansicht und Ergebnisse': {'Bild auf / Bild ab', '← / →', 'Mausrad', 'Mitteltaste + Ziehen',
+            'Ansicht und Ergebnisse': {'Bildreihen', 'Trennlinie mit der linken Maustaste ziehen',
+                                       'F1', 'Bild auf / Bild ab', '← / →', 'Mausrad', 'Mitteltaste + Ziehen',
                                         'Strg + 1', 'Strg + 0 / Doppelklick / Esc'},
-            'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad',
+            'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
                     'Doppelklick auf den Regler'},
-            'Modell und Prompts': set(),
-            'Prompt-Assistenz': {'Enter', 'Umschalt + Enter', 'Strg + Enter'},
+            'Modell und Prompts': {'Prompts / Presets'},
+            'Prompt-Assistenz': {'Enter im Chat', 'Umschalt + Enter im Chat',
+                                  'Strg + Enter beim Bearbeiten eines Entwurfs'},
         }
         self.assertEqual(list(sections), list(shortcuts))
         for heading, bindings in shortcuts.items():

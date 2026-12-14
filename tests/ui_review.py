@@ -825,7 +825,7 @@ def check_interface():
             opener.invoke()
             choose.assert_called_once()
         assert [[heading for heading, _ in column] for column in GUIDE_COLUMNS] == [
-            ['Ansicht und Ergebnisse', 'LUT'], ['Modell und Prompts', 'Prompt-Assistenz']]
+            ['Ansicht und Ergebnisse'], ['LUT', 'Modell und Prompts', 'Prompt-Assistenz']]
         for column, panel in zip(GUIDE_COLUMNS, panels.panels, strict=True):
             expected = []
             for heading, rows in column:
