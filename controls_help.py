@@ -37,7 +37,7 @@ GUIDE_COLUMNS = (
             ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
             ('Hires-Upscaler', 'Vor der Verfeinerung auf die doppelte Grundgröße skalieren'),
-            ('Ausgabe-Upscaler', 'Nach der Verfeinerung bei Bedarf weiter vergrößern'),
+            ('Ausgabe-Upscaler', 'Nach der Verfeinerung weiter vergrößern. Maus über den Namen halten, um die Wirkung zu sehen.'),
             ('3D-Brille', 'LoRA für SDXL, Illustrious und Pony ein- oder ausschalten'),
             ('Negative Embeddings', 'Per Häkchen wählen. Maus über einen Eintrag halten, um die Wirkung zu sehen.'),
         )),

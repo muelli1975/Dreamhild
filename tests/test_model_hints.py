@@ -2,7 +2,25 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from model_hints import position_tooltip
+from model_hints import DESCRIPTIONS, position_tooltip
+from upscalers import GROUPS, UPSCALERS
+
+
+class UpscalerHints(unittest.TestCase):
+    def test_every_choice_has_a_distinct_bilingual_hint(self):
+        keys = [key for _, group in GROUPS for key in group] + ['lanczos']
+        self.assertCountEqual(keys, list(UPSCALERS))
+        for lang in (0, 1):
+            texts = [DESCRIPTIONS[UPSCALERS[key]][lang].strip() for key in keys]
+            self.assertNotIn('', texts)
+            self.assertEqual(len(set(texts)), len(keys))
+            for text in texts:
+                self.assertNotIn('DreamShaper', text)
+                self.assertNotIn('Hires Fix', text)
+        for label in UPSCALERS.values():
+            de, en = DESCRIPTIONS[label]
+            self.assertNotEqual(de, en)
+
 
 
 class TooltipPlacement(unittest.TestCase):

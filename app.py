@@ -229,7 +229,14 @@ class App:
         scroll.configure(yscrollcommand=bar.set)
         form = tk.Frame(scroll,bg=PANEL)
         field_font = font.Font(root=win, font=ttk.Style(win).lookup('TCombobox','font'))
-        form.columnconfigure(0,weight=1,minsize=max(350, max(field_font.measure(v) for v in MODELS.values()) + 32))
+        # Reserve the widest label even when the scaling rows are hidden. A positive
+        # ttk width clips the text itself, even if grid stretches the button.
+        menu_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TMenubutton', 'font'))
+        label_font = font.nametofont('TkDefaultFont')
+        label_width = max(label_font.measure(v) for v in ('Varianten pro Bild', 'Variations per image', 'Ausgabe-Upscaler', 'Output upscaler')) + 8
+        menu_width = max(menu_font.measure(v) for v in MODELS.values()) + 32
+        scaler_width = max(menu_font.measure(v) for v in UPSCALERS.values()) + 32
+        form.columnconfigure(0, weight=1, minsize=max(350, menu_width, label_width + scaler_width))
         form.rowconfigure(3,weight=1)
         window = scroll.create_window(0,0,window=form,anchor='nw')
 
@@ -281,7 +288,7 @@ class App:
         self.controls.append((self.glasses_check,'normal'))
         self.glasses_hint=ModelHints(self.glasses_row,lambda:'glasses',lambda:self.language,
                                      lambda _:tr('Lädt die LoRA „3D Glasses“ mit Stärke 1,0 und ergänzt beim Generieren das Auslösewort 3dglasses. Der Prompt im Eingabefeld bleibt unverändert.'))
-        self.modelbox = ttk.Menubutton(model_area,textvariable=self.model,style='Input.TMenubutton',width=37)
+        self.modelbox = ttk.Menubutton(model_area,textvariable=self.model,style='Input.TMenubutton')
         self.controls.append((self.modelbox,'normal'))
         self.model_menu = SelectionMenu(self.modelbox,self.model,**grouped_options)
         self.modelbox.configure(menu=self.model_menu)
@@ -323,8 +330,6 @@ class App:
         base_fields = ttk.Frame(form)
         base_fields.grid(row=4,column=0,sticky='ew',pady=(7,0))
         # Give simple settings the same label column in both sections.
-        label_font = font.nametofont('TkDefaultFont')
-        label_width = max(label_font.measure(v) for v in ('Varianten pro Bild', 'Variations per image', 'Ausgabe-Upscaler', 'Output upscaler')) + 8
         base_fields.columnconfigure(0, minsize=label_width)
         base_fields.columnconfigure(1, weight=1)
         label(base_fields,tr('Grundgröße')).grid(row=0,column=0,sticky='w')
@@ -374,7 +379,7 @@ class App:
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,minsize=label_width)
-        scaling.columnconfigure(1,weight=1)
+        scaling.columnconfigure(1,weight=1,minsize=scaler_width)
         self.up_label = label(scaling,'Upscaler')
         self.up_label.grid(row=0,column=0,sticky='w')
         self.final_label = label(scaling,tr('Ausgabe-Upscaler'))
@@ -385,7 +390,7 @@ class App:
         self.inactive_output = tk.StringVar(self.win)
 
         def scaler_control(row, variable):
-            box = ttk.Menubutton(scaling,textvariable=variable,style='Input.TMenubutton',width=18)
+            box = ttk.Menubutton(scaling,textvariable=variable,style='Input.TMenubutton')
             self.controls.append((box,'normal'))
             menu=SelectionMenu(box,variable,**grouped_options)
             box.configure(menu=menu)

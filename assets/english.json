@@ -356,7 +356,7 @@
   "Ausgabe mit {} · {}": "Output with {} · {}",
   "{} vergrößert das Bild. Bei {} × {} px verfeinern, dann mit {} auf {} vergrößern.": "{} enlarges the image. Refine at {} × {} px, then use {} to enlarge to {}.",
   "Vor der Verfeinerung auf die doppelte Grundgröße skalieren": "Scale to twice the base size before refinement",
-  "Nach der Verfeinerung bei Bedarf weiter vergrößern": "Enlarge after refinement if needed",
+  "Nach der Verfeinerung weiter vergrößern. Maus über den Namen halten, um die Wirkung zu sehen.": "Enlarge after refinement. Hover over the name for a description of the effect.",
   "Entpacke die ComfyUI-Laufzeit …": "Extracting ComfyUI runtime …",
   "Für die ComfyUI-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.": "Extracting the ComfyUI runtime requires about 8 GiB of free space.",
   "Berechnung": "Compute device",

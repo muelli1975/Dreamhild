@@ -61,6 +61,19 @@ def snapshot(win, dest):
         release(hwnd,screen)
 
 
+def check_menu_text(box, name):
+    # A stretched button with a positive width can still truncate the label.
+    # Compare against an unconstrained button using the active Windows theme.
+    from tkinter import ttk
+    assert box.cget('text') == name
+    assert int(str(box.cget('width')) or 0) <= 0, (name, box.cget('width'))
+    probe = ttk.Menubutton(box.master, text=name, style=box.cget('style'))
+    try:
+        assert box.winfo_width() >= probe.winfo_reqwidth(), (name, box.winfo_width(), probe.winfo_reqwidth())
+    finally:
+        probe.destroy()
+
+
 def main():
     with (TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)),
           patch('prompt_assistant.ROOT', Path(temp)),
@@ -934,6 +947,7 @@ def check_interface():
             menu.invoke(index)
             win.update()
             assert app.model.get()==label and app.prompt_model==key
+            check_menu_text(app.modelbox, label)
             assert bool(app.glasses_row.winfo_ismapped()) == (key in glasses_models), key
             assert app.state()['prompt']==text and app.state()['negative']==negative, key
             assert app.negative.index('insert')=='1.0'
@@ -1017,6 +1031,38 @@ def check_interface():
         assert scroll.winfo_rooty() <= geo[0][1] < geo[1][1] < geo[2][1]
         assert geo[2][1]+app.height_box.winfo_height()<=scroll.winfo_rooty()+scroll.winfo_height()+1
         snapshot(win,folder/f'Dreamhild-SD15-{lang}-{width}.png')
+        from model_hints import DESCRIPTIONS
+        for box, menu, hints in ((app.upbox,app.up_menu,app.up_hints),
+                                 (app.final_box,app.final_menu,app.final_hints)):
+            original_name = box.cget('text')
+            assert set(menu.choices) == set(UPSCALERS.values())
+            for name in UPSCALERS.values():
+                item, index = menu.choices[name]
+                assert item.entrycget(index, 'label') == name
+                assert item.entrycget(index, 'value') == name
+                item.invoke(index)
+                win.update_idletasks()
+                check_menu_text(box, name)
+                assert hints.selected() == name and scale_geometry() == geo
+            item, index = menu.choices[original_name]
+            item.invoke(index)
+        with patch.object(app.upbox, 'winfo_pointerxy', return_value=(32,60)):
+            app.up.set(UPSCALERS['animeplus'])
+            app.final_up.set(UPSCALERS['multi'])
+            win.update()
+            snapshot(win,folder/f'Dreamhild-Upscaler-{lang}-{width}.png')
+            hints = app.up_hints
+            hints.hide()
+            app.up.set(UPSCALERS['nmkd8'])
+            hints.key = hints.selected()
+            assert hints.key == UPSCALERS['nmkd8']
+            hints.show()
+            win.update_idletasks()
+            assert hints.window.winfo_children()[0].cget('text') == DESCRIPTIONS[hints.key][int(lang == 'en')]
+            hints.hide()
+            app.up.set(UPSCALERS['remacri'])
+            app.final_up.set(UPSCALERS['seedvr'])
+            win.update()
         app.height.set(WORK_SIZE)
         win.update()
         assert app.final_box.instate(['disabled']) and app.final_box.cget('text')==tr('Direkt speichern')
