@@ -7,16 +7,18 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 175
+    timeout-minutes: 285
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {model: lightning, subject: cinema, mode: sde}
-          - {model: lightning, subject: museum, mode: sde}
+          - {model: art, subject: cinema, mode: dmd}
+          - {model: alpha, subject: museum, mode: dmd}
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
+      MALLOC_ARENA_MAX: '2'
+      MALLOC_TRIM_THRESHOLD_: '131072'
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
@@ -35,11 +37,22 @@ jobs:
         run: |
           python -m pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir -r comfy/requirements.txt
+      - name: Check ephemeral runner memory for SDXL
+        run: |
+          free -h
+          df -h .
+          if [ "$(free -m | awk '/^Swap:/ {print $2}')" -lt 4096 ] && [ "$(df -Pm . | awk 'NR==2 {print $4}')" -gt 16384 ]; then
+            swapfile="$RUNNER_TEMP/sdxl.swap"
+            fallocate -l 6G "$swapfile"
+            chmod 600 "$swapfile"
+            mkswap "$swapfile"
+            sudo swapon "$swapfile" || echo "Using tiled decoding with existing swap"
+          fi
       - name: Render and preserve the base image
         run: |
           (python tests/compare_xl.py ${{ matrix.model }} ${{ matrix.subject }} ${{ matrix.mode }} || touch error-flag
            touch finished) </dev/null >render.log 2>&1 &
-          until test -f base-ready || test -f finished; do sleep 10; tail -c 190 render.log; done
+          until test -f base-ready || test -f finished; do sleep 10; tail -c 190 render.log; free -m; done
           tail -30 render.log
           test -f base-ready
       - uses: actions/upload-artifact@v4

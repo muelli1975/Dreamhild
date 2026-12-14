@@ -110,7 +110,10 @@ def render(key, subject, dmd, files, server):
                   base_pass='dmd' if dmd else 'normal')
     method = wf.SD15_LATENT if key == 'dream' else wf.TURBO if dmd else wf.LATENT
     height = wf.hires_size(method, size, size)[1]
-    run_graph('base', wf.base_graph(recipe, files), server)
+    base = wf.base_graph(recipe, files)
+    base['7']['class_type'] = 'VAEDecodeTiled'
+    base['7']['inputs'].update(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+    run_graph('base', base, server)
     def latent(name):
         graph = wf.output_graph(recipe, '', files, 'lanczos', height, True, method=method, fresh=True)
         # Decode the enlarged samples in overlapping tiles to cap peak RAM.
