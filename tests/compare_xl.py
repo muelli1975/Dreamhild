@@ -2,7 +2,6 @@
 from pathlib import Path
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -89,6 +88,10 @@ def run_graph(name, graph, server):
             with Image.open(result) as image:
                 assert ImageStat.Stat(image.convert('L')).stddev[0] > 2
                 print('Finished', name, image.size, round(time.monotonic()-start, 1), flush=True)
+            if name == 'base':
+                (ROOT / 'base-ready').touch()
+                while not (ROOT / 'continue-rendering').exists():
+                    time.sleep(1)
             return
         time.sleep(3)
     raise RuntimeError(f'ComfyUI exited with {server.returncode}')
@@ -110,6 +113,9 @@ def render(key, subject, dmd, files, server):
     run_graph('base', wf.base_graph(recipe, files), server)
     def latent(name):
         graph = wf.output_graph(recipe, '', files, 'lanczos', height, True, method=method, fresh=True)
+        # Decode the enlarged samples in overlapping tiles to cap peak RAM.
+        graph['17']['class_type'] = 'VAEDecodeTiled'
+        graph['17']['inputs'].update(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
         run_graph(name, graph, server)
     if key == 'lightning':
         shutil.copyfile(OUTPUT / 'base.png', ROOT / 'input/base.png')
@@ -128,7 +134,7 @@ def main():
     files = prepare(key, dmd)
     for folder in ('results', 'input', 'rendered'):
         (ROOT / folder).mkdir(exist_ok=True)
-    command = [sys.executable, '-u', 'comfy/main.py', '--cpu', '--fp16-unet', '--offline',
+    command = [sys.executable, '-u', 'comfy/main.py', '--cpu', '--fp16-unet', '--offline', '--use-pytorch-cross-attention',
                '--disable-auto-launch', '--disable-all-custom-nodes', '--disable-assets',
                '--models-directory', str(ROOT/'models'), '--input-directory', str(ROOT/'input'),
                '--output-directory', str(ROOT/'rendered')]

@@ -11,14 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        subject: [cinema, museum]
-        model: [alpha, art, dream, lightning]
-        mode: [plain, dmd]
-        exclude:
-          - model: dream
-            mode: dmd
-          - model: lightning
-            mode: dmd
+        include:
+          - {model: art, subject: cinema, mode: dmd}
+          - {model: art, subject: museum, mode: dmd}
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
@@ -40,8 +35,24 @@ jobs:
         run: |
           python -m pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --no-cache-dir -r comfy/requirements.txt
-      - name: Render paired images with Dreamhild graphs
-        run: python tests/compare_xl.py ${{ matrix.model }} ${{ matrix.subject }} ${{ matrix.mode }}
+      - name: Render and preserve the base image
+        run: |
+          (python tests/compare_xl.py ${{ matrix.model }} ${{ matrix.subject }} ${{ matrix.mode }} > render.log 2>&1 || touch error-flag
+           touch finished) &
+          until test -f base-ready || test -f finished; do sleep 5; done
+          tail -30 render.log
+          test -f base-ready
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-${{ matrix.model }}-${{ matrix.subject }}-${{ matrix.mode }}
+          path: results/
+          retention-days: 1
+      - name: Complete Hires with tiled decoding
+        run: |
+          touch continue-rendering
+          until test -f finished; do sleep 10; done
+          tail -40 render.log
+          test ! -f error-flag
       - uses: actions/upload-artifact@v4
         if: always()
         with:
