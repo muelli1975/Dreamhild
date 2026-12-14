@@ -1069,13 +1069,18 @@ def check_interface():
             snapshot(win,folder/f'Dreamhild-Upscaler-{lang}-{width}.png')
             hints = app.up_hints
             hints.hide()
-            app.up.set(UPSCALERS['nmkd8'])
-            hints.key = hints.selected()
-            assert hints.key == UPSCALERS['nmkd8']
-            hints.show()
-            win.update_idletasks()
-            assert hints.window.winfo_children()[0].cget('text') == DESCRIPTIONS[hints.key][int(lang == 'en')]
-            hints.hide()
+            for key in ('nmkd8','kandinsky'):
+                app.up.set(UPSCALERS[key])
+                hints.key = hints.selected()
+                assert hints.key == UPSCALERS[key]
+                hints.show()
+                win.update_idletasks()
+                text = hints.window.winfo_children()[0].cget('text')
+                assert text == DESCRIPTIONS[hints.key][int(lang == 'en')]
+                if key=='kandinsky':
+                    assert ('Haarsträhnen' if lang=='de' else 'strands of hair') in text
+                    assert not any(term in text for term in ('NVIDIA','BF16','Kreativität','creativity'))
+                hints.hide()
             app.up.set(UPSCALERS['remacri'])
             app.final_up.set(UPSCALERS['seedvr'])
             win.update()

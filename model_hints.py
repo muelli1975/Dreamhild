@@ -160,10 +160,11 @@ DESCRIPTIONS = {
     UPSCALERS['seedvr7']: (
         'Kann in Haaren, Stoffen und Landschaften feinere Strukturen ergänzen. Braucht mehr Zeit und Grafikspeicher als die 3B-Version.',
         'Can add finer textures to hair, fabrics and landscapes. Uses more time and GPU memory than the 3B version.'),
-    # https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    # https://kandinskylab.ai/open-source-image-sr-2-en.html
+    # https://github.com/kandinskylab/kandinsky-image-sr
     UPSCALERS['kandinsky']: (
-        'Ergänzt Details in Flächen und Texturen anhand des Bildes. Bei Kreativität 4 können sich feine Muster und Schrift verändern. Benötigt NVIDIA mit BF16.',
-        'Adds detail to surfaces and textures using the image alone. At creativity 4, fine patterns and lettering can change. Requires NVIDIA with BF16.'),
+        'Arbeitet bei Porträts feine Hautstrukturen und einzelne Haarsträhnen heraus. Bei Kleidung kann die Webstruktur deutlicher hervortreten. Kleine Schrift kann sich verändern.',
+        'Brings out fine skin texture and individual strands of hair in portraits. Can reveal the weave of clothing fabrics. Small lettering may change.'),
     UPSCALERS['lanczos']: (
         'Passt die Bildgröße ohne KI an. Gut, wenn der vorhandene Zeichenstil oder das Filmkorn erhalten bleiben soll und keine neuen Details gewünscht sind.',
         'Resizes without AI. Useful when you want to retain the drawing style or film grain without generating new detail.'),
