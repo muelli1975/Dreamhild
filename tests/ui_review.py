@@ -144,7 +144,7 @@ def check_interface():
     def by_text(text):
         return next(w for w in descendants(win) if w.winfo_class()=='Label' and w.cget('text')==text)
     for language, size_label, count_label, target_label in [
-        ('en', 'Base size', 'Variations per image', 'Target size'),
+        ('en', 'Base size', 'Variations per image', 'Output size'),
         ('de', 'Grundgröße', 'Varianten pro Bild', 'Zielgröße'),
     ]:
         app.change_language(language)
@@ -1173,6 +1173,18 @@ def check_interface():
             assert app.side_entry.winfo_ismapped()==(choice in scale_sizes.CUSTOM)
             assert app.size_button.winfo_width()>=app.size_button.winfo_reqwidth()
             assert 'px' in app.height_hint(choice)
+        # The confirmation names only missing components, even for a multi-file upscaler.
+        app.size_menu.invoke(app.size_menu.choices[scale_sizes.DOUBLE][1])
+        with patch('app.runtime_ready', return_value=True), patch(
+                'app.available_path', side_effect=lambda spec: spec not in CAT['vosr']), patch(
+                'app.messagebox.askyesno', return_value=False) as confirm, patch.object(app, 'run') as run:
+            app.submit(False, prompts=['A moonlit path'])
+            title = 'Fehlende Downloads' if lang == 'de' else 'Required downloads'
+            question = 'Jetzt vorbereiten?' if lang == 'de' else 'Set up now?'
+            confirm.assert_called_once_with(title, question + '\n\nVOSR 2.0', parent=win)
+            run.assert_not_called()
+        app.size_menu.invoke(app.size_menu.choices[scale_sizes.SHORT][1])
+        win.update()
         app.side_pixels.set('1000')
         assert app.start.instate(['disabled']) and app.start.cget('text')=='Start'
         # A variant or another valid operation can still use the same cancel button.
