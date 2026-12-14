@@ -222,7 +222,8 @@ def check_interface():
     win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
     assert app.prompts_button.grid_info()['column'] == 0
-    assert as_font(style.lookup(app.prompts_button.cget('style'),'font')) == as_font(('Segoe UI',10,'bold'))
+    assert app.prompts_button.cget('style') == app.profilebox.cget('style') == 'Input.TMenubutton'
+    assert as_font(style.lookup('Input.TMenubutton','font'))['weight'] == 'normal'
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
     assert as_font(by_text('Ausgabeordner').cget('font'))==as_font(('Segoe UI',10,'bold'))
     assert as_font(by_text('Seed').cget('font'))==as_font('TkDefaultFont')
@@ -243,7 +244,7 @@ def check_interface():
     assistant.entry.delete('1.0','end')
     win.update()
     assert assistant.message_label.cget('text') == 'Nachricht'
-    assert as_font(assistant.message_label.cget('font')) == as_font(style.lookup(app.prompts_button.cget('style'),'font'))
+    assert as_font(assistant.message_label.cget('font')) == as_font(('Segoe UI',10,'bold'))
     for option in ('font', 'background', 'foreground', 'insertbackground', 'selectbackground',
                    'selectforeground', 'highlightbackground', 'highlightcolor', 'highlightthickness',
                    'padx', 'pady', 'wrap', 'relief', 'undo', 'cursor'):

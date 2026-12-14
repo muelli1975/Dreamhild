@@ -321,7 +321,7 @@ class App:
             self.prompt_tabs[tab] = opt = ttk.Radiobutton(prompt_head,text=tr(tab),variable=self.prompt_tab,value=tab,
                             style='Mode.TRadiobutton',command=self.switch_prompt)
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
-        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompt',style='Heading.Input.TMenubutton')
+        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompt',style='Input.TMenubutton')
         self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
