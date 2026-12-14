@@ -103,7 +103,7 @@ def render(key, subject, dmd, files, server):
     if key == 'alpha':
         wf.BASE[key] = (25, 5, 'deis', 'normal', 1)
     if key == 'lightning':
-        wf.BASE[key] = (4, 2, 'dpmpp_2m', 'normal', 1)
+        wf.BASE[key] = (4, 2, 'dpmpp_sde', 'karras', 1)
     wf.REFINE[key] = (15, *wf.BASE[key][1:4], .30)
     recipe = dict(model=key, width=size, height=size, seed=seed, positive=prompt,
                   negative='embedding:BadDream' if key == 'dream' else '',
@@ -119,15 +119,11 @@ def render(key, subject, dmd, files, server):
         run_graph(name, graph, server)
     if key == 'lightning':
         shutil.copyfile(OUTPUT / 'base.png', ROOT / 'input/base.png')
-        for steps in (4, 15):
+        for steps in (4,):
             wf.REFINE[key] = (steps, *wf.BASE[key][1:4], .30)
             latent(f'latent-{steps}')
             graph = wf.output_graph(recipe, 'base.png', files, 'lanczos', 1080, True, method=wf.PROCEDURES[2])
             run_graph(f'refine-{steps}', graph, server)
-            if steps == 4:
-                (ROOT / 'short-ready').touch()
-                while not (ROOT / 'continue-long').exists():
-                    time.sleep(1)
     else:
         latent('hires')
 
