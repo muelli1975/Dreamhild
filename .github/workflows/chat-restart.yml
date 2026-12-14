@@ -1,0 +1,34 @@
+name: Test packaged Dreamhild chat input and restart
+on:
+  push:
+    branches: [checks/chat-restart-032]
+permissions:
+  contents: read
+jobs:
+  chat:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [qwen, gemma]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Package Dreamhild with the Windows test entry point
+        run: python -m PyInstaller --onedir --windowed --name ChatTest --collect-data customtkinter --collect-data langdetect --copy-metadata langdetect --add-data "assets;assets" --add-data "vendor;vendor" --add-data "docs/embeddings.md;docs" chat_diagnostic.py
+      - name: Verify the two input methods, draft restoration and interrupted send
+        shell: pwsh
+        run: |
+          foreach ($phase in @('prepare', 'real', 'stress', 'recover')) {
+            $p = Start-Process -FilePath 'dist/ChatTest/ChatTest.exe' -ArgumentList @('${{ matrix.model }}', $phase) -PassThru -Wait
+            Get-Content dist/ChatTest/chat-test.log -Tail 16
+            if ($p.ExitCode -ne 0) { throw "Chat test exited with $($p.ExitCode)" }
+          }
+      - if: failure()
+        run: Get-Content dist/ChatTest/chat-test.log -Tail 100
