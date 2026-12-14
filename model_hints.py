@@ -72,6 +72,10 @@ DESCRIPTIONS = {
     UPSCALERS['ultra']: (
         'Betont feine Strukturen wie Stofffasern, Stein oder Baumrinde. Gut, wenn die Oberflächen im Grundbild zu glatt wirken.',
         'Brings out fine textures such as fabric, stone and bark. Useful when surfaces in the base image look too smooth.'),
+    # https://huggingface.co/ai-forever/Real-ESRGAN
+    UPSCALERS['esr4']: (
+        'Für fotorealistische Porträts. Das Modell arbeitet Gesichtszüge heraus, die auf kleinen Bildern weich erscheinen.',
+        'For photorealistic portraits. Brings out facial features that look soft in small images.'),
     # https://github.com/xinntao/Real-ESRGAN
     UPSCALERS['esrplus']: (
         'Für realistische Szenen mit leichtem Rauschen oder unscharfen Konturen. Kann dabei auch gewolltes Filmkorn abschwächen.',

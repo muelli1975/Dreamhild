@@ -222,18 +222,12 @@
       "url": "https://huggingface.co/gemasai/4x_NMKD-Siax_200k/resolve/6a21e0d6db5fe699873c9d1a6ae05c7dfe038171/4x_NMKD-Siax_200k.pth?download=true"
     }
   ],
-  "photon_hires": [
+  "esr4": [
     {
       "path": "models/upscale_models/RealESRGAN_x4.pth",
       "size": 67040989,
       "sha256": "aa00f09ad753d88576b21ed977e97d634976377031b178acc3b5b238df463400",
       "url": "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/8110204ebf8d25c031b66c26c2d1098aa831157e/RealESRGAN_x4.pth?download=true"
-    },
-    {
-      "path": "models/upscale_models/4x_NMKD-Siax_200k.pth",
-      "size": 66957746,
-      "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
-      "url": "https://huggingface.co/gemasai/4x_NMKD-Siax_200k/resolve/6a21e0d6db5fe699873c9d1a6ae05c7dfe038171/4x_NMKD-Siax_200k.pth?download=true"
     }
   ],
   "clear": [

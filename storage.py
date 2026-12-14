@@ -31,6 +31,7 @@ CAT['zanime'].extend(CAT['z'][1:])
 CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
 CAT['kandinsky'].extend(CAT['sr_tools'])
 # Only the fixed Ultimate passes belong in these bundles.
+CAT['photon_hires'] = CAT['esr4'] + CAT['siax']
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax']
 CAT['rv_hires'] = CAT['ultra'] + CAT['siax']
@@ -56,7 +57,7 @@ def runtime_root(key):
 
 
 def bundled_upscalers(store):
-    """Only verified catalog upscalers, including the first pass unique to Photon."""
+    """Collect each verified classic upscaler once across all workflows."""
     files = {}
     for key, specs in CAT.items():
         if not specs or not all(Path(s['path']).parent == Path('models/upscale_models') for s in specs):

@@ -28,6 +28,7 @@ UPSCALER_NAMES = {
     'swin': 'SwinIR-S-4x', 'sharpv2': 'UltraSharp-V2', 'esrplus': 'RealESRGAN',
     'seedvr7': 'SeedVR2-7B-INT8', 'kandinsky': 'Kandinsky-ImageSR-2.0-Q8',
     'vosr': 'VOSR-2.0', 'seedvr': 'SeedVR2-3B-INT8', 'ultra': 'UltraSharp-4x',
+    'esr4': 'RealESRGAN-4x',
     'lanczos': 'Lanczos', 'nickel': 'NickelbackFS-4x', 'supersp': 'NMKD-Superscale-4x',
     'nmkd8': 'NMKD-8x',
 }

@@ -46,6 +46,8 @@ class Preloads(unittest.TestCase):
         expected={s['path'] for k in classic+[m+'_hires' for m in SD15] for s in storage.CAT[k]}
         files=storage.bundled_upscalers(store)
         self.assertEqual(set(files),expected)
+        self.assertEqual(storage.CAT['photon_hires'],storage.CAT['esr4'] + storage.CAT['siax'])
+        self.assertEqual(Path(storage.CAT['esr4'][0]['path']).name, 'RealESRGAN_x4.pth')
         self.assertEqual(len(files),21)
         self.assertTrue(all(Path(p).parent==Path('models/upscale_models') for p in files))
 

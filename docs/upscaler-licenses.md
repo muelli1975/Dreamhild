@@ -17,7 +17,7 @@ Alle vier Verfahren werden bei Bedarf heruntergeladen.
 | Lizenz | Modelle und Quellen |
 | --- | --- |
 | Apache 2.0 | [ClearRealityV1](https://huggingface.co/Kim2091/ClearRealityV1) nach der Angabe des Autors, [SwinIR-S 4×](https://huggingface.co/deepinv/swinir) |
-| BSD 3-Clause | Real-ESRGAN Plus [2×](https://huggingface.co/nateraw/real-esrgan) und [4×](https://huggingface.co/Comfy-Org/Real-ESRGAN), [4× Plus Anime 6B](https://github.com/xinntao/Real-ESRGAN) nach Projektangabe. Für die zusätzliche feste 4×-Datei im Photon-Ultimate-Ablauf siehe das [Projekt von AI Forever](https://github.com/ai-forever/Real-ESRGAN). |
+| BSD 3-Clause | Real-ESRGAN Plus [2×](https://huggingface.co/nateraw/real-esrgan) und [4×](https://huggingface.co/Comfy-Org/Real-ESRGAN), [4× Plus Anime 6B](https://github.com/xinntao/Real-ESRGAN) nach Projektangabe. „Real-ESRGAN 4×“ nutzt dasselbe Gewicht wie der erste Schritt im Photon-Ultimate-Ablauf. Quelle: [Projekt von AI Forever](https://github.com/ai-forever/Real-ESRGAN). |
 | CC BY 4.0 | [FaceUpDAT](https://huggingface.co/Phips/4xFaceUpDAT), [Nomos2 HQ MoSR](https://huggingface.co/Phips/4xNomos2_hq_mosr), [Nomos8kDAT](https://huggingface.co/Phips/4xNomos8kDAT), [NomosUni SPAN MultiJPG](https://huggingface.co/Phips/4xNomosUni_span_multijpg), [RealWebPhoto v4 DAT2](https://huggingface.co/Phips/4xRealWebPhoto_v4_dat2) |
 | CC BY-SA 4.0 | [PurePhoto SPAN](https://openmodeldb.info/models/4x-PurePhoto-span) laut OpenModelDB |
 | CC BY-NC-SA 4.0 | [UltraSharp](https://huggingface.co/Kim2091/UltraSharp), [UltraSharp V2 und V2 Lite](https://huggingface.co/Kim2091/UltraSharpV2), [AnimeSharp](https://huggingface.co/Kim2091/AnimeSharp), [Foolhardy Remacri](https://openmodeldb.info/models/4x-Remacri) laut OpenModelDB |

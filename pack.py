@@ -12,7 +12,7 @@ subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--onedir', '--windowed', '--name', 'Dreamhild',
                 '--collect-data', 'customtkinter', '--collect-data', 'langdetect', '--copy-metadata', 'langdetect', '--icon', 'assets/dreamhild.ico', '--add-data', 'assets;assets',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
-                '--add-data', 'README.md;.', '--add-data', 'docs/embeddings.md;docs', 'app.py'], cwd=root, check=True)
+                '--add-data', 'README.md;.', '--add-data', 'docs/embeddings.md;docs', '--add-data', 'docs/upscaler-licenses.md;docs', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'
 for relative, source in bundled_upscalers(Store(print, Event())).items():
     destination = dist / 'Dreamhild' / relative

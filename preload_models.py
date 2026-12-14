@@ -47,6 +47,7 @@ NOTES = {
     'assistant':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
     'dmd':'CC BY-NC 4.0', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
+    'esr4':'BSD 3-Clause',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
     **dict.fromkeys(('clear','seedvr','seedvr7','vosr','swin','flux'),'Apache 2.0'),
     **dict.fromkeys(('face','nomos2','multi','nomos8','webphoto'),'CC BY 4.0'),
