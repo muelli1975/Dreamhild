@@ -70,7 +70,46 @@ def run(model, phase):
         return dict(action='replace', message='Ein neuer Entwurf.', drafts=[
             dict(index=1, title='Kino im Regen', prompt='An old cinema at night with rain on the pavement.')])
 
-    if phase == 'prepare':
+    if phase == 'cuda-path':
+        from storage import NVIDIA
+        from threading import get_ident
+        app.active_compute = NVIDIA
+        app.assistant_device = 'NVIDIA (CUDA)'
+        main_id = get_ident()
+        def slow_stop():
+            assert get_ident() != main_id
+            time.sleep(2.5)
+        def slow_load(*args, **kwargs):
+            assert get_ident() != main_id
+            assert kwargs['device'] == 'cuda'
+            time.sleep(2.5)
+            return simulate(*args, **kwargs)
+        with patch('prompt_assistant.complete', slow_load), patch('prompt_assistant.available_path', return_value=True), \
+                patch('prompt_assistant.prepare_assistant', return_value=(None,None)), patch.object(app.engine, 'stop', slow_stop):
+            for target_size in (0, 40, 160, 350):
+                while len(chat.drafts) < target_size:
+                    idx = len(chat.drafts)
+                    chat.drafts.append((f'Entwurf {idx}', 'A night train in the rain. ' * 14))
+                    chat.turns.append(dict(speaker='Prompt-Assistent', body=chat.drafts[-1][1], intro='Test',items=[[1,idx]],series=[idx]))
+                chat.redraw_chat()
+                tick()
+                heartbeats = []
+                def beat():
+                    heartbeats.append(time.monotonic())
+                    timer[0] = root.after(100, beat)
+                timer = [None]
+                beat()
+                start = time.monotonic()
+                send(DRAFT, True)
+                duration = time.monotonic()-start
+                wait_for_reply()
+                tick()
+                root.after_cancel(timer[0])
+                heartbeats.append(time.monotonic())
+                gap = max(b-a for a,b in zip(heartbeats,heartbeats[1:]))
+                print('METRIC',target_size, 'entry delay', round(duration,3), 'max UI delay', round(gap,3), 'ticks',len(heartbeats))
+                assert len(heartbeats) > 15
+    elif phase == 'prepare':
         chat.entry.insert('1.0', QUESTION)
         root.after(950, root.quit)
         root.mainloop()
