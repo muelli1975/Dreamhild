@@ -25,6 +25,16 @@ USER_ROLE = 'Anfrage'
 ASSISTANT_ROLE = 'Prompt-Assistent'
 
 
+def read_system_prompt(path):
+    try:
+        text = path.read_text(encoding='utf-8-sig').strip()
+    except UnicodeDecodeError as exc:
+        raise ValueError(tr('Bitte eine UTF-8-Textdatei für den Systemprompt wählen.')) from exc
+    if not text or '\x00' in text:
+        raise ValueError(tr('Die Datei enthält keinen lesbaren Systemprompt.'))
+    return text
+
+
 def draft_count(count):
     if not count:
         return ''
@@ -87,6 +97,16 @@ class PromptAssistant(tk.Toplevel):
                                 activeforeground=TEXT)
         self.model_button.configure(menu=self.model_menu)
         self.update_model_label()
+        ttk.Label(options, text=tr('Systemprompt')).grid(row=1, column=0, sticky='w', padx=(0,5), pady=(4,0))
+        self.system_label = tk.StringVar(self)
+        self.system_button = ttk.Menubutton(options, textvariable=self.system_label, style='Input.TMenubutton')
+        self.system_button.grid(row=1, column=1, columnspan=3, sticky='ew', pady=(4,0))
+        self.system_menu = tk.Menu(self.system_button, tearoff=False, postcommand=self.build_system_menu,
+                                   background=SECONDARY_BG, foreground=TEXT, activebackground=HOVER_BG,
+                                   activeforeground=TEXT)
+        self.system_button.configure(menu=self.system_menu)
+        self.update_system_label()
+        attach_tooltip(self.system_button, lambda: self.app.system_prompt_path if self.app.use_system_prompt else '')
         transcript = tk.Frame(body, bg=CONSOLE_BG)
         transcript.grid(row=1, column=0, sticky='nsew')
         transcript.columnconfigure(0, weight=1)
@@ -220,6 +240,44 @@ class PromptAssistant(tk.Toplevel):
             self.model_menu.add_command(label=tr('Eigene GGUF aus der Liste entfernen'),
                                         command=self.app.forget_custom_gguf)
         self.model_menu.add_command(label=tr('GGUF-Datei öffnen …'),command=self.open_gguf)
+
+    def update_system_label(self):
+        path = self.app.system_prompt_file()
+        self.system_label.set(path.name if self.app.use_system_prompt else tr('Dreamhild-Standard'))
+
+    def build_system_menu(self):
+        menu = self.system_menu
+        menu.delete(0, 'end')
+        path = self.app.system_prompt_file()
+        self.system_choice = tk.BooleanVar(self, value=self.app.use_system_prompt)
+        menu.add_radiobutton(label=tr('Dreamhild-Standard'), variable=self.system_choice, value=False,
+                             command=lambda: self.choose_system_prompt(path, False))
+        if path:
+            menu.add_radiobutton(label=path.name, variable=self.system_choice, value=True,
+                                 command=lambda: self.choose_system_prompt(path, True))
+        menu.add_separator()
+        if path:
+            menu.add_command(label=tr('Eigenen Systemprompt aus der Liste entfernen'),
+                             command=lambda: self.choose_system_prompt(None, False))
+        menu.add_command(label=tr('Systemprompt-Datei öffnen …'), command=self.open_system_prompt)
+
+    def choose_system_prompt(self, path, active):
+        if active:
+            try:
+                read_system_prompt(path)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror(tr('Systemprompt'), str(exc), parent=self)
+                return
+        self.app.set_system_prompt(path, active)
+        self.update_system_label()
+
+    def open_system_prompt(self):
+        current = self.app.system_prompt_file()
+        file = filedialog.askopenfilename(parent=self, title=tr('Systemprompt-Datei öffnen …'),
+                                          initialdir=current.parent if current and current.parent.is_dir() else ROOT,
+                                          filetypes=[(tr('Textdateien'), '*.txt')])
+        if file:
+            self.choose_system_prompt(Path(file).resolve(), True)
 
     def choose_model(self,choice,path=None):
         if choice == 'custom':
@@ -393,6 +451,7 @@ class PromptAssistant(tk.Toplevel):
         self.update_checkpoint(self.model_key)
         self.include_box.configure(text=tr('Aktuellen Prompt einbeziehen'))
         self.update_model_label()
+        self.update_system_label()
         self.update_send_state()
         self.redraw_chat()
         if not self.working:
@@ -713,6 +772,13 @@ class PromptAssistant(tk.Toplevel):
             except (OSError,ValueError) as exc:
                 self.status.set(str(exc))
                 return False
+        system_prompt = ''
+        if self.app.use_system_prompt and transfer is None:
+            try:
+                system_prompt = read_system_prompt(self.app.system_prompt_file())
+            except (OSError, ValueError) as exc:
+                self.status.set(str(exc))
+                return False
         missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec))
         if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
             return
@@ -739,7 +805,7 @@ class PromptAssistant(tk.Toplevel):
                 gpu = self.app.gpu_for_inference(image=False, event=self.cancel, status=status) if device=='cuda' else nullcontext()
                 with exclusive('prompt-assistant-inference', self.cancel), gpu:
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,
-                                    model_key=model_key,runtime=runtime,device=device,
+                                    model_key=model_key,runtime=runtime,device=device,system_prompt=system_prompt,
                                     preview=lambda text:self.events.put(('preview',text)),
                                     translations=transfer[2] if transfer else None)
                 self.events.put(('reply',result))

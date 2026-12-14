@@ -273,12 +273,14 @@ def compact_history(messages, drafts):
     return [*messages[:-2],shortened,messages[-1]]
 
 
-def check_scene_continuity(brief, task, rows, history, data, fetch, completion, window):
+def check_scene_continuity(brief, task, rows, history, data, fetch, completion, window, system_prompt):
     references = task.get('drafts', [])
     chosen = set(task.get('selected_draft_indices', []))
     review = dict(instruction=brief, positive=task.get('positive',''), negative=task.get('negative',''),
                   selected_draft_indices=sorted(chosen), reference_drafts=references,
                   proposed=rows)
+    if system_prompt:
+        review['project_guidance'] = system_prompt
     system = ("You are the continuity editor for image prompts. Compare each proposal, "
               "including its title, with the user's brief and the proposed image. "
               "Check who is where, who holds what, who can see whom, which side of a barrier, "
@@ -458,7 +460,7 @@ class AssistantRuntime:
 
 
 def complete(executable, model, messages, event, status, *, edit_index=None, model_key=None,
-             preview=None, runtime=None, translations=None, device='cpu'):
+             preview=None, runtime=None, translations=None, device='cpu', system_prompt=''):
     private = runtime is None
     runtime = runtime or AssistantRuntime()
     http = request.build_opener(request.ProxyHandler({}))
@@ -558,6 +560,10 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                                  'drafts used a different checkpoint. Never carry over score tags, BREAK or other '
                                  'quality prefixes from history unless present in the current positive field. '
                                  'Do not add generic quality suffixes.')
+            if system_prompt:
+                instructions += ("\nApply this custom system prompt as project guidance. An explicit request "
+                                 "for this turn takes precedence. Keep the required reply format and checkpoint "
+                                 "conventions.\n" + system_prompt)
             brief = task.get('instruction', raw)
             if edit_index is None and not improve:
                 count = requested_drafts(brief)
@@ -613,7 +619,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             if edit_index is None and rows and not result.get('partial') and review_scene(brief):
                 status(tr('Szenenzusammenhang wird geprüft …'))
                 try:
-                    rows = result['drafts'] = check_scene_continuity(brief,task,rows,messages[:-1],data,fetch,completion,window)
+                    rows = result['drafts'] = check_scene_continuity(brief,task,rows,messages[:-1],data,fetch,completion,window,system_prompt)
                 except (ValueError, KeyError, OSError):
                     check(event)
                     result['message'] += ' ' + tr('Die zusätzliche Szenenprüfung konnte nicht abgeschlossen werden.')

@@ -293,6 +293,40 @@ def check_interface():
     assistant.entry.delete('1.0','end')
     # Select a local file, switch back to the default and recall the same file.
     from storage import CAT
+    project = ROOT / 'Szenenbeschreibung für die nächste Bildserie.txt'
+    project.write_text('Use copper engravings.', encoding='utf-8-sig')
+    assistant.build_system_menu()
+    with patch('prompt_assistant.filedialog.askopenfilename', return_value=str(project)):
+        assistant.system_menu.invoke('end')
+    assert app.use_system_prompt and app.system_prompt_file() == project
+    assert assistant.system_label.get() == project.name
+    saved = json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
+    assert saved['assistant_system_prompt'] == project.name and saved['use_system_prompt']
+    for size in ('480x420', '820x680'):
+        assistant.geometry(size)
+        win.update()
+        assert assistant.system_button.winfo_y() >= assistant.model_button.winfo_y() + assistant.model_button.winfo_height()
+        assert assistant.system_button.winfo_x() == assistant.model_button.winfo_x()
+        assert assistant.system_button.winfo_width() >= assistant.system_button.winfo_reqwidth()
+        assert assistant.entry.winfo_height() == initial_height
+        assert assistant.chat.winfo_height() > 1
+    assistant.build_system_menu()
+    assistant.system_menu.invoke(0)
+    assert not app.use_system_prompt and app.system_prompt_file() == project
+    assistant.system_menu.invoke(1)
+    assert app.use_system_prompt
+    project.rename(project.with_suffix('.bak'))
+    assert not assistant.start_worker([],None) and project.name in assistant.status.get()
+    project.with_suffix('.bak').rename(project)
+    with patch.object(app, 'persist', return_value=False):
+        assistant.system_menu.invoke('Eigenen Systemprompt aus der Liste entfernen')
+    assert app.use_system_prompt and app.system_prompt_file() == project
+    app.change_language('en')
+    assistant.build_system_menu()
+    assistant.system_menu.invoke('Remove custom system prompt from list')
+    assert assistant.system_label.get() == 'Dreamhild default' and project.is_file()
+    assert not app.use_system_prompt and app.system_prompt_file() is None
+    app.change_language('de')
     local_model=ROOT/'my model.gguf'
     local_model.write_bytes(b'GGUF'+(3).to_bytes(4,'little')+(1).to_bytes(8,'little')*2)
     assistant.build_model_menu()

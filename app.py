@@ -104,6 +104,8 @@ class App:
                                  self.settings.get('assistant_device') != 'CPU' else 'CPU')
         self.assistant_device_label = tk.StringVar(win,value=self.assistant_device)
         self.gguf_path = self.settings.get('assistant_gguf','')
+        self.system_prompt_path = self.settings.get('assistant_system_prompt', '')
+        self.use_system_prompt = bool(self.system_prompt_path and self.settings.get('use_system_prompt'))
         self.assistant_model = self.settings.get('assistant_model','qwen')
         if self.assistant_model not in ('qwen', 'gemma') and not (self.assistant_model == 'custom' and self.gguf_path):
             self.assistant_model = 'qwen'
@@ -682,6 +684,19 @@ class App:
     def custom_gguf_path(self):
         return ROOT / self.gguf_path if self.gguf_path else None
 
+    def system_prompt_file(self):
+        return ROOT / self.system_prompt_path if self.system_prompt_path else None
+
+    def set_system_prompt(self, path, active):
+        previous = self.system_prompt_path, self.use_system_prompt
+        root = ROOT.resolve()
+        self.system_prompt_path = str(path.relative_to(root) if path.is_relative_to(root) else path) if path else ''
+        self.use_system_prompt = bool(path and active)
+        if not self.persist():
+            self.system_prompt_path, self.use_system_prompt = previous
+            return False
+        return True
+
     def set_assistant_model(self, choice, path=None):
         if self.assistant is not None and self.assistant.working:
             return False
@@ -829,7 +844,8 @@ class App:
         settings=dict(language=self.language,assistant_model=self.assistant_model,
                       compute=self.compute.get(),processing_by_compute=groups,
                       lut={'strength':self.look_controls.look().strength},
-                      assistant_gguf=self.gguf_path,
+                      assistant_gguf=self.gguf_path, assistant_system_prompt=self.system_prompt_path,
+                      use_system_prompt=self.use_system_prompt,
                       last=current,output=str(self.output),presets=self.presets,
                       preset_selection=active,prompt_presets=self.prompt_presets)
         for key in ('input_folder','assistant_device'):

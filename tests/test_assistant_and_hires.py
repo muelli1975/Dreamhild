@@ -36,6 +36,38 @@ class TestUpdates(unittest.TestCase):
                                       Event(),Mock(),runtime=runtime,model_key='pony')
                 self.assertEqual(result['drafts'][0]['prompt'],draft)
 
+    def test_system_prompt_file_and_chat_request(self):
+        from prompt_assistant import read_system_prompt
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'project.txt'
+            path.write_text('  Keep the copper engraving motif.  ', encoding='utf-8-sig')
+            guidance = read_system_prompt(path)
+            self.assertEqual(guidance, 'Keep the copper engraving motif.')
+            for invalid in (b'  ', b'abc\x00def', b'\xff'):
+                path.write_bytes(invalid)
+                with self.assertRaises(ValueError):
+                    read_system_prompt(path)
+
+        runtime = Mock()
+        runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+        runtime.start.return_value[0].poll.return_value = None
+        for custom in ('', guidance):
+            reply = dict(action='answer', message='Ja.', drafts=[])
+            chunk = dict(choices=[dict(delta=dict(content=json.dumps(reply)))])
+            with patch('assistant_backend.request.build_opener') as opener:
+                send = opener.return_value.open
+                send.side_effect = [io.BytesIO(b'{"status":"ok"}'), io.BytesIO(b'{}'),
+                                    io.BytesIO(('data: '+json.dumps(chunk)+'\n').encode())]
+                result = complete(None, None, [dict(role='user',content='Eine Frage')],
+                                  Event(), Mock(), runtime=runtime, model_key='pony', system_prompt=custom)
+                request = json.loads(send.call_args.args[0].data)
+            self.assertEqual(result['action'], 'answer')
+            system = request['messages'][0]
+            self.assertEqual(system['role'], 'system')
+            self.assertEqual(guidance in system['content'], bool(custom))
+            self.assertIn(PROMPT_STYLE['pony'], system['content'])
+            self.assertEqual(request['response_format']['type'], 'json_schema')
+
     def test_local_gguf_validates_file_and_resolves_split_model(self):
         with TemporaryDirectory() as folder:
             first = Path(folder) / 'model-00001-of-00002.gguf'

@@ -56,6 +56,7 @@ def check_stream(root, app, model):
     assert answer['role'] == 'assistant' and answer['content'].strip()
     if model == 'night':
         assert chat.turns[-1].get('items'), chat.status.get()
+        assert 'compass' in chat.drafts[chat.latest[0]][1].casefold(), chat.drafts[chat.latest[0]]
     assert chat.chat.yview()[1] == 1 and chat.chat.dlineinfo('end-1c')
     assert changes > 1, changes
     print(MODELS[model], changes, 'live updates,', scrolled, 'after scrolling.', flush=True)
@@ -76,6 +77,10 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
+            project = Path(temp) / 'project.txt'
+            project.write_text('For image drafts in this project, include a visible brass compass. '
+                               'Use the English word compass in each image draft.', encoding='utf-8')
+            app.assistant.choose_system_prompt(project, True)
             cases = ('art', 'night') if language_model == 'gemma' else ('art', 'night', 'illsemi')
             assert sum(check_stream(root, app, key) for key in cases) > 0
         finally:
