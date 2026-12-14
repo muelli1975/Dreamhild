@@ -12,8 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {model: art, subject: cinema, mode: dmd}
-          - {model: alpha, subject: museum, mode: dmd}
+          - {model: alpha, subject: cinema, mode: plain}
+          - {model: alpha, subject: museum, mode: plain}
+          - {model: art, subject: cinema, mode: plain}
+          - {model: art, subject: museum, mode: plain}
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
