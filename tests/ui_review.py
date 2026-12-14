@@ -1109,16 +1109,16 @@ def check_interface():
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']
     snapshot(win,folder/'Dreamhild-VOSR.png')
-    import upscale_sizes as sizes
-    assert tuple(app.size_menu.choices)==sizes.CHOICES
+    import upscale_sizes as scale_sizes
+    assert tuple(app.size_menu.choices)==scale_sizes.CHOICES
     assert app.size_menu.entrycget(2,'state')=='disabled'
     for lang in ('en','de'):
         app.change_language(lang)
-        for choice in (sizes.DOUBLE,sizes.QUADRUPLE,sizes.LONG,sizes.SHORT):
+        for choice in (scale_sizes.DOUBLE,scale_sizes.QUADRUPLE,scale_sizes.LONG,scale_sizes.SHORT):
             app.size_menu.invoke(app.size_menu.choices[choice][1])
             win.update()
             assert app.size_button.cget('text')==tr(choice)
-            assert app.side_entry.winfo_ismapped()==(choice in sizes.CUSTOM)
+            assert app.side_entry.winfo_ismapped()==(choice in scale_sizes.CUSTOM)
             assert app.size_button.winfo_width()>=app.size_button.winfo_reqwidth()
             assert 'px' in app.height_hint(choice)
         app.side_pixels.set('1000')
@@ -1133,7 +1133,7 @@ def check_interface():
     app.method.set(PROCEDURES[0])
     app.restore(saved_size)
     assert app.state()==saved_size and '2401'==app.side_pixels.get()
-    app.height.set(sizes.UHD)
+    app.height.set(scale_sizes.UHD)
     for source,size,destination,expected in (
             ('real','1216 × 832','flux','1536 × 1024'),
             ('z','1248 × 832','flux','1248 × 832'),
@@ -1799,10 +1799,12 @@ def check_interface():
             large=Image.new('RGB',(1024,1536),'green')
             large.save(hires)
             app.accept_variant((hires,dict(portrait,method=SD15_LATENT),1),large)
-            assert app.apply.instate(['disabled'])
-            render.reset_mock()
+            assert app.apply.cget('text')=='Variante verkleinern · 720 × 1080'
             app.submit(True)
-            render.assert_not_called()
+            graph,metadata=render.call_args.args[:2]
+            assert metadata['source']==hires.name and metadata['upscaler'] is None
+            assert graph['50']['inputs']['upscale_method']=='lanczos' and '20' not in graph
+            assert graph['50']['inputs']['height']==1080 and 'ultra' not in app.job_keys
             for choice,expected in [('2×',(2048,3072)),('4×',(4096,6144)),('Lange Seite',(1667,2500))]:
                 app.side_pixels.set('2500')
                 app.height.set(choice)

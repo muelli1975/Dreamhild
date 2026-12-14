@@ -24,6 +24,12 @@ class UpscaleSizeTest(unittest.TestCase):
         self.assertFalse(available((3840,2160),'4×'))
         self.assertFalse(available((1920,1080),FULL_HD))
 
+    def test_reduce_refined_only(self):
+        for size in [(1080,1920),(1024,1536)]:
+            self.assertFalse(available(size,FULL_HD))
+            self.assertTrue(available(size,FULL_HD,allow_reduction=True))
+        self.assertFalse(available((1920,1080),FULL_HD,allow_reduction=True))
+
     def test_graph_exact_edge(self):
         source=1920,1080
         target=upscale_size(source,LONG,3000)

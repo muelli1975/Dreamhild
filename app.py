@@ -1287,14 +1287,14 @@ class App:
         width, height = map(int, self.format.get().split(' × '))
         return 'Hires · {} × {}'.format(*hires_size(self.method.get(),width,height))
 
-    def upscale_size(self, source=None, choice=None):
+    def upscale_size(self, source=None, choice=None, *, variant=False):
         if source is None:
             source = tuple(map(int,self.format.get().split(' × ')))
-        return sizes.upscale_size(source,choice or self.height.get(),self.side_pixels.get())
+        return sizes.upscale_size(source,choice or self.height.get(),self.side_pixels.get(),allow_reduction=variant)
 
-    def upscale_error(self, source=None):
+    def upscale_error(self, source=None, *, variant=False):
         try:
-            self.upscale_size(source)
+            self.upscale_size(source,variant=variant)
         except ValueError as exc:
             return str(exc)
         return ''
@@ -1303,7 +1303,7 @@ class App:
         if self.method.get()==PROCEDURES[1]:
             def describe(label, source):
                 try:
-                    dest = '{} × {} px'.format(*self.upscale_size(source,choice))
+                    dest = '{} × {} px'.format(*self.upscale_size(source,choice,variant=label=='Variante berechnen' and self.scale_variant()))
                 except ValueError as exc:
                     dest = str(exc)
                 return f'{tr(label)} · {source[0]} × {source[1]} px → {dest}'
@@ -1311,7 +1311,7 @@ class App:
             hint = describe('Generieren',source)
             if self.base:
                 other = self.variant_image.size if self.scale_variant() else self.base_image.size
-                if other != source:
+                if other != source or self.scale_variant():
                     hint += '\n' + describe('Variante berechnen',other)
             return hint
         width, height = map(int, self.format.get().split(' × '))
@@ -1396,9 +1396,11 @@ class App:
         if not self.base:
             return tr('Zuerst ein Bild generieren oder öffnen.')
         if self.method.get()==PROCEDURES[1]:
-            error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size)
+            error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size,variant=self.scale_variant())
             if error:return error
         if self.scale_variant():
+            if self.upscale_size(self.variant_image.size,variant=True)[1] < self.variant_image.height:
+                return tr('Das gewählte Ergebnis mit Lanczos verkleinern. Für das Grundbild „Base“ auswählen.')
             return tr('Das gewählte Ergebnis vergrößern. Für das Grundbild „Base“ auswählen.')
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
 
@@ -1420,7 +1422,7 @@ class App:
             self.size_row.grid()
             self.size_button.configure(text=tr(self.height.get()))
             for choice, (menu,index) in self.size_menu.choices.items():
-                usable = sizes.available((w,h),choice) or (other and sizes.available(other,choice))
+                usable = sizes.available((w,h),choice) or (other and sizes.available(other,choice,allow_reduction=self.scale_variant()))
                 menu.entryconfigure(index,label=tr(choice),state='normal' if usable else 'disabled')
             for widget in (self.side_entry,self.side_unit):
                 if self.height.get() in sizes.CUSTOM: widget.grid()
@@ -1474,13 +1476,15 @@ class App:
         if can_apply:
             extend=self.scale_variant()
             source_size=other
-            if pure and self.upscale_error(source_size):
+            if pure and self.upscale_error(source_size,variant=extend):
                 can_apply = False
             else:
-                bw,bh=self.upscale_size(source_size) if pure else target_size(*source_size,self.output_height(source_size))
+                bw,bh=self.upscale_size(source_size,variant=extend) if pure else target_size(*source_size,self.output_height(source_size))
                 needs_up |= uses_upscaler(method,*source_size,bh)
                 needs_output |= separate_output and bh > hires_size(method,w,h)[1]
-                label='Variante vergrößern · {} × {}' if extend else 'Variante berechnen · {} × {}'
+                label='Variante berechnen · {} × {}'
+                if extend:
+                    label='Variante verkleinern · {} × {}' if bh<source_size[1] else 'Variante vergrößern · {} × {}'
                 variant_text=tr(label,bw,bh)
         # Keep every row in place, including the empty preview and the first render.
         self.apply.configure(text=variant_text,
@@ -1549,7 +1553,7 @@ class App:
         if method not in methods_for(recipe['model']):return
         source_size=recipe['width'],recipe['height']
         try:
-            exact=self.upscale_size(source_size) if method==PROCEDURES[1] else None
+            exact=self.upscale_size(source_size,variant=reuse and self.scale_variant()) if method==PROCEDURES[1] else None
         except ValueError as exc:
             self.status.set(str(exc))
             return
