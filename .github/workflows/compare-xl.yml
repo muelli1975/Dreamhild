@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {model: lightning, subject: museum, mode: plain}
-          - {model: lightning, subject: cinema, mode: plain}
+          - {model: art, subject: cinema, mode: dmd}
+          - {model: art, subject: museum, mode: dmd}
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
