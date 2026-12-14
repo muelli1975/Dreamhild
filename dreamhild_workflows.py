@@ -367,7 +367,7 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
 
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
-                 final_upscaler='ultra'):
+                 final_upscaler='ultra', upscale_target=None):
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
@@ -375,7 +375,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     input_width, input_height = recipe['width'], recipe['height']
-    w, h = target_size(input_width, input_height, height)
+    w, h = upscale_target if method == PROCEDURES[1] and upscale_target else target_size(input_width, input_height, height)
     if method in LATENT_METHODS:
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):

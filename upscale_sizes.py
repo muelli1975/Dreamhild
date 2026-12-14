@@ -1,0 +1,44 @@
+"""Output choices for Upscale only. Preserve the requested edge exactly."""
+from language import tr
+
+DOUBLE, QUADRUPLE = '2×', '4×'
+FULL_HD, UHD = '1080 px Höhe', '2160 px Höhe'
+LONG, SHORT = 'Lange Seite', 'Kurze Seite'
+CUSTOM = (LONG, SHORT)
+CHOICES = (DOUBLE, QUADRUPLE, FULL_HD, UHD, LONG, SHORT)
+MAX_SIDE, MAX_PIXELS = 16384, 60_000_000
+
+
+def upscale_size(source, choice, pixels='2160'):
+    width, height = source
+    if choice in (DOUBLE, QUADRUPLE):
+        factor = 2 if choice == DOUBLE else 4
+        target = width * factor, height * factor
+    else:
+        if choice in CUSTOM:
+            value = str(pixels).strip()
+            if not (value.isascii() and value.isdecimal() and len(value) <= 5 and 1 <= int(value) <= MAX_SIDE):
+                raise ValueError(tr('Seitenlänge von 1 bis 16384 px eingeben.'))
+            edge = int(value)
+            horizontal = (width >= height) == (choice == LONG)
+        elif choice in (FULL_HD, UHD):
+            edge, horizontal = (1080 if choice == FULL_HD else 2160), False
+        else:
+            raise ValueError(tr('Bitte eine Zielgröße wählen.'))
+        target = (edge, round(height * edge / width)) if horizontal else (round(width * edge / height), edge)
+    if target[0] <= width or target[1] <= height:
+        raise ValueError(tr('Ziel muss größer als {} × {} px sein.', width, height))
+    if max(target) > MAX_SIDE or target[0] * target[1] > MAX_PIXELS:
+        raise ValueError(tr('Maximal 16384 px je Seite und 60 Megapixel.'))
+    return target
+
+
+def available(source, choice):
+    # Custom choices remain editable even while the field is empty or invalid.
+    if choice in CUSTOM:
+        return True
+    try:
+        upscale_size(source, choice)
+    except ValueError:
+        return False
+    return True

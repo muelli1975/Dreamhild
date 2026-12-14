@@ -53,10 +53,7 @@
   "Bearbeiten": "Edit",
   "Bedienhilfe": "Controls",
   "Bedienhilfe öffnen oder schließen": "Open or close the controls guide",
-  "Das gewählte Ergebnis mit Lanczos verkleinern. Für das Grundbild „Base“ auswählen.": "Reduce the selected result with Lanczos. Select Base to use the original.",
   "Das gewählte Ergebnis vergrößern. Für das Grundbild „Base“ auswählen.": "Enlarge the selected result. Select Base to use the original.",
-  "Das Grundbild hat bereits die Zielgröße. Es wird nur einmal gespeichert.": "The base image already has the target size. It is saved only once.",
-  "Variante verkleinern · {} × {}": "Reduce variant · {} × {}",
   "Variante vergrößern · {} × {}": "Enlarge variant · {} × {}",
   "Berechnung fehlgeschlagen. Details: logs/backend.log": "Rendering failed. See logs/backend.log for details.",
   "Bereit": "Ready",
@@ -242,7 +239,6 @@
   "{} vergrößert das Bild. Bei {} × {} px verfeinern und mit Lanczos auf {} skalieren.": "{} enlarges the image. Refine at {} × {} px and scale to {} with Lanczos.",
   "DMD2 generiert in 8 Schritten. Latent auf {} × {} px vergrößern und in 4 Schritten verfeinern. Ausgabe mit {} · {}": "DMD2 generates in 8 steps. Enlarge in latent space to {} × {} px and refine in 4 steps. Output with {} · {}",
   "Leer lassen für zufällige Seeds. Bei festem Seed zählt jede Variante um eins weiter.": "Leave blank for random seeds. A fixed seed increases by one per variation.",
-  "Lanczos passt das Bild auf {} an.": "Lanczos resizes the image to {}.",
   "{} wird vorbereitet …": "Preparing {} …",
   "Fertig · {:.1f} s": "Done · {:.1f} s",
   "{} wird geprüft …": "Checking {} …",
@@ -373,5 +369,12 @@
   "ComfyUI konnte nicht starten. Details in logs/backend.log.": "ComfyUI could not start. See logs/backend.log.",
   "ComfyUI verwendet ein anderes Gerät als ausgewählt. Details in logs/backend.log.": "ComfyUI is using a different device. See logs/backend.log.",
   "AMD (ROCm) wird geprüft …": "Checking AMD (ROCm) …",
-  "AMD (ROCm) ist nicht verfügbar. Prüfe Grafikkarte und Treiber oder wähle CPU und starte Dreamhild neu. Details in logs/setup.log.": "AMD (ROCm) is unavailable. Check your GPU and drivers or select CPU and restart Dreamhild. See logs/setup.log."
+  "AMD (ROCm) ist nicht verfügbar. Prüfe Grafikkarte und Treiber oder wähle CPU und starte Dreamhild neu. Details in logs/setup.log.": "AMD (ROCm) is unavailable. Check your GPU and drivers or select CPU and restart Dreamhild. See logs/setup.log.",
+  "2×, 4×, Bildhöhe oder Seitenlänge in Pixeln wählen. Nur größere Ziele sind möglich.": "Choose 2×, 4×, image height or an edge in pixels. Only larger targets are available.",
+  "Lange Seite": "Long side",
+  "Kurze Seite": "Short side",
+  "Seitenlänge von 1 bis 16384 px eingeben.": "Enter a side length from 1 to 16384 px.",
+  "Bitte eine Zielgröße wählen.": "Choose a target size.",
+  "Ziel muss größer als {} × {} px sein.": "Target must exceed {} × {} px.",
+  "Maximal 16384 px je Seite und 60 Megapixel.": "Maximum 16384 px per side and 60 megapixels."
 }

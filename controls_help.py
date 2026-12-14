@@ -37,6 +37,7 @@ GUIDE_COLUMNS = (
             ('Prompts → Beispiele', 'Ein Motiv wählen und die verfügbaren Promptfelder ersetzen'),
             ('Prompt speichern …', 'Prompt und, falls vorhanden, Negativprompt speichern'),
             ('Prompt verbessern', 'Vorschlag in der Prompt-Assistenz prüfen und bei Bedarf übernehmen'),
+            ('Upscale', '2×, 4×, Bildhöhe oder Seitenlänge in Pixeln wählen. Nur größere Ziele sind möglich.'),
             ('Hires Fix · Latent 2-Pass', 'Zweimal verfeinern. Den Upscaler nur für größere Ausgaben wählen.'),
             ('Hires-Upscaler', 'Vor der Verfeinerung auf die doppelte Grundgröße skalieren'),
             ('Ausgabe-Upscaler', 'Nach der Verfeinerung weiter vergrößern. Maus über den Namen halten, um die Wirkung zu sehen.'),

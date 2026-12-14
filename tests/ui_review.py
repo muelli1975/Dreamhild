@@ -155,7 +155,7 @@ def check_interface():
             assert action.winfo_width()>=action.winfo_reqwidth()
         assert app.defaults_button.winfo_rootx()+app.defaults_button.winfo_width()<app.preload_button.winfo_rootx()
         for title, field in [(size_label, app.formatbox), (count_label, app.countbox),
-                             ('Upscaler', app.upbox), (target_label, app.height_box)]:
+                             ('Upscaler', app.upbox), (target_label, app.size_button)]:
             caption = by_text(title)
             assert caption.winfo_rootx() + caption.winfo_width() <= field.winfo_rootx()
             assert abs((caption.winfo_rooty() + caption.winfo_height()/2)
@@ -1099,7 +1099,8 @@ def check_interface():
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
     app.height.set('1080 px Höhe')
-    for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
+    assert 'größer' in app.method_hint(PROCEDURES[1])
+    for method in (PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
     app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
@@ -1108,6 +1109,31 @@ def check_interface():
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']
     snapshot(win,folder/'Dreamhild-VOSR.png')
+    import upscale_sizes as sizes
+    assert tuple(app.size_menu.choices)==sizes.CHOICES
+    assert app.size_menu.entrycget(2,'state')=='disabled'
+    for lang in ('en','de'):
+        app.change_language(lang)
+        for choice in (sizes.DOUBLE,sizes.QUADRUPLE,sizes.LONG,sizes.SHORT):
+            app.size_menu.invoke(app.size_menu.choices[choice][1])
+            win.update()
+            assert app.size_button.cget('text')==tr(choice)
+            assert app.side_entry.winfo_ismapped()==(choice in sizes.CUSTOM)
+            assert app.size_button.winfo_width()>=app.size_button.winfo_reqwidth()
+            assert 'px' in app.height_hint(choice)
+        app.side_pixels.set('1000')
+        assert app.start.instate(['disabled'])
+        app.side_pixels.set('')
+        assert app.start.instate(['disabled'])
+        app.side_pixels.set('2401')
+        assert not app.start.instate(['disabled']) and '4268 × 2401' in app.summary.get()
+        win.update()
+        snapshot(win,folder/f'Dreamhild-size-{lang}.png')
+    saved_size=app.state()
+    app.method.set(PROCEDURES[0])
+    app.restore(saved_size)
+    assert app.state()==saved_size and '2401'==app.side_pixels.get()
+    app.height.set(sizes.UHD)
     for source,size,destination,expected in (
             ('real','1216 × 832','flux','1536 × 1024'),
             ('z','1248 × 832','flux','1248 × 832'),
@@ -1773,13 +1799,19 @@ def check_interface():
             large=Image.new('RGB',(1024,1536),'green')
             large.save(hires)
             app.accept_variant((hires,dict(portrait,method=SD15_LATENT),1),large)
-            assert 'Variante verkleinern · 720 × 1080' == app.apply.cget('text')
+            assert app.apply.instate(['disabled'])
+            render.reset_mock()
             app.submit(True)
-            graph,metadata=render.call_args.args[:2]
-            assert metadata['source']==hires.name and metadata['upscaler'] is None
-            assert graph['50']['inputs']['upscale_method']=='lanczos' and '20' not in graph
-            assert 'ultra' not in app.job_keys
-            assert graph['50']['inputs']['height']==1080
+            render.assert_not_called()
+            for choice,expected in [('2×',(2048,3072)),('4×',(4096,6144)),('Lange Seite',(1667,2500))]:
+                app.side_pixels.set('2500')
+                app.height.set(choice)
+                assert not app.apply.instate(['disabled'])
+                app.submit(True)
+                graph,metadata=render.call_args.args[:2]
+                assert metadata['source']==hires.name and metadata['upscaler']=='ultra'
+                assert tuple(graph['50']['inputs'][k] for k in ('width','height'))==expected
+            app.height.set('1080 px Höhe')
             app.variant_image=Image.new('RGB',(720,1080))
             app.refresh()
             assert app.apply.winfo_ismapped() and app.apply.instate(['disabled'])

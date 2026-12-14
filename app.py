@@ -5,6 +5,7 @@ from math import ceil, gcd
 from pathlib import Path
 from technical_logs import TechnicalLog, prepare_technical_logs
 import queue
+import upscale_sizes as sizes
 from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, png_values, variation_seeds
 import shutil
 import sys
@@ -56,7 +57,7 @@ SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES,
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
 
-OUTPUT_KEYS = ('method', 'height', 'up', 'final_up')
+OUTPUT_KEYS = ('method', 'height', 'side_pixels', 'up', 'final_up')
 
 
 def processing_settings(settings):
@@ -134,7 +135,8 @@ class App:
         self.model=tk.StringVar(value=MODELS['pony'])
         self.format=tk.StringVar(value='1216 × 832')
         self.method=tk.StringVar(value=PROCEDURES[0])
-        self.height=tk.StringVar(value='2160 px Höhe')
+        self.height=tk.StringVar(value=sizes.UHD)
+        self.side_pixels=tk.StringVar(value='2160')
         self.up=tk.StringVar(value=UPSCALERS['ultra'])
         self.glasses=tk.BooleanVar(value=False)
         self.final_up=tk.StringVar(value=UPSCALERS['ultra'])
@@ -155,6 +157,8 @@ class App:
             previous = preset.get('up') if preset.get('method')==SD15_LATENT else None
             preset.setdefault('final_up', previous or UPSCALERS['ultra'])
             preset.setdefault('glasses',False)
+            if preset.get('method') == PROCEDURES[1] and preset.get('height') == SHORT_EDGE:
+                preset.update(height=sizes.SHORT, side_pixels='2160')
         self.prompt_presets=saved_entries('prompt_presets')
         active=self.settings.get('preset_selection')
         if isinstance(active,str) and active in self.presets:
@@ -415,6 +419,23 @@ class App:
         self.target_hints = ModelHints(self.height_box, self.height.get, lambda: self.language, self.height_hint)
         self.target_hints.bind_choices(lambda: self.height_choices.values)
 
+        self.size_row = ttk.Frame(scaling)
+        self.size_row.grid(row=2,column=1,sticky='ew',pady=(4,0))
+        self.size_row.columnconfigure(0,weight=1)
+        self.size_button = ttk.Menubutton(self.size_row,style='Input.TMenubutton')
+        self.size_button.grid(row=0,column=0,sticky='ew')
+        self.size_menu = SelectionMenu(self.size_button,self.height,**options)
+        self.size_button.configure(menu=self.size_menu)
+        for choice in sizes.CHOICES:
+            self.size_menu.add_choice(tr(choice),choice,None,menu=self.size_menu)
+        self.size_hints = ModelHints(self.size_button,self.height.get,lambda:self.language,self.height_hint)
+        self.size_hints.bind_menu(self.size_menu)
+        self.side_entry = ttk.Entry(self.size_row,textvariable=self.side_pixels,width=6)
+        self.side_entry.grid(row=0,column=1,padx=(5,0))
+        self.side_unit = ttk.Label(self.size_row,text='px')
+        self.side_unit.grid(row=0,column=2,padx=(3,0))
+        self.controls.extend(((self.side_entry,'normal'),(self.size_button,'normal')))
+
         actions = ttk.Frame(sidebar)
         actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
         actions.columnconfigure(0,weight=1)
@@ -470,7 +491,7 @@ class App:
         attach_tooltip(self.apply,self.variant_hint)
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
-        for v in (self.height,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
+        for v in (self.height,self.side_pixels,self.method,self.format):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         last=self.settings['last'].copy()
@@ -484,13 +505,13 @@ class App:
             self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
         self.refresh()
         self.preset_update=None
-        for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.seed,self.count,self.glasses):
+        for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.side_pixels,self.seed,self.count,self.glasses):
             variable.trace_add('write',self.schedule_preset_update)
         for field in (self.prompt,self.negative):
             field.edit_modified(False)
             field.bind('<<Modified>>',self.prompt_modified)
         self.schedule_preset_update()
-        self.editors = (self.prompt,self.negative,entry,self.countbox)
+        self.editors = (self.prompt,self.negative,entry,self.countbox,self.side_entry)
         bind_editor_focus(win, self.editors)
         # RestoRenate 1.5 reserves the complete LUT row, with the save button
         # allowed below it. Keep the compact layout available on small displays.
@@ -556,7 +577,7 @@ class App:
             return
         self.language = configure_language(code)
         self.language_button.configure(text=LANGUAGES[self.language])
-        for hint in (self.glasses_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.target_hints):
+        for hint in (self.glasses_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.target_hints,self.size_hints):
             hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
@@ -728,7 +749,7 @@ class App:
 
     def state(self):
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),glasses=self.glasses.get(),
-                    height=self.height.get(),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
+                    height=self.height.get(),**({'side_pixels':self.side_pixels.get()} if self.height.get() in sizes.CUSTOM else {}),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
     def unavailable_choice(self,state):
@@ -736,10 +757,13 @@ class App:
                 any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up')))
 
     def restore(self, d):
+        if d.get('height') == SHORT_EDGE and d.get('method') == PROCEDURES[1]:
+            d = dict(d,height=sizes.SHORT,side_pixels='2160')
+        self.side_pixels.set(str(d.get('side_pixels','2160')))
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE)),('up',self.up,self.available_upscalers.values()),
+                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE,*sizes.CHOICES)),('up',self.up,self.available_upscalers.values()),
                                 ('final_up',self.final_up,self.available_upscalers.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
@@ -813,7 +837,7 @@ class App:
         if active not in self.presets or self.presets[active]!=current:
             active=''
         groups=processing_settings(self.settings)
-        groups[self.processing_group]={k:current[k] for k in OUTPUT_KEYS}
+        groups[self.processing_group]={k:current[k] for k in OUTPUT_KEYS if k in current}
         settings=dict(language=self.language,assistant_model=self.assistant_model,
                       compute=self.compute.get(),processing_by_compute=groups,
                       lut={'strength':self.look_controls.look().strength},
@@ -841,6 +865,9 @@ class App:
             if not any(value.strip() for value in state.values()):
                 messagebox.showinfo(title,tr('Bitte einen Prompt eingeben.'),parent=self.win)
                 return
+        elif state['method']==PROCEDURES[1] and self.upscale_error():
+            messagebox.showerror(tr('Zielgröße'),self.upscale_error(),parent=self.win)
+            return
         elif state['seed'] and parse_seed(state['seed']) is None:
             messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.',MAX_SEED),parent=self.win)
             return
@@ -1260,7 +1287,33 @@ class App:
         width, height = map(int, self.format.get().split(' × '))
         return 'Hires · {} × {}'.format(*hires_size(self.method.get(),width,height))
 
+    def upscale_size(self, source=None, choice=None):
+        if source is None:
+            source = tuple(map(int,self.format.get().split(' × ')))
+        return sizes.upscale_size(source,choice or self.height.get(),self.side_pixels.get())
+
+    def upscale_error(self, source=None):
+        try:
+            self.upscale_size(source)
+        except ValueError as exc:
+            return str(exc)
+        return ''
+
     def height_hint(self, choice):
+        if self.method.get()==PROCEDURES[1]:
+            def describe(label, source):
+                try:
+                    dest = '{} × {} px'.format(*self.upscale_size(source,choice))
+                except ValueError as exc:
+                    dest = str(exc)
+                return f'{tr(label)} · {source[0]} × {source[1]} px → {dest}'
+            source = tuple(map(int,self.format.get().split(' × ')))
+            hint = describe('Generieren',source)
+            if self.base:
+                other = self.variant_image.size if self.scale_variant() else self.base_image.size
+                if other != source:
+                    hint += '\n' + describe('Variante berechnen',other)
+            return hint
         width, height = map(int, self.format.get().split(' × '))
         target = selected_height(self.method.get(), choice, width, height)
         size = '{} × {} px'.format(*target_size(width, height, target))
@@ -1277,6 +1330,14 @@ class App:
         if method == PROCEDURES[0]:
             return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
         choice = self.height.get()
+        if method==PROCEDURES[1]:
+            if choice not in sizes.CHOICES:
+                choice=sizes.UHD
+            try:
+                target='{} × {} px'.format(*self.upscale_size((width,height),choice))
+            except ValueError as exc:
+                return str(exc)
+            return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
         if choice == WORK_SIZE and method not in HIRES_SIZES:
             choice = '2160 px Höhe'
         output = selected_height(method, choice, width, height)
@@ -1289,12 +1350,6 @@ class App:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
             final = self.final_up.get() if output > height*3 else 'Lanczos'
             return hint + ' ' + tr('Ausgabe mit {} · {}',final,target)
-        if method == PROCEDURES[1]:
-            if output == height:
-                return tr('Das Grundbild hat bereits die Zielgröße. Es wird nur einmal gespeichert.')
-            if output < height:
-                return tr('Lanczos passt das Bild auf {} an.',target)
-            return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
         if method == PROCEDURES[2]:
             if output == height:
                 return tr('Das Grundbild hat bereits die Zielgröße. Details bei {} ohne Upscaler verfeinern.',target)
@@ -1329,6 +1384,8 @@ class App:
 
     def output_height(self, size=None):
         width,height=size or map(int,self.format.get().split(' × '))
+        if self.method.get()==PROCEDURES[1]:
+            return self.upscale_size((width,height))[1]
         return selected_height(self.method.get(),self.height.get(),width,height)
 
     def scale_variant(self):
@@ -1338,9 +1395,10 @@ class App:
     def variant_hint(self):
         if not self.base:
             return tr('Zuerst ein Bild generieren oder öffnen.')
+        if self.method.get()==PROCEDURES[1]:
+            error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size)
+            if error:return error
         if self.scale_variant():
-            if self.output_height(self.variant_image.size) < self.variant_image.height:
-                return tr('Das gewählte Ergebnis mit Lanczos verkleinern. Für das Grundbild „Base“ auswählen.')
             return tr('Das gewählte Ergebnis vergrößern. Für das Grundbild „Base“ auswählen.')
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
 
@@ -1348,15 +1406,36 @@ class App:
         self.embeddings.refresh()
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
-        heights=list(HEIGHTS)
-        if self.method.get() in HIRES_SIZES:heights.append(WORK_SIZE)
-        if self.height.get() not in heights:self.height.set('2160 px Höhe')
-        self.height_choices.set_values(heights)
-        target=self.output_height()
         method=self.method.get()
+        pure = method==PROCEDURES[1]
+        other = (self.variant_image.size if self.scale_variant() else self.base_image.size) if self.base else None
+        heights=list(HEIGHTS)
+        if method in HIRES_SIZES:heights.append(WORK_SIZE)
+        if pure:
+            if self.height.get() == SHORT_EDGE:
+                self.height.set(sizes.SHORT)
+                self.side_pixels.set('2160')
+            elif self.height.get() not in sizes.CHOICES:
+                self.height.set(sizes.UHD)
+            self.size_row.grid()
+            self.size_button.configure(text=tr(self.height.get()))
+            for choice, (menu,index) in self.size_menu.choices.items():
+                usable = sizes.available((w,h),choice) or (other and sizes.available(other,choice))
+                menu.entryconfigure(index,label=tr(choice),state='normal' if usable else 'disabled')
+            for widget in (self.side_entry,self.side_unit):
+                if self.height.get() in sizes.CUSTOM: widget.grid()
+                else: widget.grid_remove()
+        else:
+            self.size_row.grid_remove()
+            if self.height.get() not in heights:self.height.set(sizes.UHD)
+        self.height_choices.set_values(heights)
+        error=self.upscale_error() if pure else ''
+        target=0 if error else self.output_height()
+        if not self.busy:
+            self.start.configure(state='disabled' if error else 'normal')
         classic = method==CLASSIC
         separate_output = method in (*SD15_HIRES,CLASSIC)
-        if target:
+        if target or pure:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
@@ -1372,13 +1451,13 @@ class App:
             else:
                 control.grid_remove()
         for control in (self.height_label_widget,self.height_box):
-            if classic:
+            if classic or (pure and control==self.height_box):
                 control.grid_remove()
             else:
                 control.grid()
         self.look_controls.update_image()
-        a,b=target_size(w,h,target)
-        summary = tr('Ausgabe  {} × {} px', a, b)
+        a,b=self.upscale_size() if pure and not error else target_size(w,h,target)
+        summary = error or tr('Ausgabe  {} × {} px', a, b)
         if self.method.get() == PROCEDURES[2]:
             steps,_,_,_,denoise=REFINE[identity(MODELS,self.model.get())]
             details = tr(' · {} Schritte · Denoise {:.2f}', steps, denoise)
@@ -1387,22 +1466,21 @@ class App:
         if classic and preset:
             summary+=f' · {preset.first} → Siax'
         self.summary.set(summary)
-        can_apply = bool(self.base and target and method in methods_for(self.base[1]['model'])
+        can_apply = bool(self.base and (target or pure) and method in methods_for(self.base[1]['model'])
                          and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
         needs_output = separate_output and target > hires_size(method,w,h)[1]
         variant_text=tr('Variante berechnen')
         if can_apply:
             extend=self.scale_variant()
-            source_size=self.variant_image.size if extend else self.base_image.size
-            bw,bh=target_size(*source_size,self.output_height(source_size))
-            needs_up |= uses_upscaler(method,*source_size,bh)
-            needs_output |= separate_output and bh > hires_size(method,*source_size)[1]
-            can_apply = method!=PROCEDURES[1] or bh!=source_size[1]
-            label='Variante berechnen · {} × {}'
-            if extend:
-                label=('Variante verkleinern · {} × {}' if bh<source_size[1] else 'Variante vergrößern · {} × {}')
-            if can_apply:
+            source_size=other
+            if pure and self.upscale_error(source_size):
+                can_apply = False
+            else:
+                bw,bh=self.upscale_size(source_size) if pure else target_size(*source_size,self.output_height(source_size))
+                needs_up |= uses_upscaler(method,*source_size,bh)
+                needs_output |= separate_output and bh > hires_size(method,w,h)[1]
+                label='Variante vergrößern · {} × {}' if extend else 'Variante berechnen · {} × {}'
                 variant_text=tr(label,bw,bh)
         # Keep every row in place, including the empty preview and the first render.
         self.apply.configure(text=variant_text,
@@ -1467,12 +1545,15 @@ class App:
         seeds=[recipe['seed']] if reuse else variation_seeds(seed,self.variant_count)
         subjects=tuple(prompts or [recipe['positive']])
         jobs=[(i,subject,current_seed) for i,subject in enumerate(subjects,1) for current_seed in (variation_seeds(None,self.variant_count) if prompts and seed is None else seeds)]
-        height=self.output_height((recipe['width'],recipe['height']))
         method=self.method.get()
         if method not in methods_for(recipe['model']):return
-        if method==PROCEDURES[1] and height==recipe['height']:
-            if reuse:return
-            height=0  # The new base PNG already has the requested dimensions.
+        source_size=recipe['width'],recipe['height']
+        try:
+            exact=self.upscale_size(source_size) if method==PROCEDURES[1] else None
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        height=exact[1] if exact else self.output_height(source_size)
         refine=method in (PROCEDURES[2],CLASSIC,*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         up=identity(UPSCALERS,(self.final_up if method==SD15_LATENT else self.up).get())
@@ -1541,11 +1622,11 @@ class App:
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', METHOD_NAMES[method]))
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
-                                           final_upscaler=final_up)
+                                           final_upscaler=final_up,upscale_target=exact)
                         variant=dict(current,source=base.name,method=method,upscaler=applied_up,height_output=height)
                         if final_up:
                             variant['final_upscaler']=final_up
-                        preview_size=target_size(current['width'],current['height'],height)
+                        preview_size=exact or target_size(current['width'],current['height'],height)
                         result,elapsed=self.engine.render(graph,variant,self.output,node_status,preview,self.cancel)
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:
