@@ -42,6 +42,8 @@ class Kandinsky(Restore):
                              'creativity': ('INT', {'min': 0, 'max': 8, 'default': 4})}}
 
     def run(self, images, device, factor, creativity):
+        if device.type != 'cuda' or torch.version.hip or not torch.cuda.is_bf16_supported(including_emulation=False):
+            raise RuntimeError('Kandinsky ImageSR 2.0 Q8 requires an NVIDIA GPU with native BF16 support.')
         from kandinsky_image_sr.quantization import load_quantized_pipeline
         from kandinsky_image_sr.tiling import tile_positions
         root = Path(os.environ['DREAMHILD_KANDINSKY_ROOT'])

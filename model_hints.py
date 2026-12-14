@@ -162,8 +162,8 @@ DESCRIPTIONS = {
         'Can add finer textures to hair, fabrics and landscapes. Uses more time and GPU memory than the 3B version.'),
     # https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
     UPSCALERS['kandinsky']: (
-        'Ergänzt Details in Flächen und Texturen anhand des Bildes. Bei mittlerer Kreativität können sich feine Muster und Schrift verändern.',
-        'Adds detail to surfaces and textures using the image alone. At medium creativity, fine patterns and lettering can change.'),
+        'Ergänzt Details in Flächen und Texturen anhand des Bildes. Bei Kreativität 4 können sich feine Muster und Schrift verändern. Benötigt NVIDIA mit BF16.',
+        'Adds detail to surfaces and textures using the image alone. At creativity 4, fine patterns and lettering can change. Requires NVIDIA with BF16.'),
     # https://github.com/XPixelGroup/HYPIR
     UPSCALERS['hypir']: (
         'Nutzt den Bildprompt, um etwa Haut, Haare und Stoffe zu verfeinern. Kann neue Strukturen erfinden. Nur für nichtkommerzielle Nutzung.',

@@ -116,6 +116,9 @@ jobs:
           Expand-Archive dist/Dreamhild_0.5.35_Windows_x64.zip -DestinationPath smoke
           if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/embeddings.md)) { throw 'Embedding guide missing' }
+          foreach ($src in @('__init__.py','hypir.py')) {
+            if (-not (Test-Path "smoke/Dreamhild/_internal/vendor/sr/DreamhildSR/$src")) { throw "Missing SR adapter $src" }
+          }
           $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
           $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }

@@ -78,6 +78,9 @@ class App:
         self.language = configure_language(self.settings.get('language'))
         selected = self.settings.get('compute')
         self.active_compute = selected if isinstance(selected,str) and selected in COMPUTE_DEVICES else NVIDIA
+        # The Q8 bundle's precomputed modulation requires CUDA BF16 autocast.
+        self.available_upscalers = {k:v for k,v in UPSCALERS.items()
+                                    if k != 'kandinsky' or self.active_compute == NVIDIA}
         self.compute = tk.StringVar(win,value=self.active_compute)
         self.processing_group = CPU if self.active_compute == CPU else 'gpu'
         self.runtime_key = RUNTIMES[self.active_compute]
@@ -517,6 +520,7 @@ class App:
         for group,keys in UPSCALE_GROUPS:
             menu.add_heading(tr(group))
             for key in keys:
+                if key not in self.available_upscalers:continue
                 name=UPSCALERS[key]
                 menu.add_choice(name,name,self.refresh,menu=menu)
         menu.add_separator()
@@ -727,17 +731,16 @@ class App:
                     height=self.height.get(),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
-    @staticmethod
-    def unavailable_choice(state):
+    def unavailable_choice(self,state):
         return (('model' in state and state['model'] not in MODELS.values()) or
-                any(k in state and state[k] not in UPSCALERS.values() for k in ('up','final_up')))
+                any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up')))
 
     def restore(self, d):
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
         for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE)),('up',self.up,UPSCALERS.values()),
-                                ('final_up',self.final_up,UPSCALERS.values())]:
+                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE)),('up',self.up,self.available_upscalers.values()),
+                                ('final_up',self.final_up,self.available_upscalers.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
         self.glasses.set(d.get("glasses") is True)

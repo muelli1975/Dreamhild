@@ -50,6 +50,11 @@ def generate_during_download():
     with patch('app.load_json', return_value={'compute':storage.CPU}):
         app=App(root)
     assert app.active_compute == app.engine.compute == storage.CPU
+    from upscalers import UPSCALERS
+    assert 'kandinsky' not in app.available_upscalers
+    assert all(UPSCALERS['kandinsky'] not in m.choices for m in (app.up_menu,app.final_menu))
+    assert app.unavailable_choice(dict(up=UPSCALERS['kandinsky']))
+    assert not app.unavailable_choice(dict(up=UPSCALERS['hypir']))
     app.output=storage.ROOT/'work/qa'
     sampler_updates=[]
     app.status.trace_add('write',lambda *_:sampler_updates.append(app.status.get()) if tr('Bild wird generiert') in app.status.get() else None)
