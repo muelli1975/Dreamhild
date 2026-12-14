@@ -2,6 +2,8 @@
 
 Before editing desktop controls, compare StereoFine's DESIGN_STANDARD_STEREOTOOLS.txt with the working RestoRenate implementation at v1.5 (theme.py, comparison.py, preload_models.py and app.py). Preserve the requested Dreamhild workflow and direct controls without a separate menu bar. Check the actual Windows build, including the compact layout, rather than relying on a screenshot of the reference app.
 
+For model, upscaler and LUT selectors, measure the widest localized name with the actual UI font. Reserve room for the arrow, padding and adjacent controls. Avoid fixed character limits. In the Windows GUI test, check menu labels and selected text against an unconstrained control at minimum and normal sizes in both languages. Check the rendered result with long names. Upscaler hints describe suitable subjects and visual effects on generated images, using the exact model's documentation. Keep them on the selector and its menu as in RestoRenate 1.5.
+
 Use the shared checkbox() and set_control_state() for every checkbox, including modal dialogs. The original ready.wav plays automatically after successful image processing. Downloads, cancellation and errors are silent. The output folder has a read-only path and “Auswählen …”. Do not add a sound preference, an output-folder opener or an external result viewer.
 
 Follow the reference for focus, zoom, panning, result navigation and separate input/output folder memory. Update the actual controls, F1 help and Windows GUI checks together. Keep the portable onedir, windowed EXE as the application's entry point.
@@ -17,3 +19,11 @@ Planned device support follows RestoRenate: on Windows default to NVIDIA; offer 
 Embedding evaluation backlog · Keep DreamShaper 8's BadDream and UnrealisticDream editable. Compare CyberRealistic Final with CyberRealistic_Negative_New and CyberRealistic Pony v18 with CyberRealistic_Negative_PONY against the current text defaults using identical seeds and subjects. Source https://huggingface.co/cyberdelia/CyberRealistic_Negative. No automatic additions before a visual comparison and a decision.
 
 For model examples use the user's selected sources in order. Extract the actual positive and negative fields from the image metadata. Keep the menu text-only with short German and English titles. Flag missing sources, missing prompt data or resource dependencies to the user before filling gaps or adapting prompts. Never invent examples to reach a target count.
+
+## Shared desktop conventions
+
+1. Follow the target operating system's conventions for common tasks, keyboard shortcuts, focus, navigation and dialogs.
+2. Before changing a control, inspect the equivalent feature in the other applications. Reuse the established implementation and interaction where they fit this project.
+3. Review earlier fixes and regression tests for the same behavior. Adapt the relevant tests and add coverage for any newly fixed defect.
+4. Keep equivalent controls consistent in wording, tooltips, spacing, colors and behavior. Check the rendered interface in each supported language at minimum and normal window sizes and at relevant display scaling settings. For selectors, verify that long names fit both in the menu and after selection.
+5. Preserve agreed project-specific behavior. Before departing from a standard or shared behavior, explain the concrete benefit and tradeoffs to Christoph and obtain his agreement.
