@@ -440,7 +440,7 @@ class App:
         actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
         actions.columnconfigure(0,weight=1)
         ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
-        self.start = button(actions,tr('Generieren'),self.start_clicked,primary=True,lock=False)
+        self.start = button(actions,tr('Start'),self.start_clicked,primary=True,lock=False)
         self.start.grid(row=1,column=0,sticky='ew')
         self.soft_stop=button(actions,tr('Nach Bild stoppen'),self.stop_after_current,lock=False)
         self.soft_stop.grid(row=1,column=1,padx=(5,0))
@@ -1308,7 +1308,7 @@ class App:
                     dest = str(exc)
                 return f'{tr(label)} · {source[0]} × {source[1]} px → {dest}'
             source = tuple(map(int,self.format.get().split(' × ')))
-            hint = describe('Generieren',source)
+            hint = describe('Start',source)
             if self.base:
                 other = self.variant_image.size if self.scale_variant() else self.base_image.size
                 if other != source or self.scale_variant():
@@ -1655,7 +1655,8 @@ class App:
         self.stop_after.clear()
         self.soft_stop.configure(state='normal')
         self.started_at=monotonic()
-        self.start.configure(text=tr('Abbrechen'))
+        # A valid variant can run even if the new base cannot be enlarged.
+        self.start.configure(text=tr('Abbrechen'), state='normal')
         for widget,_ in self.controls:set_control_state(widget,'disabled')
         self.apply.configure(state='disabled')
         self.status.set(tr('Modelldateien werden geprüft …'))
@@ -1716,7 +1717,7 @@ class App:
                 self.follow_latest=True
                 for widget,state in self.controls:set_control_state(widget,state)
                 self.schedule_preset_update()
-                self.start.configure(text=tr('Generieren'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
+                self.start.configure(text=tr('Start'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
                 if value == 'Fertig':
                     self.status.set(tr('Fertig · {:.1f} s', monotonic() - self.started_at))
                 else:

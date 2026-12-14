@@ -10,7 +10,7 @@ class ControlsHelp(unittest.TestCase):
         sections = {heading: [key for key, _ in rows]
                     for column in GUIDE_COLUMNS for heading, rows in column}
         required = {
-            'Ansicht und Ergebnisse': {'Bild auf / Bild ab', 'Mausrad', 'Strg + 1', 'F1'},
+            'Ansicht und Ergebnisse': {'Start', 'Variante berechnen', 'Bild auf / Bild ab', 'Mausrad', 'Strg + 1', 'F1'},
             'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad',
                     'Doppelklick auf den Regler', 'Beibehalten', 'Variante mit LUT erstellen'},
             'Modell und Prompts': {'Prompts → Beispiele', 'Auf Modellvorgabe zurücksetzen', 'Prompt speichern …',

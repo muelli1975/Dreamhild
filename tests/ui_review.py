@@ -105,6 +105,7 @@ def check_interface():
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
         assert not win.cget('menu')
         assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped()
+        assert app.start.cget('text')=='Start'
         empty_geometry[width,height]=panel_geometry()
         assert not app.history.get() and not app.caption.get()
         look=app.look_controls
@@ -1122,10 +1123,18 @@ def check_interface():
             assert app.size_button.winfo_width()>=app.size_button.winfo_reqwidth()
             assert 'px' in app.height_hint(choice)
         app.side_pixels.set('1000')
-        assert app.start.instate(['disabled'])
+        assert app.start.instate(['disabled']) and app.start.cget('text')=='Start'
+        # A variant or another valid operation can still use the same cancel button.
+        app.run(lambda store: (app.cancel.wait(3), __import__('storage').check(app.cancel)))
+        assert app.start.cget('text')==tr('Abbrechen') and app.start.instate(['!disabled'])
+        app.start.invoke()
+        assert app.cancel.is_set()
+        finish_job()
+        assert app.start.cget('text')=='Start' and app.start.instate(['disabled'])
         app.side_pixels.set('')
         assert app.start.instate(['disabled'])
         app.side_pixels.set('2401')
+        assert app.height_hint(scale_sizes.SHORT).startswith('Start · ')
         assert not app.start.instate(['disabled']) and '4268 × 2401' in app.summary.get()
         win.update()
         snapshot(win,folder/f'Dreamhild-size-{lang}.png')
@@ -1526,6 +1535,7 @@ def check_interface():
                 assert field.get('1.0','end-1c') == text
         release.set()
         finish_job()
+        assert app.start.cget('text')=='Start' and app.start.instate(['!disabled'])
         assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3
         assert [base[1]['seed'] for base,_ in app.results]==[2**64-1,0,1]
         assert app.last_seed==1 and not app.busy
