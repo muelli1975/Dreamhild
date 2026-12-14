@@ -9,7 +9,7 @@ GUIDE_COLUMNS = (
         ('Ansicht und Ergebnisse', (
             ('Start', 'Eine neue Bildreihe beginnen, auch bei gleichem Seed'),
             ('Variante berechnen', 'Die aktuelle Bildreihe um eine Bearbeitung ergänzen'),
-            ('Bild öffnen …', 'Grundbild und Varianten im selben Ordner gemeinsam öffnen'),
+            ('Bild öffnen …', 'Bildreihe öffnen, auch ohne Grundbild ansehen'),
             ('Bild auf / Bild ab', 'Auch beim Generieren durch Ergebnisse blättern'),
             ('Linke Maustaste + Ziehen', 'Trennlinie im Vergleich verschieben'),
             ('← / →', 'Nach einem Klick ins Bild die Trennlinie fein verschieben'),

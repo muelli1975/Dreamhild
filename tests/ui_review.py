@@ -551,8 +551,18 @@ def check_interface():
     with patch.object(app,'submit') as submit:
         assistant.generate_button.invoke()
         assert submit.call_args.kwargs['prompts'] == [motifs[3][1]]
-    use_prompt(0)
-    assert app.prompt.get('1.0','end-1c').endswith(' Edited.')
+    with patch.object(app,'submit') as submit:
+        app.busy=True
+        assistant.update_generate_button()
+        use_prompt(0)
+        assert app.prompt.get('1.0','end-1c').endswith(" Edited.")
+        assert assistant.generate_button.instate(['disabled'])
+        assistant.generate_button.invoke()
+        assistant.generate()
+        submit.assert_not_called()
+        app.busy=False
+        assistant.update_generate_button()
+        assert assistant.generate_button.instate(['!disabled'])
     assistant.select_button.invoke()
     assert len(assistant.selected)==10
     with patch.object(app,'submit') as submit:
@@ -1527,6 +1537,7 @@ def check_interface():
     entered=threading.Event()
     release=threading.Event()
     rendered=[]
+    group_ids=[]
     fixture_path=folder.parent/'prompt-pair.png'
     Image.new('RGB',(1216,832)).save(fixture_path)
     def prepare(*args):
@@ -1534,6 +1545,7 @@ def check_interface():
         assert release.wait(5)
         return {'checkpoint':Path('fixture.safetensors')}
     def render(graph,recipe,*args):
+        group_ids.append(recipe['group_id'])
         rendered.append((graph['3']['inputs']['text'],graph['4']['inputs']['text'],recipe['positive'],recipe['negative']))
         return fixture_path,0.1
     with ExitStack() as stack:
@@ -1544,6 +1556,9 @@ def check_interface():
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
+        assert all(w.instate(['disabled']) for w in (app.modelbox,app.methodbox,app.formatbox,
+                   app.countbox,app.size_button,app.upbox,app.profilebox,app.language_button,app.apply))
+        assert app.preload_button.instate(['!disabled']) and app.soft_stop.instate(['!disabled'])
         assert app.prompts_button.instate(['!disabled'])
         app.examples_menu.invoke(0)
         assert app.state()['prompt'] != saved['prompt']
@@ -1572,6 +1587,7 @@ def check_interface():
         release.set()
         finish_job()
         assert app.start.cget('text')=='Start' and app.start.instate(['!disabled'])
+        assert len(set(group_ids))==3
         assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3
         assert [base[1]['seed'] for base,_ in app.results]==[2**64-1,0,1]
         assert app.last_seed==1 and not app.busy
@@ -1914,6 +1930,24 @@ def check_open_group(app, win):
         app.refresh()
         assert app.prev_button.instate(['disabled']) and app.next_button.instate(['disabled'])
         assert app.history.instate(['disabled'])
+        base.unlink()
+        for language in ('de','en'):
+            app.change_language(language)
+            unchanged=app.state()
+            with patch('app.filedialog.askopenfilename',return_value=str(final)), \
+                    patch.object(app,'import_values',side_effect=AssertionError('Variant imported as settings')):
+                app.open_base()
+            win.update()
+            assert app.base is None and app.canvas.left is app.variant_image and app.canvas.right is None
+            assert app.history.current()==1 and len(app.results)==2 and app.variant[0]==final
+            assert ('Nur Ansicht' if language=='de' else 'View only') in app.caption.get()
+            assert app.apply.instate(['disabled']) and app.seed_button.instate(['disabled'])
+            assert not app.look_controls.available and app.zoom_button.instate(['!disabled'])
+            app.prev_button.invoke()
+            assert app.history.current()==0 and app.variant[0]==hires and app.canvas.left is app.variant_image
+            app.next_button.invoke()
+            assert app.variant[0]==final and app.state()==unchanged
+            snapshot(win,Path('work/ui')/f'Dreamhild-no-base-{language}.png')
 
 
 if __name__ == '__main__':

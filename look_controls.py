@@ -275,5 +275,5 @@ class LookControls:
         look = Look(self.hover or self.key.get(), round(self.strength.get())) if active else None
         self.view.preview_look(look)
         self.app.compare_title.configure(text=tr('LUT-Vorschau') if active else
-                                         (tr('Variante') if self.app.variant else ''),
+                                         (tr('Variante') if self.app.base and self.app.variant else ''),
                                          fg=GOLD_LIGHT if active else MUTED)

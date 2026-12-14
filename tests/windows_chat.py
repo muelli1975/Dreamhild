@@ -22,7 +22,7 @@ def check_stream(root, app, model):
     count = len(chat.messages)
     if model == 'art':
         chat.entry.insert('1.0', 'Wie kann ich eine nächtliche Zugfahrt in einem Gemälde '
-                          'darstellen? Erkläre mir Licht und Komposition in vier Sätzen im Chat.')
+                          'darstellen? Sprich mich direkt an und erkläre mir Licht und Komposition in vier Sätzen im Chat.')
         chat.send()
     elif model == 'night':
         app.put_text(app.prompt, 'A night train crosses a lake on a high bridge at dawn. '
@@ -76,7 +76,7 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
-            cases = ('night',) if language_model == 'gemma' else ('art', 'night', 'illsemi')
+            cases = ('art', 'night') if language_model == 'gemma' else ('art', 'night', 'illsemi')
             assert sum(check_stream(root, app, key) for key in cases) > 0
         finally:
             app.assistant.shutdown()

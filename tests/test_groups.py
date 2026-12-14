@@ -9,11 +9,11 @@ from PIL import Image, PngImagePlugin
 from dreamhild_workflows import (base_graph, CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
                                  SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
-from results import read_group, SettingsOnly
+from results import read_base, read_group, SettingsOnly
 from storage import CAT
 
 
-def make_base(folder, key='dream', seed=11):
+def make_base(folder, key='dream', seed=11, group_id=None):
     w,h = sizes_for(key)[0]
     recipe = dict(model=key, width=w, height=h, positive='a blue glass apple',
                   negative='', seed=seed)
@@ -22,6 +22,8 @@ def make_base(folder, key='dream', seed=11):
                                      z_vae='v', flux_model=filename, flux_text='t', flux_vae='v'))
     metadata = PngImagePlugin.PngInfo()
     metadata.add_text('prompt', json.dumps(graph))
+    if group_id:
+        metadata.add_text('workflow',json.dumps({'extra':{'dreamhild':{'id':group_id,'role':'base'}}}))
     source = folder/'temporary.png'
     Image.new('RGB',(w,h),'blue').save(source, pnginfo=metadata)
     return save_png(source,folder,recipe,(w,h))
@@ -80,8 +82,11 @@ class ResultGroups(unittest.TestCase):
         self.assertEqual(group.selected,1)
         self.assertEqual(group.variants[0][0][1]['lut'],{'id':'portra160nc','strength':60})
         base.unlink()
-        with self.assertRaises(SettingsOnly):
-            read_group(lut)
+        group = read_group(lut)
+        self.assertIsNone(group.base)
+        self.assertIsNone(group.image)
+        self.assertEqual(group.selected,0)
+        self.assertEqual(group.selected_image.size,sizes_for('dream')[0])
 
     def test_reopened_refinements_and_separate_upscalers(self):
         for model,method,up,final in [('illsemi',LATENT_TWO_PASS,'ultra',None),
@@ -99,3 +104,77 @@ class ResultGroups(unittest.TestCase):
         variant = make_variant(base,method=PROCEDURES[1],upscaler='seedvr')
         self.assertEqual(read_group(variant).base[0],base)
         self.assertEqual(read_group(base).variants[0][0][0],variant)
+
+    def test_all_upscalers_and_methods_with_and_without_base(self):
+        from collections import defaultdict
+        from dreamhild_workflows import (UPSCALERS, LATENT, SD15_LATENT, TURBO, output_graph)
+        from seeds import png_values
+        for key,methods in [('real',[PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO]),
+                            ('dream',[SD15_PIXEL,SD15_LATENT,CLASSIC])]:
+            base=make_base(self.folder,key)
+            recipe=read_base(base)[0]
+            files=defaultdict(lambda:'test.pth',checkpoint=Path(CAT[key][0]['path']).name,
+                              seed_model='seedvr2_3b.safetensors',seed_model7='seedvr2_7b.safetensors')
+            cases=[(m,None if m==CLASSIC else 'ultra') for m in methods]
+            if key=='real':
+                cases.extend((PROCEDURES[1],up) for up in UPSCALERS)
+            variants=[]
+            for method,up in cases:
+                graph=output_graph(recipe,base.name,files,up,2160,method!=PROCEDURES[1],method=method)
+                meta=PngImagePlugin.PngInfo()
+                data=json.dumps(graph)
+                meta.add_text('prompt',data)
+                if up in ('seedvr','seedvr7'):
+                    self.assertEqual(png_values({'prompt':data}),{'seed':11})
+                source=self.folder/'render.png'
+                Image.new('RGB',(16,12),'orange').save(source,pnginfo=meta)
+                variants.append(save_png(source,self.folder,dict(source=base.name,method=method,upscaler=up),(16,12)))
+            for missing in (False,True):
+                if missing:
+                    base.unlink()
+                for index,path in enumerate(variants):
+                    with self.subTest(path=path,missing=missing):
+                        group=read_group(path)
+                        self.assertEqual(group.base is None,missing)
+                        self.assertEqual(group.selected,index+int(not missing))
+                        self.assertEqual([v[0] for v,_ in group.variants],variants)
+                        self.assertEqual(group.selected_image.size,(16,12))
+                        if not missing:
+                            self.assertEqual(group.variants[index][0][1]['method'],cases[index][0])
+
+    def test_renamed_base_matching_id_ambiguity_and_missing_original(self):
+        from looks import Look,export_variant
+        from threading import Event
+        base=make_base(self.folder,group_id='a'*32)
+        recipe=read_group(base).base[1]
+        variants=[export_variant(base,base,self.folder,recipe,Look('portra160nc',strength),Event())[0]
+                  for strength in (40,65)]
+        old=base.rename(self.folder/'Mein Foto.png')
+        # A visually identical base with the same seed and old filename must not be used.
+        make_base(self.folder,group_id='b'*32).replace(base)
+        for index,path in enumerate([old,*variants]):
+            group=read_group(path)
+            self.assertEqual(group.base[0],old)
+            self.assertEqual(group.selected,index)
+            self.assertEqual(len(group.variants),2)
+        self.assertFalse(read_group(base).variants)
+        with self.assertRaises(SettingsOnly):
+            read_base(variants[0])
+        copy=self.folder/'Kopie.png'
+        copy.write_bytes(old.read_bytes())
+        self.assertIsNone(read_group(variants[0]).base)
+        old.unlink()
+        copy.unlink()
+        for index,path in enumerate(variants):
+            group=read_group(path)
+            self.assertIsNone(group.base)
+            self.assertEqual(group.selected,index)
+            self.assertEqual(len(group.variants),2)
+
+    def test_unusable_base_keeps_numbered_variants_viewable(self):
+        base=make_base(self.folder)
+        variant=make_variant(base,method=PROCEDURES[1],upscaler='kandinsky')
+        base.write_bytes(b'broken')
+        self.assertIsNone(read_group(variant).base)
+        with self.assertRaises(OSError):
+            read_group(base)

@@ -187,6 +187,9 @@ class Engine:
                     check(event)
                     self.definitions.update(self.api('/object_info/'+kind))
             workflow = editable_workflow(graph,self.definitions,recipe.get('source'))
+            if recipe.get('group_id'):
+                workflow['extra']['dreamhild'] = {
+                    'id':recipe['group_id'], 'role':'variant' if recipe.get('source') else 'base'}
             task = self.api('/prompt',{'prompt':graph,'client_id':client,'extra_data':{
                 'extra_pnginfo':{'workflow':workflow}}})['prompt_id']
             while result is None:

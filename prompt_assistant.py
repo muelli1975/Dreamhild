@@ -578,9 +578,12 @@ class PromptAssistant(tk.Toplevel):
         self.clear_button.configure(state='normal' if self.selected else 'disabled')
         for _, button in self.draft_controls.values():
             button.configure(state='disabled' if self.working else 'normal')
-        self.generate_button.configure(text=tr('Auswahl generieren ({})',len(self.selected)),
-                                       state='normal' if self.selected and not self.working else 'disabled')
+        self.update_generate_button()
         self.layout_actions()
+
+    def update_generate_button(self):
+        self.generate_button.configure(text=tr('Auswahl generieren ({})',len(self.selected)),
+                                       state='normal' if self.selected and not self.working and not self.app.busy else 'disabled')
 
     def set_selection(self, indices):
         self.selected = indices
@@ -600,7 +603,7 @@ class PromptAssistant(tk.Toplevel):
 
     def use_drafts(self, generate):
         self.commit_edit()
-        if self.working:return
+        if self.working or (generate and self.app.busy):return
         indices = sorted(self.selected)
         selected = [self.drafts[i][1] for i in indices]
         if not selected or not all(selected) or (not generate and len(selected)!=1):return

@@ -192,7 +192,7 @@ def check_two_pass(store, event, report):
     checkpoint, = store.ensure('illsemi')
     assert checkpoint.name == 'CyberIllustrious_Semi-Real_V1.1.safetensors'
     engine = Engine(storage.CPU)
-    recipe = dict(model='illsemi',width=128,height=96,seed=12,
+    recipe = dict(model='illsemi',group_id='c'*32,width=128,height=96,seed=12,
                   positive=POSITIVE['illsemi'] + ', red apple on a wooden table',negative=NEGATIVE['illsemi'])
     try:
         engine.start({'checkpoint':checkpoint}, report, event)
@@ -208,6 +208,7 @@ def check_two_pass(store, event, report):
                                            storage.ROOT/'work/qa',lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
                 assert image.size == (target*4//3,target) and 'workflow' in image.info
+                assert json.loads(image.info['workflow'])['extra']['dreamhild']=={'id':'c'*32,'role':'variant'}
                 assert image.convert('L').getextrema()[0] < image.convert('L').getextrema()[1]
                 actual = json.loads(image.info['prompt'])
                 assert actual['1']['inputs']['ckpt_name']==checkpoint.name

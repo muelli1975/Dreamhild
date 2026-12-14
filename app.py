@@ -953,21 +953,29 @@ class App:
             messagebox.showerror(tr('Bild öffnen'), str(exc))
             return
         self.settings['input_folder'] = str(path.parent)
-        recipe = group.base[1]
         self.pending_preview = None
         self.follow_latest = True
-        self.last_seed = recipe['seed']
         self.base, self.base_image = group.base, group.image
-        self.results = [(group.base,None)] + [(group.base,item) for item,_ in group.variants]
-        self.result_sizes = [group.image.size] + [size for _,size in group.variants]
+        self.results = [(group.base,item) for item,_ in group.variants]
+        self.result_sizes = [size for _,size in group.variants]
+        if group.base:
+            self.results.insert(0,(group.base,None))
+            self.result_sizes.insert(0,group.image.size)
         self.history.configure(values=[self.result_label(base, item, size)
                                        for (base,item),size in zip(self.results,self.result_sizes)])
         self.history.current(group.selected)
         self.variant = self.results[group.selected][1]
         self.variant_image = group.selected_image
-        self.look_controls.load_input(use_kept=not self.variant or self.variant[1]['method']!='lut')
-        self.canvas.set_images(self.base_image, self.variant_image, reset=True)
+        self.look_controls.load_input(use_kept=bool(self.base) and (not self.variant or self.variant[1]['method']!='lut'))
+        self.display_result(reset=True)
         self.show_caption()
+        self.status.set(tr('Bild geöffnet · ') + path.name)
+        if not group.base:
+            self.last_seed = None
+            self.refresh()
+            return
+        recipe = group.base[1]
+        self.last_seed = recipe['seed']
         self.model.set(MODELS[recipe['model']])
         self.prompt_model = recipe['model']
         self.glasses.set(use_glasses(recipe))
@@ -979,7 +987,6 @@ class App:
         self.prompt_tab.set('Positiv')
         self.switch_prompt()
         self.profile.set('Modellvorgabe')
-        self.status.set(tr('Bild geöffnet · ') + path.name)
         self.refresh()
 
     def create_lut_variant(self):
@@ -1104,10 +1111,10 @@ class App:
             return
         self.pending_preview = None
         self.follow_latest = not self.busy or index == len(self.results)-1
-        self.look_controls.load_input(use_kept=not result or result[1]['method']!='lut')
+        self.look_controls.load_input(use_kept=bool(base) and (not result or result[1]['method']!='lut'))
         self.base,self.base_image=base,base_image
         self.variant,self.variant_image=result,image
-        self.canvas.set_images(self.base_image, image)
+        self.display_result()
         self.show_caption()
         self.refresh()
 
@@ -1386,6 +1393,8 @@ class App:
 
     def variant_hint(self):
         if not self.base:
+            if self.variant:
+                return tr('Kein eindeutiges Grundbild im Ordner · Nur Ansicht')
             return tr('Zuerst ein Bild generieren oder öffnen.')
         if self.method.get()==PROCEDURES[1]:
             error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size,variant=self.scale_variant())
@@ -1489,7 +1498,7 @@ class App:
                                  state='normal' if needs_output and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.base and not self.busy else 'disabled')
         for widget in (self.zoom_button,self.fit_button):
-            widget.configure(state='normal' if self.base else 'disabled')
+            widget.configure(state='normal' if self.base or self.variant else 'disabled')
         # Showing the scaling rows changes the requested form height without
         # resizing the canvas window. Recompute its scroll region after layout.
         self.win.after_idle(self.fit_sidebar)
@@ -1601,7 +1610,7 @@ class App:
                     self.events.put(('next_image',None))
                 current=dict(recipe,seed=current_seed,subject=subject,positive=subject)
                 if prompts:current.update(prompt_index=index, prompt_count=len(subjects),prompt_variation=(n-1)%len(seeds)+1)
-                if not reuse:current.update(variation=n,variation_count=len(jobs))
+                if not reuse:current.update(variation=n,variation_count=len(jobs),group_id=uuid.uuid4().hex)
                 prefix=tr('Bild {}/{} · ', n, len(jobs)) if len(jobs)>1 else ''
                 def report(msg):store.status(prefix+msg)
                 def node_status(msg,percent):self.events.put(('node_status',(prefix+msg,percent)))
@@ -1644,6 +1653,8 @@ class App:
         self.job_source = (self.base, self.base_image)
         self.follow_latest = True
         self.busy=True;self.cancel.clear()
+        if self.assistant is not None:
+            self.assistant.update_generate_button()
         self.embeddings.refresh()
         self.look_controls.update_image()
         self.stop_after.clear()
@@ -1707,6 +1718,8 @@ class App:
                 self.pending_preview=None
                 self.preview_after=0.0
                 self.busy=False
+                if self.assistant is not None:
+                    self.assistant.update_generate_button()
                 self.job_source=None
                 self.follow_latest=True
                 for widget,state in self.controls:set_control_state(widget,state)
@@ -1717,7 +1730,7 @@ class App:
                 else:
                     self.status.set(tr(value))
                 self.progress.set(100 if value == 'Fertig' else 0)
-                self.canvas.set_images(self.base_image, self.variant_image)
+                self.display_result()
                 if self.closing:
                     continue
                 if kind=='error':messagebox.showerror('Dreamhild',value)
@@ -1741,8 +1754,18 @@ class App:
         except (ImportError, OSError, RuntimeError):
             self.win.bell()
 
+    def display_result(self, *, reset=False):
+        if self.base is None:
+            self.canvas.set_images(self.variant_image, reset=reset)
+        else:
+            self.canvas.set_images(self.base_image, self.variant_image, reset=reset)
+
     def show_caption(self):
-        if not self.base:return
+        if not self.base:
+            if self.variant:
+                self.view_title.configure(text=tr('Variante'))
+                self.caption.set(tr('Kein eindeutiges Grundbild im Ordner · Nur Ansicht'))
+            return
         self.view_title.configure(text='Base')
         recipe = self.base[1]
         parts = [f"Base {recipe['width']} × {recipe['height']}", f"Seed {recipe['seed']}"]

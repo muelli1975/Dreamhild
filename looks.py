@@ -130,7 +130,12 @@ def export_variant(source, base, folder, recipe, look, event):
             metadata = PngImagePlugin.PngInfo()
             for field in ('prompt','workflow'):
                 if isinstance(image.info.get(field), str):
-                    metadata.add_text(field, image.info[field])
+                    text = image.info[field]
+                    if field == 'workflow' and recipe.get('group_id'):
+                        workflow = json.loads(text)
+                        workflow['extra']['dreamhild'] = {'id':recipe['group_id'], 'role':'variant'}
+                        text = json.dumps(workflow, ensure_ascii=False)
+                    metadata.add_text(field, text)
             with image.convert('RGB') as pixels, apply_look(pixels, look) as result:
                 check(event)
                 result.save(staged, pnginfo=metadata, icc_profile=image.info.get('icc_profile'))

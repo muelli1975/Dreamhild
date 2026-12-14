@@ -146,7 +146,9 @@ def _comfy_values(graph):
             _,inputs=graph.get(source(inputs.get('guider')),('',{}))
         row={'seed':parse_seed(seed),'positive':text(inputs.get('positive',inputs.get('conditioning'))),
              'negative':text(inputs.get('negative'))}
-        models=upstream(source(inputs.get('model')))
+        # Keep the seed for explicit import, but never offer the SeedVR2 upscaler as a checkpoint.
+        restoration = any(graph[n][0]=='SeedVR2Conditioning' for n in upstream(source(inputs.get('positive'))))
+        models=set() if restoration else upstream(source(inputs.get('model')))
         for n in models:
             node,params=graph[n]
             if (node=='LoraLoader' and params.get('lora_name')=='3DGlasses.safetensors'
