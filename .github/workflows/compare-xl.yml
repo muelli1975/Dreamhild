@@ -1,76 +1,45 @@
-name: Compare DreamShaper XL and Dreamhild presets
+name: Check and present the Dreamhild image comparison
 on:
   push:
     branches: [checks/dreamshaper-xl-comparison]
 permissions:
+  actions: read
   contents: read
 jobs:
-  compare:
+  gallery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 285
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {model: alpha, subject: cinema, mode: plain}
-          - {model: alpha, subject: museum, mode: plain}
-          - {model: art, subject: cinema, mode: plain}
-          - {model: art, subject: museum, mode: plain}
-    env:
-      OMP_NUM_THREADS: '4'
-      MKL_NUM_THREADS: '4'
-      MALLOC_ARENA_MAX: '2'
-      MALLOC_TRIM_THRESHOLD_: '131072'
-      PYTHONUNBUFFERED: '1'
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: Comfy-Org/ComfyUI
-          ref: v0.44.0
-          path: comfy
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install CPU runtime
+      - run: python -m pip install pillow
+      - name: Fetch comparison outputs from the related runs
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install --no-cache-dir -r comfy/requirements.txt
-      - name: Check ephemeral runner memory for SDXL
-        run: |
-          free -h
-          df -h .
-          if [ "$(free -m | awk '/^Swap:/ {print $2}')" -lt 4096 ] && [ "$(df -Pm . | awk 'NR==2 {print $4}')" -gt 16384 ]; then
-            swapfile="$RUNNER_TEMP/sdxl.swap"
-            fallocate -l 6G "$swapfile"
-            chmod 600 "$swapfile"
-            mkswap "$swapfile"
-            sudo swapon "$swapfile" || echo "Using tiled decoding with existing swap"
-          fi
-      - name: Render and preserve the base image
-        run: |
-          (python tests/compare_xl.py ${{ matrix.model }} ${{ matrix.subject }} ${{ matrix.mode }} || touch error-flag
-           touch finished) </dev/null >render.log 2>&1 &
-          until test -f base-ready || test -f finished; do sleep 10; tail -c 190 render.log; free -m; done
-          tail -30 render.log
-          test -f base-ready
+          set -eu
+          fetch_model() {
+            local run="$1" model="$2"
+            gh run download "$run" -n "$model" -D "artifacts/$model" || (sleep 4 && gh run download "$run" -n "$model" -D "artifacts/$model")
+          }
+          fetch_model 49237053335 base-alpha-cinema-plain
+          fetch_model 49237053335 base-alpha-museum-plain
+          fetch_model 49237053335 base-art-cinema-plain
+          fetch_model 49237053335 base-art-museum-plain
+          fetch_model 49222429965 dream-cinema-plain
+          fetch_model 49222429965 dream-museum-plain
+          fetch_model 49233485093 lightning-cinema-sde
+          fetch_model 49233485093 lightning-museum-sde
+      - name: Check image metadata and render the overview
+        run: python tests/xl_gallery.py
       - uses: actions/upload-artifact@v4
         with:
-          name: base-${{ matrix.model }}-${{ matrix.subject }}-${{ matrix.mode }}
-          path: results/
-          retention-days: 1
-      - name: Complete Hires with tiled decoding
-        run: |
-          touch continue-rendering
-          until test -f finished; do sleep 15; tail -c 190 render.log; done
-          tail -40 render.log
-          test ! -f error-flag
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.model }}-${{ matrix.subject }}-${{ matrix.mode }}
-          path: results/
-          retention-days: 2
+          name: Dreamhild-XL-Base
+          path: gallery/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
