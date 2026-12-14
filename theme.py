@@ -172,6 +172,15 @@ def apply_theme(window):
               background=[('disabled', HOVER_BG), ('active', BORDER)],
               selectbackground=[('disabled', PANEL_BG), ('readonly', PANEL_BG)],
               selectforeground=[('disabled', DISABLED), ('readonly', TEXT)])
+    # Target sizes need individually disabled menu entries. Keep the same
+    # field, padding and arrow as Procedure, replacing only its editable area.
+    def menu_layout(elements):
+        for name, options in elements:
+            if 'children' in options:
+                options['children'] = list(menu_layout(options['children']))
+            yield ('Menubutton.label' if name.endswith('textarea') else name), options
+    style.layout('Target.TCombobox', list(menu_layout(style.layout('TCombobox'))))
+    style.configure('Target.TCombobox', anchor='w')
     style.configure('TScrollbar', background=BORDER, troughcolor=SECONDARY_BG, arrowcolor=MUTED)
     style.map('TScrollbar', background=[('active', HOVER_BG)])
     window.option_add('*TCombobox*Listbox.background', SECONDARY_BG)

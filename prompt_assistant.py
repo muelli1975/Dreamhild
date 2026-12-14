@@ -1,6 +1,8 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
 from contextlib import nullcontext
 from language import tr
+from download_dialog import DownloadDialog
+from preload_models import LABELS, NOTES, inspect_files
 import json
 from time import monotonic
 from pathlib import Path
@@ -713,9 +715,19 @@ class PromptAssistant(tk.Toplevel):
             except (OSError,ValueError) as exc:
                 self.status.set(str(exc))
                 return False
-        missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec))
-        if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
-            return
+        missing = any(not available_path(spec) for spec in CAT[key])
+        if missing:
+            try:
+                files = inspect_files(key, Event())
+            except (OSError, ValueError) as exc:
+                self.status.set(str(exc))
+                return False
+            base = 'assistant_gemma' if key.startswith('assistant_gemma') else 'assistant'
+            label = 'llama.cpp' if custom else LABELS[base]
+            notes = [f'{label} · {NOTES[base]}'] if not custom and base in NOTES else []
+            groups = [(f'{label} · {self.app.assistant_device}', files)]
+            if any(files.values()) and not DownloadDialog(self, groups, notes, self.app.language).show():
+                return False
         self.transfer = transfer
         model_key = self.model_key
         self.request_checkpoint = model_key
