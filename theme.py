@@ -180,7 +180,7 @@ def apply_theme(window):
                 options['children'] = list(menu_layout(options['children']))
             yield ('Menubutton.label' if name.endswith('textarea') else name), options
     style.layout('Target.TCombobox', list(menu_layout(style.layout('TCombobox'))))
-    style.configure('Target.TCombobox', anchor='w')
+    style.configure('Target.TCombobox', anchor='w', font='TkTextFont')
     style.configure('TScrollbar', background=BORDER, troughcolor=SECONDARY_BG, arrowcolor=MUTED)
     style.map('TScrollbar', background=[('active', HOVER_BG)])
     window.option_add('*TCombobox*Listbox.background', SECONDARY_BG)

@@ -28,20 +28,6 @@ class Preloads(unittest.TestCase):
         self.assertTrue(set(all_keys) <= LABELS.keys())
         self.assertFalse(any(s['path'].startswith('models/upscale_models/') for k in all_keys for s in storage.CAT[k]))
 
-    def test_download_confirmation_remaining_only(self):
-        from download_dialog import download_text
-        groups = [('3B', {'m/3B.bin': 1_000_000_000, 'm/vae.bin': 250_000_000}),
-                  ('7B', {'m/7B.bin': 250_000_000, 'm/vae.bin': 250_000_000, 'done': 0})]
-        title, summary, details = download_text(groups, ['Apache 2.0'], False)
-        self.assertIn('1,5 GB', title)
-        self.assertIn('7B  ·  250,0 MB', summary)
-        self.assertIn('Apache 2.0', summary)
-        self.assertNotIn('.bin', summary)
-        self.assertEqual(details.count('vae.bin'), 1)
-        self.assertNotIn('done', details)
-        self.assertIn('1.5 GB', download_text(groups, [], True)[0])
-        self.assertEqual(download_text([], ['Check'], True), ('Setup', 'Check', ''))
-
     def test_shared_upscaler_order(self):
         from upscalers import GROUPS, UPSCALERS
         self.assertEqual([heading for heading, _ in GROUPS], [

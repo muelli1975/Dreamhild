@@ -15,8 +15,7 @@ from tkinter import font, ttk, filedialog, messagebox, simpledialog
 import traceback
 import uuid
 from time import monotonic
-from download_dialog import DownloadDialog
-from preload_models import ModelDownloads, LABELS, IMAGE_GROUPS, NOTES, inspect_files
+from preload_models import ModelDownloads, LABELS, IMAGE_GROUPS
 from controls_help import controls_dialog
 from PIL import Image
 from preview import Comparison
@@ -1587,20 +1586,8 @@ class App:
         if self.preloader.active and overlapping.intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return
-        if missing:
-            try:
-                groups = [(LABELS[k], inspect_files(k, threading.Event())) for k in dict.fromkeys(missing)]
-            except (OSError, ValueError) as exc:
-                messagebox.showerror(tr('Modelldownloads'), str(exc), parent=self.win)
-                return
-            install = self.runtime_key in missing
-            if install or any(any(files.values()) for _, files in groups):
-                notes = [tr('ComfyUI und Python-Pakete werden eingerichtet.')] if install else []
-                notes.extend(f'{LABELS[k]} · {NOTES[k]}' for k in dict.fromkeys(missing) if k in NOTES)
-                if install:
-                    notes.append('ComfyUI · GPL-3.0')
-                if not DownloadDialog(self.win, groups, notes, self.language).show():
-                    return
+        if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(LABELS[k] for k in missing),parent=self.win):
+            return
         self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
         look=self.look_controls.armed()
         self.persist()

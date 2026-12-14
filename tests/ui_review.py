@@ -805,32 +805,6 @@ def check_interface():
             dialog.destroy()
     from controls_help import GUIDE_COLUMNS, GuidePanels
     from language import tr
-    from download_dialog import DownloadDialog
-    from preload_models import LABELS
-    for code in ('de', 'en'):
-        app.change_language(code)
-        win.update()
-        for key in ('seedvr7', 'kandinsky'):
-            files = {f['path']: f['size'] for f in CAT[key]}
-            groups = [(LABELS[key], files)]
-            dialog = DownloadDialog(win, groups, [f'{LABELS[key]} · {NOTES[key]}'], code)
-            dialog.deiconify()
-            win.update()
-            assert not dialog.details.winfo_ismapped()
-            assert LABELS[key] in dialog.summary.get('1.0', 'end')
-            for path in files:
-                assert Path(path).name not in dialog.summary.get('1.0', 'end')
-                assert Path(path).name in dialog.details.get('1.0', 'end')
-            for state in ('summary', 'details'):
-                assert dialog.accept.winfo_ismapped() and dialog.cancel.winfo_ismapped()
-                assert dialog.toggle.winfo_rootx()+dialog.toggle.winfo_width() <= dialog.cancel.winfo_rootx()
-                snapshot(dialog,folder/f'Dreamhild-download-{key}-{code}-{state}.png')
-                dialog.toggle.invoke()
-                win.update()
-                assert dialog.details.winfo_ismapped() == (state=='summary')
-            dialog.cancel.invoke()
-            assert not dialog.accepted
-    app.change_language('de')
     app.help()
     for code in ('de', 'en'):
         app.change_language(code)
@@ -931,7 +905,7 @@ def check_interface():
         patches.enter_context(patch.object(app,'assistant_device','NVIDIA (CUDA)'))
         patches.enter_context(patch.object(app,'prepare',side_effect=prepare_image))
         patches.enter_context(patch.object(app.engine,'start',side_effect=begin_render))
-        patches.enter_context(patch('app.DownloadDialog.show', return_value=True))
+        patches.enter_context(patch('app.messagebox.askyesno', return_value=True))
         patches.enter_context(patch('prompt_assistant.available_path',return_value=Path('cached')))
         patches.enter_context(patch('prompt_assistant.prepare_assistant',return_value=(Path('server'),Path('model'))))
         patches.enter_context(patch('prompt_assistant.complete',side_effect=chat_reply))
@@ -1582,7 +1556,7 @@ def check_interface():
         for obj,attr,fn in [(app,'prepare',prepare),(app.engine,'start',lambda *args:None),
                             (app.engine,'render',render),(app,'persist',lambda:None),(app,'play_ready_sound',lambda:None)]:
             stack.enter_context(patch.object(obj,attr,fn))
-        stack.enter_context(patch('app.DownloadDialog.show',return_value=True))
+        stack.enter_context(patch('app.messagebox.askyesno',return_value=True))
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
