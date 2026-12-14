@@ -66,7 +66,7 @@ class LookControls:
         self.value = ctk.CTkLabel(row, width=36, height=20, fg_color=PANEL_BG, anchor='e',
                                   text_color=TEXT, font=('Segoe UI', 13))
         self.value.grid(row=0, column=4, padx=(2, 6))
-        self.save_button = ttk.Button(frame, text=tr('Variante mit LUT erstellen'),
+        self.save_button = ttk.Button(frame, text=tr('Variante mit LUT speichern'),
                                        command=app.create_lut_variant, style='Input.TButton')
         self.save_button.grid(row=0, column=2, sticky='e')
         frame.bind('<Configure>', self.fit_actions)

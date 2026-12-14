@@ -24,7 +24,7 @@ Alle vier Verfahren werden bei Bedarf heruntergeladen.
 | GPL-3.0-only | [NickelbackFS](https://openmodeldb.info/models/4x-NickelbackFS) laut OpenModelDB |
 | WTFPL | [NMKD Siax](https://openmodeldb.info/models/4x-NMKD-Siax-CX) und [NMKD Superscale SP 4×](https://openmodeldb.info/models/4x-NMKD-Superscale) laut OpenModelDB |
 
-**8× NMKD Superscale** wird in einem [Drittarchiv](https://huggingface.co/wyrde/upscales/blob/main/wtfpl/Nmkd/8x_NMKD-Superscale_150000_G.pth) unter WTFPL geführt. Die SHA-256-Prüfsumme stimmt überein. Eine eindeutige Bestätigung des Autors für genau diese Datei steht aus. Dreamhild zeigt daher „Modellhinweise“.
+**8× NMKD Superscale** wird in einem [Drittarchiv](https://huggingface.co/wyrde/upscales/blob/main/wtfpl/Nmkd/8x_NMKD-Superscale_150000_G.pth) unter WTFPL geführt. Die [Datei bei uwg](https://huggingface.co/uwg/upscaler/blob/main/ESRGAN/8x_NMKD-Superscale_150000_G.pth) hat dieselbe SHA-256-Prüfsumme wie das mitgelieferte Gewicht. Ein weiterer [Eintrag auf Civitai](https://civitai.com/models/292030/8xnmkd-superscale150000g) führt dieselbe Modellbezeichnung. Eine eindeutige Bestätigung des Autors für genau diese Datei steht aus. Dreamhild zeigt daher „Modellhinweise“.
 
 **Lanczos** ist ein mathematisches Skalierungsverfahren ohne eigene Modellgewichte.
 

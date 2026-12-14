@@ -311,7 +311,7 @@
   "Retro & Labor": "Retro & Lab",
   "Schwarzweiß & Tonung": "Monochrome & Toning",
   "Sprachmodell konnte nicht starten. Bitte GGUF und freien Speicher prüfen. Details in logs/prompt-assistant.log.": "Could not start the language model. Check the GGUF file and available memory. See logs/prompt-assistant.log.",
-  "Variante mit LUT erstellen": "Create LUT variant",
+  "Variante mit LUT speichern": "Save LUT variant",
   "Übersetzung ausstehend. Beim Übernehmen wird sie erneut versucht.": "Translation pending. It will be retried when you use the draft.",
   "Ansicht und Ergebnisse": "View and results",
   "Nach einem Klick ins Bild die Trennlinie fein verschieben": "Click the image, then fine-tune the divider position",
