@@ -188,7 +188,6 @@ COUNT_WORDS = {
         ('zwei','two'),('drei','three'),('vier','four'),('fünf','five'),('sechs','six'),
         ('sieben','seven'),('acht','eight'),('neun','nine'),('zehn','ten'),
         ('elf','eleven'),('zwölf','twelve')),2) for word in pair},
-    'zwanzig': 20, 'twenty': 20,
 }
 
 
@@ -205,10 +204,6 @@ def requested_drafts(brief):
     value=match[1]
     number=int(value) if value.isdecimal() else COUNT_WORDS[value]
     return number if 1<=number<=100 else None
-
-
-class IncompleteDraftReply(ValueError):
-    """The token limit was reached before a complete draft was received."""
 
 
 def decode_reply(content, finish):
@@ -237,43 +232,9 @@ def decode_reply(content, finish):
                 break
             cursor += separator.end()
     if not rows:
-        raise IncompleteDraftReply(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
+        raise ValueError(tr('Die Antwort ist zu lang. Bitte die Serie in kleinere Abschnitte teilen.'))
     return dict(action='replace', drafts=rows, partial=True,
                 message=tr('Längenlimit erreicht. Vollständige Entwürfe wurden übernommen.'))
-
-
-def finish_counted_series(result, count, make_page, status, event):
-    """Keep finished prompts and request only missing entries, within the same chat turn."""
-    rows = result['drafts'][:count]
-    seen = {row['english_prompt'].strip().casefold() for row in rows}
-    while len(rows) < count:
-        check(event)
-        status(tr('{} von {} Entwürfen fertig · Serie wird fortgesetzt …', len(rows), count))
-        # Short follow-ups leave room for detailed prose in each prompt.
-        wanted = min(5, count - len(rows))
-        try:
-            page = make_page(rows, wanted)
-        except (ValueError, OSError) as exc:
-            check(event)
-            if not rows:
-                raise
-            return dict(action='replace', drafts=rows, partial=True,
-                        message=tr('{} von {} Entwürfen fertig. Fortsetzung fehlgeschlagen: {}', len(rows), count, exc))
-        previous = len(rows)
-        for row in page['drafts']:
-            prompt = row['english_prompt'].strip().casefold()
-            if prompt and prompt not in seen:
-                rows.append(dict(row, index=len(rows)+1))
-                seen.add(prompt)
-                if len(rows) - previous == wanted:
-                    break
-        if previous == len(rows):
-            if not rows:
-                raise ValueError(tr('Das Sprachmodell hat keinen vollständigen Entwurf geliefert.'))
-            return dict(action='replace', drafts=rows, partial=True,
-                        message=tr('{} von {} Entwürfen fertig. Das Sprachmodell hat keine weiteren Entwürfe geliefert.', len(rows), count))
-    message = '' if result.get('partial') else result['message']
-    return dict(result, message=message, drafts=rows, partial=False)
 
 
 def server_context(fetch):
@@ -616,37 +577,17 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                                  "for this turn takes precedence. Keep the required reply format and checkpoint "
                                  "conventions.\n" + system_prompt)
             brief = task.get('instruction', raw)
-            count = requested_drafts(brief) if edit_index is None and not improve else None
-            initial_instructions = instructions
-            if count:
-                initial_instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
-                array=dict(SCHEMA['properties']['drafts'],maxItems=count)
-                schema=dict(SCHEMA,properties=dict(SCHEMA['properties'],drafts=array))
-            context, limit = fit_chat([{'role':'system','content':initial_instructions},*messages], fetch, window)
+            if edit_index is None and not improve:
+                count = requested_drafts(brief)
+                if count:
+                    instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
+                    array=dict(SCHEMA['properties']['drafts'],maxItems=count)
+                    schema=dict(SCHEMA,properties=dict(SCHEMA['properties'],drafts=array))
+            context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch, window)
             data = dict(messages=context, max_tokens=limit,
                         response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
             if model == ROOT / CAT['assistant'][0]['path']:
                 data.update(temperature=.7, top_p=.8, top_k=20, min_p=0.)
-            def next_page(rows, wanted):
-                done = len(rows)
-                page_task = dict(task, instruction=brief, completed_titles=[row['title'] for row in rows],
-                                 next_indices=list(range(done+1, done+wanted+1)))
-                guide = (f'\nContinue the same series of {count} drafts. The first {done} are complete. '
-                         f'Return exactly the next {wanted} new drafts, following next_indices. '
-                         'Preserve the original brief, sequence, and requested level of detail. '
-                         'Do not repeat completed entries.')
-                page_messages = [{'role':'system','content':instructions + guide}, *messages[:-1],
-                                 {'role':'user','content':json.dumps(page_task, ensure_ascii=False)}]
-                context, limit = fit_chat(page_messages, fetch, window)
-                page_schema = dict(SCHEMA, properties=dict(SCHEMA['properties'],
-                                   drafts=dict(SCHEMA['properties']['drafts'], maxItems=wanted)))
-                payload = dict(data, messages=context, max_tokens=limit, response_format={
-                    'type':'json_schema','json_schema':{'name':'drafts','schema':page_schema}})
-                if not preview:
-                    return completion(payload, None)
-                prefix = '\n\n'.join(f"{r['index']}. {r['title']}\n{r['english_prompt']}" for r in rows)
-                return completion(payload, lambda text: preview((prefix + '\n\n' + text).strip()))
-
             try:
                 try:
                     result = completion(data,preview)
@@ -654,19 +595,13 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     check(event)
                     status(tr('Unvollständige Antwort. Neuer Versuch …'))
                     result = completion(data, preview)
-            except IncompleteDraftReply:
-                if not count or count == 1:
-                    raise
-                result = dict(action='replace', drafts=[], message='', partial=True)
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
             if improve:
                 result = dict(action='replace',message='',drafts=[dict(result,index=1)])
-            if edit_index is None and not (count and result.get('partial') and not result['drafts']):
+            if edit_index is None:
                 result = normalize_reply(result, {row['index'] for row in task.get('drafts',[])})
-            if count and result.get('action') == 'replace' and (len(result['drafts']) != count or result.get('partial')):
-                result = finish_counted_series(result, count, next_page, status, event)
             rows = [result] if edit_index is not None else result['drafts']
             if result.get('action')=='replace' and len(rows)>1 and not result.get('partial'):
                 prefix=task.get('positive','')
