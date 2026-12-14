@@ -998,7 +998,7 @@ def check_interface():
         app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
         win.update()
         assert app.output_height()==expected
-        assert app.height_box.get()==('Hires · 1024 × 1536' if model=='dream' else
+        assert app.size_button.cget('text')==('Hires · 1024 × 1536' if model=='dream' else
                                        'Hires · 2432 × 1664' if method==LATENT_TWO_PASS else 'Hires · 1824 × 1248')
         assert 'direkt speichern' in app.method_hint(method)
         output_box=app.final_box if method in (SD15_PIXEL,SD15_LATENT) else app.upbox
@@ -1042,11 +1042,11 @@ def check_interface():
         assert app.final_box.instate(['!disabled']) and app.final_box.cget('text')==UPSCALERS['seedvr']
         def scale_geometry():
             return [(w.winfo_rootx(),w.winfo_rooty(),w.winfo_width()) for w in
-                    (app.upbox,app.final_box,app.height_box)]
+                    (app.upbox,app.final_box,app.size_button)]
         geo=scale_geometry()
         assert len({x for x,y,w in geo})==1 and len({w for x,y,w in geo})==1
         assert scroll.winfo_rooty() <= geo[0][1] < geo[1][1] < geo[2][1]
-        assert geo[2][1]+app.height_box.winfo_height()<=scroll.winfo_rooty()+scroll.winfo_height()+1
+        assert geo[2][1]+app.size_button.winfo_height()<=scroll.winfo_rooty()+scroll.winfo_height()+1
         snapshot(win,folder/f'Dreamhild-SD15-{lang}-{width}.png')
         from model_hints import DESCRIPTIONS
         for box, menu, hints in ((app.upbox,app.up_menu,app.up_hints),
@@ -1103,14 +1103,50 @@ def check_interface():
     assert 'größer' in app.method_hint(PROCEDURES[1])
     for method in (PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
+    # Switching between equally structured procedures must leave the entire form still.
+    import upscale_sizes as scale_sizes
+    previous_geometry=win.geometry()
+    app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=PROCEDURES[2],
+                     height=scale_sizes.UHD,up=UPSCALERS['ultra']))
+    for lang in ('en','de'):
+        app.change_language(lang)
+        for width,height in ((min_w,555),(1280,860)):
+            win.geometry(f'{width}x{height}+0+0')
+            win.update()
+            scroll.yview_moveto(1)
+            win.update()
+            destination=app.scaling.master.grid_slaves(row=9)[0]
+            reference=None
+            for index,(method,choice) in enumerate((
+                    (PROCEDURES[2],scale_sizes.UHD),(PROCEDURES[1],scale_sizes.UHD),
+                    (PROCEDURES[1],scale_sizes.LONG),(PROCEDURES[1],scale_sizes.SHORT),
+                    (LATENT_TWO_PASS,WORK_SIZE),(LATENT,scale_sizes.UHD),
+                    (PROCEDURES[1],scale_sizes.DOUBLE),(PROCEDURES[2],scale_sizes.UHD))):
+                app.method.set(method)
+                win.update()
+                menu,slot=app.size_menu.choices[choice]
+                menu.invoke(slot)
+                win.update()
+                assert app.height.get()==choice and app.size_button.cget('text')==app.height_label(choice)
+                assert app.size_button.winfo_height()==app.upbox.winfo_height()
+                assert app.size_button.winfo_width()>=app.size_button.winfo_reqwidth()
+                assert app.side_entry.winfo_ismapped()==(choice in scale_sizes.CUSTOM)
+                if choice in scale_sizes.CUSTOM:
+                    assert app.side_entry.winfo_height()==app.size_button.winfo_height()
+                layout=[(w.winfo_rootx(),w.winfo_rooty(),w.winfo_height()) for w in
+                        (app.methodbox,app.upbox,app.height_label_widget,app.size_button,destination)]
+                if reference is None: reference=layout
+                assert layout==reference,(lang,width,method,choice,reference,layout)
+                if index in (0,1,3,4):
+                    snapshot(win,folder/f'Dreamhild-target-{lang}-{width}-{index}.png')
+    win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
     assert tuple(app.methodbox['values']) == ('Base','Upscale')
-    assert WORK_SIZE not in app.height_choices.values
+    assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']
     snapshot(win,folder/'Dreamhild-VOSR.png')
-    import upscale_sizes as scale_sizes
     assert tuple(app.size_menu.choices)==scale_sizes.CHOICES
     assert app.size_menu.entrycget(2,'state')=='disabled'
     for lang in ('en','de'):
@@ -1128,7 +1164,7 @@ def check_interface():
         app.run(lambda store: (app.cancel.wait(3), __import__('storage').check(app.cancel)))
         assert app.start.cget('text')==tr('Abbrechen') and app.start.instate(['!disabled'])
         app.start.invoke()
-        assert app.cancel.is_set()
+        assert app.cancel.is_set() and app.soft_stop.instate(['disabled'])
         finish_job()
         assert app.start.cget('text')=='Start' and app.start.instate(['disabled'])
         app.side_pixels.set('')
@@ -1219,7 +1255,7 @@ def check_interface():
         assert len(app.formatbox['values'])==len(sizes_for(key))
         for method in app.method_choices.values:
             assert app.method_hint(method), (key, method)
-        for choice in app.height_choices.values:
+        for choice in app.size_menu.choices:
             assert 'px' in app.height_hint(choice), (key, choice)
         if key in SD15:
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
@@ -1241,7 +1277,7 @@ def check_interface():
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and app.scaling.winfo_ismapped()
             assert app.final_box.winfo_ismapped() and app.final_box.instate(['!disabled'])
-            assert not app.height_box.winfo_ismapped() and '4× UltraSharp' in app.method_hint(CLASSIC)
+            assert not app.size_button.winfo_ismapped() and '4× UltraSharp' in app.method_hint(CLASSIC)
             assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:

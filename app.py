@@ -412,13 +412,6 @@ class App:
         self.upbox,self.up_menu,self.up_hints=scaler_control(0,self.up)
         self.final_box,self.final_menu,self.final_hints=scaler_control(1,self.final_up)
         self.fill_upscale_menu()
-        self.height_box = choices(scaling,self.height,list(HEIGHTS),17)
-        self.height_choices = ChoiceLabels(self.height_box, self.height, HEIGHTS,
-                                           self.height_label)
-        self.height_box.grid(row=2,column=1,sticky='ew',pady=(4,0))
-        self.target_hints = ModelHints(self.height_box, self.height.get, lambda: self.language, self.height_hint)
-        self.target_hints.bind_choices(lambda: self.height_choices.values)
-
         self.size_row = ttk.Frame(scaling)
         self.size_row.grid(row=2,column=1,sticky='ew',pady=(4,0))
         self.size_row.columnconfigure(0,weight=1)
@@ -426,12 +419,10 @@ class App:
         self.size_button.grid(row=0,column=0,sticky='ew')
         self.size_menu = SelectionMenu(self.size_button,self.height,**options)
         self.size_button.configure(menu=self.size_menu)
-        for choice in sizes.CHOICES:
-            self.size_menu.add_choice(tr(choice),choice,None,menu=self.size_menu)
         self.size_hints = ModelHints(self.size_button,self.height.get,lambda:self.language,self.height_hint)
         self.size_hints.bind_menu(self.size_menu)
         self.side_entry = ttk.Entry(self.size_row,textvariable=self.side_pixels,width=6)
-        self.side_entry.grid(row=0,column=1,padx=(5,0))
+        self.side_entry.grid(row=0,column=1,sticky='ns',padx=(5,0))
         self.side_unit = ttk.Label(self.size_row,text='px')
         self.side_unit.grid(row=0,column=2,padx=(3,0))
         self.controls.extend(((self.side_entry,'normal'),(self.size_button,'normal')))
@@ -577,7 +568,7 @@ class App:
             return
         self.language = configure_language(code)
         self.language_button.configure(text=LANGUAGES[self.language])
-        for hint in (self.glasses_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.target_hints,self.size_hints):
+        for hint in (self.glasses_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.size_hints):
             hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
@@ -1245,6 +1236,7 @@ class App:
         if self.busy:
             self.cancel.set()
             self.start.state(['disabled'])
+            self.soft_stop.state(['disabled'])
             self.status.set(tr('Abbruch läuft …'))
         else:
             self.submit(False)
@@ -1411,26 +1403,28 @@ class App:
         method=self.method.get()
         pure = method==PROCEDURES[1]
         other = (self.variant_image.size if self.scale_variant() else self.base_image.size) if self.base else None
-        heights=list(HEIGHTS)
-        if method in HIRES_SIZES:heights.append(WORK_SIZE)
-        if pure:
-            if self.height.get() == SHORT_EDGE:
-                self.height.set(sizes.SHORT)
-                self.side_pixels.set('2160')
-            elif self.height.get() not in sizes.CHOICES:
-                self.height.set(sizes.UHD)
-            self.size_row.grid()
-            self.size_button.configure(text=tr(self.height.get()))
-            for choice, (menu,index) in self.size_menu.choices.items():
-                usable = sizes.available((w,h),choice) or (other and sizes.available(other,choice,allow_reduction=self.scale_variant()))
-                menu.entryconfigure(index,label=tr(choice),state='normal' if usable else 'disabled')
-            for widget in (self.side_entry,self.side_unit):
-                if self.height.get() in sizes.CUSTOM: widget.grid()
-                else: widget.grid_remove()
-        else:
-            self.size_row.grid_remove()
-            if self.height.get() not in heights:self.height.set(sizes.UHD)
-        self.height_choices.set_values(heights)
+        # Keep the same selector in place. Only its choices depend on the workflow.
+        choices = sizes.CHOICES if pure else tuple(HEIGHTS)
+        if method in HIRES_SIZES:
+            choices += (WORK_SIZE,)
+        if pure and self.height.get() == SHORT_EDGE:
+            self.height.set(sizes.SHORT)
+            self.side_pixels.set('2160')
+        elif self.height.get() not in choices:
+            self.height.set(sizes.UHD)
+        if tuple(self.size_menu.choices) != choices:
+            self.size_menu.clear_entries()
+            for choice in choices:
+                self.size_menu.add_choice(self.height_label(choice),choice,None,menu=self.size_menu)
+            self.size_menu.update_marks()
+        self.size_button.configure(text=self.height_label(self.height.get()))
+        for choice, (menu,index) in self.size_menu.choices.items():
+            usable = (not pure or sizes.available((w,h),choice) or
+                      (other and sizes.available(other,choice,allow_reduction=self.scale_variant())))
+            menu.entryconfigure(index,label=self.height_label(choice),state='normal' if usable else 'disabled')
+        for widget in (self.side_entry,self.side_unit):
+            if pure and self.height.get() in sizes.CUSTOM: widget.grid()
+            else: widget.grid_remove()
         error=self.upscale_error() if pure else ''
         target=0 if error else self.output_height()
         if not self.busy:
@@ -1452,8 +1446,8 @@ class App:
                 control.grid(pady=(4,0) if method==SD15_PIXEL else (0,0))
             else:
                 control.grid_remove()
-        for control in (self.height_label_widget,self.height_box):
-            if classic or (pure and control==self.height_box):
+        for control in (self.height_label_widget,self.size_row):
+            if classic:
                 control.grid_remove()
             else:
                 control.grid()
