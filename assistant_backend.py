@@ -547,11 +547,23 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             messages = compact_history(messages, task.get('drafts',[]))
             improve = task.get("improve") is True
             if improve or edit_index is not None:
+                edit_task = 'Rewrite the supplied single draft according to the final instruction. '
+                if improve:
+                    edit_task = ('Improve the positive image prompt using the custom system prompt. Preserve the '
+                                 'central subject and apply project-specific details and style. ' if system_prompt else
+                                 'Improve the positive image prompt. Preserve the subject, constraints and style. '
+                                 'Clarify composition and concrete visual details without changing the scene. ')
                 instructions = SYSTEM.split('Reply as JSON:')[0] + (
-                    ('Improve the positive image prompt. Preserve the subject, constraints and style. Clarify composition and concrete visual details without changing the scene. ' if improve else 'Rewrite the supplied single draft according to the final instruction. ') +
+                    edit_task +
                     "Return its short title in the user's language and its complete edited English image prompt.")
                 schema = {'type':'object','properties':{'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
                           'required':['title','english_prompt'],'additionalProperties':False}
+            if improve and system_prompt:
+                # The editor text is the source. Apply the project's requested changes
+                # even when the source has never been processed with these instructions.
+                task = dict(task, instruction='Revise the positive prompt using the custom system prompt. '
+                            'Integrate its requirements into the returned English image prompt.')
+                messages = [*messages[:-1], dict(messages[-1], content=json.dumps(task, ensure_ascii=False))]
             if model_key is not None:
                 instructions += ('\nWriting guidance for this checkpoint: ' + PROMPT_STYLE[model_key]
                                  + '\nThe checkpoint name is metadata. Never write it as a heading or tag. '
