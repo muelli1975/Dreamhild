@@ -2,6 +2,10 @@
 
 Before editing desktop controls, compare StereoFine's DESIGN_STANDARD_STEREOTOOLS.txt with the working RestoRenate implementation at v1.5 (theme.py, comparison.py, preload_models.py and app.py). Preserve the requested Dreamhild workflow and direct controls without a separate menu bar. Check the actual Windows build, including the compact layout, rather than relying on a screenshot of the reference app.
 
+For routine controls, start with standard desktop behavior and the equivalent control in the other applications. Check its current implementation, previous fixes and regression tests together. Reuse the established interaction, terminology, sizing and tooltip placement. Follow explicit project decisions. Explain any proposed departure and agree on it with Christoph before changing the interaction.
+
+For model, upscaler and LUT selectors, measure the widest localized name with the actual UI font. Reserve room for the arrow, padding and adjacent controls. Avoid fixed character limits. In the Windows GUI test, check menu labels and selected text against an unconstrained control at minimum and normal sizes in both languages. Check the rendered result with long names. Upscaler hints describe suitable subjects and visual effects on generated images, using the exact model's documentation. Keep them on the selector and its menu as in RestoRenate 1.5.
+
 Use the shared checkbox() and set_control_state() for every checkbox, including modal dialogs. The original ready.wav plays automatically after successful image processing. Downloads, cancellation and errors are silent. The output folder has a read-only path and “Auswählen …”. Do not add a sound preference, an output-folder opener or an external result viewer.
 
 Follow the reference for focus, zoom, panning, result navigation and separate input/output folder memory. Update the actual controls, F1 help and Windows GUI checks together. Keep the portable onedir, windowed EXE as the application's entry point.
