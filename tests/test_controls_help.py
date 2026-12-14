@@ -11,7 +11,7 @@ class ControlsHelp(unittest.TestCase):
                     for column in GUIDE_COLUMNS for heading, rows in column}
         shortcuts = {
             'Ansicht und Ergebnisse': {'Bild auf / Bild ab', '← / →', 'Mausrad', 'Mitteltaste + Ziehen',
-                                        'Strg + 1', 'Strg + 0 / Doppelklick / Esc', 'F1'},
+                                        'Strg + 1', 'Strg + 0 / Doppelklick / Esc'},
             'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad',
                     'Doppelklick auf den Regler'},
             'Modell und Prompts': set(),
@@ -23,10 +23,18 @@ class ControlsHelp(unittest.TestCase):
         keys = [key for group in sections.values() for key in group]
         self.assertEqual(len(keys),len(set(keys)))
         # Guard against the previous button glossary and model catalogue creeping back in.
-        removed = {'Prompt speichern …', 'Auswahl aufheben', 'Bearbeiten', 'Prompt übernehmen',
+        removed = {'Im Chat scrollen', 'Prompt speichern …', 'Auswahl aufheben', 'Bearbeiten', 'Prompt übernehmen',
                    'Modelle vorab laden …', 'Berechnung', 'Hires-Upscaler', 'Ausgabe-Upscaler',
                    'Hires Fix · Latent 2-Pass', 'Upscale', 'Upscaler', 'Z-Image Turbo'}
         self.assertFalse(removed.intersection(keys))
+
+    def test_help_uses_neutral_language(self):
+        for column in GUIDE_COLUMNS:
+            for _, rows in column:
+                for key, action in rows:
+                    with self.subTest(key=key):
+                        self.assertNotRegex(action, r'(?i)\b(?:du|dir|dich|dein(?:e|en|em|er|es)?|öffne|markiere)\b')
+                        self.assertNotRegex(ENGLISH[action], r'(?i)\b(?:you|your)\b')
 
     def test_every_help_label_has_an_english_version(self):
         for column in GUIDE_COLUMNS:

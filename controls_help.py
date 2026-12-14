@@ -11,7 +11,7 @@ GUIDE_COLUMNS = (
         ('Ansicht und Ergebnisse', (
             ('Start', 'Beginnt auch bei gleichem Seed eine neue Bildreihe.'),
             ('Variante berechnen', 'Fügt das Ergebnis der aktuellen Reihe hinzu.'),
-            ('Bild öffnen …', 'Öffne eine Variante, um die ganze Bildreihe zu laden.'),
+            ('Bild öffnen …', 'Beim Öffnen einer Variante wird die zugehörige Bildreihe geladen.'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('Linke Maustaste', 'Trennlinie zum Vergleichen ziehen'),
             ('← / →', 'Nach einem Klick ins Bild die Trennlinie fein verschieben'),
@@ -19,7 +19,6 @@ GUIDE_COLUMNS = (
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
-            ('F1', 'Bedienhilfe öffnen oder schließen'),
         )),
         ('LUT', (
             ('C', 'LUT ein- oder ausschalten'),
@@ -35,16 +34,15 @@ GUIDE_COLUMNS = (
             ('Modell wechseln', 'Beide Prompttexte bleiben erhalten.'),
             ('Modellvorgabe', 'Setzt auch Prompts, Seed, 3D-Brille und Ausgabe zurück.'),
             ('Prompts / Presets', 'Eine Prompt-Vorlage enthält nur Text. Ein Preset merkt sich auch Modell, Seed und 3D-Brille.'),
-            ('Seed', 'Leer lassen für Zufallswerte. Bei festem Seed zählt jede Variante um 1 weiter.'),
+            ('Seed', 'Ein leeres Feld ergibt zufällige Seeds. Bei festem Startwert steigt der Seed pro Variante um 1.'),
             ('Beim Generieren', 'Änderungen an Prompts, Seed, Variantenanzahl und 3D-Brille gelten ab dem nächsten Start.'),
         )),
         ('Prompt-Assistenz', (
             ('Enter', 'Nachricht senden'),
             ('Umschalt + Enter', 'Neue Zeile beginnen'),
             ('Strg + Enter', 'Bearbeitung des Entwurfs abschließen'),
-            ('Entwürfe kombinieren', 'Markiere Entwürfe aus mehreren Antworten, um sie gemeinsam zu generieren.'),
-            ('Neue markieren', 'Ersetzt deine Auswahl durch alle Entwürfe der letzten Serie.'),
-            ('Im Chat scrollen', 'Zum Nachlesen hochscrollen. Ganz unten läuft die Antwort wieder mit.'),
+            ('Entwürfe kombinieren', 'Entwürfe aus mehreren Antworten lassen sich gemeinsam generieren.'),
+            ('Neue markieren', 'Ersetzt die bisherige Auswahl durch die Entwürfe der letzten Serie.'),
         )),
     ),
 )

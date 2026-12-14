@@ -49,7 +49,6 @@
   "Auswählen …": "Choose …",
   "Bearbeiten": "Edit",
   "Bedienhilfe": "Controls",
-  "Bedienhilfe öffnen oder schließen": "Open or close the controls guide",
   "Das gewählte Ergebnis vergrößern. Für das Grundbild „Base“ auswählen.": "Enlarge the selected result. Select Base to use the original.",
   "Variante vergrößern · {} × {}": "Enlarge variant · {} × {}",
   "Berechnung fehlgeschlagen. Details: logs/backend.log": "Rendering failed. See logs/backend.log for details.",
@@ -158,7 +157,6 @@
   "Nach Bild stoppen": "Stop after image",
   "Nach Variante stoppen": "Stop after variation",
   "Nachricht": "Message",
-  "Im Chat scrollen": "Scroll in chat",
   "Nachricht senden": "Send message",
   "Zuerst ein Bild generieren oder öffnen.": "Generate or open an image first.",
   "Negativ": "Negative",
@@ -368,11 +366,10 @@
   "Prompts / Presets": "Prompts / Presets",
   "Seed": "Seed",
   "Entwürfe kombinieren": "Combine drafts",
-  "Markiere Entwürfe aus mehreren Antworten, um sie gemeinsam zu generieren.": "Select drafts from different replies to generate them in one batch.",
-  "Zum Nachlesen hochscrollen. Ganz unten läuft die Antwort wieder mit.": "Scroll up to pause automatic scrolling. Return to the bottom to follow the reply again.",
   "Eine Prompt-Vorlage enthält nur Text. Ein Preset merkt sich auch Modell, Seed und 3D-Brille.": "A prompt template stores only text. A preset also saves the model, seed and 3D glasses setting.",
-  "Leer lassen für Zufallswerte. Bei festem Seed zählt jede Variante um 1 weiter.": "Leave blank for random seeds. With a fixed seed, each variation adds 1.",
-  "Ersetzt deine Auswahl durch alle Entwürfe der letzten Serie.": "Replaces your selection with all drafts in the latest set.",
-  "Öffne eine Variante, um die ganze Bildreihe zu laden.": "Open any variant to load the full set.",
-  "Änderungen an Prompts, Seed, Variantenanzahl und 3D-Brille gelten ab dem nächsten Start.": "Changes to prompts, seed, variation count and 3D glasses apply to the next run."
+  "Änderungen an Prompts, Seed, Variantenanzahl und 3D-Brille gelten ab dem nächsten Start.": "Changes to prompts, seed, variation count and 3D glasses apply to the next run.",
+  "Beim Öffnen einer Variante wird die zugehörige Bildreihe geladen.": "Opening a variant loads its image series.",
+  "Entwürfe aus mehreren Antworten lassen sich gemeinsam generieren.": "Drafts from different replies can be generated together.",
+  "Ersetzt die bisherige Auswahl durch die Entwürfe der letzten Serie.": "Replaces the current selection with all drafts in the latest set.",
+  "Ein leeres Feld ergibt zufällige Seeds. Bei festem Startwert steigt der Seed pro Variante um 1.": "An empty field gives random seeds. With a fixed starting value, the seed increases by 1 per variant."
 }
