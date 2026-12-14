@@ -1,4 +1,6 @@
 {
+  "Bild wird mit Kandinsky ImageSR vergrößert": "Upscaling with Kandinsky ImageSR",
+  "Bild wird mit HYPIR vergrößert": "Upscaling with HYPIR",
   "Hires Fix · Latent 2-Pass": "Hires Fix · Latent 2-Pass",
   "Zweimal verfeinern. Den Upscaler nur für größere Ausgaben wählen.": "Refine twice. Choose an upscaler for larger output sizes only.",
   "Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.": "Two passes refine details in latent space, first at 1.5× and then at {} × {} px. This takes longer than Hires Fix · Latent.",

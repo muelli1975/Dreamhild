@@ -13,11 +13,12 @@ import sys
 from contextlib import contextmanager
 from threading import Lock
 import tempfile
+import zipfile
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.34'
+VERSION = '0.5.35'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -27,6 +28,9 @@ for embedding in CAT['dream'][1:]:
     CAT[Path(embedding['path']).stem] = [embedding]
 # Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
 CAT['zanime'].extend(CAT['z'][1:])
+CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
+for _key in ('kandinsky', 'hypir'):
+    CAT[_key].extend(CAT['sr_tools'])
 # Only the fixed Ultimate passes belong in these bundles.
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax']
@@ -254,6 +258,28 @@ class Store:
                     p.wait()
             if p.returncode:
                 raise RuntimeError(tr('Die Einrichtung ist fehlgeschlagen. Details in logs/setup.log.'))
+
+    def sr_tools(self, keys):
+        """Unpack only the pinned pure Python wheels already verified by ensure()."""
+        specs = {s['path']:s['sha256'] for key in keys for s in CAT[key] if s['path'].endswith('.whl')}
+        stamp = hashlib.sha256(json.dumps(specs,sort_keys=True).encode()).hexdigest()[:16]
+        target = ROOT/'work'/('sr-'+stamp)
+        with exclusive('sr-'+stamp,self.event):
+            if target.is_dir():
+                return target
+            target.parent.mkdir(exist_ok=True,parents=True)
+            with tempfile.TemporaryDirectory(dir=target.parent,ignore_cleanup_errors=True) as scratch:
+                staging = Path(scratch)/'packages'
+                for name, digest in specs.items():
+                    check(self.event)
+                    with (ROOT/name).open('rb') as stream:
+                        if hashlib.file_digest(stream,'sha256').hexdigest() != digest:
+                            raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}',Path(name).name))
+                        stream.seek(0)
+                        with zipfile.ZipFile(stream) as archive:
+                            archive.extractall(staging)
+                staging.rename(target)
+        return target
 
     def verify_amd(self):
         # HIP builds also expose the PyTorch device through the cuda API.

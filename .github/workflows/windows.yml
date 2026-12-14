@@ -2,7 +2,7 @@ name: Dreamhild Windows test build
 on:
   workflow_dispatch:
   push:
-    branches: [main, test/latent-0.5.34]
+    branches: [main, test/upscalers-0.5.35]
     paths:
       - '**.py'
       - 'assets/**'
@@ -12,6 +12,22 @@ on:
 permissions:
   contents: read
 jobs:
+  restoration:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [hypir, kandinsky, seedvr7]
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python tests/windows_sr.py ${{ matrix.model }}
+      - if: failure()
+        run: Get-Content logs/setup.log,logs/backend.log -Tail 65 -ErrorAction SilentlyContinue
   two-pass:
     runs-on: windows-2022
     timeout-minutes: 30
@@ -97,18 +113,18 @@ jobs:
       - name: Verify the actual portable archive
         shell: pwsh
         run: |
-          Expand-Archive dist/Dreamhild_0.5.34_Windows_x64.zip -DestinationPath smoke
+          Expand-Archive dist/Dreamhild_0.5.35_Windows_x64.zip -DestinationPath smoke
           if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/embeddings.md)) { throw 'Embedding guide missing' }
           $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
           $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
-          Get-FileHash dist/Dreamhild_0.5.34_Windows_x64.zip -Algorithm SHA256
+          Get-FileHash dist/Dreamhild_0.5.35_Windows_x64.zip -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: Dreamhild_0.5.34_Windows_x64
-          path: dist/Dreamhild_0.5.34_Windows_x64.zip
+          name: Dreamhild_0.5.35_Windows_x64
+          path: dist/Dreamhild_0.5.35_Windows_x64.zip
           retention-days: 7
           compression-level: 0
       - name: Verify the optional 3D Glasses LoRA and CyberRealistic Negative SDXL v2

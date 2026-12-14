@@ -357,7 +357,7 @@ class Workflows(unittest.TestCase):
         from dreamhild_workflows import CLASSIC, SD15_PIXEL, UPSCALERS
         recipe=dict(RECIPE,model='dream',width=768,height=512)
         files={key:key+'.pth' for key in UPSCALERS}
-        files.update(FILES,classic_first=files['nmkd8'],esrplus2='2x',esrplus4='4x')
+        files.update(FILES,seed_model7='seed7.safetensors',classic_first=files['nmkd8'],esrplus2='2x',esrplus4='4x')
         for method in (SD15_PIXEL,CLASSIC):
             for first in (UPSCALERS if method==SD15_PIXEL else [None]):
                 for final in UPSCALERS:
@@ -380,13 +380,17 @@ class Workflows(unittest.TestCase):
                         self.assertEqual((out['width'],out['height']),(3240,2160))
                         if final=='lanczos':
                             self.assertEqual(out['image'],source)
-                        elif final=='seedvr':
+                        elif final in ('seedvr','seedvr7'):
                             self.assertEqual(g['60']['inputs']['image'],source)
                             self.assertEqual(out['image'],['68',0])
                         else:
                             op=g[out['image'][0]]['inputs']
                             self.assertEqual(op['image'],source)
-                            if final=='vosr':
+                            if final=='kandinsky':
+                                self.assertEqual(op['factor'],2 if classic else 4)
+                            elif final=='hypir':
+                                self.assertEqual((op['width'],op['height'],op['prompt']),(3240,2160,recipe['positive']))
+                            elif final=='vosr':
                                 self.assertEqual(op['upscale'],2 if classic else 3)
                             else:
                                 name=files[final] if final!='esrplus' else ('2x' if classic else '4x')

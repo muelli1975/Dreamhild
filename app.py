@@ -1222,9 +1222,14 @@ class App:
                 if not all(p.is_relative_to(root/'vosr2/VOSR2') for p in paths):
                     raise ValueError(tr('Die VOSR-Dateien müssen zusammen im Ordner models/vosr2/VOSR2 liegen.'))
                 files['vosr_root']=root
-            elif k=='seedvr':
-                for p in paths:files['seed_vae' if 'vae' in p.name else 'seed_model']=p
+            elif k in ('seedvr','seedvr7'):
+                files['seed_model' if k=='seedvr' else 'seed_model7'],files['seed_vae']=paths
+            elif k in ('kandinsky','hypir'):
+                files[k+'_root']=paths[0].parent
             elif k in UPSCALERS:files[k]=paths[0]
+        sr = [key for key in ('hypir','kandinsky') if key+'_root' in files]
+        if sr:
+            files['sr_tools']=store.sr_tools(sr)
         return files
 
     def height_label(self, choice):

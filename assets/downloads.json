@@ -617,5 +617,157 @@
       "size": 24655,
       "sha256": "c74b4e810b030f6b75fde959e2db678c268d07115b85356d3c0138ba5eb42340"
     }
+  ],
+  "seedvr7": [
+    {
+      "path": "models/diffusion_models/seedvr2_7b_int8_convrot.safetensors",
+      "size": 8334897976,
+      "sha256": "5aa0d25fc9d35e449b659d0c9a5dcb22e2a4fa04032101b95a39da42b32c1be6",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2/resolve/a31b4bb015e3c4c5e0f518cfbe071c808e3929ce/diffusion_models/seedvr2_7b_int8_convrot.safetensors?download=true"
+    }
+  ],
+  "kandinsky": [
+    {
+      "path": "models/kandinsky/ImageSR-2.0-Q8/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf",
+      "size": 4243504000,
+      "sha256": "4e56a9da4e37f0114283d2a62bdcf240a7047a3e2252d9fd73568b8f4aff5ac7",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/a7404c7cee2ea0d3dc216dd181102543dc906f5c/Kandinsky-ImageSR-2.0-x1-Q8_0.gguf?download=true"
+    },
+    {
+      "path": "models/kandinsky/ImageSR-2.0-Q8/model_index.json",
+      "size": 477,
+      "sha256": "30b0f0c5820935680b243b3b1e388cc57db06f2cfa2d41f091ebcb99b29bbab7",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/a7404c7cee2ea0d3dc216dd181102543dc906f5c/model_index.json?download=true"
+    },
+    {
+      "path": "models/kandinsky/ImageSR-2.0-Q8/transformer/config.json",
+      "size": 737,
+      "sha256": "6ea93df1a9e2279ca858862bbe1b03b1c3fa4568c1c26961022005b0b550bf9f",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/a7404c7cee2ea0d3dc216dd181102543dc906f5c/transformer/config.json?download=true"
+    },
+    {
+      "path": "models/kandinsky/ImageSR-2.0-Q8/vae/config.json",
+      "size": 824,
+      "sha256": "d37d708148a6d63f00080f2e9ab67904de8a52cb75b2601b1ca9dbd3674850a1",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/a7404c7cee2ea0d3dc216dd181102543dc906f5c/vae/config.json?download=true"
+    },
+    {
+      "path": "models/kandinsky/ImageSR-2.0-Q8/vae/diffusion_pytorch_model.safetensors",
+      "size": 167666902,
+      "sha256": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/a7404c7cee2ea0d3dc216dd181102543dc906f5c/vae/diffusion_pytorch_model.safetensors?download=true"
+    },
+    {
+      "path": "models/kandinsky/ImageSR-2.0-Q8/python/kandinsky_image_sr-1.1.1-py3-none-any.whl",
+      "size": 21024,
+      "sha256": "a2612f105f81d3eda5b1b1de3550bc2862e07a51309a6ab9e2043339757eb18d",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/a7404c7cee2ea0d3dc216dd181102543dc906f5c/python/kandinsky_image_sr-1.1.1-py3-none-any.whl?download=true"
+    },
+    {
+      "path": "models/sr-tools/gguf-0.19.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b3/bb/d71d6da82763528c2c2ed6b59a9d6142c6595545a4c448e2085d155e88c2/gguf-0.19.0-py3-none-any.whl",
+      "size": 118475,
+      "sha256": "70bcd10edfe697fb2dad6e40af2234b9d8ece9a41a99761405121ebda1c3c1cd"
+    }
+  ],
+  "hypir": [
+    {
+      "path": "models/hypir/HYPIR_sd2.pth",
+      "size": 1038090392,
+      "sha256": "d538a2cb925451fab1f75adfe715ac2b1c8bb12fa32a0851ba01be2347b354d6",
+      "url": "https://huggingface.co/lxq007/HYPIR/resolve/0954d1026903bc0dc05248910663fce2d4231430/HYPIR_sd2.pth?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/scheduler/scheduler_config.json",
+      "size": 346,
+      "sha256": "11ac5627d7df0fa344b875c4b5722b1767a8a2aa1684c2cf8b4d614300127234",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/scheduler/scheduler_config.json?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/unet/config.json",
+      "size": 911,
+      "sha256": "ce0c6d379e3b1d3e1f79338de70c80a1e36f17a6372439a8249b6fb0dfa1b608",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/unet/config.json?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/unet/diffusion_pytorch_model.fp16.safetensors",
+      "size": 1731904736,
+      "sha256": "28ec9cf3b239c0751c201b1f6fb46b551df5862731b30a37aa1360101cb3fbab",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/unet/diffusion_pytorch_model.fp16.safetensors?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/vae/config.json",
+      "size": 553,
+      "sha256": "424117cb534ce03497c41305ed868980123917b2b6abba4bbaa615e968772903",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/vae/config.json?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/vae/diffusion_pytorch_model.safetensors",
+      "size": 334643276,
+      "sha256": "a1d993488569e928462932c8c38a0760b874d166399b14414135bd9c42df5815",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/vae/diffusion_pytorch_model.safetensors?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/text_encoder/config.json",
+      "size": 613,
+      "sha256": "7e33bfc475f6cf76e69b28b101993ca834d1f22ff4d35caefde32d63d4f42fba",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/text_encoder/config.json?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/text_encoder/model.safetensors",
+      "size": 680821096,
+      "sha256": "681c555376658c81dc273f2d737a2aeb23ddb6d1d8e5b3a7064636d359a22668",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/text_encoder/model.fp16.safetensors?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/tokenizer/merges.txt",
+      "size": 524619,
+      "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/tokenizer/merges.txt?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/tokenizer/special_tokens_map.json",
+      "size": 460,
+      "sha256": "f118ab3a983206e4f32583448de6bd6aae4ee21869135cef1f5848a753cdaab6",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/tokenizer/special_tokens_map.json?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/tokenizer/tokenizer_config.json",
+      "size": 807,
+      "sha256": "d562b18a0c6d32a168fce3d7a342fce64579ebacffb98fb71b0affc494fc32d8",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/tokenizer/tokenizer_config.json?download=true"
+    },
+    {
+      "path": "models/hypir/sd21/tokenizer/vocab.json",
+      "size": 1059962,
+      "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "url": "https://huggingface.co/sd2-community/stable-diffusion-2-1-base/resolve/4e63672c03103b6c636b8fb4119ba982469b2955/tokenizer/vocab.json?download=true"
+    }
+  ],
+  "sr_tools": [
+    {
+      "path": "models/sr-tools/diffusers-0.41.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fe/c4/5bf8afd1ff3a8d99da7a18b1067ae0b4e2a037c38f3851890a989c511fd3/diffusers-0.41.0-py3-none-any.whl",
+      "size": 6063887,
+      "sha256": "ea8918b7dfd92ce793b6db689a551b8cd25d52c6c0fcd3ade0706a5fd2a25990"
+    },
+    {
+      "path": "models/sr-tools/accelerate-1.12.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/9f/d2/c581486aa6c4fbd7394c23c47b83fa1a919d34194e16944241daf9e762dd/accelerate-1.12.0-py3-none-any.whl",
+      "size": 380935,
+      "sha256": "3e2091cd341423207e2f084a6654b1efcd250dc326f2a37d6dde446e07cabb11"
+    },
+    {
+      "path": "models/sr-tools/importlib_metadata-8.7.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fa/5e/f8e9a1d23b9c20a551a8a02ea3637b4642e22c2626e3a13a9a29cdea99eb/importlib_metadata-8.7.1-py3-none-any.whl",
+      "size": 27865,
+      "sha256": "5a1f80bf1daa489495071efbb095d75a634cf28a8bc299581244063b53176151"
+    },
+    {
+      "path": "models/sr-tools/zipp-3.23.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/2e/54/647ade08bf0db230bfea292f893923872fd20be6ac6f53b2b936ba839d75/zipp-3.23.0-py3-none-any.whl",
+      "size": 10276,
+      "sha256": "071652d6115ed432f5ce1d34c336c0adfd6a884660d1e9712a256d3d3bd4b14e"
+    }
   ]
 }

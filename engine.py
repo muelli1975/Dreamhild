@@ -30,6 +30,8 @@ STAGES = {
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert',
+    'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
+    'DreamhildHYPIR': 'Bild wird mit HYPIR vergrößert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
     'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
@@ -96,7 +98,7 @@ class Engine:
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),
-                               ('seed_vae','vae'),('seed_model','diffusion_models')]:
+                               ('seed_vae','vae'),('seed_model','diffusion_models'),('seed_model7','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}
         for role in (*UPSCALERS,'esrplus2','esrplus4'):
@@ -104,7 +106,11 @@ class Engine:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
         if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute)
+        sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
+                  ('sr_tools','hypir_root','kandinsky_root') if key in files}
+        if sr_env:
+            config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -133,9 +139,11 @@ class Engine:
                 '--whitelist-custom-nodes','ComfyUI-VOSR2']
         if 'classic_first' in files:
             args.append('ComfyUI_UltimateSDUpscale')
+        if sr_env:
+            args.append('DreamhildSR')
         if self.compute == CPU:
             args.append('--cpu')
-        env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
+        env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
         self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],
                                     cwd=main.parent, env=env, creationflags=NO_WINDOW)
         deadline = time.monotonic()+240
@@ -226,7 +234,7 @@ class Engine:
                                     message=tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',tile_number,value,total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
-                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel'):
+                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildHYPIR','DreamhildKandinskySR'):
                                     message=tr('{} · Kachel {:g} von {:g}',title,value,total)
                                 else:
                                     message=tr('{} · {:g} von {:g}',title,value,total)

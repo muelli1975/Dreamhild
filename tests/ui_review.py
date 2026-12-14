@@ -667,11 +667,11 @@ def check_interface():
     # This test pumps Tk with update() instead of mainloop(). Finalize any
     # discarded Tk variables on this thread before the file scan starts.
     gc.collect()
-    from preload_models import BUNDLED_UPSCALERS, NOTES, IMAGE_GROUPS, amount, inspect_files
+    from preload_models import BUNDLED_UPSCALERS, OPTIONAL_UPSCALERS, NOTES, IMAGE_GROUPS, amount, inspect_files
     from storage import CAT
     from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
-    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,'vosr','seedvr','glasses','dmd',*assistants]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS,'glasses','dmd',*assistants]
     # Exercise the actual background size check without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
         for key in BUNDLED_UPSCALERS:

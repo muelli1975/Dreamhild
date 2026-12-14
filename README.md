@@ -1,4 +1,4 @@
-# Dreamhild 0.5.34
+# Dreamhild 0.5.35
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie läuft unter Windows x64. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -67,6 +67,10 @@ Modellquellen und Vorlagen · [Gemma 4 E4B](https://huggingface.co/google/gemma-
 **Varianten pro Bild** erzeugt 1 bis 100 Bilder. Die nächste Berechnung beginnt sofort. Ihre Zwischenvorschau erscheint frühestens nach zwei Sekunden. Ist das nächste Bild früher fertig, erscheint es sofort. Bei festem Seed zählt jede Variante um eins weiter, bei leerem Feld erhält jede einen eigenen Zufallsseed. **Nach Variante stoppen** stellt die aktuelle Variante samt Hires fertig. Eigene Presets lassen sich mit Modell, Prompt, Seed, Größe, Verfahren und Upscaler speichern.
 
 **Base** speichert nur das Grundbild. Für den Vergleich **Upscale** oder **Upscale + Refine** sowie Zielhöhe und Upscaler wählen. **Variante berechnen** steht beim gespeicherten Grundbild in der Vorschau. Die Verfeinerung verwendet das gespeicherte Grundbild mit dessen Prompt, Checkpoint und Seed. Bei **Upscale + Refine** richtet sich der zweite Durchgang nach dem gewählten Modell. Bei SDXL vergrößert **Hires Fix · Latent** den Latentraum zuerst um Faktor 1,5. **DMD2 · Base** berechnet das Grundbild in acht Schritten. **DMD2 · Hires Fix** ergänzt vier Schritte zur Verfeinerung. Bei einem bereits geöffneten Grundbild wird dessen Bildinhalt für den zweiten Durchgang neu kodiert. **Z-Image Turbo** ist ein eigenes Modell mit neun Schritten, Qwen-Textencoder und positivem Prompt. Die Grundgröße 1920 × 1080 übernimmt den mittigen Ausschnitt aus 1920 × 1088 aus dem Originalworkflow. Sehr große Diffusionsdurchgänge können die verfügbare GPU-Kapazität überschreiten.
+
+**Detailrekonstruktion vergleichen.** Beim selben gespeicherten Grundbild „Upscale“ und dieselbe Zielhöhe wählen. Für jede Variante wieder das Grundbild auswählen. Die zusätzlichen Modelle werden bei Bedarf geladen. SeedVR2 7B INT8 (Standard, ohne Sharp) teilt das VAE mit 3B INT8. Kandinsky ImageSR 2.0 Q8 verwendet Kreativität 4 und je nach Ziel 2× oder 4×. HYPIR verwendet das SD-2.1-Basismodell mit HYPIR-Adapter, den positiven Bildprompt (CLIP-Kontext bis 77 Token einschließlich Start und Ende) und den Seed. Pro 512er-Kachel wird ein Rekonstruktionsschritt ausgeführt. Die Autoren beschränken [HYPIR](https://github.com/XPixelGroup/HYPIR#non-commercial-use-only-declaration) auf nichtkommerzielle Nutzung. Siehe auch die [Lizenzbedingungen](https://github.com/XPixelGroup/HYPIR/blob/main/LICENSE) und [SD 2.1](https://huggingface.co/sd2-community/stable-diffusion-2-1-base). Die Zusatzpakete werden lokal geladen und geprüft.
+
+**English · Detail reconstruction.** Select the same saved base image and target height for each Upscale variant. SeedVR2 7B INT8 shares the 3B VAE. Kandinsky ImageSR 2.0 Q8 uses creativity 4 at 2× or 4×. HYPIR uses the original positive prompt and seed for one-step restoration per tile with SD 2.1. The HYPIR authors restrict use to non-commercial purposes. See the licenses above.
 
 **Z-Image Turbo und Z-Anime** bieten Base und Upscale. Zum Vergrößern lässt sich der Upscaler frei wählen.
 

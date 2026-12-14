@@ -156,6 +156,18 @@ DESCRIPTIONS = {
     UPSCALERS['seedvr']: (
         'Für weich gezeichnete Motive, bei denen neue Details entstehen dürfen. Kann feine Gesichtszüge und Texturen sichtbar verändern.',
         'For soft images where new detail is welcome. May visibly change subtle facial features and textures.'),
+    # https://huggingface.co/ByteDance-Seed/SeedVR2-7B
+    UPSCALERS['seedvr7']: (
+        'Kann in Haaren, Stoffen und Landschaften feinere Strukturen ergänzen. Braucht mehr Zeit und Grafikspeicher als die 3B-Version.',
+        'Can add finer textures to hair, fabrics and landscapes. Uses more time and GPU memory than the 3B version.'),
+    # https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+    UPSCALERS['kandinsky']: (
+        'Ergänzt Details in Flächen und Texturen anhand des Bildes. Bei mittlerer Kreativität können sich feine Muster und Schrift verändern.',
+        'Adds detail to surfaces and textures using the image alone. At medium creativity, fine patterns and lettering can change.'),
+    # https://github.com/XPixelGroup/HYPIR
+    UPSCALERS['hypir']: (
+        'Nutzt den Bildprompt, um etwa Haut, Haare und Stoffe zu verfeinern. Kann neue Strukturen erfinden. Nur für nichtkommerzielle Nutzung.',
+        'Uses the image prompt to refine skin, hair and fabrics. May invent new textures. For non-commercial use only.'),
     UPSCALERS['lanczos']: (
         'Passt die Bildgröße ohne KI an. Gut, wenn der vorhandene Zeichenstil oder das Filmkorn erhalten bleiben soll und keine neuen Details gewünscht sind.',
         'Resizes without AI. Useful when you want to retain the drawing style or film grain without generating new detail.'),

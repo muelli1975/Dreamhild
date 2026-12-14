@@ -330,13 +330,22 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         graph[slot] = spec
         return [slot, 0]
 
-    if upscaler == 'seedvr':
+    if upscaler == 'kandinsky':
+        # The model provides native 2x and 4x. Avoid a 4x pass when 2x suffices.
+        factor = 2 if w <= 2*input_width and h <= 2*input_height else 4
+        graph[operation] = node('DreamhildKandinskySR', image=image, factor=factor, creativity=4)
+        return [operation, 0]
+    if upscaler == 'hypir':
+        graph[operation] = node('DreamhildHYPIR', image=image, width=w, height=h,
+                                prompt=recipe.get('positive',''), seed=recipe['seed'])
+        return [operation, 0]
+    if upscaler in ('seedvr', 'seedvr7'):
         resized, pre, vae_id, model_id, encode, cond, sampler, decode, post = (
             str(i) for i in range(seed_start, seed_start+9))
         graph[resized] = resize(image, w + w % 2, h + h % 2)
         graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
         vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
-        model = load(model_id, 'UNETLoader', unet_name=files['seed_model'], weight_dtype='default')
+        model = load(model_id, 'UNETLoader', unet_name=files['seed_model7' if upscaler=='seedvr7' else 'seed_model'], weight_dtype='default')
         graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
         graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
         graph[sampler] = node('KSampler', model=model, positive=[cond, 0], negative=[cond, 1],
