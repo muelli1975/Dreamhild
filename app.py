@@ -34,6 +34,7 @@ from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
+MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
 from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
@@ -119,7 +120,7 @@ class App:
         width = min(1280, win.winfo_screenwidth() - 40)
         height = min(860, win.winfo_screenheight() - 95)
         self.win.geometry(f'{width}x{height}')
-        self.win.minsize(min(760, width), min(480, height))
+        self.win.minsize(min(MIN_WINDOW_WIDTH, width), min(480, height))
         self.win.configure(bg=BG)
         if sys.platform=='win32': self.win.iconbitmap(str(RES/'assets/dreamhild.ico'))
         apply_theme(win)
@@ -213,12 +214,13 @@ class App:
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
         self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(4,0))
 
-        body = tk.Frame(win, bg=BG, padx=14)
+        body_padding, panel_gap, preview_padding = 14, 10, 9
+        body = tk.Frame(win, bg=BG, padx=body_padding)
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
         sidebar = tk.Frame(body, bg=PANEL, padx=12, pady=4 if compact else 10)
-        sidebar.grid(row=0,column=0,sticky='ns',padx=(0,10))
+        sidebar.grid(row=0,column=0,sticky='ns',padx=(0,panel_gap))
         sidebar.rowconfigure(0, weight=1)
         sidebar.columnconfigure(0, weight=1)
         scroll = tk.Canvas(sidebar, highlightthickness=0, background=PANEL, width=330, height=150)
@@ -419,7 +421,7 @@ class App:
         self.soft_stop=button(actions,tr('Nach Bild stoppen'),self.stop_after_current,lock=False)
         self.soft_stop.grid(row=1,column=1,padx=(5,0))
         self.soft_stop.state(['disabled'])
-        right = tk.Frame(body,bg=PANEL,padx=9,pady=8)
+        right = tk.Frame(body,bg=PANEL,padx=preview_padding,pady=8)
         right.grid(row=0,column=1,sticky='nsew')
         right.columnconfigure(0,weight=1)
         right.rowconfigure(1,weight=1)
@@ -487,6 +489,22 @@ class App:
         self.schedule_preset_update()
         self.editors = (self.prompt,self.negative,entry,self.countbox)
         bind_editor_focus(win, self.editors)
+        # RestoRenate 1.5 reserves the complete LUT row, with the save button
+        # allowed below it. Keep the compact layout available on small displays.
+        def fit_minimum_width(_event=None):
+            look = self.look_controls
+            preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
+                          look.save_button.winfo_reqwidth(), nav.winfo_reqwidth(),
+                          view_head.winfo_reqwidth())
+            required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
+            minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
+            if minimum != win.minsize()[0]:
+                win.minsize(minimum, min(480, height))
+
+        for section in (sidebar, self.look_controls.frame, self.look_controls.settings, self.look_controls.toggles):
+            section.bind('<Configure>', fit_minimum_width, add='+')
+        self.fit_minimum_width = fit_minimum_width
+        win.after_idle(fit_minimum_width)
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
 
@@ -540,6 +558,7 @@ class App:
         relabel_controls(self.win)
         self.update_compute_label()
         self.look_controls.localize()
+        self.win.after_idle(self.fit_minimum_width)
         self.sync_model()
         self.fill_profile_menu()
         if self.results:

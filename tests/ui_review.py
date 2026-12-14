@@ -87,13 +87,19 @@ def check_interface():
     app.change_language('de')
     folder = Path('work/ui')
     folder.mkdir(parents=True,exist_ok=True)
+    win.update()
     max_w,max_h=win.maxsize()
+    min_w,min_h=win.minsize()
+    assert min_w >= min(950,win.winfo_screenwidth()-40)
+    assert min_h == min(480,win.winfo_screenheight()-95)
+    sizes = [(min(1280,max_w),min(860,max_h),'Dreamhild-Startgroesse'),
+             (max(min_w,980),670,'Dreamhild'),(min_w,555,'Dreamhild-kompakt')]
     def panel_geometry():
         widgets=(app.canvas, app.navigation, app.detail_line, app.result_actions, app.look_controls.frame)
         assert all(w.winfo_ismapped() for w in widgets)
         return tuple((w.winfo_x(),w.winfo_y(),w.winfo_width(),w.winfo_height()) for w in widgets)
     empty_geometry={}
-    for width,height,name in [(min(1280,max_w),min(860,max_h),'Dreamhild-Startgroesse'),(980,670,'Dreamhild'),(860,555,'Dreamhild-kompakt')]:
+    for width,height,name in sizes:
         win.geometry(f'{width}x{height}+0+0')
         win.update()
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
@@ -1013,7 +1019,7 @@ def check_interface():
         win.update()
         assert app.state()==saved_pair and app.profile.get()=='Two stages'
     app.fill_profile_menu()
-    for lang,width,height in [('en',980,670),('de',1280,860),('de',860,555)]:
+    for lang,width,height in [('en',max(min_w,980),670),('de',min(1280,max_w),min(860,max_h)),('de',min_w,555)]:
         app.change_language(lang)
         win.geometry(f'{width}x{height}+0+0')
         win.update()
@@ -1340,7 +1346,7 @@ def check_interface():
     enabled = app.state()
     for lang in ('en','de'):
         app.change_language(lang)
-        for width,height in ((860,555),(1280,860)):
+        for width,height in ((min_w,555),(1280,860)):
             win.geometry(f'{width}x{height}+0+0')
             win.update()
             box,button = app.glasses_check,app.embeddings.button
@@ -1351,7 +1357,7 @@ def check_interface():
             assert box.winfo_rootx()>=button.winfo_rootx()+button.winfo_width()
             assert abs(box.winfo_rooty()+box.winfo_height()/2-button.winfo_rooty()-button.winfo_height()/2)<4
             assert button.winfo_width()>=button.winfo_reqwidth()
-            if width==860:
+            if height==555:
                 snapshot(win,folder/f'Dreamhild-3D-{lang}.png')
                 box.toggle()
                 win.update()
@@ -1502,7 +1508,38 @@ def check_interface():
     check_navigation(False,False)
     def preview_geometry():
         return app.canvas.winfo_width(),app.canvas.winfo_height(),app.canvas.view
-    for width,height in ((1280,860),(980,670),(860,555)):
+    # Measure all 50 localized LUT labels at the actual Windows minimum.
+    from looks import catalog
+    from language import lut_label
+    look = app.look_controls
+    initial_key, initial_language = look.key.get(), app.language
+    with patch.object(app.canvas, 'preview_look'):
+        for code in ('de', 'en'):
+            app.change_language(code)
+            win.update()
+            win.geometry('760x480+0+0')
+            win.update()
+            assert win.winfo_width() == win.minsize()[0]
+            assert look.choose.winfo_width() >= look.picker.winfo_reqwidth()
+            assert look.choose.winfo_rooty() <= look.slider.winfo_rooty() < look.choose.winfo_rooty() + look.choose.winfo_height()
+            bounds = (look.choose.winfo_width(), look.save_button.grid_info()['row'])
+            look.check.toggle()
+            for key, entry in catalog().items():
+                menu, index = look.menu.choices[key]
+                assert menu.entrycget(index, 'label') == lut_label(entry)
+                menu.invoke(index)
+                win.update_idletasks()
+                check_menu_text(look.choose, lut_label(entry))
+                assert (look.choose.winfo_width(), look.save_button.grid_info()['row']) == bounds
+            picker_font = font.Font(root=win, font=style.lookup(look.choose.cget('style'), 'font'))
+            look.select(max(catalog(), key=lambda key:picker_font.measure(lut_label(catalog()[key]))))
+            win.update()
+            snapshot(win,folder/f'Dreamhild-LUT-min-{code}.png')
+            look.check.toggle()
+        look.select(initial_key)
+        app.change_language(initial_language)
+        win.update()
+    for width,height,_name in sizes:
         win.geometry(f'{min(max_w,width)}x{min(max_h,height)}+0+0')
         win.update()
         size=(win.winfo_width(),win.winfo_height())
@@ -1524,7 +1561,7 @@ def check_interface():
         look.finish_release('c')
         assert look.armed().strength==70
         assert look.key_press(SimpleNamespace(widget=app.prompt,keysym='c',state=0)) is None
-        snapshot(win,folder/f'Dreamhild-LUT-{width}.png')
+        snapshot(win,folder/f'Dreamhild-LUT-{width}x{height}.png')
         look.check.toggle()
         win.update()
         assert app.canvas.look is None and not app.canvas.coords('handle')
