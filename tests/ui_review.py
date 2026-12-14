@@ -1300,11 +1300,20 @@ def check_interface():
             box,button = app.glasses_check,app.embeddings.button
             assert box.winfo_ismapped() and box.winfo_width()>=box.winfo_reqwidth()
             assert box.cget('text')==('3D-Brille' if lang=='de' else '3D glasses')
+            for dimension in ('checkbox_width', 'checkbox_height'):
+                assert box.cget(dimension) == app.look_controls.check.cget(dimension)
             assert box.winfo_rootx()>=button.winfo_rootx()+button.winfo_width()
             assert abs(box.winfo_rooty()+box.winfo_height()/2-button.winfo_rooty()-button.winfo_height()/2)<4
             assert button.winfo_width()>=button.winfo_reqwidth()
             if width==860:
                 snapshot(win,folder/f'Dreamhild-3D-{lang}.png')
+                box.toggle()
+                win.update()
+                assert not app.glasses.get()
+                snapshot(win,folder/f'Dreamhild-3D-off-{lang}.png')
+                box.toggle()
+                win.update()
+                assert app.glasses.get()
     app.defaults_button.invoke()
     win.update()
     assert not app.glasses.get()

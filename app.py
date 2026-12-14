@@ -277,7 +277,6 @@ class App:
         self.glasses_row=tk.Frame(model_area,bg=PANEL)
         self.glasses_row.grid(row=1,column=1,sticky='e',pady=(4,0),padx=(8,0))
         self.glasses_check=checkbox(self.glasses_row,tr('3D-Brille'),self.glasses)
-        self.glasses_check.configure(width=1,checkbox_height=19,checkbox_width=19)
         self.glasses_check.pack()
         self.controls.append((self.glasses_check,'normal'))
         self.glasses_hint=ModelHints(self.glasses_row,lambda:'glasses',lambda:self.language,
