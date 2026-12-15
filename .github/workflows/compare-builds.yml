@@ -34,6 +34,8 @@ jobs:
               added, removed = b.keys()-a.keys(), a.keys()-b.keys()
               changed = sorted(k for k in a.keys() & b.keys() if a[k]!=b[k])
               print(label,'counts',len(a),len(b),'added',sorted(added),'removed',sorted(removed),'changed',changed,flush=True)
+          import io, difflib, marshal, csv, struct
+          libs=[]; records=[]; readonlies=[]; labels=[]
           manifests, contents, modules, sections = [],[],[],[]
           for run,aid,sha in [(143,16903446525,'27953c7a42c6a90fec416bee9468a7e5b5ac83c3c10ab8a7c24fcf9b9b099b9d'),
                                (144,16909519458,'35557bb0173fcce815ec2a927731fd8f6005b1552d109c5204e68411dbced67b')]:
@@ -49,9 +51,16 @@ jobs:
                   for name in z.namelist():
                       assert name not in manifests[-1]
                       with z.open(name) as f: manifests[-1][name]=digest(f)
+                  with zipfile.ZipFile(io.BytesIO(z.read('Dreamhild/_internal/base_library.zip'))) as lib:
+                      libs.append({n:lib.read(n) for n in lib.namelist()})
+                  records.append(z.read('Dreamhild/_internal/numpy-2.4.1.dist-info/RECORD').decode().splitlines())
                   exe=z.extract('Dreamhild/Dreamhild.exe',str(run))
               pe=pefile.PE(exe,fast_load=True)
               sections.append({s.Name.rstrip(b'\0').decode():hashlib.sha256(s.get_data()).hexdigest() for s in pe.sections})
+              sec=next(s for s in pe.sections if s.Name.startswith(b'.rdata'))
+              readonlies.append(sec.get_data())
+              pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_DEBUG']])
+              labels.append({entry.struct.get_file_offset()+4-sec.PointerToRawData:'PE debug timestamp' for entry in getattr(pe,'DIRECTORY_ENTRY_DEBUG',[])})
               archive=CArchiveReader(exe)
               contents.append({name:hashlib.sha256(archive.extract(name)).hexdigest() for name,entry in archive.toc.items() if entry[-1]!='o'})
               key=next(k for k in archive.toc if k.endswith('.pyz'))
@@ -61,3 +70,10 @@ jobs:
           difference('Executable PE sections',*sections)
           difference('Executable CArchive',*contents)
           difference('Executable PYZ',*modules)
+          difference('base_library uncompressed members',*libs)
+          print('numpy RECORD differences', [line for line in difflib.unified_diff(*records,n=0) if line.startswith(('+','-'))][:35])
+          a,b=readonlies
+          different=[i for i in range(min(len(a),len(b))) if a[i]!=b[i]]
+          print('rdata sizes',len(a),len(b),'differing byte count',len(different),'offsets',different[:64])
+          for i,label in labels[0].items():
+              print(label, i, int.from_bytes(a[i:i+4],'little'),int.from_bytes(b[i:i+4],'little'))
