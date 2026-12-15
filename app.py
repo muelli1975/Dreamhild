@@ -155,6 +155,8 @@ class App:
                     and all(isinstance(v.get(field,''),str) for field in ('prompt','negative'))}
         self.presets=saved_entries('presets')
         for preset in [self.settings['last'], *self.presets.values()]:
+            if not preset:
+                continue
             if preset.get('model') == 'CyberIllustrious Semi-Realistic · V1.5':
                 preset['model'] = MODELS['illsemi']
             # Latent already had an output choice. The other two used UltraSharp.
