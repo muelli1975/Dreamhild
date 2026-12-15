@@ -33,3 +33,7 @@ Keep the four agreed sections for results and navigation, LUTs, models and promp
 3. Review earlier fixes and regression tests for the same behavior. Adapt the relevant tests and add coverage for any newly fixed defect.
 4. Keep equivalent controls consistent in wording, tooltips, spacing, colors and behavior. Check the rendered interface in each supported language at minimum and normal window sizes and at relevant display scaling settings. For selectors, verify that long names fit both in the menu and after selection.
 5. Preserve agreed project-specific behavior. Before departing from a standard or shared behavior, explain the concrete benefit and tradeoffs to Christoph and obtain his agreement.
+
+## Project documentation
+
+Keep README.md in English and README_DE.md in German. Both give the project status, download link and a short introduction. Maintain the portable user guides under docs/portable/ and ship README_EN.md and README_DE.md beside the executable. Model-specific settings, sources and licence details belong in the catalogue or the relevant reference document.

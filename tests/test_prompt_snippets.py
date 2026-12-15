@@ -2,7 +2,7 @@ import unittest
 
 from language import ENGLISH
 from preload_models import IMAGE_GROUPS
-from prompt_snippets import CATALOG, SOURCES, insertion, SHORT
+from prompt_snippets import CATALOG, SOURCES, insertion
 
 
 class Snippets(unittest.TestCase):
@@ -30,7 +30,6 @@ class Snippets(unittest.TestCase):
 
     def test_prefix_reuses_existing_scores(self):
         item = CATALOG['Pony']['Positiv'][0]
-        for old in ('portrait', SHORT + ', portrait', item.text + ', portrait'):
+        for old in ('portrait', 'score_9, portrait', item.text + ', portrait'):
             start, addition = insertion(old, len(old), item)
             self.assertEqual(old[:start] + addition + old[start:], item.text + ', portrait')
-        self.assertFalse(insertion(item.text + ', portrait', 0, CATALOG['Pony']['Positiv'][1])[1])

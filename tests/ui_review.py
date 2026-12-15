@@ -1416,8 +1416,8 @@ def check_interface():
             app.up.set(UPSCALERS['remacri'])
             app.height.set('1080 px Höhe')
             win.update()
-            assert app.examples_menu.index('end')==(2 if EXAMPLES[key] else None)
-            assert app.prompts_menu.entrycget(tr('Beispiele'),'state')==('normal' if EXAMPLES[key] else 'disabled')
+            assert app.examples_menu.index('end')==2
+            assert app.prompts_menu.entrycget(tr('Beispiele'),'state')=='normal'
             for i,item in enumerate(EXAMPLES[key]):
                 assert app.examples_menu.entrycget(i,'label')==item['title'][lang]
                 app.put_text(app.prompt,'previous subject')

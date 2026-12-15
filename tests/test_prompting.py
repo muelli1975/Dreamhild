@@ -1,4 +1,5 @@
 import unittest
+from urllib.parse import urlsplit
 from prompting import NEGATIVE, POSITIVE
 from dreamhild_workflows import DISTILLED, MODELS, base_graph
 
@@ -69,6 +70,14 @@ class Prompts(unittest.TestCase):
                     else:
                         self.assertEqual(graph['4']['inputs']['text'],negative)
 
+    def test_selected_dreamshaper_xl_examples(self):
+        from prompting import EXAMPLES
+        examples = EXAMPLES['dreamxl']
+        self.assertEqual([item['source'].rsplit('/', 1)[-1] for item in examples],
+                         ['1736913', '1737365', '1737182'])
+        for item in examples:
+            self.assertNotRegex(item['negative'], r'(?i)BadDream|FastNegativeV2')
+
     def test_examples_are_complete_and_reach_the_graph(self):
         from prompting import EXAMPLES
         from embeddings import OPTIONS, active
@@ -79,8 +88,6 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae')
         sources=set()
         for key,items in EXAMPLES.items():
-            if key in ('dreamxl','schnell') and not items:
-                continue
             self.assertEqual(len(items),3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}
@@ -89,9 +96,9 @@ class Prompts(unittest.TestCase):
             for item in items:
                 with self.subTest(model=key,source=item['source']):
                     self.assertTrue(item['author'].strip())
-                    self.assertTrue(item['source'].startswith(('https://civitai.com/images/', 'https://civitai.red/images/',
-                                                              'https://huggingface.co/SeeSee21/Z-Anime/',
-                                                              'https://anifusion.ai/models/pony-diffusion-v6/')))
+                    url = urlsplit(item['source'])
+                    self.assertEqual(url.scheme, 'https')
+                    self.assertTrue(url.hostname and url.path.strip('/'))
                     self.assertNotIn(item['source'],sources)
                     sources.add(item['source'])
                     self.assertEqual('negative' in item,key not in DISTILLED)

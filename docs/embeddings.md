@@ -7,7 +7,7 @@ Stand 13. Dezember 2026. Die Links führen zu den geprüften Modellversionen. Di
 | SDXL | [AlbedoBase XL · 3.1 Large](https://civitai.com/models/140737?modelVersionId=1041855) | Keine ausdrückliche Empfehlung für ein bestimmtes negatives Embedding gefunden. |
 | SDXL | [Art Universe · 8 SDXL](https://civitai.com/models/123313?modelVersionId=2653358) | Die allgemeine Beschreibung nennt Bad-hands-5 und EasyNegative. Sie umfasst mehrere Modellfamilien. Für die verwendete XL-Version fehlt eine eindeutige Dateizuordnung. Keine automatische Übernahme der SD-1.5-Dateien. |
 | SDXL | [CyberRealistic XL · v10.0](https://civitai.com/models/312530?modelVersionId=2840768) | Cyberdelia bietet ein passendes [SDXL-Embedding](https://huggingface.co/cyberdelia/essential_textual_inversions/blob/960c50a1b17d9593f4a215dc1327ec0d2ceec2f5/sdxl_cyberrealistic_simpleneg.safetensors) an. Version 2 ist eine Option zur Textvorgabe. |
-| SDXL | [DreamShaper XL 1.0 Alpha 2](https://huggingface.co/Lykon/dreamshaper-xl-1-0) | Beide Promptfelder sind leer. Das XL-Beispiel des Autors verwendet kein negatives Embedding. |
+| SDXL | [DreamShaper XL 1.0 Alpha 2](https://huggingface.co/Lykon/dreamshaper-xl-1-0) | Die Modellvorgaben sind leer. Die drei ausgewählten Beispielprompts verwenden die Texte von Lykon. Beim ersten und dritten Beispiel entfallen die Verweise auf BadDream und FastNegativeV2. |
 | SDXL | [Juggernaut XL · Ragnarok](https://civitai.com/models/133005?modelVersionId=1759168) | Keine ausdrückliche Empfehlung für ein bestimmtes negatives Embedding gefunden. |
 | SDXL | [NightVision XL · V900](https://civitai.com/models/128607?modelVersionId=577919) | Keine ausdrückliche Empfehlung für ein bestimmtes negatives Embedding gefunden. |
 | SDXL | [Paradox 3 · SDXL](https://civitai.com/models/424460?modelVersionId=472912) | Keine ausdrückliche Empfehlung für ein bestimmtes negatives Embedding gefunden. |
@@ -26,4 +26,5 @@ Stand 13. Dezember 2026. Die Links führen zu den geprüften Modellversionen. Di
 | SD 1.5 | [ReV Animated V2 Rebirth · SD 1.5](https://civitai.com/models/7371?modelVersionId=428862) | Der Autor nennt EasyNegative, Deep Negative, bad_prompt_version2, bad-artist, bad-artist-anime und bad-quality. Dreamhild bietet EasyNegative optional an. |
 | Z-Image | [Z-Anime · Distill 8-Step FP8](https://huggingface.co/SeeSee21/Z-Anime) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | Z-Image | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
+| FLUX | [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | FLUX | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |

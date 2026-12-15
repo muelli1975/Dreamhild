@@ -1,0 +1,28 @@
+# Dreamhild für Windows
+
+## Einrichtung
+
+Das ZIP vollständig in einen kurzen, beschreibbaren Ordner entpacken, etwa `D:\Dreamhild`. Dort `Dreamhild.exe` starten und einen Ausgabeordner wählen. Die Sprache lässt sich oben rechts wechseln.
+
+Unter **Berechnung** stehen NVIDIA, CPU und AMD (ROCm, experimentell) zur Wahl. Ein Gerätewechsel wird beim nächsten Programmstart wirksam. CPU und GPU merken sich Verfahren und Ausgabegröße getrennt.
+
+**Modelle vorab laden …** zeigt den verbleibenden Downloadumfang. Über **Details** sind die einzelnen Dateien einsehbar. Das Fenster lässt sich während der Übertragung ausblenden. Sobald die Laufzeit und das gewählte Bildmodell bereitstehen, ist die Berechnung auch offline möglich. Die verwalteten Modelle liegen im Unterordner `models`.
+
+## Bilder erzeugen und vergleichen
+
+1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. Bei FLUX und Z-Image genügt der positive Prompt.
+2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
+3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
+4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
+
+## Prompts, Presets und Farblooks
+
+**Prompt → Textbausteine** ergänzt Text an der Einfügemarke. Die Bausteine aller Modellfamilien sind bei jedem Modell zugänglich. **Fooocus-Stile …** setzt den vorhandenen Bildprompt in die gewählte Stilvorlage ein. Die optionale **Prompt-Assistenz** erstellt lokal Entwürfe. Ausgewählte Entwürfe lassen sich in die Promptfelder übernehmen oder als Serie generieren.
+
+Promptvorlagen speichern die Texte, Presets zusätzlich die Generierungseinstellungen. Zum Übertragen einer Vorlage oder eines Presets die betreffende JSON-Datei nach `prompts` beziehungsweise `presets` kopieren und Dreamhild neu starten.
+
+Unter der Vorschau einen Farblook und seine Stärke wählen. **Variante mit LUT speichern** legt das Ergebnis als zusätzliche Datei ab. **F1** zeigt die Tastenkürzel für Vorschau, Bildreihen und LUTs.
+
+## Quellen und Nutzung
+
+Die Downloadadressen und Prüfsummen stehen im Paket unter `_internal/assets/downloads.json`, die Quellen der Beispielprompts unter `_internal/assets/examples.json`. Angaben zu den Upscaler-Lizenzen finden sich unter `_internal/docs/upscaler-licenses.md`, LUT-Quellen unter `_internal/assets/luts/CREDITS.md` und weitere Lizenztexte unter `_internal/notices`. Für DMD2 gelten die [Bedingungen des Modellanbieters](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).

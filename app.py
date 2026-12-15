@@ -684,7 +684,6 @@ class App:
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
         self.prompts_menu.entryconfigure(self.reset_prompt_index, label=self.prompt_reset_label())
-        self.prompts_menu.entryconfigure(self.examples_index, state='normal' if EXAMPLES[key] else 'disabled')
         self.examples_menu.delete(0,'end')
         for example in EXAMPLES[key]:
             self.examples_menu.add_command(label=example['title'][self.language],
@@ -871,9 +870,7 @@ class App:
                                       command=lambda snippet=item: self.add_prompt_snippet(snippet))
         prompts.add_cascade(label=tr('Textbausteine'), menu=self.snippets_menu)
         prompts.add_command(label=tr('Fooocus-Stile …'), command=self.open_styles)
-        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu,
-                           state='normal' if EXAMPLES[self.prompt_model] else 'disabled')
-        self.examples_index=prompts.index('end')
+        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
         prompts.add_separator()
         for name in self.prompt_presets:
             prompts.add_command(label=name,command=lambda n=name:self.apply_prompt_pair(self.prompt_presets[n]))

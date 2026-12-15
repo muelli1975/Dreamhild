@@ -1,6 +1,65 @@
 {
-  "dreamxl": [],
-  "schnell": [],
+  "dreamxl": [
+    {
+      "title": {
+        "de": "Gothic-Porträt",
+        "en": "Gothic Portrait"
+      },
+      "author": "Lykon",
+      "source": "https://civitai.com/images/1736913",
+      "prompt": "In Casey Baugh's evocative style, a Gothic girl emerges from the depths of darkness, her essence a captivating blend of mystery and allure. With piercing eyes and flowing ebony hair, she exudes an enigmatic presence that draws viewers into her world. Baugh's brushwork infuses the painting with a unique combination of realism and abstraction, highlighting the girl's delicate features and contrasting them against a backdrop of deep, rich hues. The interplay of light and shadow adds depth and dimension to the artwork, creating a hauntingly beautiful portrayal of this Gothic muse. Baugh's distinctive style captures the essence of the girl's enigmatic nature, inviting viewers to explore the depths of her soul. Signature",
+      "negative": "3d render, anime, Signature, deformed, 3d render, smooth, plastic, blurry, grainy, anime"
+    },
+    {
+      "title": {
+        "de": "Frau in mittelalterlicher Rüstung",
+        "en": "Woman in Medieval Armor"
+      },
+      "author": "Lykon",
+      "source": "https://civitai.com/images/1737365",
+      "prompt": "(masterpiece), (extremely intricate:1.3), (realistic), photo of a girl, the most beautiful in the world, (medieval armor), upper body, outdoors, far away castle, professional photograph of a stunning woman detailed, sharp focus, dramatic, award winning, cinematic lighting, volumetrics dtx, (film grain, blurry background, blurry foreground, bokeh, depth of field, sunset, motion blur:1.3), 4k, 8k, hd, hdr",
+      "negative": "(deformed iris, deformed pupils), text, worst quality, low quality, ugly"
+    },
+    {
+      "title": {
+        "de": "Blaues Haar im Dschungel",
+        "en": "Blue Hair in the Jungle"
+      },
+      "author": "Lykon",
+      "source": "https://civitai.com/images/1737182",
+      "prompt": "fashion photography portrait of indian girl with blue hair, in lush jungle with flowers, 3d render, cgi, symetrical, octane render, 35mm, bokeh, 9:16, (intricate details:1.12), hdr, (intricate details, hyperdetailed:1.15), (natural skin texture, hyperrealism, soft light, sharp:1.2), detailed, sunlight passing through foliage",
+      "negative": "text, watermark, low quality, medium quality, blurry, censored, wrinkles, deformed, mutated text, watermark, low quality, medium quality, blurry, censored, wrinkles, deformed, mutated"
+    }
+  ],
+  "schnell": [
+    {
+      "title": {
+        "de": "Schwarzwälder Kirschtorte",
+        "en": "Black Forest Cake"
+      },
+      "author": "Black Forest Labs",
+      "source": "https://replicate.com/p/jd96x0dyqsrm00cj1jp90zeye0",
+      "prompt": "black forest gateau cake spelling out the words \"FLUX SCHNELL\", tasty, food photography, dynamic shot"
+    },
+    {
+      "title": {
+        "de": "Astronaut schlüpft auf dem Mond",
+        "en": "Astronaut Hatching on the Moon"
+      },
+      "author": "Black Forest Labs",
+      "source": "https://replicate.com/p/a7nfg37nvnrm00cj1jtth49krw",
+      "prompt": "a tiny astronaut hatching from an egg on the moon"
+    },
+    {
+      "title": {
+        "de": "Laternenhäuser im Schneesturm",
+        "en": "Lantern Houses in a Blizzard"
+      },
+      "author": "ComfyUI",
+      "source": "https://comfy.org/hub/workflows/flux-1-schnell-full-text-to-image-9cc2917611e9/",
+      "prompt": "A whimsical miniature fantasy settlement carved into jagged, frost-dusted slate crags, drifting through a freezing midnight blizzard. Intricately sculpted blown-glass dome cottages and verdigris copper pavilions perch along terraced cliff edges, interconnected by frosted filigree brass walkways. Amber candlebeams softly radiate from tiny leaded-glass windows, illuminating swirling snowflakes and icicles clinging to cedar eaves. On a suspended crystal bridge, a tiny elderly East Asian alchemist with a slender, stooped build and long braided silver hair tends an ornate brass brazier, warmly wrapped in a padded indigo-dyed silk haori, thick woolen leggings, and fur-lined leather boots. The floating landscape stretches across distant drifting ice-sheathed boulders, captured with crisp tilt-shift diorama focus, tactile velvet-soft snow textures, and deep sapphire atmospheric mist."
+    }
+  ],
   "zavy": [
     {
       "title": {

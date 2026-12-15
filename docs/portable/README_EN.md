@@ -1,0 +1,28 @@
+# Dreamhild for Windows
+
+## Setup
+
+Extract the entire ZIP into a short, writable folder such as `D:\Dreamhild`. Open `Dreamhild.exe` and choose an output folder. The language selector is in the upper right.
+
+Under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimental). Restart Dreamhild to apply a device change. CPU and GPU keep separate processing and output size settings.
+
+**Download models …** shows the remaining download size. Expand **Details** to see individual files. You can hide the window while files download. Once the runtime and selected image model are ready, generation works offline. Managed model files are stored in the `models` subfolder.
+
+## Generate and compare images
+
+1. Choose an image model and aspect ratio. **Prompt → Examples** offers three templates per model. Selecting one loads its prompt text and preserves the seed and image size. FLUX and Z-Image use a positive prompt only.
+2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
+3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
+4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
+
+## Prompts, presets and colour looks
+
+**Prompt → Snippets** inserts text at the cursor. Every model can access snippets from every model family. **Fooocus styles …** applies a style template to the current prompt. The optional **Prompt Assistant** drafts descriptions locally. Selected drafts can be loaded into the prompt fields or generated as a series.
+
+Prompt templates store the text. Presets also store generation settings. To transfer a template or preset, copy its JSON file into `prompts` or `presets` respectively, then restart Dreamhild.
+
+Choose a colour look and its strength below the preview. **Save LUT variant** saves a separate file. Press **F1** for preview, series navigation and LUT shortcuts.
+
+## Sources and terms of use
+
+Download URLs and checksums are listed in `_internal/assets/downloads.json` and example prompt sources in `_internal/assets/examples.json`. See `_internal/docs/upscaler-licenses.md` for upscaler licensing, `_internal/assets/luts/CREDITS.md` for LUT credits and `_internal/notices` for third-party notices. For DMD2 see the [model provider's licence](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).

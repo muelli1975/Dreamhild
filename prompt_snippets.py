@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 import re
 
+from prompting import PONY_SCORES
+
 
 @dataclass(frozen=True)
 class Snippet:
@@ -17,15 +19,13 @@ SOURCES = {
     'Fooocus · SAI-Stile': 'https://github.com/lllyasviel/Fooocus/blob/main/sdxl_styles/sdxl_styles_sai.json',
     'Community · Promptgalerie': 'https://stablediffusion.fr/prompts',
     'Onoma AI · Modellkarte': 'https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0',
-    'Pony V6 XL · Modellkarte': 'https://huggingface.co/relimount/Pony_Diffusion_V6_XL/blob/main/README.md',
-    'Community · Pony-Workflow': 'https://github.com/zombiehausAI/ComfyUI-Zombiehaus/blob/main/docs/guides/pony-v6-faces-and-quality.md',
+    'ZyloO · Pony Realism': 'https://civitai.com/images/75043946',
     'Community · PonyXL-Leitfaden': 'https://docs.moescape.ai/image-and-video-generation-guide/ponyxl-model-guide',
     'Black Forest Labs · Promptbeispiel': 'https://help.bfl.ai/articles/7592221790-how-do-i-generate-quickly-with-flux-2-klein',
     'Black Forest Labs · Promptleitfaden': 'https://github.com/black-forest-labs/skills/blob/master/skills/flux-image-best-practices/AGENTS.md',
     'Community · Z-Image-Galerie': 'https://telegram.piratediffusion.com/en/examples/?page=8&s=rnu9tusdt7',
 }
 
-SHORT = 'score_9, score_8_up, score_7_up'
 PORTRAIT = Snippet(
     'weird eyes, mutated hands, ugly, drawing, illustration, low quality, watermark, tiling, mutation, '
     'poorly drawn hands, poorly drawn face, bad anatomy, missing fingers, crooked teeth, extra fingers, '
@@ -66,15 +66,7 @@ CATALOG = {
     },
     'Pony': {
         'Positiv': (
-            Snippet(SHORT + ', score_6_up, score_5_up, score_4_up', 'Pony V6 XL · Modellkarte', 'prefix'),
-            Snippet(SHORT, 'Community · Pony-Workflow', 'prefix'),
-            Snippet('source_anime', 'Pony V6 XL · Modellkarte'),
-            Snippet('source_cartoon', 'Pony V6 XL · Modellkarte'),
-            Snippet('source_furry', 'Pony V6 XL · Modellkarte'),
-            Snippet('source_pony', 'Pony V6 XL · Modellkarte'),
-            Snippet('rating_safe', 'Pony V6 XL · Modellkarte'),
-            Snippet('rating_questionable', 'Pony V6 XL · Modellkarte'),
-            Snippet('rating_explicit', 'Pony V6 XL · Modellkarte'),
+            Snippet(PONY_SCORES, 'ZyloO · Pony Realism', 'prefix'),
         ),
         'Negativ': (
             Snippet('score_4, score_5, score_6', 'Community · PonyXL-Leitfaden'),
