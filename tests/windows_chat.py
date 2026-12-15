@@ -28,6 +28,10 @@ def check_stream(root, app, model):
         app.put_text(app.prompt, 'A night train crosses a lake on a high bridge at dawn. '
                      'The first daylight reflects in the misty water.')
         chat.send(improve=True)
+    elif model == 'jug':
+        chat.entry.insert('1.0', 'Entwerfe mir bitte eine detaillierte Szene an einer nächtlichen Küste '
+                          'mit einem Leuchtturm im Mondlicht.')
+        chat.send()
     else:
         chat.entry.insert('1.0', 'Erstelle einen Bildprompt als neuen Entwurf. Eine Reisende '
                           'sieht aus dem Zugfenster, unten leuchtet ein See im Morgenlicht.')
@@ -54,8 +58,11 @@ def check_stream(root, app, model):
     answer = chat.messages[-1]
     print(ascii(answer['content']), flush=True)
     assert answer['role'] == 'assistant' and answer['content'].strip()
+    if model != 'art':
+        items = chat.turns[-1].get('items', [])
+        assert len(items) == 1, (model, items, answer)
+        assert chat.drafts[items[0][1]][1].strip()
     if model == 'night':
-        assert chat.turns[-1].get('items'), chat.status.get()
         assert 'compass' in chat.drafts[chat.latest[0]][1].casefold(), chat.drafts[chat.latest[0]]
     assert chat.chat.yview()[1] == 1 and chat.chat.dlineinfo('end-1c')
     assert changes > 1, changes
@@ -77,12 +84,18 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
+            if language_model == 'qwen':
+                check_stream(root, app, 'jug')
             project = Path(temp) / 'project.txt'
             project.write_text('For image drafts in this project, include a visible brass compass. '
                                'Use the English word compass in each image draft.', encoding='utf-8')
             app.assistant.choose_system_prompt(project, True)
             cases = ('art', 'night') if language_model == 'gemma' else ('art', 'night', 'illsemi')
             assert sum(check_stream(root, app, key) for key in cases) > 0
+            if language_model == 'gemma':
+                app.assistant.choose_model('qwen')
+                prepare_assistant(Store(lambda msg: None, Event()), app.assistant_bundle())
+                check_stream(root, app, 'jug')
         finally:
             app.assistant.shutdown()
             app.assistant_runtime.stop()

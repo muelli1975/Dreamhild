@@ -118,7 +118,7 @@ class RequestTests(unittest.TestCase):
     def test_call_counts_and_system_instructions(self):
         runtime = Mock()
         runtime.start.return_value = (server_process(),'http://localhost','test')
-        def run(brief, *, improve=False, edit_index=None, model_key='dream'):
+        def run(brief, *, improve=False, edit_index=None, model_key='dream', replies=()):
             calls=[]
             def respond(req,timeout):
                 if req.full_url.endswith('/health'):
@@ -128,7 +128,9 @@ class RequestTests(unittest.TestCase):
                 data = json.loads(req.data)
                 calls.append(data)
                 kind = data['response_format']['json_schema']['name']
-                if kind=='scene_review':
+                if len(calls) <= len(replies):
+                    reply = replies[len(calls)-1]
+                elif kind=='scene_review':
                     reply = dict(corrections=[])
                 elif improve or edit_index is not None:
                     reply = dict(title='Nacht',english_prompt='A blue train at the station.')
@@ -145,6 +147,22 @@ class RequestTests(unittest.TestCase):
                 complete(None,None,[dict(role='user',content=json.dumps(task))],Event(),Mock(),
                          runtime=runtime,model_key=model_key,edit_index=edit_index)
             return calls
+        brief = 'Entwerfe mir bitte eine detaillierte Szene an einer nächtlichen Küste.'
+        announcement = dict(action='answer', message='Hier ist dein Prompt:', drafts=[])
+        many = dict(action='replace', message='', drafts=[
+            dict(index=i, title='Küste', english_prompt='Moonlit waves.') for i in range(1, 4)])
+        for first in (announcement, many):
+            calls = run(brief, replies=[first])
+            self.assertEqual([c['response_format']['json_schema']['name'] for c in calls],
+                             ['drafts', 'drafts', 'scene_review'])
+            schema = calls[0]['response_format']['json_schema']['schema']['properties']
+            self.assertEqual((schema['drafts']['minItems'], schema['drafts']['maxItems']), (1, 1))
+        with self.assertRaises(ValueError):
+            run(brief, replies=[announcement, announcement])
+        free_chat, = run('Was macht eine detaillierte Szene aus?', replies=[
+            dict(action='answer', message='Das Licht prägt die Atmosphäre.', drafts=[])])
+        self.assertNotIn('minItems', free_chat['response_format']['json_schema']['schema']['properties']['drafts'])
+        self.assertEqual(len(run('Überrasche mich.', replies=[announcement])), 2)
         from assistant_backend import MODELS
         self.assertEqual(PROMPT_STYLE.keys(), MODELS.keys())
         self.assertEqual(PROMPT_STYLE['art'],

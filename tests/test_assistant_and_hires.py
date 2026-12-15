@@ -119,6 +119,9 @@ class TestUpdates(unittest.TestCase):
         self.assertIsNone(requested_drafts('Warum hast du drei Prompts erstellt?'))
         self.assertEqual(requested_drafts('Gib mir fünf phantasievolle Variationen meines Motivs.'),5)
         self.assertEqual(requested_drafts('Give me 4 more ideas.'),4)
+        self.assertEqual(requested_drafts('Entwirf eine Szene in drei Varianten.', direct=True), 3)
+        self.assertEqual(requested_drafts('Please design two detailed scenes.', direct=True), 2)
+        self.assertIsNone(requested_drafts('Was macht eine Szene interessant?', direct=True))
 
     def test_keep_only_complete_drafts(self):
         partial = '{"message":"","action":"edit","drafts":[{"index":8,"title":"A","english_prompt":"A train."},{"index":9,"title":"B","english_prompt":"A'

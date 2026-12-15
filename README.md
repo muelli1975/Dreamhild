@@ -1,4 +1,4 @@
-# Dreamhild 0.5.58
+# Dreamhild 0.5.59
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie läuft unter Windows x64. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder. Beim ersten Start ist Juggernaut XL Ragnarok mit dem Beispiel „Doppelbelichtung mit Wald“ für ein Grundbild in 1216 × 832 mit zufälligem Seed ausgewählt. Danach lädt Dreamhild die letzte Sitzung.
 

@@ -82,7 +82,7 @@ def clean_draft(text, checkpoint):
 SCHEMA = {'type':'object','properties':{
     'message':{'type':'string'}, 'action':{'type':'string','enum':['answer','replace','edit']},
     'drafts':{'type':'array','items':{'type':'object','properties':{
-        'index':{'type':'integer','minimum':1},'title':{'type':'string'},'english_prompt':{'type':'string','description':'The complete image-generation prompt in English.'}},
+        'index':{'type':'integer','minimum':1},'title':{'type':'string'},'english_prompt':{'type':'string','minLength':1,'description':'The complete image-generation prompt in English.'}},
         'required':['index','title','english_prompt'],'additionalProperties':False}}},
     'required':['message','action','drafts'],'additionalProperties':False}
 
@@ -194,19 +194,51 @@ COUNT_WORDS = {
 }
 
 
-def requested_drafts(brief):
+def requested_drafts(brief, *, direct=False):
     """Recognize an explicit number attached to a request for new prompts."""
     brief=brief.strip().casefold()
-    if re.search(r'\b(?:warum|wieso|weshalb|why|instead of|statt|nicht|not)\b',brief.partition(':')[0]):
+    if direct:
+        # Only impose a nonempty answer when the first object is the requested draft.
+        opening = re.match(r'(?:(?:bitte|please)\s+)?(?:entwirf|entwerfe|erstelle?|schreibe?|gib|generiere?|'
+                           r'create|design|write|give|generate|draft)\s+(?:(?:mir|bitte|please|me)\s+)*', brief)
+        if not opening:
+            return None
+        brief = brief[opening.end():]
+    if not direct and re.search(r'\b(?:warum|wieso|weshalb|why|instead of|statt|nicht|not)\b',brief.partition(':')[0]):
         return None
     numbers='|'.join(COUNT_WORDS)
-    adjectives=r'(?:einzeln\w*|phantasie\w*|fantasie\w*|kreativ\w*|unterschiedlich\w*|verschieden\w*|neu[e-n]*|weitere\w*|other|more|englisch\w*|single|different|creative|imaginative|new|english|image)'
-    match=re.search(rf'\b(\d+|{numbers})\s+(?:{adjectives}\s+){{0,3}}(?:bildprompts?|prompts?|entwürfe?|drafts?|bildideen|ideen|ideas?|vorschläge|varianten|variationen|variations?|variants?)\b',brief)
+    adjectives=r'(?:detailliert\w*|detailed|einzeln\w*|phantasie\w*|fantasie\w*|kreativ\w*|unterschiedlich\w*|verschieden\w*|neu[e-n]*|weitere\w*|other|more|englisch\w*|single|different|creative|imaginative|new|english|image)'
+    pattern = rf'\b(\d+|{numbers})\s+(?:{adjectives}\s+){{0,3}}(?:bildprompts?|prompts?|entwurf|entwürfe|drafts?|bildideen|ideen|ideas?|vorschläge|varianten|variationen|variations?|variants?|szenen?|scenes?)\b'
+    match = re.match(pattern, brief) if direct else re.search(pattern, brief)
     if not match:
         return None
+    if match[0].endswith(('szene', 'scene')):
+        variants = re.match(rf'\s+(?:in|als|as)\s+(\d+|{numbers})\s+(?:{adjectives}\s+){{0,3}}'
+                            r'(?:varianten|variationen|variations?|variants?|versionen|versions?)\b', brief[match.end():])
+        if variants:
+            match = variants
     value=match[1]
     number=int(value) if value.isdecimal() else COUNT_WORDS[value]
     return number if 1<=number<=100 else None
+
+
+def draft_schema(schema, count=None, required=False):
+    properties = dict(schema['properties'])
+    drafts = dict(properties['drafts'])
+    if count:
+        drafts['maxItems'] = count
+    if required:
+        drafts['minItems'] = 1
+        properties['action'] = dict(type='string', enum=['replace', 'edit'])
+    return dict(schema, properties=dict(properties, drafts=drafts))
+
+
+def announces_drafts(message):
+    return bool(re.fullmatch(
+        r"(?:(?:gerne|gern|klar|natürlich|sure|of course)[!.,: ]+)?"
+        r"(?:hier (?:ist|sind|kommt|kommen)|here(?: is| are|['’]s)) "
+        r"(?:[\w-]+ ){0,6}(?:bildprompts?|prompts?|entwurf|entwürfe|szenen?|scenes?|drafts?)[\s.!:]*",
+        message.strip().replace('*', ''), re.I))
 
 
 def decode_reply(content, finish):
@@ -580,24 +612,39 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                                  "for this turn takes precedence. Keep the required reply format and checkpoint "
                                  "conventions.\n" + system_prompt)
             brief = task.get('instruction', raw)
-            if edit_index is None and not improve:
-                count = requested_drafts(brief)
+            standard_reply = edit_index is None and not improve
+            required_count = requested_drafts(brief, direct=True) if standard_reply else None
+            if standard_reply:
+                count = required_count or requested_drafts(brief)
                 if count:
                     instructions += f'\nWhen creating the requested prompts, return exactly {count} draft(s).'
-                    array=dict(SCHEMA['properties']['drafts'],maxItems=count)
-                    schema=dict(SCHEMA,properties=dict(SCHEMA['properties'],drafts=array))
+                    schema = draft_schema(schema, count, required=bool(required_count))
             context, limit = fit_chat([{'role':'system','content':instructions},*messages], fetch, window)
             data = dict(messages=context, max_tokens=limit,
                         response_format={'type':'json_schema','json_schema':{'name':'drafts','schema':schema}})
             if model == ROOT / CAT['assistant'][0]['path']:
                 data.update(temperature=.7, top_p=.8, top_k=20, min_p=0.)
             try:
-                try:
-                    result = completion(data,preview)
-                except json.JSONDecodeError:
+                for attempt in range(2):
+                    try:
+                        result = completion(data, preview)
+                    except json.JSONDecodeError:
+                        if attempt:
+                            raise
+                    else:
+                        if not standard_reply:
+                            break
+                        rows = result['drafts']
+                        missing = not rows and (required_count or announces_drafts(result['message']))
+                        invalid = any(not row['english_prompt'].strip() for row in rows)
+                        if not (missing or invalid or (count and len(rows) > count)):
+                            break
+                        if attempt:
+                            raise ValueError(tr('Unvollständiger Prompt im Entwurf.'))
+                        schema = draft_schema(schema, count, required=True)
+                        data['response_format']['json_schema']['schema'] = schema
                     check(event)
                     status(tr('Unvollständige Antwort. Neuer Versuch …'))
-                    result = completion(data, preview)
             except error.HTTPError as exc:
                 detail = exc.read().decode(errors='replace')[:500]
                 raise RuntimeError(tr('Sprachmodell: ')+detail) from exc
