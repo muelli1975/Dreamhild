@@ -13,11 +13,11 @@ from results import read_base, read_group
 from storage import CAT
 
 
-def make_base(folder, key='dream', seed=11):
+def make_base(folder, key='dream', seed=11, filename=None):
     w,h = sizes_for(key)[0]
     recipe = dict(model=key, width=w, height=h, positive='a blue glass apple',
                   negative='', seed=seed)
-    filename = Path(CAT[key][0]['path']).name
+    filename = filename or Path(CAT[key][0]['path']).name
     graph = base_graph(recipe, dict(checkpoint=filename, z_model=filename, z_text='t',
                                      z_vae='v', flux_model=filename, flux_clip='clip', flux_text='t', flux_vae='v'))
     metadata = PngImagePlugin.PngInfo()
@@ -56,6 +56,10 @@ class ResultGroups(unittest.TestCase):
             self.assertEqual(group.selected_image is None,index==0)
             if index:
                 self.assertEqual(group.selected_image.getpixel((0,0)),(255,0,0))
+
+    def test_reopen_z_image_bf16_base(self):
+        path = make_base(self.folder, 'z', filename='z_image_turbo_bf16.safetensors')
+        self.assertEqual(read_group(path).base[1]['model'], 'z')
 
     def test_numeric_order_gaps_invalid_files_and_older_label(self):
         base = make_base(self.folder)

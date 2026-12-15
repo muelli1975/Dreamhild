@@ -12,7 +12,10 @@ from dreamhild_workflows import sizes_for, MODELS, GLASSES_MODELS
 
 
 def checkpoint_key(filename):
-    return next((key for key in MODELS if Path(CAT[key][0]['path']).name.casefold()==filename.casefold()),None)
+    name = filename.casefold()
+    if name == 'z_image_turbo_bf16.safetensors':
+        return 'z'  # PNGs saved before the switch to FP8.
+    return next((key for key in MODELS if Path(CAT[key][0]['path']).name.casefold()==name),None)
 
 
 class SettingsOnly(ValueError):

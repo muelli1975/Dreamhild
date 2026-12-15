@@ -174,10 +174,10 @@
   ],
   "z": [
     {
-      "path": "models/diffusion_models/z_image_turbo_bf16.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/diffusion_models/z_image_turbo_bf16.safetensors?download=true",
-      "sha256": "2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6",
-      "size": 12309866400
+      "path": "models/diffusion_models/z-image-turbo_fp8_scaled_e4m3fn_KJ.safetensors",
+      "url": "https://huggingface.co/Kijai/Z-Image_comfy_fp8_scaled/resolve/952c72754beb38038a35c87a03a6da85d8232278/z-image-turbo_fp8_scaled_e4m3fn_KJ.safetensors?download=true",
+      "sha256": "59610861d46ae8d5d1d371ab7b2532ce64c0835052b395551a8550fa0e3eb3cf",
+      "size": 6158115074
     },
     {
       "path": "models/text_encoders/qwen_3_4b.safetensors",
