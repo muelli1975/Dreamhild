@@ -48,7 +48,6 @@ def signed_link():
 
 opts = Options()
 opts.binary_location = str(Path(os.environ['RUNNER_TEMP']) / 'mozilla' / 'firefox.exe')
-opts.add_argument('-remote-allow-system-access')
 opts.page_load_strategy = 'eager'
 # Keep stock security settings, including local and remote download protection.
 opts.set_preference('remote.prefs.recommended', False)
@@ -58,7 +57,7 @@ opts.set_preference('browser.download.useDownloadDir', True)
 log = Path(os.environ['RUNNER_TEMP']) / 'rep-private'
 service_env = {k:v for k,v in os.environ.items() if k != 'GH_TOKEN'}
 service_env.update(MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1', MOZ_LOG='ApplicationReputation:5,sync', MOZ_LOG_FILE=str(log))
-service = Service(executable_path=shutil.which('geckodriver'), log_output=subprocess.DEVNULL, env=service_env)
+service = Service(service_args=['--allow-system-access'], executable_path=shutil.which('geckodriver'), log_output=subprocess.DEVNULL, env=service_env)
 driver = webdriver.Firefox(options=opts, service=service)
 driver.set_page_load_timeout(55)
 driver.set_script_timeout(20)
@@ -111,7 +110,10 @@ try:
     if not entries:
         report['route'] = 'GitHub run page to time-limited artifact delivery URL via Actions API'
         url = signed_link()
-        click_link(url)
+        try:
+            click_link(url)
+        except WebDriverException as exc:
+            raise RuntimeError('Browser navigation failed: '+type(exc).__name__) from None
         del url
     deadline=time.monotonic()+540
     while time.monotonic()<deadline:
