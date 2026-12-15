@@ -1296,8 +1296,8 @@ def check_interface():
     snippet_state = app.state()
     snippet_language = app.language
     for code, key, family, polarity in (('de', 'rv', 'SD 1.5', 'Negativ'),
-                                         ('en', 'flux', 'FLUX', 'Positiv'),
-                                         ('de', 'pony', 'Pony', 'Positiv')):
+                                         ('en', 'flux', 'SDXL', 'Positiv'),
+                                         ('de', 'real', 'Pony', 'Positiv')):
         app.change_language(code)
         app.restore(dict(model=MODELS[key], prompt='a lake', negative='rain'))
         app.prompt_tab.set(polarity)
@@ -1307,23 +1307,23 @@ def check_interface():
         other_text = other.get('1.0','end-1c')
         old = field.get('1.0','end-1c')
         field.mark_set('insert','end-1c')
-        dialog = win.nametowidget(str(app.prompts_menu.invoke(tr('Textbausteine …'))))
-        win.update()
-        choices = next(w for w in descendants(dialog) if isinstance(w,tk.Listbox))
+        def submenu(menu, label):
+            return win.nametowidget(menu.entrycget(label, 'menu'))
+        snippets = submenu(app.prompts_menu, tr('Textbausteine'))
+        assert [snippets.entrycget(i, 'label') for i in range(snippets.index('end') + 1)] == list(CATALOG)
+        for group, fields in CATALOG.items():
+            menu = submenu(snippets, group)
+            labels = [menu.entrycget(i, 'label') for i in range(menu.index('end') + 1)
+                      if menu.type(i) != 'separator']
+            expected = []
+            for section, entries in fields.items():
+                expected.append(tr(section))
+                expected.extend(tr(item.label) if item.label else item.text for item in entries)
+            assert labels == expected
         items = CATALOG[family][polarity]
-        assert choices.get(0,'end') == tuple(tr(item.title) for item in items)
-        index = len(items)-1 if family=='SD 1.5' else 0
-        choices.selection_clear(0,'end')
-        choices.selection_set(index)
-        choices.event_generate('<<ListboxSelect>>')
-        win.update()
-        preview = next(w for w in descendants(dialog) if w.winfo_name()=='preview')
-        assert preview.cget('text') == items[index].text
-        assert preview.winfo_height() >= preview.winfo_reqheight()
-        assert preview.winfo_rooty()+preview.winfo_height() <= dialog.winfo_rooty()+dialog.winfo_height()
-        assert field.get('1.0','end-1c') == old
-        snapshot(dialog,folder/f'Dreamhild-Snippets-{key}-{code}.png')
-        next(w for w in descendants(dialog) if isinstance(w,ttk.Button) and w.cget('text')==tr('Baustein einfügen')).invoke()
+        index = -1 if polarity == 'Negativ' else 0
+        item = items[index]
+        submenu(snippets, family).invoke(tr(item.label) if item.label else item.text)
         win.update()
         assert items[index].text in field.get('1.0','end-1c') and other.get('1.0','end-1c') == other_text
         field.edit_undo()

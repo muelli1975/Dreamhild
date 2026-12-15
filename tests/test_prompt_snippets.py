@@ -14,9 +14,8 @@ class Snippets(unittest.TestCase):
                 for item in items:
                     self.assertTrue(item.text)
                     self.assertTrue(item.source in SOURCES or item.source == 'Dreamhild · Projektbeispiel')
-                    self.assertIn(item.source, ENGLISH)
-                    self.assertIn(item.note, ENGLISH)
-                    self.assertTrue(item.title in ENGLISH or item.title == item.text)
+                    if item.label:
+                        self.assertIn(item.label, ENGLISH)
 
     def test_position_and_separators(self):
         item = CATALOG['SD 1.5']['Positiv'][0]

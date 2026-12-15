@@ -28,7 +28,7 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
-from prompt_snippets import open_snippets
+from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
@@ -326,6 +326,12 @@ class App:
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
         self.prompts_button=ttk.Menubutton(prompt_head,text='Prompt',style='Input.TMenubutton')
         self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
+        self.snippets_menu=tk.Menu(self.prompts_menu,**options)
+        self.snippet_groups = {}
+        for family in SNIPPETS:
+            group = tk.Menu(self.snippets_menu, **options)
+            self.snippets_menu.add_cascade(label=family, menu=group)
+            self.snippet_groups[family] = group
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
@@ -636,11 +642,9 @@ class App:
         self.prompts_menu.entryconfigure(self.reset_prompt_index,
                                          state='normal' if changed else 'disabled')
 
-    def open_prompt_snippets(self):
-        family = next(name for name, keys in IMAGE_GROUPS if self.prompt_model in keys)
-        polarity = self.prompt_tab.get()
-        field = self.negative if polarity == 'Negativ' else self.prompt
-        return open_snippets(self.win, field, family, polarity)
+    def add_prompt_snippet(self, item):
+        field = self.negative if self.prompt_tab.get() == 'Negativ' else self.prompt
+        insert_snippet(field, item)
 
     def prompt_defaults(self):
         key=self.prompt_model
@@ -854,7 +858,16 @@ class App:
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
-        prompts.add_command(label=tr('Textbausteine …'),command=self.open_prompt_snippets)
+        for family, group in self.snippet_groups.items():
+            group.delete(0, 'end')
+            for polarity, items in SNIPPETS[family].items():
+                if polarity == 'Negativ':
+                    group.add_separator()
+                group.add_command(label=tr(polarity), state='disabled')
+                for item in items:
+                    group.add_command(label=tr(item.label) if item.label else item.text,
+                                      command=lambda snippet=item: self.add_prompt_snippet(snippet))
+        prompts.add_cascade(label=tr('Textbausteine'), menu=self.snippets_menu)
         prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu,
                            state='normal' if EXAMPLES[self.prompt_model] else 'disabled')
         self.examples_index=prompts.index('end')

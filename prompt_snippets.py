@@ -1,21 +1,14 @@
-"""Optional prompt fragments shared by every checkpoint in a model family."""
+"""Prompt fragments and their reference sources. Families group the menu entries."""
 from dataclasses import dataclass
 import re
-import webbrowser
-import tkinter as tk
-from tkinter import ttk
-
-from language import tr
-from theme import GOLD, MUTED, SECONDARY_BG, TEXT
 
 
 @dataclass(frozen=True)
 class Snippet:
-    title: str
     text: str
-    note: str
     source: str
     kind: str = 'tags'
+    label: str = ''
 
 
 SOURCES = {
@@ -32,60 +25,73 @@ SOURCES = {
     'Community · Z-Image-Galerie': 'https://telegram.piratediffusion.com/en/examples/?page=8&s=rnu9tusdt7',
 }
 
-PORTRAIT = Snippet('Fotoporträt · ausführlich',
-                   'weird eyes, mutated hands, ugly, drawing, illustration, low quality, watermark, tiling, mutation, '
-                   'poorly drawn hands, poorly drawn face, bad anatomy, missing fingers, crooked teeth, extra fingers, '
-                   'disfigured, error, abstract, 3d render, cgi, fused fingers',
-                   'Kombiniert Anatomie, Bildmarken und Stil. Bei Zeichnungen oder bewusst markanten Gesichtern einzelne Begriffe auslassen.',
-                   'Dreamhild · Projektbeispiel')
-PONY_CARD = 'Pony V6 XL · Modellkarte'
 SHORT = 'score_9, score_8_up, score_7_up'
-PONY = (
-    Snippet('Score-Tags · vollständig', SHORT + ', score_6_up, score_5_up, score_4_up',
-            'Am Promptanfang. Eine vorhandene kurze Kette wird ergänzt.', PONY_CARD, 'prefix'),
-    Snippet('Score-Tags · kurz', SHORT, 'Kürzere Variante aus einem Community-Workflow.', 'Community · Pony-Workflow', 'prefix'),
-    *(Snippet(tag, tag, note, PONY_CARD) for tag, note in (
-        ('source_anime', 'Anime als Stilrichtung.'), ('source_cartoon', 'Cartoon als Stilrichtung.'),
-        ('source_furry', 'Anthropomorphe Tierfiguren als Stilrichtung.'), ('source_pony', 'Pony-Figuren als Stilrichtung.'),
-        ('rating_safe', 'Allgemeinverträgliche Bildsprache.'), ('rating_questionable', 'Anzügliche Bildsprache.'),
-        ('rating_explicit', 'Explizite Bildsprache.'))),
-)
-FOO = 'Fooocus · SAI-Stile'
-ILL = 'Onoma AI · Modellkarte'
-Z = 'Community · Z-Image-Galerie'
-# Family names are shared with the model selector. A source identifies evidence,
-# never a condition for finding a snippet in the catalog.
+PORTRAIT = Snippet(
+    'weird eyes, mutated hands, ugly, drawing, illustration, low quality, watermark, tiling, mutation, '
+    'poorly drawn hands, poorly drawn face, bad anatomy, missing fingers, crooked teeth, extra fingers, '
+    'disfigured, error, abstract, 3d render, cgi, fused fingers',
+    'Dreamhild · Projektbeispiel', label='Fotoporträt · ausführlich')
 CATALOG = {
     'SD 1.5': {
         'Positiv': (
-            Snippet('Schärfe', 'sharp focus', 'Betont scharf gezeichnete Motivdetails.', 'Lykon · Modellkarte'),
-            Snippet('Weiches Licht', 'soft lighting', 'Für sanfte Lichtübergänge und weiche Schatten.', 'Lykon · Modellkarte')),
+            Snippet('sharp focus', 'Lykon · Modellkarte'),
+            Snippet('soft lighting', 'Lykon · Modellkarte'),
+        ),
         'Negativ': (
-            Snippet('Niedrige Qualität', 'worst quality, low quality', 'Kurze Ausschlussliste für Bildqualität.', 'SG161222 · Modellkarte'),
-            Snippet('Hände', 'extra fingers, mutated hands, poorly drawn hands', 'Zum Ausprobieren bei sichtbaren Händen.', 'SG161222 · Modellkarte'),
-            PORTRAIT)},
+            Snippet('worst quality, low quality', 'SG161222 · Modellkarte'),
+            Snippet('extra fingers, mutated hands, poorly drawn hands', 'SG161222 · Modellkarte'),
+            PORTRAIT,
+        ),
+    },
     'SDXL': {
         'Positiv': (
-            Snippet('Detailzeichnung', 'highly detailed', 'Für detailreiche Motive.', FOO),
-            Snippet('Geringe Schärfentiefe', 'shallow depth of field', 'Hebt das Motiv vor einem unscharfen Hintergrund hervor.', FOO),
-            Snippet('Filmkorn', 'film grain', 'Regt eine körnige Foto- oder Filmtextur an.', FOO)),
+            Snippet('highly detailed', 'Fooocus · SAI-Stile'),
+            Snippet('shallow depth of field', 'Fooocus · SAI-Stile'),
+            Snippet('film grain', 'Fooocus · SAI-Stile'),
+        ),
         'Negativ': (
-            Snippet('Zeichnung und Malerei', 'drawing, painting, crayon, sketch', 'Für einen fotografischen Bildeindruck.', FOO),
-            Snippet('Bildmarken', 'watermark, text, signature, logo', 'Für Motive ohne Schriftzüge oder Signaturen.', 'Community · Promptgalerie'),
-            PORTRAIT)},
+            Snippet('drawing, painting, crayon, sketch', 'Fooocus · SAI-Stile'),
+            Snippet('watermark, text, signature, logo', 'Community · Promptgalerie'),
+            PORTRAIT,
+        ),
+    },
     'Illustrious': {
-        'Positiv': (Snippet('Qualitäts-Tags', 'masterpiece, best quality', 'Zwei Qualitätsbegriffe aus dem Training.', ILL),),
+        'Positiv': (
+            Snippet('masterpiece, best quality', 'Onoma AI · Modellkarte'),
+        ),
         'Negativ': (
-            Snippet('Niedrige Qualität', 'bad quality, low quality, lowres', 'Ausschnitt aus einem dokumentierten Negativprompt.', ILL),
-            Snippet('Anatomie und Hände', 'bad anatomy, bad hands', 'Zum Ausprobieren bei Figuren und Händen.', ILL))},
-    'Pony': {'Positiv': PONY,
-             'Negativ': (Snippet('Niedrige Scores', 'score_4, score_5, score_6', 'Optionale Score-Tags aus der Community.', 'Community · PonyXL-Leitfaden'),)},
-    'FLUX': {'Positiv': (
-        Snippet('Goldene Stunde', 'at golden hour', 'Ergänzt die Tageszeit in einer Szenenbeschreibung.', 'Black Forest Labs · Promptbeispiel', 'phrase'),
-        Snippet('Weiches Studiolicht', 'captured with soft studio lighting', 'Ergänzt die Lichtführung eines Porträts.', 'Black Forest Labs · Promptleitfaden', 'phrase'))},
-    'Z-Image': {'Positiv': (
-        Snippet('Goldene Stunde', 'during golden hour', 'Ergänzt die Tageszeit in einer Szenenbeschreibung.', Z, 'phrase'),
-        Snippet('Geringe Schärfentiefe', 'shallow depth of field', 'Hebt das Motiv vor einem unscharfen Hintergrund hervor.', Z))},
+            Snippet('bad quality, low quality, lowres', 'Onoma AI · Modellkarte'),
+            Snippet('bad anatomy, bad hands', 'Onoma AI · Modellkarte'),
+        ),
+    },
+    'Pony': {
+        'Positiv': (
+            Snippet(SHORT + ', score_6_up, score_5_up, score_4_up', 'Pony V6 XL · Modellkarte', 'prefix'),
+            Snippet(SHORT, 'Community · Pony-Workflow', 'prefix'),
+            Snippet('source_anime', 'Pony V6 XL · Modellkarte'),
+            Snippet('source_cartoon', 'Pony V6 XL · Modellkarte'),
+            Snippet('source_furry', 'Pony V6 XL · Modellkarte'),
+            Snippet('source_pony', 'Pony V6 XL · Modellkarte'),
+            Snippet('rating_safe', 'Pony V6 XL · Modellkarte'),
+            Snippet('rating_questionable', 'Pony V6 XL · Modellkarte'),
+            Snippet('rating_explicit', 'Pony V6 XL · Modellkarte'),
+        ),
+        'Negativ': (
+            Snippet('score_4, score_5, score_6', 'Community · PonyXL-Leitfaden'),
+        ),
+    },
+    'FLUX': {
+        'Positiv': (
+            Snippet('at golden hour', 'Black Forest Labs · Promptbeispiel', 'phrase'),
+            Snippet('captured with soft studio lighting', 'Black Forest Labs · Promptleitfaden', 'phrase'),
+        ),
+    },
+    'Z-Image': {
+        'Positiv': (
+            Snippet('during golden hour', 'Community · Z-Image-Galerie', 'phrase'),
+            Snippet('shallow depth of field', 'Community · Z-Image-Galerie'),
+        ),
+    },
 }
 
 
@@ -127,94 +133,15 @@ def insertion(text, cursor, item):
     return cursor, left + item.text + right
 
 
-def open_snippets(parent, field, family, polarity):
-    items = CATALOG[family][polarity]
-    dialog = tk.Toplevel(parent)
-    dialog.withdraw()
-    dialog.transient(parent)
-    dialog.title(tr('Textbausteine'))
-    body = ttk.Frame(dialog, padding=12)
-    body.pack(fill='both', expand=True)
-    ttk.Label(body, text=f'{family} · {tr(polarity)}').pack(anchor='w', pady=(0, 6))
-    choices = tk.Listbox(body, name='choices', height=len(items), exportselection=False,
-                         bg=SECONDARY_BG, fg=TEXT, selectbackground=GOLD, selectforeground=TEXT,
-                         activestyle='dotbox', font=('Segoe UI', 10))
-    choices.pack(fill='x')
-    for item in items:
-        choices.insert('end', tr(item.title))
-    details = ttk.Frame(body)
-    details.pack(fill='x', pady=(10, 0))
-    details.columnconfigure(0, weight=1)
-    preview = ttk.Label(details, name='preview', justify='left', wraplength=410)
-    preview.grid(row=0, column=0, sticky='nw')
-    note = ttk.Label(details, foreground=MUTED, justify='left', wraplength=410)
-    note.grid(row=1, column=0, sticky='nw', pady=(4, 0))
-    # Measure this family's actual texts so browsing keeps the actions stationary.
-    for row, widget, strings in ((0, preview, [item.text for item in items]),
-                                 (1, note, [tr(item.note) for item in items])):
-        heights = []
-        for string in strings:
-            widget.configure(text=string)
-            heights.append(widget.winfo_reqheight())
-        details.rowconfigure(row, minsize=max(heights) + (4 if row else 0))
-    source = ttk.Button(body, command=lambda: webbrowser.open(SOURCES[selected().source]))
-    source.pack(anchor='w', pady=(6, 0))
-    buttons = ttk.Frame(body)
-    buttons.pack(fill='x', pady=(10, 0))
-
-    def close():
-        dialog.destroy()
-        field.focus_set()
-
-    def selected():
-        return items[choices.curselection()[0]]
-
-    def refresh(_event=None):
-        if not choices.curselection():
-            return
-        item = selected()
-        preview.configure(text=item.text)
-        note.configure(text=tr(item.note))
-        source.configure(text=tr(item.source), state='normal' if item.source in SOURCES else 'disabled')
-        existing = field.get('1.0', 'end-1c')
-        present = item.kind == 'prefix' and not insertion(existing, 0, item)[1]
-        insert.configure(text=tr('Bereits enthalten') if present else tr('Baustein einfügen'),
-                         state='disabled' if present else 'normal')
-
-    def apply(_event=None):
-        if insert.instate(['disabled']):
-            return 'break'
-        text = field.get('1.0', 'end-1c')
-        offset, addition = insertion(text, len(field.get('1.0', 'insert')), selected())
-        # Tcl/Tk 8.6 on Windows counts some characters as two index units.
+def insert_snippet(field, item):
+    text = field.get('1.0', 'end-1c')
+    offset, addition = insertion(text, len(field.get('1.0', 'insert')), item)
+    if addition:
+        # Count Tcl index units for supplementary Unicode characters on Windows.
         units = field.tk.call('string', 'length', text[:offset])
-        index = f'1.0 + {units} indices'
         field.edit_separator()
-        field.insert(index, addition)
+        field.insert(f'1.0 + {units} indices', addition)
         field.edit_separator()
         field.tag_remove('sel', '1.0', 'end')
         field.see('insert')
-        close()
-        return 'break'
-
-    ttk.Button(buttons, text=tr('Schließen'), command=close).pack(side='right')
-    insert = ttk.Button(buttons, command=apply)
-    insert.pack(side='right', padx=(0, 6))
-    choices.selection_set(0)
-    refresh()
-    choices.bind('<<ListboxSelect>>', refresh)
-    choices.bind('<Return>', apply)
-    choices.bind('<Double-Button-1>', apply)
-    dialog.bind('<Escape>', lambda _: close())
-    dialog.protocol('WM_DELETE_WINDOW', close)
-    dialog.update_idletasks()
-    width = max(dialog.winfo_reqwidth(), 440)
-    x = max(0, min(dialog.winfo_screenwidth() - width, parent.winfo_rootx() + (parent.winfo_width() - width) // 2))
-    y = max(0, min(dialog.winfo_screenheight() - dialog.winfo_reqheight() - 50, parent.winfo_rooty() + 50))
-    dialog.geometry(f'+{x}+{y}')
-    dialog.minsize(width, 1)
-    dialog.deiconify()
-    dialog.wait_visibility()
-    dialog.grab_set()
-    choices.focus_set()
-    return dialog
+    field.focus_set()
