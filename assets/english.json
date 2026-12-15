@@ -376,5 +376,19 @@
   "Strg + Enter beim Bearbeiten eines Entwurfs": "Ctrl + Enter while editing a draft",
   "Bearbeitung abschließen": "Finish editing",
   "Textbausteine": "Snippets",
-  "weird eyes, mutated hands, ugly, …": "weird eyes, mutated hands, ugly, …"
+  "weird eyes, mutated hands, ugly, …": "weird eyes, mutated hands, ugly, …",
+  "FAIPL · Illustrious-Basis": "FAIPL · Illustrious base",
+  "FAIPL · Pony-Basis": "FAIPL · Pony base",
+  "WTFPL (Archiv)": "WTFPL (archive)",
+  "Die Lizenzseite dieser Modellversion enthält die CreativeML-Lizenz und den Anhang mit den zusätzlichen Bedingungen.": "This version’s license page contains the CreativeML license and the attachment with additional terms.",
+  "Civitai nennt Open RAIL++-M mit Zusatzbedingungen. Kandoos Modellkarte auf Hugging Face nennt OpenRAIL-M. Der Link öffnet die Bedingungen der Civitai-Version.": "Civitai lists Open RAIL++-M with additional terms. Kandoo’s Hugging Face model card lists OpenRAIL-M. The link opens the terms for the Civitai version.",
+  "Civitai nennt Open RAIL-M mit Zusatzbedingungen. Cyberdelias Modellkarte nennt im Text Open RAIL++-M.": "Civitai lists Open RAIL-M with additional terms. Cyberdelia’s model card names Open RAIL++-M in the text.",
+  "Der Autor nennt in der Modellbeschreibung CC BY-NC-ND 4.0 und eigene Bedingungen. Die Civitai-Lizenzseite führt außerdem Open RAIL-M mit Anhang auf.": "The author lists CC BY-NC-ND 4.0 and additional terms in the model description. Civitai’s license page also lists Open RAIL-M with an attachment.",
+  "Fair AI Public License 1.0-SD der Illustrious-Basis. Für den Checkpoint gelten zusätzlich die Angaben des Anbieters auf der verlinkten Modellseite.": "The Illustrious base uses Fair AI Public License 1.0-SD. See the linked model page for the provider’s checkpoint terms.",
+  "Fair AI Public License 1.0-SD der Illustrious-Basis. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.": "The Illustrious base uses Fair AI Public License 1.0-SD. Cyberdelia’s model card also names Open RAIL++-M for the checkpoint.",
+  "Fair AI Public License 1.0-SD der Illustrious-Basis. Cyberdelias Modellkarte führt für den Checkpoint OpenRAIL-M.": "The Illustrious base uses Fair AI Public License 1.0-SD. Cyberdelia’s model card lists OpenRAIL-M for the checkpoint.",
+  "Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Die Modellseite führt die zusätzlichen Berechtigungen für diesen Checkpoint auf.": "The Pony base uses a modified Fair AI Public License 1.0-SD. The model page lists the additional permissions for this checkpoint.",
+  "Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.": "The Pony base uses a modified Fair AI Public License 1.0-SD. Cyberdelia’s model card also names Open RAIL++-M for the checkpoint.",
+  "Im Lizenzabschnitt der Modellkarte und im Lizenztext des Projekts steht CC BY-NC-SA 4.0.": "The license section of the model card and the project license specify CC BY-NC-SA 4.0.",
+  "Ein Modellarchiv nennt WTFPL für die Datei mit identischer SHA-256-Prüfsumme. Eine Bestätigung des Autors für dieses 8×-Gewicht fehlt.": "A model archive lists WTFPL for the file with the same SHA-256 checksum. Author confirmation for these 8× weights is unavailable."
 }

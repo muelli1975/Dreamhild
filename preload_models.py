@@ -44,8 +44,13 @@ ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
     'kandinsky':'MIT / Apache 2.0',
-    'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'real':'OpenRAIL++', 'z':'Apache 2.0',
-    'zanime':'Apache 2.0', 'dream':'OpenRAIL-M', 'photon':'OpenRAIL-M', 'nickel':'GPL-3.0-only',
+    'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
+    'zanime':'Apache 2.0', 'nickel':'GPL-3.0-only',
+    **dict.fromkeys(('alb','art','cyberxl','dreamxl','jug','night','par','real','zavy','glasses'),'Open RAIL++-M'),
+    **dict.fromkeys(('cyber','dream','photon','rv'),'Open RAIL-M'),
+    **dict.fromkeys(('ill','illsemi','perfect'),'FAIPL · Illustrious-Basis'),
+    **dict.fromkeys(('pony','ponysemi','ponyrealism'),'FAIPL · Pony-Basis'),
+    'rev':'CC BY-NC-ND 4.0', 'dmd':'CC BY-NC-SA 4.0', 'nmkd8':'WTFPL (Archiv)',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esr4':'BSD 3-Clause',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
@@ -55,31 +60,44 @@ NOTES = {
 }
 
 
+LICENSE_TIPS = {
+    'jug': 'Civitai nennt Open RAIL++-M mit Zusatzbedingungen. Kandoos Modellkarte auf Hugging Face nennt OpenRAIL-M. Der Link öffnet die Bedingungen der Civitai-Version.',
+    'cyber': 'Civitai nennt Open RAIL-M mit Zusatzbedingungen. Cyberdelias Modellkarte nennt im Text Open RAIL++-M.',
+    'rev': 'Der Autor nennt in der Modellbeschreibung CC BY-NC-ND 4.0 und eigene Bedingungen. Die Civitai-Lizenzseite führt außerdem Open RAIL-M mit Anhang auf.',
+    'perfect': 'Fair AI Public License 1.0-SD der Illustrious-Basis. Für den Checkpoint gelten zusätzlich die Angaben des Anbieters auf der verlinkten Modellseite.',
+    'ill': 'Fair AI Public License 1.0-SD der Illustrious-Basis. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.',
+    'illsemi': 'Fair AI Public License 1.0-SD der Illustrious-Basis. Cyberdelias Modellkarte führt für den Checkpoint OpenRAIL-M.',
+    'ponyrealism': 'Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Die Modellseite führt die zusätzlichen Berechtigungen für diesen Checkpoint auf.',
+    **dict.fromkeys(('pony','ponysemi'), 'Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.'),
+    'dmd': 'Im Lizenzabschnitt der Modellkarte und im Lizenztext des Projekts steht CC BY-NC-SA 4.0.',
+    'nmkd8': 'Ein Modellarchiv nennt WTFPL für die Datei mit identischer SHA-256-Prüfsumme. Eine Bestätigung des Autors für dieses 8×-Gewicht fehlt.',
+}
+
 MODEL_PAGES = {
-    'dreamxl': 'https://civitai.com/models/112902?modelVersionId=126688',
-    'zavy': 'https://civitai.com/models/119229?modelVersionId=916744',
-    'alb': 'https://civitai.com/models/140737?modelVersionId=1041855',
-    'art': 'https://civitai.com/models/123313?modelVersionId=2653358',
-    'cyberxl': 'https://civitai.com/models/312530?modelVersionId=2840768',
-    'jug': 'https://civitai.com/models/133005?modelVersionId=1759168',
-    'night': 'https://civitai.com/models/128607?modelVersionId=577919',
-    'par': 'https://civitai.com/models/424460?modelVersionId=472912',
-    'real': 'https://civitai.com/models/139562?modelVersionId=789646',
+    'dreamxl': 'https://civitai.com/models/license/126688',
+    'zavy': 'https://civitai.com/models/license/916744',
+    'alb': 'https://civitai.com/models/license/1041855',
+    'art': 'https://civitai.com/models/license/2653358',
+    'cyberxl': 'https://civitai.com/models/license/2840768',
+    'jug': 'https://civitai.com/models/license/1759168',
+    'night': 'https://civitai.com/models/license/577919',
+    'par': 'https://civitai.com/models/license/472912',
+    'real': 'https://civitai.com/models/license/789646',
     'ill': 'https://civitai.com/models/1125067?modelVersionId=2657063',
     'illsemi': 'https://civitai.com/models/1991867?modelVersionId=2382874',
     'perfect': 'https://civitai.com/models/24350?modelVersionId=3187704',
     'pony': 'https://civitai.com/models/443821?modelVersionId=2884631',
     'ponysemi': 'https://civitai.com/models/709404?modelVersionId=2833750',
     'ponyrealism': 'https://civitai.com/models/372465?modelVersionId=1763661',
-    'cyber': 'https://civitai.com/models/15003?modelVersionId=2681234',
-    'dream': 'https://civitai.com/models/4384?modelVersionId=128713',
-    'photon': 'https://civitai.com/models/84728?modelVersionId=90072',
-    'rv': 'https://civitai.com/models/4201?modelVersionId=130072',
+    'cyber': 'https://civitai.com/models/license/2681234',
+    'dream': 'https://civitai.com/models/license/128713',
+    'photon': 'https://civitai.com/models/license/90072',
+    'rv': 'https://civitai.com/models/license/130072',
     'rev': 'https://civitai.com/models/7371?modelVersionId=428862',
     'z': 'https://huggingface.co/Tongyi-MAI/Z-Image-Turbo',
     'schnell': 'https://huggingface.co/black-forest-labs/FLUX.1-schnell',
     'flux': 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B',
-    'glasses': 'https://civitai.com/models/236047?modelVersionId=266148',
+    'glasses': 'https://civitai.com/models/license/266148',
     'dmd': 'https://huggingface.co/tianweiy/DMD2#license',
     'assistant': 'https://huggingface.co/Qwen/Qwen3.5-4B',
     'pure': 'https://github.com/starinspace/StarinspaceUpscale',
@@ -93,7 +111,7 @@ MODEL_PAGES = {
     'kandinsky': 'https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0#license',
     'nickel': 'https://openmodeldb.info/models/4x-NickelbackFS',
     'supersp': 'https://openmodeldb.info/models/4x-NMKD-Superscale',
-    'nmkd8': 'https://huggingface.co/uwg/upscaler/blob/main/ESRGAN/8x_NMKD-Superscale_150000_G.pth',
+    'nmkd8': 'https://huggingface.co/spaces/imxieyi/waifu2x-ios-model-converter/blob/main/known_models.yaml#L701-L710',
 }
 
 def amount(size):
@@ -204,8 +222,14 @@ class PreloadDialog(tk.Toplevel):
                         self.bundled_controls[key] = control
                         control.configure(text_color_disabled=TEXT)
                     self.notes[key]=note
-                    note.configure(text=NOTES.get(key.removesuffix('_cuda'),tr('Modellhinweise')),cursor='hand2')
-                    url = MODEL_PAGES.get(key.removesuffix('_cuda'), CAT[key][0]['url'].split('/resolve/')[0])
+                    model_key = key.removesuffix('_cuda')
+                    note.configure(text=tr(NOTES.get(model_key,'Modellhinweise')),cursor='hand2')
+                    url = MODEL_PAGES.get(model_key, CAT[key][0]['url'].split('/resolve/')[0])
+                    tip = LICENSE_TIPS.get(model_key)
+                    if tip is None and '/models/license/' in url:
+                        tip = 'Die Lizenzseite dieser Modellversion enthält die CreativeML-Lizenz und den Anhang mit den zusätzlichen Bedingungen.'
+                    if tip:
+                        attach_tooltip(note, lambda tip=tip: fill(tr(tip), 68))
                     note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
 
         def groups(panel,sections):

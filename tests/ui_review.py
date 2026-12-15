@@ -794,7 +794,9 @@ def check_interface():
     dialog.select_all(False)
     for k in BUNDLED_UPSCALERS:
         assert dialog.bundled_controls[k].cget('state') == 'disabled' and dialog.values[k].get()
-    assert all(dialog.notes[k].cget('text')==NOTES.get(k,'Modellhinweise') for k in BUNDLED_UPSCALERS)
+    from language import tr
+    for key in expected_keys:
+        assert dialog.notes[key].cget('text') == tr(NOTES[key.removesuffix('_cuda')]), key
     assert dialog.images.winfo_y()==dialog.upscalers.winfo_y()
     assert dialog.upscalers.winfo_x()-dialog.images.winfo_x()-dialog.images.winfo_width()==8
     assert not dialog.runtime.get() and not dialog.selected_keys() and dialog.submit.instate(['disabled'])
