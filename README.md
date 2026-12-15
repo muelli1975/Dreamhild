@@ -1,4 +1,4 @@
-# Dreamhild 0.5.52
+# Dreamhild 0.5.53
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie läuft unter Windows x64. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -80,7 +80,7 @@ Modellquellen und Vorlagen · [Gemma 4 E4B](https://huggingface.co/google/gemma-
 
 **English · Detail reconstruction.** Select the same saved base image and target height for each Upscale variant. SeedVR2 7B INT8 shares the 3B VAE. Kandinsky ImageSR 2.0 Q8 (NVIDIA with native BF16 only) uses creativity 4 at 2× or 4×.
 
-**Z-Image Turbo und Z-Anime** bieten Base und Upscale. Zum Vergrößern lässt sich der Upscaler frei wählen.
+**Z-Image Turbo und Z-Anime** bieten Base und Upscale. Z-Anime Distill 8-Step verwendet Sampling-Shift 3,5 wie in den [Versionsbeispielen](https://civitai.com/models/2483351?modelVersionId=2794870), Z-Image Turbo verwendet 3,0. Zum Vergrößern lässt sich der Upscaler frei wählen.
 
 **Hires Fix · Latent 2-Pass** verfeinert SDXL-, Illustrious- und Pony-Bilder zweimal mit je 15 Schritten. Bei 1216 × 832 entstehen zuerst 1824 × 1248 Pixel (Denoise 0,55) und dann 2432 × 1664 Pixel (Denoise 0,45). Beide Durchgänge verwenden Seed, Sampler, Scheduler und CFG des gewählten Modells. Die zweite Verfeinerung kostet zusätzliche Rechenzeit und kann feine Strukturen verändern. Mit der Hires-Zielgröße wird das Bild direkt gespeichert. Größere Ausgaben verwenden den gewählten Upscaler, kleinere Lanczos.
 
@@ -94,6 +94,8 @@ Die folgenden FP16-Checkpoints enthalten jeweils ihr VAE. Dreamhild lädt sie ei
 
 | Modell | Gruppe | Sampler und Scheduler | Schritte | CFG | Downloadquelle |
 |---|---|---|---:|---:|---|
+| [CyberIllustrious V10 Redux](https://civitai.com/models/1125067?modelVersionId=2657063) | Illustrious | DPM++ 2M SDE Exponential | 30 | 5 | [Cyberdelia](https://huggingface.co/cyberdelia/CyberIllustrious) |
+| [CyberRealistic Pony v18 CoreShift](https://civitai.com/models/443821?modelVersionId=2884631) | Pony | DPM++ 2M SDE Karras | 30 | 5 | [Cyberdelia](https://huggingface.co/cyberdelia/CyberRealisticPony) |
 | [DreamShaper XL 1.0 Alpha 2](https://civitai.com/models/112902?modelVersionId=126688) | SDXL | DPM++ 2S ancestral Normal | 30 | 8 | [Lykon](https://huggingface.co/Lykon/DreamShaper) |
 | [Pony Diffusion V6 XL](https://civitai.com/models/257749?modelVersionId=290640) | Pony | Euler a Normal | 25 | 8,5 | [AstraliteHeart](https://huggingface.co/AstraliteHeart/pony-diffusion-v6) |
 | [ZavyChromaXL v10](https://civitai.com/models/119229?modelVersionId=916744) | SDXL | DPM++ 3M SDE Exponential | 25 | 6 | [misri, Spiegel der v10-Datei](https://huggingface.co/misri/zavychromaxl_v100) |

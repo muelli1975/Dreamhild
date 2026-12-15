@@ -1,4 +1,4 @@
-# Dreamhild 0.5.52 · Lizenzen der Upscaler
+# Dreamhild 0.5.53 · Lizenzen der Upscaler
 
 Stand 14. Dezember 2026. Diese Übersicht bezieht sich auf die [in Dreamhild verwendeten Dateien](../assets/downloads.json). Wo eine ausdrückliche Angabe für die Gewichte fehlt, ist die Quelle als Projektangabe oder Verzeichniseintrag gekennzeichnet. Die Lizenzen der Bildgeneratoren, der Laufzeit und der übrigen Software sind getrennt zu prüfen. Aus einem Modellnamen allein lässt sich keine Freigabe für den Verkauf eines Bildes ableiten.
 

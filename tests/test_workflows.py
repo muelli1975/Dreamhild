@@ -24,6 +24,10 @@ class Workflows(unittest.TestCase):
     def test_z_image_base_and_regular_upscale(self):
         from dreamhild_workflows import Z_SIZES, Z_MODELS, PROCEDURES, methods_for
         for model in Z_MODELS:
+            files = dict(z_model='model', z_text='text', z_vae='vae')
+            base = base_graph(dict(RECIPE,model=model), files)
+            self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5}[model])
+            self.assertEqual(base['6']['inputs']['model'], ['10',0])
             self.assertEqual(methods_for(model), PROCEDURES[:2])
             for w,h in Z_SIZES:
                 recipe = dict(RECIPE,model=model,width=w,height=h)
@@ -51,6 +55,9 @@ class Workflows(unittest.TestCase):
         from results import checkpoint_key
         groups = dict(IMAGE_GROUPS)
         for key, group, sampler, scheduler, cfg in (
+                ('ill', 'Illustrious', 'dpmpp_2m_sde', 'exponential', 5),
+                ('pony', 'Pony', 'dpmpp_2m_sde', 'karras', 5),
+                ('ponyrealism', 'Pony', 'dpmpp_2m_sde', 'karras', 6.5),
                 ('perfect', 'Illustrious', 'euler_ancestral', 'normal', 6),
                 ('illsemi', 'Illustrious', 'dpmpp_sde', 'karras', 5),
                 ('cyberxl', 'SDXL', 'dpmpp_2m_sde', 'karras', 4.5),

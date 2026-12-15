@@ -96,9 +96,9 @@ BASE = {
     'cyberxl': (30,4.5,'dpmpp_2m_sde','karras',1),
     'ponysemi': (24,7,'euler_ancestral','normal',1),
     'ponyrealism': (30,6.5,'dpmpp_2m_sde','karras',1),
-    'pony': (30,5,'dpmpp_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
+    'pony': (30,5,'dpmpp_2m_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
-    'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
+    'ill': (30,5,'dpmpp_2m_sde','exponential',1), 'z': (9,1,'euler_ancestral','beta',1),
     'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
@@ -142,7 +142,7 @@ def conditioning(recipe, files, turbo=False):
                 '2':node('CLIPLoader',clip_name=files['z_text'],type='lumina2',device='default'),
                 '3':node('CLIPTextEncode',clip=['2',0],text=recipe['positive']),
                 '4':node('ConditioningZeroOut',conditioning=['3',0]),
-                '10':node('ModelSamplingAuraFlow',model=['1',0],shift=3.0),
+                '10':node('ModelSamplingAuraFlow',model=['1',0],shift=3.5 if key=='zanime' else 3.0),
                 '11':node('VAELoader',vae_name=files['z_vae'])}
     graph = {'1': node('CheckpointLoaderSimple', ckpt_name=files['checkpoint'])}
     clip = ['1', 1]
