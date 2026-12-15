@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from language import tr
+from model_hints import pointer_work_area
 from theme import BORDER, GOLD_LIGHT, HOVER_BG, PANEL_BG, SECONDARY_BG, TEXT, attach_text_menu
 
 
@@ -25,6 +26,7 @@ def styles():
 class StyleDialog(tk.Toplevel):
     def __init__(self, parent, positive_field, negative_field, use_negative):
         super().__init__(parent)
+        self.withdraw()
         self.title(tr('Fooocus-Stile'))
         self.transient(parent)
         self.positive_field = positive_field
@@ -41,7 +43,7 @@ class StyleDialog(tk.Toplevel):
         search = ttk.Entry(panel, textvariable=self.query)
         ttk.Label(panel, text=tr('Suche')).grid(row=0, column=0, sticky='w')
         search.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(3, 5))
-        self.names = tk.Listbox(panel, width=28, height=10, exportselection=False, activestyle='dotbox',
+        self.names = tk.Listbox(panel, width=0, height=8, exportselection=False, activestyle='dotbox',
                                 bg=SECONDARY_BG, fg=TEXT, selectbackground=HOVER_BG,
                                 selectforeground=GOLD_LIGHT, highlightcolor=GOLD_LIGHT,
                                 highlightbackground=BORDER, relief='flat')
@@ -53,7 +55,7 @@ class StyleDialog(tk.Toplevel):
         for row, label in ((1, 'Positiv'), (3, 'Negativ')):
             tk.Label(panel, text=tr(label), font=('Segoe UI', 10, 'bold'), bg=PANEL_BG,
                      fg=GOLD_LIGHT).grid(row=row, column=2, sticky='w', padx=(12, 0))
-            preview = tk.Text(panel, width=44, height=5, wrap='word', bg=SECONDARY_BG,
+            preview = tk.Text(panel, width=24, height=4, wrap='word', bg=SECONDARY_BG,
                               fg=TEXT, relief='flat', padx=6, pady=4, font='TkDefaultFont',
                               selectbackground=HOVER_BG, selectforeground=TEXT, state='disabled')
             preview.grid(row=row+1, column=2, sticky='nsew', padx=(12, 0))
@@ -76,6 +78,28 @@ class StyleDialog(tk.Toplevel):
         self.bind('<Escape>', lambda _: self.destroy())
         self.query.trace_add('write', self.filter)
         self.filter()
+
+        # Tk measures the complete list in its actual display font with width=0.
+        # Keep that width when filtering or shrinking the window.
+        self.update_idletasks()
+        panel.columnconfigure(0, minsize=self.names.winfo_reqwidth() + self.winfo_pixels('8p'))
+        self.update_idletasks()
+        center_x = parent.winfo_rootx() + parent.winfo_width() // 2
+        center_y = parent.winfo_rooty() + parent.winfo_height() // 2
+        left, top, right, bottom = pointer_work_area(self, center_x, center_y)
+        max_width, max_height = right - left - 32, bottom - top - 64
+        self.minsize(min(self.winfo_reqwidth(), max_width), min(self.winfo_reqheight(), max_height))
+
+        self.names.configure(height=18)
+        for preview in self.previews:
+            preview.configure(width=56, height=7)
+        self.update_idletasks()
+        width = min(self.winfo_reqwidth(), max_width)
+        height = min(self.winfo_reqheight(), max_height)
+        x = max(left + 8, min(center_x - width // 2, right - width - 8))
+        y = max(top + 8, min(center_y - height // 2, bottom - height - 48))
+        self.geometry(f'{width}x{height}+{x}+{y}')
+        self.deiconify()
         self.grab_set()
         search.focus_set()
 

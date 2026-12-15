@@ -1,4 +1,4 @@
-# Dreamhild 0.5.60
+# Dreamhild 0.5.61
 
 Unter **Prompt → Fooocus-Stile …** lassen sich 277 Stilvorlagen durchsuchen und ihre positiven und negativen Originaltexte lesen. Beim Übernehmen wird der vorhandene Bildprompt in die Vorlage eingesetzt. Bei Modellen mit Negativprompt wird auch der negative Stiltext ergänzt. [Originalvorlagen von Fooocus](https://github.com/lllyasviel/Fooocus/tree/ae05379cc97bc4361ec8b4ec90193dab21be763f/sdxl_styles) · [Lizenz](notices/Fooocus-GPL-3.0.txt)
 

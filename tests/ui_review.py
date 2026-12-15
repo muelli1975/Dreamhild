@@ -1333,9 +1333,36 @@ def check_interface():
         field.edit_undo()
         assert field.get('1.0','end-1c') == old
         from fooocus_styles import StyleDialog
+        previous_scaling = float(win.tk.call('tk', 'scaling'))
+        if key == 'real':
+            win.tk.call('tk', 'scaling', 2.0)  # 144 DPI / 150% on Windows
         app.prompts_menu.invoke(tr('Fooocus-Stile …'))
         dialog, = (w for w in win.winfo_children() if isinstance(w, StyleDialog))
         assert dialog.names.size() == 277
+        win.update()
+        names_font = font.Font(root=win, font=dialog.names.cget('font'))
+        widest = max(range(dialog.names.size()),
+                     key=lambda i: names_font.measure(dialog.names.get(i)))
+        initial = dialog.winfo_width(), dialog.winfo_height()
+        for size in (initial, dialog.minsize()):
+            dialog.geometry(f'{size[0]}x{size[1]}')
+            win.update()
+            dialog.names.see(widest)
+            win.update_idletasks()
+            x, _, width, _ = dialog.names.bbox(widest)
+            assert x + width < dialog.names.winfo_width(), (dialog.names.get(widest), size)
+            assert dialog.names.xview() == (0.0, 1.0)
+            for column_heading in dialog.names.master.grid_slaves(column=2):
+                if isinstance(column_heading, tk.Label):
+                    assert column_heading.winfo_width() >= column_heading.winfo_reqwidth()
+            assert dialog.apply_button.winfo_rootx() + dialog.apply_button.winfo_width() <= dialog.winfo_rootx() + size[0]
+        if key == 'rv':
+            dialog.names.selection_clear(0, 'end')
+            dialog.names.selection_set(widest)
+            dialog.show_selected()
+            dialog.geometry(f'{initial[0]}x{initial[1]}')
+            win.update()
+            snapshot(dialog, folder/'Dreamhild-Fooocus-Stile.png')
         dialog.query.set('no-such-style')
         assert dialog.apply_button.instate(['disabled'])
         dialog.query.set('Fooocus Enhance')
@@ -1346,6 +1373,8 @@ def check_interface():
         positive, negative = [field.get('1.0', 'end-1c') for field in dialog.previews]
         assert '{prompt}' in positive and negative
         dialog.apply_button.invoke()
+        if key == 'real':
+            win.tk.call('tk', 'scaling', previous_scaling)
         assert app.state()['prompt'] == positive.replace('{prompt}', 'a lake')
         assert app.state()['negative'] == ('rain' if key in DISTILLED else 'rain, ' + negative)
     app.change_language(snippet_language)
