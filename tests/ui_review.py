@@ -1046,7 +1046,7 @@ def check_interface():
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
-    assert len(glasses_models)==16
+    assert len(glasses_models)==15
     # No rewriting: preserve even a blank editor, manual weights and whitespace.
     for text in ('', '  (score_8_up:0.7), score_9\nBREAK\nSea cliffs  \n', 'A lighthouse'):
         app.put_text(app.prompt,text)
