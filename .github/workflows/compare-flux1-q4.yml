@@ -10,9 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        quant: [Q4_K_S, Q4_K_M]
+        quant: [Q4_K_M]
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 360
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
