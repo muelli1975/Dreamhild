@@ -1,0 +1,22 @@
+name: Live prompt continuity checks
+on:
+  push:
+    branches: [checks/assistant-continuity-067]
+permissions:
+  contents: read
+jobs:
+  scenes:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [qwen, gemma]
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Run three requests and record actual completions
+        run: python tests/live_continuity.py ${{ matrix.model }}
