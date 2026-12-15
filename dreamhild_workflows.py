@@ -18,11 +18,12 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'rev': 'ReV Animated V2 Rebirth · SD 1.5',
           'rv': 'Realistic Vision V5.1 · SD 1.5',
           'cyber': 'CyberRealistic Final · SD 1.5',
-          'z': 'Z-Image Turbo',
+          'dreamxl': 'DreamShaper XL · 1.0 Alpha 2', 'ponyv6': 'Pony Diffusion V6 XL',
+          'zavy': 'ZavyChromaXL · v10', 'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B'}
-SDXL_MODELS = ('real','jug','alb','art','par','night','cyberxl')
+SDXL_MODELS = ('real','jug','alb','art','par','night','cyberxl','dreamxl','zavy')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
-PONY_MODELS = ('pony','ponyrealism','ponysemi')
+PONY_MODELS = ('pony','ponyrealism','ponysemi','ponyv6')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 DISTILLED = (*Z_MODELS,'flux')
@@ -88,6 +89,9 @@ FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248),
               (1024,1024), (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
+    'dreamxl': (25,5,'deis','normal',1),
+    'ponyv6': (25,8.5,'euler_ancestral','normal',1),
+    'zavy': (25,6,'dpmpp_3m_sde','exponential',1),
     'perfect': (30,6,'euler_ancestral','normal',1),
     'cyberxl': (30,4.5,'dpmpp_2m_sde','karras',1),
     'ponysemi': (24,7,'euler_ancestral','normal',1),
@@ -114,6 +118,7 @@ METHOD_NAMES = {
 
 def sizes_for(key):
     """The first size is the family default and fallback for incompatible sizes."""
+    if key == "ponyv6": return [(1024, 1024), *(size for size in SIZES if size != (1024, 1024))]
     if key == "flux": return FLUX_SIZES
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 

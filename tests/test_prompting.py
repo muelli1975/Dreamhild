@@ -7,6 +7,10 @@ class Prompts(unittest.TestCase):
     def test_defaults_cover_all_checkpoints(self):
         self.assertEqual(set(POSITIVE),set(MODELS))
         self.assertEqual(set(NEGATIVE),set(MODELS))
+        self.assertEqual(POSITIVE['ponyv6'], 'score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up')
+        for key in ('dreamxl', 'zavy'):
+            self.assertEqual((POSITIVE[key], NEGATIVE[key]), ('', ''))
+        self.assertEqual(NEGATIVE['ponyv6'], '')
         for key in DISTILLED:
             self.assertEqual(NEGATIVE[key],'')
 
@@ -50,7 +54,7 @@ class Prompts(unittest.TestCase):
         self.assertEqual(NEGATIVE['ponysemi'], 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored')
         self.assertTrue(NEGATIVE['cyberxl'].startswith('cartoon, illustration, anime, painting'))
         for key in MODELS:
-            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism', 'ponysemi'))
+            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism', 'ponysemi', 'ponyv6'))
 
     def test_sampler_receives_exact_pair_even_for_empty_negative(self):
         files=dict(flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
@@ -77,6 +81,8 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae')
         sources=set()
         for key,items in EXAMPLES.items():
+            if key in ('dreamxl', 'ponyv6', 'zavy') and not items:
+                continue
             self.assertEqual(len(items),3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}

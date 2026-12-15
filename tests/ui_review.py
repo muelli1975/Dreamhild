@@ -1033,7 +1033,7 @@ def check_interface():
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
-    assert len(glasses_models)==13
+    assert len(glasses_models)==16
     # No rewriting: preserve even a blank editor, manual weights and whitespace.
     for text in ('', '  (score_8_up:0.7), score_9\nBREAK\nSea cliffs  \n', 'A lighthouse'):
         app.put_text(app.prompt,text)
@@ -1353,7 +1353,8 @@ def check_interface():
             app.up.set(UPSCALERS['remacri'])
             app.height.set('1080 px Höhe')
             win.update()
-            assert app.examples_menu.index('end')==2
+            assert app.examples_menu.index('end')==(2 if EXAMPLES[key] else None)
+            assert app.prompts_menu.entrycget(tr('Beispiele'),'state')==('normal' if EXAMPLES[key] else 'disabled')
             for i,item in enumerate(EXAMPLES[key]):
                 assert app.examples_menu.entrycget(i,'label')==item['title'][lang]
                 app.put_text(app.prompt,'previous subject')
@@ -1384,7 +1385,7 @@ def check_interface():
         app.profile_menu.invoke(0)
         win.update()
         default_size=('768 × 512' if key in SD15 else '1920 × 1080' if key in Z_MODELS
-                      else '1536 × 1024' if key=='flux' else '1216 × 832')
+                      else '1536 × 1024' if key=='flux' else '1024 × 1024' if key=='ponyv6' else '1216 × 832')
         assert app.format.get()==default_size and app.profile.get()=='Modellvorgabe',key
         assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
         assert len(app.formatbox['values'])==len(sizes_for(key))

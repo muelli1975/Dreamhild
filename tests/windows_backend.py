@@ -186,15 +186,15 @@ def check_sd15_hires(store,event,report):
             engine.stop()
 
 
-def check_two_pass(store, event, report):
-    """Render a small real V1.1 image and verify the saved ComfyUI graphs on Windows."""
-    from dreamhild_workflows import LATENT_TWO_PASS
+def check_two_pass(store, event, report, key):
+    """Render a small image with the actual checkpoint and verify the saved ComfyUI graphs on Windows."""
+    from dreamhild_workflows import BASE, LATENT_TWO_PASS
     from prompting import NEGATIVE, POSITIVE
-    checkpoint, = store.ensure('illsemi')
-    assert checkpoint.name == 'CyberIllustrious_Semi-Real_V1.1.safetensors'
+    checkpoint, = store.ensure(key)
+    steps, cfg, sampler, scheduler, _ = BASE[key]
     engine = Engine(storage.CPU)
-    recipe = dict(model='illsemi',width=128,height=96,seed=12,
-                  positive=POSITIVE['illsemi'] + ', red apple on a wooden table',negative=NEGATIVE['illsemi'])
+    recipe = dict(model=key,width=128,height=96,seed=12,
+                  positive=', '.join(filter(None, (POSITIVE[key], 'red apple on a wooden table'))),negative=NEGATIVE[key])
     try:
         engine.start({'checkpoint':checkpoint}, report, event)
         base, _ = engine.render(base_graph(recipe, checkpoint.name), recipe, storage.ROOT/'work/qa',
@@ -205,7 +205,7 @@ def check_two_pass(store, event, report):
                                  target,True,method=method,fresh=method==LATENT_TWO_PASS)
             if method == LATENT_TWO_PASS:
                 assert [graph[k]['inputs']['denoise'] for k in ('6','16','19')] == [1,.55,.45]
-                assert [graph[k]['inputs']['steps'] for k in ('6','16','19')] == [30,15,15]
+                assert [graph[k]['inputs']['steps'] for k in ('6','16','19')] == [steps,15,15]
             else:
                 assert graph['51']['class_type']=='VAEEncode' and graph['53']['class_type']=='VAEDecode'
             result,elapsed = engine.render(graph,dict(recipe,source='saved.png',method=method),
@@ -220,8 +220,9 @@ def check_two_pass(store, event, report):
                 for k, node in graph.items():
                     if node['class_type']=='KSampler':
                         assert actual[k]['inputs']==node['inputs']
-                        assert node['inputs']['scheduler']=='karras' and node['inputs']['sampler_name']=='dpmpp_sde'
-                print(f'V1.1 {method} {image.size} CPU {elapsed:.1f}s, PNG and sampler settings verified.',flush=True)
+                        assert node['inputs']['scheduler']==scheduler and node['inputs']['sampler_name']==sampler
+                        assert node['inputs']['cfg']==cfg
+                print(f'{key} {method} {image.size} CPU {elapsed:.1f}s, PNG and sampler settings verified.',flush=True)
             if method == LATENT_TWO_PASS:
                 reused = output_graph(recipe, 'saved.png', {'checkpoint':checkpoint.name}, 'lanczos',
                                       target, True, method=method, fresh=False)
@@ -249,7 +250,8 @@ def main():
     store=storage.Store(report,event)
     store.runtime()
     if "--two-pass" in sys.argv:
-        check_two_pass(store,event,report)
+        args = sys.argv[sys.argv.index("--two-pass")+1:]
+        check_two_pass(store,event,report,args[0] if args else "illsemi")
         return
     check_sd15_hires(store,event,report)
     from assistant_backend import complete, prepare_assistant

@@ -689,5 +689,29 @@
       "size": 10276,
       "sha256": "071652d6115ed432f5ce1d34c336c0adfd6a884660d1e9712a256d3d3bd4b14e"
     }
+  ],
+  "dreamxl": [
+    {
+      "path": "models/checkpoints/DreamShaperXL1.0Alpha2_fixedVae_half_00001_.safetensors",
+      "url": "https://huggingface.co/Lykon/DreamShaper/resolve/228d79cb20811466f5c5710aa91f05dabd0b8a14/DreamShaperXL1.0Alpha2_fixedVae_half_00001_.safetensors?download=true",
+      "sha256": "0f1b80cfe81b9c3bde7fdcbf6898897b2811b27be1df684583c3d85cbc9b1fa4",
+      "size": 6938068556
+    }
+  ],
+  "ponyv6": [
+    {
+      "path": "models/checkpoints/ponyDiffusionV6XL_v6StartWithThisOne.safetensors",
+      "url": "https://huggingface.co/AstraliteHeart/pony-diffusion-v6/resolve/5ec9c05863255568f1b59753e3838107befaa712/v6.safetensors?download=true",
+      "sha256": "67ab2fd8ec439a89b3fedb15cc65f54336af163c7eb5e4f2acc98f090a29b0b3",
+      "size": 6938041050
+    }
+  ],
+  "zavy": [
+    {
+      "path": "models/checkpoints/zavychromaxl_v100.safetensors",
+      "url": "https://huggingface.co/misri/zavychromaxl_v100/resolve/d4533917f15dd868ef82a48e3037b2a68866e552/zavychromaxl_v100.safetensors?download=true",
+      "sha256": "ff5b69c9a197ee7e577d72e0e73c826c8dd8b83d88289f93bb78b53a258acc7c",
+      "size": 6938040682
+    }
   ]
 }

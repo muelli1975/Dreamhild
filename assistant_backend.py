@@ -38,6 +38,8 @@ and return only the changed indices. Keep commentary out of the prompts. When re
 
 # Writing guidance for Dreamhild, informed by the editable model presets.
 PROMPT_STYLE = {
+    'ponyv6': 'Preserve the existing score prefix. Describe the subject in natural language or tags. Include a source tag only when its style fits the request.',
+    'zavy': 'Describe the subject, medium, lighting and composition. Use camera terms when the user requests photography.',
     'perfect': 'Name the intended medium, including anime, semi-realism or 3D illustration when requested. Use precise visual tags for characters. For landscapes or complex interactions, describe the scene and spatial relationships in sentences. Avoid score tags.',
     'cyberxl': 'Describe a photograph in vivid detail. Establish the subject, viewpoint and surroundings, then describe how light reveals textures and creates the atmosphere. Avoid score tags.',
     'ponysemi': 'Use Danbooru-style tags for the subject, expression, pose, clothing, action, setting and lighting. Preserve existing Pony score tags and the requested level of stylization.',
@@ -60,6 +62,7 @@ PROMPT_STYLE = {
     'z': 'Write a detailed visual description in connected English sentences. Show who does what and where, foreground and background, lighting, surface textures, color and atmosphere. Specify placement and appearance of any requested lettering.',
     'flux': 'Write narrative prose with the main subject first. Show its relationship to the setting and describe how light interacts with materials to create the atmosphere. Keep quoted lettering exact.',
 }
+PROMPT_STYLE['dreamxl'] = PROMPT_STYLE['dream']
 
 
 def clean_draft(text, checkpoint):

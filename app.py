@@ -674,6 +674,7 @@ class App:
         if self.assistant is not None:
             self.assistant.update_checkpoint(key)
         self.prompts_menu.entryconfigure(self.reset_prompt_index, label=self.prompt_reset_label())
+        self.prompts_menu.entryconfigure(self.examples_index, state='normal' if EXAMPLES[key] else 'disabled')
         self.examples_menu.delete(0,'end')
         for example in EXAMPLES[key]:
             self.examples_menu.add_command(label=example['title'][self.language],
@@ -850,7 +851,9 @@ class App:
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
         prompts.add_command(label=tr('Textbausteine …'),command=self.open_prompt_snippets)
-        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
+        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu,
+                           state='normal' if EXAMPLES[self.prompt_model] else 'disabled')
+        self.examples_index=prompts.index('end')
         prompts.add_separator()
         for name in self.prompt_presets:
             prompts.add_command(label=name,command=lambda n=name:self.apply_prompt_pair(self.prompt_presets[n]))
@@ -1847,7 +1850,7 @@ def main():
         def smoke():
             from looks import Look, apply_look
             assert len(catalog())==50
-            assert EXAMPLES.keys()==MODELS.keys() and all(len(items)==3 for items in EXAMPLES.values())
+            assert EXAMPLES.keys()==MODELS.keys()
             assert app.examples_menu.index('end')==2
             with Image.new('RGB',(16,16),'gray') as pixels:
                 assert apply_look(pixels, Look(next(iter(catalog())),100)).size==pixels.size
