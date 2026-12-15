@@ -64,6 +64,7 @@ class Workflows(unittest.TestCase):
                 ('ponysemi', 'Pony', 'euler_ancestral', 'normal', 7),
                 ('ponyv6', 'Pony', 'euler_ancestral', 'normal', 8.5),
                 ('dreamxl', 'SDXL', 'dpmpp_2s_ancestral', 'normal', 8),
+                ('alb', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 7),
                 ('art', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 5),
                 ('zavy', 'SDXL', 'dpmpp_3m_sde', 'exponential', 6)):
             with self.subTest(key=key):

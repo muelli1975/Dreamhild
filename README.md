@@ -1,4 +1,4 @@
-# Dreamhild 0.5.53
+# Dreamhild 0.5.54
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie läuft unter Windows x64. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder.
 
@@ -103,6 +103,8 @@ Die folgenden FP16-Checkpoints enthalten jeweils ihr VAE. Dreamhild lädt sie ei
 | [CyberIllustrious Semi-Realistic V1.1](https://civitai.com/models/1991867?modelVersionId=2382874) | Illustrious | DPM++ SDE Karras | 30 | 5 | [Cyberdelia](https://huggingface.co/cyberdelia/CyberIllustrious_Semi_Real) |
 | [PerfectDeliberate v10](https://civitai.com/models/24350?modelVersionId=3187704) | Illustrious | Euler a Normal | 30 | 6 | [RunningHubAI](https://huggingface.co/RunningHubAI/rh-perfectdeliberate-v10-checkpoint) |
 | [CyberRealistic Pony Semi-Realistic v5](https://civitai.com/models/709404?modelVersionId=2833750) | Pony | Euler a Normal | 24 | 7 | [Cyberdelia](https://huggingface.co/cyberdelia/CyberRealisticSemiRealPony) |
+
+[AlbedoBase XL 3.1 Large](https://civitai.com/models/140737?modelVersionId=1041855) verwendet für das Grundbild DPM++ 2M SDE Heun mit Exponential, 30 Schritten und CFG 7.
 
 Für DreamShaper XL 1.0 Alpha 2 entsprechen Sampler, Scheduler, CFG und 30 Grundbildschritte fünf Bildern aus [Lykons Alpha-2-Serie](https://civitai.com/posts/433310). [Art Universe 8 SDXL](https://civitai.com/models/123313?modelVersionId=2653358) verwendet für das Grundbild DPM++ 2M SDE Heun mit Exponential, 28 Schritten und CFG 5 wie die neun Versionsbilder mit Samplingdaten. Für Pony V6 empfiehlt die [Modellkarte](https://huggingface.co/relimount/Pony_Diffusion_V6_XL/blob/main/README.md) Euler a, 25 Schritte, CLIP Skip 2 und 1024 px. Die Modellvorgabe verwendet die vollständige Score-Kette und einen leeren Negativprompt. CFG 8,5 stammt aus den V6-Versionsbeispielen. Bei ZavyChromaXL entsprechen Sampler, Scheduler und CFG den v10-Beispielen. 25 Schritte liegen im unteren Teil des empfohlenen Bereichs von 20–40 für DPM. Der Negativprompt bleibt zunächst leer.
 
