@@ -28,6 +28,7 @@ from selection_menu import SelectionMenu
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
+from prompt_snippets import open_snippets
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
@@ -631,6 +632,12 @@ class App:
         self.prompts_menu.entryconfigure(self.reset_prompt_index,
                                          state='normal' if changed else 'disabled')
 
+    def open_prompt_snippets(self):
+        family = next(name for name, keys in IMAGE_GROUPS if self.prompt_model in keys)
+        polarity = self.prompt_tab.get()
+        field = self.negative if polarity == 'Negativ' else self.prompt
+        return open_snippets(self.win, field, family, polarity)
+
     def prompt_defaults(self):
         key=self.prompt_model
         self.put_text(self.prompt,POSITIVE[key])
@@ -842,6 +849,7 @@ class App:
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
+        prompts.add_command(label=tr('Textbausteine …'),command=self.open_prompt_snippets)
         prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
         prompts.add_separator()
         for name in self.prompt_presets:

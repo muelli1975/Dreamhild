@@ -1292,6 +1292,41 @@ def check_interface():
         menu.invoke(index)
         win.update()
         assert app.format.get()==expected,(source,destination,app.format.get())
+    from prompt_snippets import CATALOG
+    snippet_state = app.state()
+    snippet_language = app.language
+    for code, key, family, polarity in (('de', 'rv', 'SD 1.5', 'Negativ'),
+                                         ('en', 'flux', 'FLUX', 'Positiv'),
+                                         ('de', 'pony', 'Pony', 'Positiv')):
+        app.change_language(code)
+        app.restore(dict(model=MODELS[key], prompt='a lake', negative='rain'))
+        app.prompt_tab.set(polarity)
+        app.switch_prompt()
+        field = app.negative if polarity == 'Negativ' else app.prompt
+        other = app.prompt if field is app.negative else app.negative
+        other_text = other.get('1.0','end-1c')
+        old = field.get('1.0','end-1c')
+        field.mark_set('insert','end-1c')
+        dialog = win.nametowidget(str(app.prompts_menu.invoke(tr('Textbausteine …'))))
+        win.update()
+        choices = next(w for w in descendants(dialog) if isinstance(w,tk.Listbox))
+        items = CATALOG[family][polarity]
+        assert choices.get(0,'end') == tuple(tr(item.title) for item in items)
+        index = len(items)-1 if family=='SD 1.5' else 0
+        choices.selection_clear(0,'end')
+        choices.selection_set(index)
+        choices.event_generate('<<ListboxSelect>>')
+        win.update()
+        assert next(w for w in descendants(dialog) if w.winfo_name()=='preview').cget('text') == items[index].text
+        assert field.get('1.0','end-1c') == old
+        snapshot(dialog,folder/f'Dreamhild-Snippets-{key}-{code}.png')
+        next(w for w in descendants(dialog) if isinstance(w,ttk.Button) and w.cget('text')==tr('Baustein einfügen')).invoke()
+        win.update()
+        assert items[index].text in field.get('1.0','end-1c') and other.get('1.0','end-1c') == other_text
+        field.edit_undo()
+        assert field.get('1.0','end-1c') == old
+    app.change_language(snippet_language)
+    app.restore(snippet_state)
     from prompting import EXAMPLES
     before_examples=app.state()
     for lang in ('en','de'):
