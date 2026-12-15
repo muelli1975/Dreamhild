@@ -89,7 +89,7 @@ FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248),
               (1024,1024), (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
-    'dreamxl': (25,5,'deis','normal',1),
+    'dreamxl': (30,8,'dpmpp_2s_ancestral','normal',1),
     'ponyv6': (25,8.5,'euler_ancestral','normal',1),
     'zavy': (25,6,'dpmpp_3m_sde','exponential',1),
     'perfect': (30,6,'euler_ancestral','normal',1),
@@ -99,7 +99,7 @@ BASE = {
     'pony': (30,5,'dpmpp_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_sde','karras',1), 'z': (9,1,'euler_ancestral','beta',1),
-    'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde','karras',1),
+    'alb': (30,7,'dpmpp_2m_sde','karras',1), 'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
     'cyber': (30,5,'dpmpp_sde','karras',1),

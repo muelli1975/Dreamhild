@@ -56,7 +56,8 @@ class Workflows(unittest.TestCase):
                 ('cyberxl', 'SDXL', 'dpmpp_2m_sde', 'karras', 4.5),
                 ('ponysemi', 'Pony', 'euler_ancestral', 'normal', 7),
                 ('ponyv6', 'Pony', 'euler_ancestral', 'normal', 8.5),
-                ('dreamxl', 'SDXL', 'deis', 'normal', 5),
+                ('dreamxl', 'SDXL', 'dpmpp_2s_ancestral', 'normal', 8),
+                ('art', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 5),
                 ('zavy', 'SDXL', 'dpmpp_3m_sde', 'exponential', 6)):
             with self.subTest(key=key):
                 self.assertIn(key, groups[group])
@@ -69,7 +70,7 @@ class Workflows(unittest.TestCase):
                 recipe = dict(RECIPE, model=key)
                 def settings(node):
                     return tuple(node['inputs'][k] for k in ('steps','cfg','sampler_name','scheduler','denoise'))
-                steps = {'ponysemi':24, 'ponyv6':25, 'dreamxl':25, 'zavy':25}.get(key,30)
+                steps = {'ponysemi':24, 'ponyv6':25, 'art':28, 'zavy':25}.get(key,30)
                 base = base_graph(recipe,files)
                 self.assertEqual(settings(base['6']), (steps,cfg,sampler,scheduler,1))
                 self.assertEqual('2' in base, group=='Pony')
