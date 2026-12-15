@@ -81,7 +81,7 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae')
         sources=set()
         for key,items in EXAMPLES.items():
-            if key in ('dreamxl', 'zavy') and not items:
+            if key == 'dreamxl' and not items:
                 continue
             self.assertEqual(len(items),3)
             for lang in ('de','en'):

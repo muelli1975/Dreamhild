@@ -135,7 +135,8 @@ class App:
         self.status=tk.StringVar(value=tr('Bereit'))
         self.summary=tk.StringVar()
         self.caption=tk.StringVar()
-        self.model=tk.StringVar(value=MODELS['pony'])
+        self.prompt_model = 'jug'
+        self.model=tk.StringVar(value=MODELS[self.prompt_model])
         self.format=tk.StringVar(value='1216 × 832')
         self.method=tk.StringVar(value=PROCEDURES[0])
         self.height=tk.StringVar(value=sizes.UHD)
@@ -167,7 +168,6 @@ class App:
         if isinstance(active,str) and active in self.presets:
             self.profile.set(active)
         self.prompt_tab = tk.StringVar(value='Positiv')
-        self.prompt_model = 'pony'
         self.controls = []
         self.destination = tk.StringVar(value=str(self.output))
         win.bind('<Control-Key-0>', lambda _: self.fit_view())
@@ -336,7 +336,6 @@ class App:
         editor.columnconfigure(0,weight=1)
         self.prompt = prompt_editor(editor, height=2, width=32)
         self.negative = prompt_editor(editor, height=2, width=32)
-        self.negative.insert('1.0',NEGATIVE['pony'])
         self.switch_prompt()
 
         base_fields = ttk.Frame(form)
@@ -381,8 +380,8 @@ class App:
         method_row.columnconfigure(0, minsize=label_width)
         method_row.columnconfigure(1, weight=1)
         label(method_row,tr('Verfahren')).grid(row=0,column=0,sticky='w')
-        self.methodbox = choices(method_row,self.method,methods_for('pony'),1)
-        self.method_choices = ChoiceLabels(self.methodbox, self.method, methods_for('pony'), METHOD_NAMES.__getitem__)
+        self.methodbox = choices(method_row,self.method,methods_for(self.prompt_model),1)
+        self.method_choices = ChoiceLabels(self.methodbox, self.method, methods_for(self.prompt_model), METHOD_NAMES.__getitem__)
         self.methodbox.grid(row=0,column=1,sticky='ew')
         self.method_hints = ModelHints(self.methodbox, self.method.get, lambda: self.language, self.method_hint)
         self.method_hints.bind_choices(lambda: self.method_choices.values)
@@ -505,6 +504,9 @@ class App:
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         last=self.settings['last'].copy()
+        if not last:
+            example = EXAMPLES[self.prompt_model][0]  # Doppelbelichtung mit Wald
+            last.update(prompt=example['prompt'], negative=example['negative'])
         groups=processing_settings(self.settings)
         if groups:
             for key in OUTPUT_KEYS:

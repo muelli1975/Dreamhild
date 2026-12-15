@@ -32,7 +32,38 @@
       "negative": ""
     }
   ],
-  "zavy": [],
+  "zavy": [
+    {
+      "title": {
+        "de": "Frau mit leuchtendem Hut",
+        "en": "Woman with a Glowing Hat"
+      },
+      "author": "Zavy",
+      "source": "https://civitai.com/images/32530768",
+      "prompt": "glamour portrait photo, macro, a captivating vibrant dark green-neon capturing the essence of a cyborg Bedouin sorcerer in fight stance, defying expectations by conjuring a whimsical robot 'freak' from an oversized sedge hat. ethereal, smoky backdrop. throwing a translucent orange/tanslucent purple/black iaidow, weapon, katana, holding sword, 100mm f/2.8 macro lens, atmospheric haze, Film grain, cinematic film still, shallow depth of field, highly detailed, high budget, cinemascope, moody, epic, gorgeous, 2000s vintage RAW photo, photorealistic, candid camera, color graded cinematic, eye catchlights, atmospheric lighting, skin pores, imperfections, natural, shallow dof",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Vogel auf einem moosigen Ast",
+        "en": "Bird on a Mossy Branch"
+      },
+      "author": "Zavy",
+      "source": "https://civitai.com/images/32530772",
+      "prompt": "intricate diorama, photorealism, intricate details, extremely detailed, masterpiece, masterpiece, outstanding intricacies, best quality, hires textures, high detail, incredibly detailed, cinematic lighting, creating an endearing expression as it gazes directly into the camera. the surrounding foliage adds depth to the scene, a holographic digital style image captures a single brown bird perched on a mossy branch. the feathered creature, casting an eerie glow that illuminates their surroundings. the figure's stance is firm and unwavering, casting a gentle glow on its surroundings. its location within the room is not discernible from the image, circular windows, warm light. this gives the impression of a bioluminescent creature, intricately detailed, true masterpiece, uhd, vibrant neon, studio quality overall detail, painstaking attention to details, uhd (3d framed)",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Porträt in Petrol und Gold",
+        "en": "Portrait in Teal and Gold"
+      },
+      "author": "Zavy",
+      "source": "https://civitai.com/images/32530764",
+      "prompt": "professional photography of teal and gold, use of palette knives, full body wide shot painting oel of teachment, imposing, modern minimalism, elegant, and mystery. mythical, legendary, powerful, ((dark, evening)), cinematic, trending on ArtStation, (close-up))",
+      "negative": ""
+    }
+  ],
   "alb": [
     {
       "title": {
