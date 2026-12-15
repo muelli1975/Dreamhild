@@ -36,4 +36,4 @@ Keep the four agreed sections for results and navigation, LUTs, models and promp
 
 ## Project documentation
 
-Keep README.md in English and README_DE.md in German. Both give the project status, download link and a short introduction. Maintain the portable user guides under docs/portable/ and ship README_EN.md and README_DE.md beside the executable. Model-specific settings, sources and licence details belong in the catalogue or the relevant reference document.
+Keep README.md in English and README_DE.md in German. Both give the project status and a short introduction. Starting with the public 1.0 release, link to the latest GitHub Release in both languages, as in RestoRenate. Keep test builds and Actions artifacts out of both public READMEs. Maintain the portable user guides under docs/portable/ and ship README_EN.md and README_DE.md beside the executable. Model-specific settings, sources and licence details belong in the catalogue or the relevant reference document.
