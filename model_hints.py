@@ -7,9 +7,6 @@ DESCRIPTIONS = {
     MODELS['dreamxl']: (
         'Fotografie, Malerei und Fantasy-Illustrationen. Medium und Licht im Prompt bestimmen den Bildeindruck mit.',
         'Photography, painting and fantasy illustration. The medium and lighting in the prompt help shape the look.'),
-    MODELS['ponyv6']: (
-        'Figuren in Anime-, Cartoon-, Furry- und Pony-Stilen. Auf die Score-Tags können eine Szenenbeschreibung oder einzelne Motiv-Tags folgen.',
-        'Characters in anime, cartoon, furry and pony styles. Follow the score tags with a scene description or subject tags.'),
     MODELS['zavy']: (
         'Fotografie und stilisierte Illustrationen. Angaben zu Licht, Farbgebung und Blickwinkel prägen den Stil.',
         'Photography and stylized illustration. Lighting, color and viewpoint help define the style.'),

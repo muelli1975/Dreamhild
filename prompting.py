@@ -19,14 +19,12 @@ PONY_EXCLUSIONS = ('(worst quality:1.2), (low quality:1.2), (normal quality:1.2)
 POSITIVE = {
     'perfect': '', 'cyberxl': '', 'ponysemi': PONY_SCORES,
     'ponyrealism': 'score_9, score_8_up, score_7_up\nBREAK\n',
-    'ponyv6': PONY_SCORES + ', score_6_up, score_5_up, score_4_up',
     'pony': PONY_SCORES,
     'illsemi': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
     'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
 }
 NEGATIVE = {
-    'ponyv6': '',
     'perfect': '',
     'cyberxl': 'cartoon, illustration, anime, painting, CGI, 3D render, low quality, watermark, logo, label',
     'ponysemi': 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored',

@@ -11,7 +11,7 @@ from language import lut_label
 from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO
 
 MODEL_NAMES = {
-    'dreamxl': 'DreamShaperXL', 'ponyv6': 'PonyDiffusionV6XL', 'zavy': 'ZavyChromaXL',
+    'dreamxl': 'DreamShaperXL', 'zavy': 'ZavyChromaXL',
     'perfect': 'PerfectDeliberate', 'cyberxl': 'CyberRealisticXL', 'ponysemi': 'CyberRealistic-Pony-Semi',
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
     'rv': 'RealisticVision', 'cyber': 'CyberRealistic', 'real': 'RealVisXL',

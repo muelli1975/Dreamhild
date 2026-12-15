@@ -698,14 +698,6 @@
       "size": 6938068556
     }
   ],
-  "ponyv6": [
-    {
-      "path": "models/checkpoints/ponyDiffusionV6XL_v6StartWithThisOne.safetensors",
-      "url": "https://huggingface.co/AstraliteHeart/pony-diffusion-v6/resolve/5ec9c05863255568f1b59753e3838107befaa712/v6.safetensors?download=true",
-      "sha256": "67ab2fd8ec439a89b3fedb15cc65f54336af163c7eb5e4f2acc98f090a29b0b3",
-      "size": 6938041050
-    }
-  ],
   "zavy": [
     {
       "path": "models/checkpoints/zavychromaxl_v100.safetensors",

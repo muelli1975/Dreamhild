@@ -57,7 +57,6 @@ NOTES = {
 
 MODEL_PAGES = {
     'dreamxl': 'https://civitai.com/models/112902?modelVersionId=126688',
-    'ponyv6': 'https://civitai.com/models/257749?modelVersionId=290640',
     'zavy': 'https://civitai.com/models/119229?modelVersionId=916744',
     'alb': 'https://civitai.com/models/140737?modelVersionId=1041855',
     'art': 'https://civitai.com/models/123313?modelVersionId=2653358',

@@ -1448,7 +1448,7 @@ def check_interface():
         app.profile_menu.invoke(0)
         win.update()
         default_size=('768 × 512' if key in SD15 else '1920 × 1080' if key in Z_MODELS
-                      else '1536 × 1024' if key=='flux' else '1024 × 1024' if key=='ponyv6' else '1216 × 832')
+                      else '1536 × 1024' if key=='flux' else '1216 × 832')
         assert app.format.get()==default_size and app.profile.get()=='Modellvorgabe',key
         assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
         assert len(app.formatbox['values'])==len(sizes_for(key))
