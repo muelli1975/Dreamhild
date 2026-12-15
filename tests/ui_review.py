@@ -1317,7 +1317,10 @@ def check_interface():
         choices.selection_set(index)
         choices.event_generate('<<ListboxSelect>>')
         win.update()
-        assert next(w for w in descendants(dialog) if w.winfo_name()=='preview').cget('text') == items[index].text
+        preview = next(w for w in descendants(dialog) if w.winfo_name()=='preview')
+        assert preview.cget('text') == items[index].text
+        assert preview.winfo_height() >= preview.winfo_reqheight()
+        assert preview.winfo_rooty()+preview.winfo_height() <= dialog.winfo_rooty()+dialog.winfo_height()
         assert field.get('1.0','end-1c') == old
         snapshot(dialog,folder/f'Dreamhild-Snippets-{key}-{code}.png')
         next(w for w in descendants(dialog) if isinstance(w,ttk.Button) and w.cget('text')==tr('Baustein einfügen')).invoke()

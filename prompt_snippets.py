@@ -142,10 +142,21 @@ def open_snippets(parent, field, family, polarity):
     choices.pack(fill='x')
     for item in items:
         choices.insert('end', tr(item.title))
-    preview = ttk.Label(body, name='preview', justify='left', wraplength=410)
-    preview.pack(fill='x', pady=(10, 4))
-    note = ttk.Label(body, foreground=MUTED, justify='left', wraplength=410)
-    note.pack(fill='x')
+    details = ttk.Frame(body)
+    details.pack(fill='x', pady=(10, 0))
+    details.columnconfigure(0, weight=1)
+    preview = ttk.Label(details, name='preview', justify='left', wraplength=410)
+    preview.grid(row=0, column=0, sticky='nw')
+    note = ttk.Label(details, foreground=MUTED, justify='left', wraplength=410)
+    note.grid(row=1, column=0, sticky='nw', pady=(4, 0))
+    # Measure this family's actual texts so browsing keeps the actions stationary.
+    for row, widget, strings in ((0, preview, [item.text for item in items]),
+                                 (1, note, [tr(item.note) for item in items])):
+        heights = []
+        for string in strings:
+            widget.configure(text=string)
+            heights.append(widget.winfo_reqheight())
+        details.rowconfigure(row, minsize=max(heights) + (4 if row else 0))
     source = ttk.Button(body, command=lambda: webbrowser.open(SOURCES[selected().source]))
     source.pack(anchor='w', pady=(6, 0))
     buttons = ttk.Frame(body)
