@@ -1,4 +1,6 @@
-# Dreamhild 0.5.59
+# Dreamhild 0.5.60
+
+Unter **Prompt → Fooocus-Stile …** lassen sich 277 Stilvorlagen durchsuchen und ihre positiven und negativen Originaltexte lesen. Beim Übernehmen wird der vorhandene Bildprompt in die Vorlage eingesetzt. Bei Modellen mit Negativprompt wird auch der negative Stiltext ergänzt. [Originalvorlagen von Fooocus](https://github.com/lllyasviel/Fooocus/tree/ae05379cc97bc4361ec8b4ec90193dab21be763f/sdxl_styles) · [Lizenz](notices/Fooocus-GPL-3.0.txt)
 
 Portable Windows-Testversion zur lokalen Bildgenerierung mit ComfyUI. Sie läuft unter Windows x64. Das Fenster läuft direkt in Dreamhild.exe. Ein lokaler ComfyUI-Prozess berechnet die Bilder. Beim ersten Start ist Juggernaut XL Ragnarok mit dem Beispiel „Doppelbelichtung mit Wald“ für ein Grundbild in 1216 × 832 mit zufälligem Seed ausgewählt. Danach lädt Dreamhild die letzte Sitzung.
 

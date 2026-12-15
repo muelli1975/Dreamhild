@@ -29,8 +29,9 @@ def check_stream(root, app, model):
                      'The first daylight reflects in the misty water.')
         chat.send(improve=True)
     elif model == 'jug':
-        chat.entry.insert('1.0', 'Entwerfe mir bitte eine detaillierte Szene an einer nächtlichen Küste '
-                          'mit einem Leuchtturm im Mondlicht.')
+        chat.entry.insert('1.0', 'Entwerfe mir bitte eine detaillierte Szene in einem nächtlichen Wald mit einer '
+                          'wundervollen Fee, die umgeben von leuchtenden Pilzen und Glühwürmchen ist. '
+                          'Alles ist zauberhaft in Komplementärfarben getaucht.')
         chat.send()
     else:
         chat.entry.insert('1.0', 'Erstelle einen Bildprompt als neuen Entwurf. Eine Reisende '

@@ -1316,8 +1316,12 @@ def check_interface():
             labels = [menu.entrycget(i, 'label') for i in range(menu.index('end') + 1)
                       if menu.type(i) != 'separator']
             expected = []
+            assert str(menu.cget('disabledforeground')) == str(app.model_menu.cget('disabledforeground'))
             for section, entries in fields.items():
-                expected.append(tr(section))
+                heading = tr(section)
+                assert menu.entrycget(heading, 'state') == 'disabled'
+                assert menu.entrycget(heading, 'bitmap') or menu.entrycget(heading, 'image')
+                expected.append(heading)
                 expected.extend(tr(item.label) if item.label else item.text for item in entries)
             assert labels == expected
         items = CATALOG[family][polarity]
@@ -1328,6 +1332,22 @@ def check_interface():
         assert items[index].text in field.get('1.0','end-1c') and other.get('1.0','end-1c') == other_text
         field.edit_undo()
         assert field.get('1.0','end-1c') == old
+        from fooocus_styles import StyleDialog
+        app.prompts_menu.invoke(tr('Fooocus-Stile …'))
+        dialog, = (w for w in win.winfo_children() if isinstance(w, StyleDialog))
+        assert dialog.names.size() == 277
+        dialog.query.set('no-such-style')
+        assert dialog.apply_button.instate(['disabled'])
+        dialog.query.set('Fooocus Enhance')
+        assert dialog.previews[1].get('1.0', 'end-1c')
+        assert dialog.apply_button.instate(['disabled']) == (key in DISTILLED)
+        dialog.query.set('SAI analog film')
+        assert dialog.names.size() == 1
+        positive, negative = [field.get('1.0', 'end-1c') for field in dialog.previews]
+        assert '{prompt}' in positive and negative
+        dialog.apply_button.invoke()
+        assert app.state()['prompt'] == positive.replace('{prompt}', 'a lake')
+        assert app.state()['negative'] == ('rain' if key in DISTILLED else 'rain, ' + negative)
     app.change_language(snippet_language)
     app.restore(snippet_state)
     from prompting import EXAMPLES

@@ -24,7 +24,8 @@ from look_controls import LookControls
 from results import read_group, SettingsOnly, checkpoint_key
 from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
-from selection_menu import SelectionMenu
+from selection_menu import HeadingMenu, SelectionMenu
+from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
@@ -329,7 +330,7 @@ class App:
         self.snippets_menu=tk.Menu(self.prompts_menu,**options)
         self.snippet_groups = {}
         for family in SNIPPETS:
-            group = tk.Menu(self.snippets_menu, **options)
+            group = HeadingMenu(self.snippets_menu, **grouped_options)
             self.snippets_menu.add_cascade(label=family, menu=group)
             self.snippet_groups[family] = group
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
@@ -642,6 +643,9 @@ class App:
         self.prompts_menu.entryconfigure(self.reset_prompt_index,
                                          state='normal' if changed else 'disabled')
 
+    def open_styles(self):
+        return StyleDialog(self.win, self.prompt, self.negative, self.prompt_model not in DISTILLED)
+
     def add_prompt_snippet(self, item):
         field = self.negative if self.prompt_tab.get() == 'Negativ' else self.prompt
         insert_snippet(field, item)
@@ -863,11 +867,12 @@ class App:
             for polarity, items in SNIPPETS[family].items():
                 if polarity == 'Negativ':
                     group.add_separator()
-                group.add_command(label=tr(polarity), state='disabled')
+                group.add_heading(tr(polarity))
                 for item in items:
                     group.add_command(label=tr(item.label) if item.label else item.text,
                                       command=lambda snippet=item: self.add_prompt_snippet(snippet))
         prompts.add_cascade(label=tr('Textbausteine'), menu=self.snippets_menu)
+        prompts.add_command(label=tr('Fooocus-Stile …'), command=self.open_styles)
         prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu,
                            state='normal' if EXAMPLES[self.prompt_model] else 'disabled')
         self.examples_index=prompts.index('end')

@@ -8,31 +8,16 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 from theme import GOLD, GOLD_LIGHT
 
 
-class SelectionMenu(tk.Menu):
-    def __init__(self, parent, selection, **options):
+class HeadingMenu(tk.Menu):
+    def __init__(self, parent, **options):
         super().__init__(parent, **options)
-        self.selection = selection
-        self.choices = {}
-        self.categories = {}
-        self.marked = set()
-        self.heading_images = []
+        self.heading_images = {}
         self.heading_directory = None
         self.heading_bitmaps = {}
         self.windowing_system = self.tk.call('tk', 'windowingsystem')
+        self.bind('<Destroy>', self.release_headings, add='+')
 
-        size = max(10, round(self.winfo_fpixels('9p')))
-        self.blank = tk.PhotoImage(master=self, width=size, height=size)
-        check = Image.new('RGBA', (size, size))
-        ImageDraw.Draw(check).line(((1, size // 2), (size // 3, size - 3), (size - 2, 2)),
-                                   fill=GOLD_LIGHT, width=max(2, size // 6), joint='curve')
-        self.check = ImageTk.PhotoImage(check, master=self)
-        self.marker_options = dict(image=self.blank, compound='left',
-                                   hidemargin=self.windowing_system != 'win32')
-        self.selection_trace = selection.trace_add('write', self.update_marks)
-        self.bind('<Destroy>', self.remove_trace, add='+')
-
-    def remove_trace(self, _event):
-        self.selection.trace_remove('write', self.selection_trace)
+    def release_headings(self, _event):
         if self.heading_directory is not None:
             self.heading_directory.cleanup()
 
@@ -45,9 +30,11 @@ class SelectionMenu(tk.Menu):
             self.add_command(bitmap=f'@{bitmap}', compound='none', **options)
             return
         # Aqua uses system text colors. An image preserves the heading color.
-        heading = self.draw_heading(label, size, '/System/Library/Fonts/Supplemental/Arial Bold.ttf', 'RGBA', GOLD)
-        image = ImageTk.PhotoImage(heading, master=self)
-        self.heading_images.append(image)
+        key = label, size
+        if key not in self.heading_images:
+            heading = self.draw_heading(label, size, '/System/Library/Fonts/Supplemental/Arial Bold.ttf', 'RGBA', GOLD)
+            self.heading_images[key] = ImageTk.PhotoImage(heading, master=self)
+        image = self.heading_images[key]
         self.add_command(image=image, compound='none', **options)
 
     @staticmethod
@@ -75,6 +62,29 @@ class SelectionMenu(tk.Menu):
         bitmap.save(path)
         self.heading_bitmaps[key] = path
         return path
+
+
+class SelectionMenu(HeadingMenu):
+    def __init__(self, parent, selection, **options):
+        super().__init__(parent, **options)
+        self.selection = selection
+        self.choices = {}
+        self.categories = {}
+        self.marked = set()
+
+        size = max(10, round(self.winfo_fpixels('9p')))
+        self.blank = tk.PhotoImage(master=self, width=size, height=size)
+        check = Image.new('RGBA', (size, size))
+        ImageDraw.Draw(check).line(((1, size // 2), (size // 3, size - 3), (size - 2, 2)),
+                                   fill=GOLD_LIGHT, width=max(2, size // 6), joint='curve')
+        self.check = ImageTk.PhotoImage(check, master=self)
+        self.marker_options = dict(image=self.blank, compound='left',
+                                   hidemargin=self.windowing_system != 'win32')
+        self.selection_trace = selection.trace_add('write', self.update_marks)
+        self.bind('<Destroy>', self.remove_trace, add='+')
+
+    def remove_trace(self, _event):
+        self.selection.trace_remove('write', self.selection_trace)
 
     def add_category(self, label, submenu):
         self.add_cascade(label=label, menu=submenu, **self.marker_options)
