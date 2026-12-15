@@ -1,0 +1,67 @@
+name: Compare CPU threads on a warm FLUX.1 model
+on:
+  push:
+    branches: [checks/cpu-threads-0.5.66]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Time the same render using the runtime default and the selected CPU thread count
+        shell: python
+        run: |
+          import os, sys, threading, subprocess
+          from pathlib import Path
+          from unittest.mock import patch
+          sys.path.insert(0,str(Path.cwd()))
+          from storage import Store, CPU, ROOT, runtime_root
+          from app import App
+          from engine import Engine
+          from dreamhild_workflows import base_graph
+          from PIL import Image, ImageStat
+          event=threading.Event()
+          say=lambda msg: print(msg,flush=True) if ' MB' not in msg else None
+          store=Store(say,event)
+          store.runtime()
+          files=App.prepare(None,store,['schnell'])
+          names={k:p.name for k,p in files.items()}
+          python=runtime_root()/'python_embeded/python.exe'
+          default=int(subprocess.check_output([str(python),'-E','-s','-c','import torch; print(torch.get_num_threads())']).strip())
+          print('PyTorch default threads:',default,flush=True)
+          def timed_pair(engine):
+              times=[]
+              for seed in [16,17]:
+                  recipe=dict(model='schnell',width=256,height=256,seed=seed,positive='An orange sailboat on a quiet lake, blue sky and soft clouds.',negative='')
+                  path,elapsed=engine.render(base_graph(recipe,names),recipe,ROOT/'work/qa',lambda msg,pc:None,lambda im:None,event)
+                  with Image.open(path) as im: assert im.size==(256,256) and max(ImageStat.Stat(im.convert('RGB')).stddev)>5
+                  times.append(elapsed)
+              return times
+          from contextlib import nullcontext
+          results={}
+          for mode in ('selected','default'):
+              engine=Engine(CPU)
+              try:
+                  with (patch('engine.choose_cpu_threads',return_value=None) if mode=='default' else nullcontext()):
+                      engine.start(files,say,event)
+                  threads=engine.cpu_threads if mode=='selected' else default
+                  print(mode,'threads:',threads,flush=True)
+                  probe_log=(ROOT/'logs/backend.log').read_text(encoding='utf-8')
+                  if mode=='selected':
+                      assert 'Threadtest [' in probe_log,probe_log[-2200:]
+                      print(next(x for x in probe_log.splitlines() if 'Threadtest [' in x),flush=True)
+                  warmup,elapsed=timed_pair(engine)
+                  results[mode]=elapsed
+                  print(mode,'warmup seconds:',warmup,'warm model seconds:',elapsed,flush=True)
+                  if mode=='selected' and threads==default:
+                      print('Both settings select the same number of threads; no second configuration to compare.',flush=True)
+                      break
+              finally:
+                  engine.stop()
+          print('Measured warm runs:',results,flush=True)
