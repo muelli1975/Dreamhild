@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -53,6 +54,8 @@ class ComputeTests(TestCase):
     def test_launch_command_and_device_validation(self):
         for device in (CPU, NVIDIA, AMD):
             with self.subTest(device=device), TemporaryDirectory() as d, patch('storage.ROOT',Path(d)), \
+                 patch.dict(os.environ, {'DREAMHILD_CPU_THREADS':'', 'OMP_NUM_THREADS':'1', 'MKL_NUM_THREADS':'1'}), \
+                 patch('engine.choose_cpu_threads', return_value=3) as probe, \
                  patch('engine.ROOT',Path(d)), patch('engine.start_logged') as launch:
                 launch.return_value.poll.return_value=None
                 engine=Engine(device)
@@ -65,6 +68,9 @@ class ComputeTests(TestCase):
                 engine.start({},Mock(),Event())
                 args=launch.call_args.args[1]
                 self.assertEqual('--cpu' in args,device==CPU)
+                env=launch.call_args.kwargs['env']
+                self.assertEqual((env['OMP_NUM_THREADS'],env['MKL_NUM_THREADS']),
+                                 ('3','3') if device==CPU else ('1','1'))
                 self.assertEqual(Path(args[0]),runtime_root(RUNTIMES[device])/'python_embeded/python.exe')
                 self.assertEqual(Path(args[args.index('--models-directory')+1]),Path(d)/'models')
                 engine.stop()
@@ -72,3 +78,4 @@ class ComputeTests(TestCase):
                 with self.assertRaisesRegex(RuntimeError,'ComfyUI'):
                     engine.start({},Mock(),Event())
                 self.assertIsNone(engine.process)
+                self.assertEqual(probe.call_count, int(device==CPU))

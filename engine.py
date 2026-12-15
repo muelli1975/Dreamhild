@@ -1,12 +1,13 @@
 """Private ComfyUI server with progress, intermediate images and isolated output."""
 from __future__ import annotations
+from cpu_threads import THREAD_VARIABLES, choose_cpu_threads, cpu_thread_override
 from language import tr
 from export_metadata import editable_workflow
 import io
 import json
 import os
 from pathlib import Path
-from technical_logs import start_logged
+from technical_logs import TechnicalLog, start_logged
 from output_names import save_png
 import socket
 import struct
@@ -60,6 +61,7 @@ def stage_label(node_id, node, recipe):
 class Engine:
     def __init__(self, compute=NVIDIA):
         self.compute = compute
+        self.cpu_threads = None
         self.process = None
         self.signature = None
         self.definitions = {}
@@ -144,9 +146,21 @@ class Engine:
             args.append('DreamhildSR')
         if 'gguf_wheel' in files:
             args.append('ComfyUI-GGUF')
+        env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
         if self.compute == CPU:
             args.append('--cpu')
-        env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
+            log = TechnicalLog(ROOT/'logs/backend.log')
+            threads = cpu_thread_override(env)
+            if threads is not None:
+                log.write(f'Dreamhild CPU: feste Threadvorgabe {threads}\n')
+            else:
+                if self.cpu_threads is None:
+                    status(tr('CPU-Threads werden ermittelt …'))
+                    self.cpu_threads = choose_cpu_threads(args[0], ROOT, env, event.is_set, log)
+                threads = self.cpu_threads
+            check(event)
+            if threads is not None:
+                env.update(dict.fromkeys(THREAD_VARIABLES, str(threads)))
         if 'gguf_wheel' in files:
             env['DREAMHILD_GGUF_WHEEL'] = str(files['gguf_wheel'])
         self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],

@@ -247,6 +247,7 @@
   "{} wird geladen": "Loading {}",
   "Bild wird auf {} × {} px vergrößert": "Enlarging image to {} × {} px",
   "Bildgenerierung wird vorbereitet …": "Preparing image generation …",
+  "CPU-Threads werden ermittelt …": "Determining CPU thread count …",
   "Bildmodell": "Image model",
   "Bild wird gespeichert · {} × {} px": "Saving image · {} × {} px",
   "Kachel {} wird verfeinert · Schritt {:g} von {:g}": "Refining tile {} · Step {:g} of {:g}",

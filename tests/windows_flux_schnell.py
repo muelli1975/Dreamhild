@@ -22,6 +22,10 @@ recipe = dict(model='schnell', width=256, height=256, seed=17,
               positive='An orange sailboat on a quiet lake, blue sky and soft clouds.', negative='')
 try:
     engine.start(paths, print, event)
+    thread_log = (ROOT/'logs/backend.log').read_text(encoding='utf-8')
+    for line in thread_log.splitlines():
+        if line.startswith('Dreamhild CPU:'):
+            print(line, flush=True)
     graph = base_graph(recipe, {k: p.name for k,p in paths.items()})
     image, seconds = engine.render(graph, recipe, ROOT/'work/qa', lambda msg, percent: print(msg, flush=True),
                                    lambda preview: None, event)
