@@ -18,6 +18,18 @@ from app import App
 from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES
 
 
+def window_icon(window):
+    user = ctypes.windll.user32
+    hwnd = int(str(window.tk.call('wm', 'frame', window)), 0)
+    query = user.SendMessageW
+    query.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    query.restype = ctypes.c_ssize_t
+    get_class = user.GetClassLongPtrW
+    get_class.argtypes = [wintypes.HWND, ctypes.c_int]
+    get_class.restype = ctypes.c_size_t
+    return query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14)
+
+
 def snapshot(win, dest):
     # Draw the client area even when the runner's desktop is smaller than the window.
     user, gdi = ctypes.windll.user32, ctypes.windll.gdi32
@@ -239,6 +251,7 @@ def check_interface():
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
     assistant = app.assistant
+    assert window_icon(win) and window_icon(assistant) == window_icon(win)
     assert assistant.entry.get('1.0','end-1c') == 'zuletzt'
     assert assistant.session_path == shared
     assistant.entry.delete('1.0','end')
@@ -1338,6 +1351,7 @@ def check_interface():
             win.tk.call('tk', 'scaling', 2.0)  # 144 DPI / 150% on Windows
         app.prompts_menu.invoke(tr('Fooocus-Stile …'))
         dialog, = (w for w in win.winfo_children() if isinstance(w, StyleDialog))
+        assert window_icon(dialog) == window_icon(win)
         assert dialog.names.size() == 277
         win.update()
         names_font = font.Font(root=win, font=dialog.names.cget('font'))
@@ -1499,7 +1513,7 @@ def check_interface():
             assert app.up.get()==UPSCALERS['ultra'] and app.height.get()=='2160 px Höhe'
             saved = json.loads((ROOT/'settings.json').read_text(encoding='utf-8'))
             assert saved['last']==app.model_defaults()
-            assert saved['presets']==app.presets and saved['output']==str(app.output)
+            assert 'presets' not in saved and 'prompt_presets' not in saved and saved['output']==str(app.output)
         from prompting import POSITIVE, NEGATIVE
         state = app.state()
         app.put_text(app.prompt,'sea cliffs')

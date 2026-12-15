@@ -30,6 +30,7 @@ from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
+from preset_files import change_file, load_files
 from prompting import EXAMPLES, NEGATIVE, POSITIVE, START_PROMPT
 from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
@@ -130,7 +131,7 @@ class App:
         self.win.geometry(f'{width}x{height}')
         self.win.minsize(min(MIN_WINDOW_WIDTH, width), min(480, height))
         self.win.configure(bg=BG)
-        if sys.platform=='win32': self.win.iconbitmap(str(RES/'assets/dreamhild.ico'))
+        if sys.platform=='win32': self.win.iconbitmap(default=str(RES/'assets/dreamhild.ico'))
         apply_theme(win)
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
@@ -149,9 +150,7 @@ class App:
         self.profile=tk.StringVar(value='Modellvorgabe')
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
         def saved_entries(key):
-            entries=self.settings.get(key)
-            if not isinstance(entries,dict):
-                return {}
+            entries=load_files(ROOT/key, '.json')
             return {k:v for k,v in entries.items() if isinstance(v,dict)
                     and all(isinstance(v.get(field,''),str) for field in ('prompt','negative'))}
         self.presets=saved_entries('presets')
@@ -166,7 +165,7 @@ class App:
             preset.setdefault('glasses',False)
             if preset.get('method') == PROCEDURES[1] and preset.get('height') == SHORT_EDGE:
                 preset.update(height=sizes.SHORT, side_pixels='2160')
-        self.prompt_presets=saved_entries('prompt_presets')
+        self.prompt_presets=saved_entries('prompts')
         active=self.settings.get('preset_selection')
         if isinstance(active,str) and active in self.presets:
             self.profile.set(active)
@@ -514,7 +513,7 @@ class App:
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         last=self.settings['last'].copy()
         if not last:
-            last.update(prompt=START_PROMPT, method=LATENT, height=WORK_SIZE)
+            last.update(prompt=START_PROMPT, method=LATENT, height='2160 px Höhe')
         groups=processing_settings(self.settings)
         if groups:
             for key in OUTPUT_KEYS:
@@ -898,8 +897,8 @@ class App:
                       lut={'strength':self.look_controls.look().strength},
                       assistant_gguf=self.gguf_path, assistant_system_prompt=self.system_prompt_path,
                       use_system_prompt=self.use_system_prompt,
-                      last=current,output=str(self.output),presets=self.presets,
-                      preset_selection=active,prompt_presets=self.prompt_presets)
+                      last=current,output=str(self.output),
+                      preset_selection=active)
         for key in ('input_folder','assistant_device'):
             if key in self.settings:
                 settings[key]=self.settings[key]
@@ -944,7 +943,12 @@ class App:
             self.change_saved(self.prompt_presets if prompt_only else self.presets,name,None)
 
     def change_saved(self,entries,name,state):
-        previous=entries.copy()
+        folder = ROOT / ('presets' if entries is self.presets else 'prompts')
+        try:
+            change_file(folder, '.json', name, state, existing=name in entries)
+        except OSError as exc:
+            messagebox.showerror('Dreamhild',tr('Einstellungen konnten nicht gespeichert werden.\n{}',exc),parent=self.win)
+            return
         selected=self.profile.get()
         if state is None:
             del entries[name]
@@ -954,12 +958,9 @@ class App:
             entries[name]=state
             if entries is self.presets:
                 self.profile.set(name)
-        if not self.persist():
-            entries.clear()
-            entries.update(previous)
-            self.profile.set(selected)
-            return
         self.fill_profile_menu()
+        if not self.persist():
+            return
         if not self.busy:
             self.status.set(tr('„{}“ gelöscht.' if state is None else '„{}“ gespeichert.',name))
 
