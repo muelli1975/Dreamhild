@@ -101,8 +101,8 @@ DESCRIPTIONS = {
     # OpenModelDB entry below describes a different model.
     # https://huggingface.co/spaces/imxieyi/waifu2x-ios-model-converter/blob/main/known_models.yaml
     UPSCALERS['nmkd8']: (
-        'Für klare, fotorealistische Motive mit wenig Rauschen. Vergrößert das Bild zunächst achtfach, bevor Dreamhild es auf die benötigte Größe bringt.',
-        'For clean, photorealistic scenes with little noise. Enlarges the image eightfold before Dreamhild resizes it to the required dimensions.'),
+        'Für klare, fotorealistische Motive mit wenig Rauschen.',
+        'For clean, photorealistic scenes with little noise.'),
     # https://openmodeldb.info/models/4x-NMKD-Superscale
     UPSCALERS['supersp']: (
         'Für fotorealistische Motive, wenn störendes Rauschen oder sichtbare Kompressionsspuren geglättet werden sollen.',
@@ -163,16 +163,16 @@ DESCRIPTIONS = {
 
     # https://github.com/cswry/VOSR
     UPSCALERS['vosr']: (
-        'Ergänzt feine Strukturen anhand des Bildes, etwa wenn Oberflächen zu glatt wirken. Der Textprompt spielt dabei keine Rolle.',
-        'Generates fine textures from the image itself, useful when surfaces look too smooth. This step does not use the text prompt.'),
+        'Ergänzt feine Strukturen auf Oberflächen, die zu glatt wirken.',
+        'Adds fine texture to surfaces that look too smooth.'),
     # https://huggingface.co/ByteDance-Seed/SeedVR2-3B
     UPSCALERS['seedvr']: (
         'Für weich gezeichnete Motive, bei denen neue Details entstehen dürfen. Kann feine Gesichtszüge und Texturen sichtbar verändern.',
         'For soft images where new detail is welcome. May visibly change subtle facial features and textures.'),
     # https://huggingface.co/ByteDance-Seed/SeedVR2-7B
     UPSCALERS['seedvr7']: (
-        'Kann in Haaren, Stoffen und Landschaften feinere Strukturen ergänzen. Braucht mehr Zeit und Grafikspeicher als die 3B-Version.',
-        'Can add finer textures to hair, fabrics and landscapes. Uses more time and GPU memory than the 3B version.'),
+        'Kann in Haaren, Stoffen und Landschaften feinere Strukturen ergänzen. Wirkt bei manchen Motiven zurückhaltender als die 3B-Version.',
+        'Can add finer textures to hair, fabrics and landscapes. The effect can be subtler than with the 3B version.'),
     # https://kandinskylab.ai/open-source-image-sr-2-en.html
     # https://github.com/kandinskylab/kandinsky-image-sr
     UPSCALERS['kandinsky']: (
