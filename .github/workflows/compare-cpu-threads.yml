@@ -32,7 +32,7 @@ jobs:
           store.runtime()
           files=App.prepare(None,store,['schnell'])
           names={k:p.name for k,p in files.items()}
-          python=runtime_root()/'python_embeded/python.exe'
+          python=runtime_root('runtime')/'python_embeded/python.exe'
           default=int(subprocess.check_output([str(python),'-E','-s','-c','import torch; print(torch.get_num_threads())']).strip())
           print('PyTorch default threads:',default,flush=True)
           def timed_pair(engine):
