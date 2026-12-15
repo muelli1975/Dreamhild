@@ -18,7 +18,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.63'
+VERSION = '0.5.64'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -29,6 +29,9 @@ for embedding in CAT['dream'][1:]:
 # Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
 CAT['zanime'].extend(CAT['z'][1:])
 CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
+# Both models use the same validated GGUF wheel. Z-Image uses the FLUX.1 VAE.
+gguf_wheel, = (spec for spec in CAT['kandinsky'] if Path(spec['path']).name.startswith('gguf-'))
+CAT['schnell'].extend((CAT['z'][2], gguf_wheel))
 CAT['kandinsky'].extend(CAT['sr_tools'])
 # Only the fixed Ultimate passes belong in these bundles.
 CAT['photon_hires'] = CAT['esr4'] + CAT['siax']

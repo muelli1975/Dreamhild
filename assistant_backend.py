@@ -61,6 +61,7 @@ PROMPT_STYLE = {
     'z': 'Write a detailed visual description in connected English sentences. Show who does what and where, foreground and background, lighting, surface textures, color and atmosphere. Specify placement and appearance of any requested lettering.',
     'flux': 'Write narrative prose with the main subject first. Show its relationship to the setting and describe how light interacts with materials to create the atmosphere. Keep quoted lettering exact.',
 }
+PROMPT_STYLE['schnell'] = PROMPT_STYLE['flux']
 PROMPT_STYLE['dreamxl'] = PROMPT_STYLE['dream']
 
 

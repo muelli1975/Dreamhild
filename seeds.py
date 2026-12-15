@@ -54,7 +54,7 @@ def _workflow_graph(workflow):
                 inputs['value']=widgets[0]
             elif kind=='LoraLoader' and len(widgets)>=3:
                 inputs.update(lora_name=widgets[0],strength_model=widgets[1],strength_clip=widgets[2])
-            elif kind in ('CheckpointLoaderSimple','UNETLoader'):
+            elif kind in ('CheckpointLoaderSimple','UNETLoader','UnetLoaderGGUF'):
                 inputs['ckpt_name' if kind=='CheckpointLoaderSimple' else 'unet_name']=widgets[0]
             elif kind.startswith('Empty') and 'Latent' in kind and len(widgets)>1:
                 inputs.update(width=widgets[0],height=widgets[1])

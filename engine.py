@@ -43,7 +43,7 @@ def stage_label(node_id, node, recipe):
         return tr('3D-Brillen-LoRA wird geladen')
     if kind in SAMPLERS:
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
-    if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
+    if kind in ('CheckpointLoaderSimple', 'UNETLoader', 'UnetLoaderGGUF'):
         name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
         return tr('{} wird geladen', name)
     if kind == 'LatentUpscale':
@@ -95,7 +95,7 @@ class Engine:
         config = {}
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
-                               ('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
+                               ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),
                                ('seed_vae','vae'),('seed_model','diffusion_models'),('seed_model7','diffusion_models')]:
             if role in files:
@@ -107,9 +107,11 @@ class Engine:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
+        if 'gguf_wheel' in files:
+            config['dreamhild_gguf_nodes'] = {'base_path':str(RES/'vendor/gguf'), 'custom_nodes':'.'}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()), files.get('gguf_wheel'))
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -140,9 +142,13 @@ class Engine:
             args.append('ComfyUI_UltimateSDUpscale')
         if sr_env:
             args.append('DreamhildSR')
+        if 'gguf_wheel' in files:
+            args.append('ComfyUI-GGUF')
         if self.compute == CPU:
             args.append('--cpu')
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
+        if 'gguf_wheel' in files:
+            env['DREAMHILD_GGUF_WHEEL'] = str(files['gguf_wheel'])
         self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],
                                     cwd=main.parent, env=env, creationflags=NO_WINDOW)
         deadline = time.monotonic()+240

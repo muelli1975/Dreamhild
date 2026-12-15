@@ -18,7 +18,7 @@ MODEL_NAMES = {
     'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',
     'par': 'Paradox3', 'night': 'NightVisionXL', 'illsemi': 'CyberIllustrious-Semi',
     'ill': 'CyberIllustrious', 'pony': 'CyberRealistic-Pony', 'ponyrealism': 'PonyRealism',
-    'z': 'Z-Image-Turbo', 'zanime': 'Z-Anime', 'flux': 'FLUX.2-Klein-4B',
+    'z': 'Z-Image-Turbo', 'zanime': 'Z-Anime', 'flux': 'FLUX.2-Klein-4B', 'schnell': 'FLUX.1-Schnell',
 }
 UPSCALER_NAMES = {
     'clear': 'ClearRealityV1-SPAN-4x', 'pure': 'PurePhoto-SPAN-4x',

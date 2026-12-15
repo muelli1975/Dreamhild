@@ -9,7 +9,7 @@ from textwrap import fill
 import webbrowser
 
 from upscalers import GROUPS as UPSCALER_GROUPS
-from dreamhild_workflows import MODELS, SD15, SDXL_MODELS, ILLUSTRIOUS_MODELS, PONY_MODELS, Z_MODELS, UPSCALERS
+from dreamhild_workflows import MODELS, SD15, SDXL_MODELS, ILLUSTRIOUS_MODELS, PONY_MODELS, Z_MODELS, FLUX_MODELS, UPSCALERS
 import storage
 from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state, attach_tooltip
@@ -35,7 +35,7 @@ IMAGE_GROUPS = (
     ('Pony', alphabetical(PONY_MODELS)),
     ('SD 1.5', alphabetical(SD15)),
     ('Z-Image', alphabetical(Z_MODELS)),
-    ('FLUX', ('flux',)),
+    ('FLUX', alphabetical(FLUX_MODELS)),
 )
 EXTRAS = ('glasses','dmd')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
@@ -49,7 +49,7 @@ NOTES = {
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esr4':'BSD 3-Clause',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
-    **dict.fromkeys(('clear','seedvr','seedvr7','vosr','swin','flux'),'Apache 2.0'),
+    **dict.fromkeys(('clear','seedvr','seedvr7','vosr','swin','flux','schnell'),'Apache 2.0'),
     **dict.fromkeys(('face','nomos2','multi','nomos8','webphoto'),'CC BY 4.0'),
     **dict.fromkeys(('ultra','sharpv2','lite','anime','remacri'),'CC BY-NC-SA 4.0'),
 }
@@ -77,6 +77,7 @@ MODEL_PAGES = {
     'rv': 'https://civitai.com/models/4201?modelVersionId=130072',
     'rev': 'https://civitai.com/models/7371?modelVersionId=428862',
     'z': 'https://huggingface.co/Tongyi-MAI/Z-Image-Turbo',
+    'schnell': 'https://huggingface.co/black-forest-labs/FLUX.1-schnell',
     'flux': 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B',
     'glasses': 'https://civitai.com/models/236047?modelVersionId=266148',
     'dmd': 'https://huggingface.co/tianweiy/DMD2#license',

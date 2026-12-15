@@ -433,6 +433,26 @@
       "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef"
     }
   ],
+  "schnell": [
+    {
+      "path": "models/diffusion_models/flux1-schnell-Q4_K_S.gguf",
+      "size": 6783943712,
+      "sha256": "4fd16477b3a5296d0cf722c4b92a9fd7f30d09ac7495826e4465d8de9c9fd973",
+      "url": "https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/f495746ed9c5efcf4661f53ef05401dceadc17d2/flux1-schnell-Q4_K_S.gguf"
+    },
+    {
+      "path": "models/text_encoders/clip_l.safetensors",
+      "size": 246144152,
+      "sha256": "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd",
+      "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5/clip_l.safetensors"
+    },
+    {
+      "path": "models/text_encoders/t5xxl_fp8_e4m3fn.safetensors",
+      "size": 4893934904,
+      "sha256": "7d330da4816157540d6bb7838bf63a0f02f573fc48ca4d8de34bb0cbfd514f09",
+      "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5/t5xxl_fp8_e4m3fn.safetensors"
+    }
+  ],
   "flux": [
     {
       "path": "models/diffusion_models/flux-2-klein-4b.safetensors",

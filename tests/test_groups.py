@@ -19,7 +19,7 @@ def make_base(folder, key='dream', seed=11):
                   negative='', seed=seed)
     filename = Path(CAT[key][0]['path']).name
     graph = base_graph(recipe, dict(checkpoint=filename, z_model=filename, z_text='t',
-                                     z_vae='v', flux_model=filename, flux_text='t', flux_vae='v'))
+                                     z_vae='v', flux_model=filename, flux_clip='clip', flux_text='t', flux_vae='v'))
     metadata = PngImagePlugin.PngInfo()
     metadata.add_text('prompt', json.dumps(graph))
     source = folder/'temporary.png'

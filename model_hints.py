@@ -70,6 +70,9 @@ DESCRIPTIONS = {
     MODELS['zanime']: (
         'Anime in 8 Schritten. Pose, Gesichtsausdruck und Farben beschreiben.',
         'Anime in 8 steps. Describe pose, expression and colors.'),
+    MODELS['schnell']: (
+        'Vier Schritte. Motiv, Umgebung und Licht in ganzen Sätzen beschreiben.',
+        'Four steps. Describe the subject, setting and lighting in full sentences.'),
     MODELS['flux']: (
         'Generierung in 4 Schritten. Räumliche Zusammenhänge in ganzen Sätzen beschreiben.',
         'Generation in 4 steps. Describe spatial relationships in full sentences.'),

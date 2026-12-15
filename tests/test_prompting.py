@@ -55,7 +55,7 @@ class Prompts(unittest.TestCase):
             self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism', 'ponysemi'))
 
     def test_sampler_receives_exact_pair_even_for_empty_negative(self):
-        files=dict(flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
+        files=dict(flux_clip='clip',flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
                    z_model='z',z_text='qwen',z_vae='ae')
         for model in MODELS:
             for negative in (NEGATIVE[model], 'blur, (text:1.2)', ''):
@@ -75,11 +75,11 @@ class Prompts(unittest.TestCase):
         from storage import CAT
         from dreamhild_workflows import sizes_for
         self.assertEqual(EXAMPLES.keys(),MODELS.keys())
-        files=dict(flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
+        files=dict(flux_clip='clip',flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
                    z_model='z',z_text='qwen',z_vae='ae')
         sources=set()
         for key,items in EXAMPLES.items():
-            if key == 'dreamxl' and not items:
+            if key in ('dreamxl','schnell') and not items:
                 continue
             self.assertEqual(len(items),3)
             for lang in ('de','en'):

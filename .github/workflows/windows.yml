@@ -12,6 +12,19 @@ on:
 permissions:
   contents: read
 jobs:
+  flux-schnell:
+    if: contains(github.event.head_commit.message, '[test-flux-schnell]')
+    runs-on: windows-2022
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python tests/windows_flux_schnell.py
+      - if: failure()
+        run: Get-Content logs/backend.log -Tail 80 -ErrorAction SilentlyContinue
   restoration:
     strategy:
       fail-fast: false
@@ -117,7 +130,7 @@ jobs:
       - name: Verify the actual portable archive
         shell: pwsh
         run: |
-          Expand-Archive dist/Dreamhild_0.5.63_Windows_x64.zip -DestinationPath smoke
+          Expand-Archive dist/Dreamhild_0.5.64_Windows_x64.zip -DestinationPath smoke
           if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/embeddings.md)) { throw 'Embedding guide missing' }
           $sr = 'smoke/Dreamhild/_internal/vendor/sr/DreamhildSR'
@@ -128,11 +141,11 @@ jobs:
           $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
-          Get-FileHash dist/Dreamhild_0.5.63_Windows_x64.zip -Algorithm SHA256
+          Get-FileHash dist/Dreamhild_0.5.64_Windows_x64.zip -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: Dreamhild_0.5.63_Windows_x64
-          path: dist/Dreamhild_0.5.63_Windows_x64.zip
+          name: Dreamhild_0.5.64_Windows_x64
+          path: dist/Dreamhild_0.5.64_Windows_x64.zip
           retention-days: 7
           compression-level: 0
       - name: Verify the optional 3D Glasses LoRA and CyberRealistic Negative SDXL v2

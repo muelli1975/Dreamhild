@@ -190,7 +190,7 @@ class Workflows(unittest.TestCase):
 
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE
-        files=dict(FILES,flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd')
+        files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd')
         for key in MODELS:
             recipe=dict(RECIPE,model=key)
             graph=base_graph(recipe,files)
@@ -198,6 +198,10 @@ class Workflows(unittest.TestCase):
             if key=='flux':
                 self.assertEqual(graph['15']['inputs']['steps'],4)
                 self.assertEqual(graph['13']['inputs']['cfg'],1.0)
+            elif key == 'schnell':
+                params = graph['6']['inputs']
+                self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
+                                 (4,1,'euler','simple',1))
             else:self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
             if key=='z':
                 graph=base_graph(dict(recipe,width=1920,height=1080),files)

@@ -1323,7 +1323,10 @@ class App:
                     self.amd_verified=True
                 continue
             paths=store.ensure(k)
-            if k in DISTILLED:
+            if k == 'schnell':
+                roles = ('flux_model', 'flux_clip', 'flux_text', 'flux_vae', 'gguf_wheel')
+                files.update(zip(roles, paths, strict=True))
+            elif k in DISTILLED:
                 family = 'z' if k in Z_MODELS else 'flux'
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k.endswith('_hires'):

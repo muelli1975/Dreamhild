@@ -22,7 +22,7 @@ POSITIVE = {
     'pony': PONY_SCORES,
     'illsemi': 'masterpiece, best quality, high quality, ultra-detailed',
     'ill': '(masterpiece, best quality), ultra-detailed',
-    'real': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
+    'real': '', 'schnell': '', 'flux': '', 'jug': '', 'dream': '', 'photon': '', 'rev': '', 'rv': '', 'cyber': '', 'z': '',
 }
 NEGATIVE = {
     'perfect': '',
@@ -32,7 +32,7 @@ NEGATIVE = {
     'real': 'bad hands, bad anatomy, ugly, deformed, (face asymmetry, eyes asymmetry, deformed eyes, deformed mouth, open mouth)',
     'rev': '(worst quality, low quality:1.4)',
     'rv': '(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime, mutated hands and fingers:1.4), (deformed, distorted, disfigured:1.3), poorly drawn, bad anatomy, wrong anatomy, extra limb, missing limb, floating limbs, disconnected limbs, mutation, mutated, ugly, disgusting, amputation',
-    'flux': '', 'jug': '', 'z': '',
+    'schnell': '', 'flux': '', 'jug': '', 'z': '',
     'ill': 'worst quality, bad quality, 3 fingers, bad hands, missing fingers',
     'dream': 'embedding:BadDream',
     'photon': 'cartoon, painting, illustration, (worst quality, low quality, normal quality:2)',

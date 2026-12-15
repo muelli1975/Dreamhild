@@ -20,13 +20,15 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'cyber': 'CyberRealistic Final · SD 1.5',
           'dreamxl': 'DreamShaper XL · 1.0 Alpha 2',
           'zavy': 'ZavyChromaXL · v10', 'z': 'Z-Image Turbo',
-          'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B'}
+          'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B',
+          'schnell': 'FLUX.1 [schnell]'}
 SDXL_MODELS = ('real','jug','alb','art','par','night','cyberxl','dreamxl','zavy')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
 PONY_MODELS = ('pony','ponyrealism','ponysemi')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
-DISTILLED = (*Z_MODELS,'flux')
+FLUX_MODELS = ('schnell', 'flux')
+DISTILLED = (*Z_MODELS, *FLUX_MODELS)
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
@@ -117,7 +119,7 @@ METHOD_NAMES = {
 
 def sizes_for(key):
     """The first size is the family default and fallback for incompatible sizes."""
-    if key == "flux": return FLUX_SIZES
+    if key in FLUX_MODELS: return FLUX_SIZES
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
@@ -203,6 +205,20 @@ def save(image, prefix):
 def base_graph(recipe, files):
     if isinstance(files,str):
         files={'checkpoint':files}
+    if recipe['model'] == 'schnell':
+        return {
+            '1': node('UnetLoaderGGUF', unet_name=files['flux_model']),
+            '2': node('DualCLIPLoader', clip_name1=files['flux_clip'], clip_name2=files['flux_text'],
+                      type='flux', device='default'),
+            '3': node('CLIPTextEncode', clip=['2', 0], text=recipe['positive']),
+            '4': node('ConditioningZeroOut', conditioning=['3', 0]),
+            '5': node('EmptySD3LatentImage', width=recipe['width'], height=recipe['height'], batch_size=1),
+            '6': node('KSampler', model=['1', 0], seed=recipe['seed'], steps=4, cfg=1.0,
+                      sampler_name='euler', scheduler='simple', denoise=1.0,
+                      positive=['3', 0], negative=['4', 0], latent_image=['5', 0]),
+            '11': node('VAELoader', vae_name=files['flux_vae']),
+            '7': node('VAEDecode', samples=['6', 0], vae=['11', 0]),
+            '99': save(['7', 0], 'base')}
     if recipe['model']=='flux':
         width,height=recipe['width'],recipe['height']
         return {
