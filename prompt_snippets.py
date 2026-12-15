@@ -26,11 +26,12 @@ SOURCES = {
     'Community · Z-Image-Galerie': 'https://telegram.piratediffusion.com/en/examples/?page=8&s=rnu9tusdt7',
 }
 
+WATERMARK = Snippet('watermark, text, signature, logo', 'Community · Promptgalerie')
 PORTRAIT = Snippet(
     'weird eyes, mutated hands, ugly, drawing, illustration, low quality, watermark, tiling, mutation, '
     'poorly drawn hands, poorly drawn face, bad anatomy, missing fingers, crooked teeth, extra fingers, '
     'disfigured, error, abstract, 3d render, cgi, fused fingers',
-    'Dreamhild · Projektbeispiel', label='Fotoporträt · ausführlich')
+    'Dreamhild · Projektbeispiel', label='weird eyes, mutated hands, ugly, …')
 CATALOG = {
     'SD 1.5': {
         'Positiv': (
@@ -38,6 +39,10 @@ CATALOG = {
             Snippet('soft lighting', 'Lykon · Modellkarte'),
         ),
         'Negativ': (
+            WATERMARK,
+            Snippet('cropped, out of frame', 'SG161222 · Modellkarte'),
+            Snippet('blurry, jpeg artifacts', 'SG161222 · Modellkarte'),
+            Snippet('bad anatomy, bad proportions, extra limbs', 'SG161222 · Modellkarte'),
             Snippet('worst quality, low quality', 'SG161222 · Modellkarte'),
             Snippet('extra fingers, mutated hands, poorly drawn hands', 'SG161222 · Modellkarte'),
             PORTRAIT,
@@ -51,7 +56,7 @@ CATALOG = {
         ),
         'Negativ': (
             Snippet('drawing, painting, crayon, sketch', 'Fooocus · SAI-Stile'),
-            Snippet('watermark, text, signature, logo', 'Community · Promptgalerie'),
+            WATERMARK,
             PORTRAIT,
         ),
     },
