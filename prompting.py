@@ -4,6 +4,13 @@ from pathlib import Path
 
 EXAMPLES = json.loads((Path(__file__).parent / 'assets/examples.json').read_text(encoding='utf-8'))
 
+START_PROMPT = (
+    'A breathtakingly beautiful fairy, radiating an ethereal glow, stands amidst a dense, mystical nocturnal forest. '
+    'She is encircled by clusters of luminous, bioluminescent mushrooms and a multitude of drifting fireflies. '
+    'The scene is bathed in an enchanting and magical atmosphere, dramatic lighting, detailed environment, '
+    'hyperdetailed, intricate details'
+)
+
 PONY_SCORES = 'score_9, score_8_up, score_7_up'
 PONY_EXCLUSIONS = ('(worst quality:1.2), (low quality:1.2), (normal quality:1.2), lowres, bad anatomy, '
                    'bad hands, signature, watermarks, ugly, imperfect eyes, skewed eyes, unnatural face, '

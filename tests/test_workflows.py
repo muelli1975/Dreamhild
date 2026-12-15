@@ -78,7 +78,7 @@ class Workflows(unittest.TestCase):
                 recipe = dict(RECIPE, model=key)
                 def settings(node):
                     return tuple(node['inputs'][k] for k in ('steps','cfg','sampler_name','scheduler','denoise'))
-                steps = {'ponysemi':24, 'ponyv6':25, 'art':28, 'zavy':25}.get(key,30)
+                steps = {'alb':40, 'ponysemi':24, 'ponyv6':25, 'art':28, 'zavy':25}.get(key,30)
                 base = base_graph(recipe,files)
                 self.assertEqual(settings(base['6']), (steps,cfg,sampler,scheduler,1))
                 self.assertEqual('2' in base, group=='Pony')

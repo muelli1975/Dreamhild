@@ -8,7 +8,8 @@ import tkinter as tk
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App, MODELS, PROCEDURES, UPSCALERS
-from prompting import EXAMPLES
+from dreamhild_workflows import LATENT, WORK_SIZE
+from prompting import START_PROMPT
 from storage import CPU, NVIDIA, AMD, COMPUTE_DEVICES, RUNTIMES
 
 positive='  score_9, (a lighthouse:0.9)\nBREAK\n  '
@@ -26,10 +27,9 @@ def review(folder,index):
         assert current==app.active_compute==app.engine.compute==app.compute.get()
         assert app.runtime_key==RUNTIMES[current]
         if index==0:
-            example = EXAMPLES['jug'][0]
-            assert example['source'] == 'https://civitai.com/images/74821807'
             assert app.state() == dict(app.model_defaults(), model=MODELS['jug'], size='1216 × 832',
-                                       method=PROCEDURES[0], seed='', prompt=example['prompt'], negative='')
+                                       method=LATENT, height=WORK_SIZE, seed='', prompt=START_PROMPT, negative='')
+            assert app.output_height() == 1248
             app.put_text(app.prompt,positive)
             app.put_text(app.negative,negative)
             app.method.set(PROCEDURES[1])

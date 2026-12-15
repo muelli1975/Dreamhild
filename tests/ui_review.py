@@ -120,7 +120,7 @@ def check_interface():
         win.update()
         assert (win.winfo_width(),win.winfo_height()) == (width,height)
         assert not win.cget('menu')
-        assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped()
+        assert app.start.winfo_ismapped() and app.scaling.winfo_ismapped()
         assert app.start.cget('text')=='Start'
         assert app.prev_button.winfo_rootx() < app.next_button.winfo_rootx()
         assert app.apply.winfo_rootx() == app.next_button.winfo_rootx() + app.next_button.winfo_width() + 4

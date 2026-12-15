@@ -30,7 +30,7 @@ from model_hints import ModelHints
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
-from prompting import EXAMPLES, NEGATIVE, POSITIVE
+from prompting import EXAMPLES, NEGATIVE, POSITIVE, START_PROMPT
 from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
 from embeddings import EmbeddingPicker, active as active_embeddings
@@ -514,8 +514,7 @@ class App:
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         last=self.settings['last'].copy()
         if not last:
-            example = EXAMPLES[self.prompt_model][0]  # Doppelbelichtung mit Wald
-            last.update(prompt=example['prompt'], negative=example['negative'])
+            last.update(prompt=START_PROMPT, method=LATENT, height=WORK_SIZE)
         groups=processing_settings(self.settings)
         if groups:
             for key in OUTPUT_KEYS:
