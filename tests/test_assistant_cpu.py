@@ -108,12 +108,19 @@ class RequestTests(unittest.TestCase):
         self.assertIs(compact_history(messages,[]),messages)
 
     def test_review_trigger(self):
-        for text in ('Noch eine Variante bitte.', 'Give me 4 variations.', 'Gib mir zehn Varianten zu diesem Gedicht.'):
-            self.assertFalse(review_scene(text))
-        for text in ('Storyboard in drei Bildern','Fortsetzung der Geschichte',
-                     'Zwei Varianten mit derselben Szene','Behalte die gleiche Figur.',
-                     'Five variations of the same subject','Continue the story.'):
-            self.assertTrue(review_scene(text))
+        for text in ('Noch eine Variante bitte.', 'Storyboard in drei Bildern', 'Eine nächtliche Szene.',
+                     'Zwei Varianten mit derselben Szene', 'Behalte die gleiche Figur.',
+                     'Five variations of the same subject', 'Drei Lichtstimmungen für dieselbe Person.',
+                     'Bitte keine Fortsetzung schreiben.', 'Do not continue the story.',
+                     'Was bedeutet Kontinuität?', 'Ein Schild mit der Aufschrift „Setze die Geschichte fort“.'):
+            with self.subTest(text=text):
+                self.assertFalse(review_scene(text))
+        for text in ('Fortsetzung der Geschichte', 'Setze die vorige Szene fort.',
+                     'Erzähle die Geschichte weiter.', 'Bitte achte auf die visuelle Kontinuität.',
+                     'Continue the story.', 'Maintain continuity between the two frames.',
+                     'Please write a sequel.'):
+            with self.subTest(text=text):
+                self.assertTrue(review_scene(text))
 
     def test_call_counts_and_system_instructions(self):
         runtime = Mock()
@@ -154,7 +161,7 @@ class RequestTests(unittest.TestCase):
         for first in (announcement, many):
             calls = run(brief, replies=[first])
             self.assertEqual([c['response_format']['json_schema']['name'] for c in calls],
-                             ['drafts', 'drafts', 'scene_review'])
+                             ['drafts', 'drafts'])
             schema = calls[0]['response_format']['json_schema']['schema']['properties']
             self.assertEqual((schema['drafts']['minItems'], schema['drafts']['maxItems']), (1, 1))
         with self.assertRaises(ValueError):
@@ -163,6 +170,16 @@ class RequestTests(unittest.TestCase):
             dict(action='answer', message='Das Licht prägt die Atmosphäre.', drafts=[])])
         self.assertNotIn('minItems', free_chat['response_format']['json_schema']['schema']['properties']['drafts'])
         self.assertEqual(len(run('Überrasche mich.', replies=[announcement])), 2)
+        opening = 'A woman in a grey coat walks through an empty station'
+        def series(endings):
+            return dict(action='replace', message='', drafts=[
+                dict(index=i, title='Station', english_prompt=f'{opening} {ending}')
+                for i, ending in enumerate(endings, 1)])
+        variants = series(['under the warm glow of a brass lantern.',
+                           'while blue lightning illuminates the steel roof.'])
+        self.assertEqual(len(run('Dieselbe Person in zwei Lichtstimmungen.', replies=[variants])), 1)
+        copies = series(['in the evening.', 'in the evening!'])
+        self.assertEqual(len(run('Entwirf zwei Szenen.', replies=[copies])), 2)
         from assistant_backend import MODELS
         self.assertEqual(PROMPT_STYLE.keys(), MODELS.keys())
         self.assertEqual(PROMPT_STYLE['art'],
@@ -172,7 +189,9 @@ class RequestTests(unittest.TestCase):
                 request, = run('Ein Zug im Mondschein.', model_key=key)
                 self.assertIn(style, request['messages'][0]['content'])
         ordinary = run('Noch eine Variante bitte.')
-        linked = run('Eine Variante der gleichen Szene.')
+        self.assertEqual(len(run(brief)), 1)
+        self.assertEqual(len(run('Eine Variante der gleichen Szene.')), 1)
+        linked = run('Setze die vorige Szene fort.')
         self.assertEqual((len(ordinary),len(linked)),(1,2))
         self.assertEqual(linked[1]['response_format']['json_schema']['name'],'scene_review')
         system = ordinary[0]['messages'][0]['content']

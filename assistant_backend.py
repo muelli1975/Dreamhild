@@ -1,5 +1,6 @@
 """Local GGUF text generation with llama.cpp on CPU or NVIDIA CUDA."""
 from language import tr
+from collections import Counter
 from functools import lru_cache
 from langdetect import DetectorFactory, detect_langs, LangDetectException
 import json
@@ -283,13 +284,28 @@ def server_context(fetch):
 
 
 def review_scene(brief):
-    # Asking for variations alone doesn't imply continuity between scenes.
-    return re.search(r'\b(?:szene\w*|scenes?|storyboards?|zuvor|weitererzählen|fortsetzung|'
-                     r'kontinuität|continuity|wie vorher|as before|continue the story|'
-                     r'(?:gleiche[nrsm]?|diese[nrsm]?|selbe[nrsm]?|identische[nrsm]?)\s+'
-                     r'(?:motiv\w*|figur\w*|person\w*|anordnung|handlung)|'
-                     r'(?:same|this) (?:subject|motif|character|setting|person|composition))\b',
-                     brief, re.I) is not None
+    """Only spend a second completion on an explicit request for continuity."""
+    # Quoted lettering and descriptions of unrelated scenes are not instructions.
+    brief = re.sub(r'"[^"]*"|„[^“]*“|“[^”]*”|«[^»]*»', ' ', brief.casefold())
+    story = r'(?:szene|geschichte|handlung|erzählung|story|scene|narrative)'
+    continuity = r'(?:(?:visuelle|erzählerische|narrative|visual)\s+)?(?:kontinuität|continuity)'
+    request = (
+        rf'(?:setz(?:e|en)?|führ(?:e|en)?)\s+(?:(?:die|diese|meine|unsere|vorige|vorherige|letzte)\s+)*{story}\s+fort'
+        rf'|(?:erzähl(?:e)?|schreib(?:e)?)\s+(?:(?:die\s+)?{story}\s+|sie\s+)weiter'
+        r'|(?:erzähl(?:e)? weiter|weitererzählen|setz(?:e)? sie fort|continue where we left off)'
+        rf'|(?:continue|carry on)\s+(?:(?:the|this|my|our|previous|last)\s+)*{story}'
+        r'|(?:schreib(?:e)?|erstell(?:e)?|mach(?:e)?|entwirf|zeichne|gib mir|ich (?:möchte|will)|als)\s+(?:mir\s+)?(?:bitte\s+)?(?:eine?\s+)?(?:direkte\s+)?fortsetzung'
+        r'|(?:write|create|draw|give me|as)\s+(?:a |the )?(?:continuation|sequel)'
+        rf'|(?:achte auf|wahre|wahren|beachte|prüfe?|mit|ensure|maintain|preserve|check|with)\s+(?:die |the )?{continuity}'
+        rf'|{continuity}\s+(?:wahren|beachten|beibehalten|prüfen|sicherstellen)'
+    )
+    for clause in re.split(r'[,.!?;\n]|\b(?:aber|sondern|but|instead)\b', brief):
+        if re.search(r"\b(?:nicht|kein\w*|ohne|vermeide|not|never|no|without|avoid|don['’]t)\b", clause):
+            continue
+        if (re.search(rf'\b(?:{request})\b', clause)
+                or re.match(r'^\s*(?:bitte\s+|please\s+)?(?:fortsetzung|continuation|sequel)\b', clause)):
+            return True
+    return False
 
 
 def compact_history(messages, drafts):
@@ -338,29 +354,33 @@ def check_scene_continuity(brief, task, rows, history, data, fetch, completion, 
 
 
 def repeated_scenes(rows, prefix=''):
-    """Identify drafts that mostly repeat another prompt. Ignore the checkpoint's shared tags."""
-    # Strip only model formatting. Removing an entire source scene used to hide
-    # verbatim repetitions when a user asked for variations on an image.
+    """Compare complete drafts, ignoring shared formatting and punctuation."""
     prefix = prefix.strip().casefold()
     shared_tags = next((p.strip().casefold() for p in POSITIVE.values()
                         if p.strip() and prefix.startswith(p.strip().casefold())), '')
+    source = prefix.removeprefix(shared_tags).strip(' ,')
     seen, repeated = [], []
     for row in rows:
-        prompt = row['english_prompt'].casefold().removeprefix(shared_tags)
-        words = re.findall(r"[^\W_]+", re.sub(r'\bscore_\d(?:_up)?\b','',prompt))
-        phrases = set(zip(words,words[1:],words[2:]))
-        duplicate = False
-        for other,other_phrases in seen:
-            shorter = min(len(words),len(other))
-            common = next((i for i,(a,b) in enumerate(zip(words,other)) if a!=b),shorter)
-            shared = len(phrases & other_phrases) / max(1,min(len(phrases),len(other_phrases)))
-            if words==other or (shorter>=7 and (shared>=.70 or common>=min(10,max(7,.55*shorter)))):
-                duplicate = True
-                break
+        body = row['english_prompt'].casefold().removeprefix(shared_tags).lstrip(' ,')
+        has_source = bool(source and body.startswith(source) and
+                          (body == source or not body[len(source)].isalnum()))
+        if has_source:
+            body = body[len(source):]
+        words = re.findall(r"[^\W_]+", re.sub(r'\bscore_\d(?:_up)?\b', '', body))
+        # Count matching three-word phrases over the longer complete text.
+        # A shared opening, or an excerpt from a longer draft, is insufficient.
+        phrases = Counter(zip(words, words[1:], words[2:]))
+        duplicate = any(
+            has_source == other_source and (words == other or (
+                min(len(words), len(other)) >= 10
+                and sum((phrases & other_phrases).values()) >= .90 * (max(len(words), len(other)) - 2)
+            ))
+            for other_source, other, other_phrases in seen
+        )
         if duplicate:
             repeated.append(row['index'])
         else:
-            seen.append((words,phrases))
+            seen.append((has_source, words, phrases))
     return repeated
 
 

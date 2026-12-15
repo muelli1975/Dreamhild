@@ -100,17 +100,25 @@ class TestUpdates(unittest.TestCase):
     def test_repeated_scenes_ignore_required_quality_tags(self):
         prefix='score_9, score_8_up, score_7_up'
         scenes=['a clockmaker stands in the empty railway station under a red moon',
-                'a clockmaker stands in the empty railway station under a blue moon',
+                'a clockmaker stands in the empty railway station under a red moon!',
                 'a translucent whale swims above the houses']
         rows=[dict(index=i,english_prompt=prefix+', '+scene) for i,scene in enumerate(scenes,1)]
         self.assertEqual(repeated_scenes(rows,prefix),[2])
 
-    def test_repeated_scene_openings_survive_source_prompt_filter(self):
+    def test_shared_openings_allow_different_endings(self):
         source = 'A lighthouse keeper folds paper cranes on the stairs of a lighthouse'
         rows = [dict(index=i, english_prompt=source+ending) for i,ending in enumerate(
             (' while waves strike the beach under a bank of thick fog.',
              ' and the long wings twitch as the sound of the bell echoes below.'),1)]
-        self.assertEqual(repeated_scenes(rows,source),[2])
+        self.assertEqual(repeated_scenes(rows,source),[])
+        self.assertEqual(repeated_scenes(rows),[])
+
+    def test_near_identical_complete_drafts(self):
+        scene = ('A lighthouse keeper folds paper cranes on the spiral stairs while the tide rises '
+                 'against the walls below and a storm gathers over the bay.')
+        rows = [dict(index=i, english_prompt=text) for i,text in enumerate((
+            scene, scene + ' Slowly.', scene.split(' while')[0]),1)]
+        self.assertEqual(repeated_scenes(rows),[2])
 
     def test_requested_number_of_drafts(self):
         self.assertEqual(requested_drafts('Ein einzelner Bildprompt für eine surreale Szene.'),1)
