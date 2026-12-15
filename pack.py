@@ -5,6 +5,8 @@ import sys
 import zipfile
 import shutil
 from threading import Event
+from preset_files import change_file
+from prompting import START_PROMPT
 from storage import VERSION, Store, bundled_upscalers
 
 root = Path(__file__).resolve().parent
@@ -14,6 +16,8 @@ subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
                 '--add-data', 'README.md;.', '--add-data', 'docs/embeddings.md;docs', '--add-data', 'docs/upscaler-licenses.md;docs', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'
+change_file(dist / 'Dreamhild' / 'prompts', '.json', 'Fee im nächtlichen Wald',
+            {'prompt': START_PROMPT, 'negative': ''}, existing=False)
 for relative, source in bundled_upscalers(Store(print, Event())).items():
     destination = dist / 'Dreamhild' / relative
     destination.parent.mkdir(exist_ok=True, parents=True)

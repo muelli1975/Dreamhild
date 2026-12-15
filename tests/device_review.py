@@ -28,7 +28,9 @@ def review(folder,index):
         assert app.runtime_key==RUNTIMES[current]
         if index==0:
             assert app.state() == dict(app.model_defaults(), model=MODELS['jug'], size='1216 × 832',
-                                       method=LATENT, height='2160 px Höhe', seed='', prompt=START_PROMPT, negative='')
+                                       method=PROCEDURES[0], height='2160 px Höhe', seed='', prompt=START_PROMPT, negative='')
+            assert app.output_height() == 0
+            app.method.set(LATENT)
             assert app.output_height() == 2160 and app.upbox.instate(['!disabled'])
             app.put_text(app.prompt,positive)
             app.put_text(app.negative,negative)
