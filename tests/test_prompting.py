@@ -81,7 +81,7 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae')
         sources=set()
         for key,items in EXAMPLES.items():
-            if key in ('dreamxl', 'ponyv6', 'zavy') and not items:
+            if key in ('dreamxl', 'zavy') and not items:
                 continue
             self.assertEqual(len(items),3)
             for lang in ('de','en'):
@@ -92,7 +92,8 @@ class Prompts(unittest.TestCase):
                 with self.subTest(model=key,source=item['source']):
                     self.assertTrue(item['author'].strip())
                     self.assertTrue(item['source'].startswith(('https://civitai.com/images/', 'https://civitai.red/images/',
-                                                              'https://huggingface.co/SeeSee21/Z-Anime/')))
+                                                              'https://huggingface.co/SeeSee21/Z-Anime/',
+                                                              'https://anifusion.ai/models/pony-diffusion-v6/')))
                     self.assertNotIn(item['source'],sources)
                     sources.add(item['source'])
                     self.assertEqual('negative' in item,key not in DISTILLED)

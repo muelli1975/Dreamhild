@@ -1,6 +1,37 @@
 {
   "dreamxl": [],
-  "ponyv6": [],
+  "ponyv6": [
+    {
+      "title": {
+        "de": "Pony-Porträt",
+        "en": "Pony Portrait"
+      },
+      "author": "PurpleSmartAI",
+      "source": "https://civitai.com/images/5295116",
+      "prompt": "score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up, rating_safe, Zipp Storm, ((cute, little, fuzzy pony, fur)), (high quality, detailed, beautiful), shiny, adorable face, detailed beautiful eyes, diadema, sunlight, realistic, outstanding, countershading, detailed soft lighting, ear fluff, hoof on face, cinematic vintage photography",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Wald mit Glühwürmchen",
+        "en": "Forest with Fireflies"
+      },
+      "author": "Anifusion",
+      "source": "https://anifusion.ai/models/pony-diffusion-v6/#:~:text=magical%20forest%20at%20twilight",
+      "prompt": "Pony Diffusion V6 XL, score_9, score_8_up, score_7_up, score_6_up, source_anime, anime landscape, magical forest at twilight, glowing fireflies, detailed foliage, atmospheric lighting, no humans, scenery, fantasy environment",
+      "negative": ""
+    },
+    {
+      "title": {
+        "de": "Erfinderin in der Werkstatt",
+        "en": "Inventor in the Workshop"
+      },
+      "author": "Anifusion",
+      "source": "https://anifusion.ai/models/pony-diffusion-v6/#:~:text=steampunk%20inventor",
+      "prompt": "Pony Diffusion V6 XL, score_9, score_8_up, score_7_up, score_6_up, source_anime, 1girl, steampunk inventor, goggles, workshop tools, warm lamp light, half body, brass details",
+      "negative": ""
+    }
+  ],
   "zavy": [],
   "alb": [
     {
