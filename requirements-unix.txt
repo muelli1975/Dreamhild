@@ -1,0 +1,6 @@
+Pillow==11.3.0
+numpy==2.4.1
+websocket-client==1.8.0
+truststore==0.10.4
+customtkinter==5.2.2
+langdetect==1.0.9

@@ -1,6 +1,8 @@
 """Portable app paths, resumable downloads and pinned runtime installation."""
 from __future__ import annotations
 from language import tr
+from platform_runtime import (NVIDIA, AMD, CPU, MPS, COMFY_COMMIT, TORCH_VERSION, VISION_VERSION,
+                              LINUX_TORCH_INDEX, target_platform, device_config, python_path, compute_probe)
 import hashlib
 import json
 import os
@@ -20,7 +22,9 @@ from urllib.request import Request, urlopen
 
 VERSION = '0.5.72'
 RES = Path(__file__).resolve().parent
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else (RES.parent if RES.name == '_internal' else RES)
+PLATFORM = target_platform(RES)
+UNIX_RUNTIME = PLATFORM != 'windows'
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
 # The DreamShaper preload includes its defaults. Rendering resolves only active tokens.
 CAT['dream_checkpoint'] = CAT['dream'][:1]
@@ -43,16 +47,24 @@ CAT['assistant_cuda'].insert(0, CAT['assistant'][0])
 CAT['assistant_custom'] = CAT['assistant'][1:]
 CAT['assistant_cuda_custom'] = CAT['assistant_cuda'][1:]
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-NVIDIA, AMD, CPU = 'nvidia', 'amd', 'cpu'
-COMPUTE_DEVICES = {NVIDIA:'NVIDIA', AMD:'AMD (ROCm) · experimentell', CPU:'CPU'}
-RUNTIMES = {NVIDIA:'runtime', CPU:'runtime', AMD:'runtime_amd'}
+COMPUTE_DEVICES, DEFAULT_COMPUTE, RUNTIMES = device_config(PLATFORM)
 CAT['runtime_amd'].append(CAT['runtime'][1])  # Same 7-Zip extractor.
+if UNIX_RUNTIME:
+    # pip transfers have no reliable pre-download byte count. They are shown as setup, not zero-byte downloads.
+    for key in RUNTIMES.values():
+        CAT[key] = []
+    # The native llama-server executable is shipped in the Unix package.
+    CAT['assistant'] = CAT['assistant'][:1]
+    CAT['assistant_gemma'] = CAT['assistant_gemma'][:1]
+    CAT['assistant_custom'] = []
 
 
 def runtime_root(key):
     if key not in RUNTIMES.values():
         raise ValueError(key)
     parent = ROOT / 'backend'
+    if UNIX_RUNTIME:
+        return parent / key / (COMFY_COMMIT[:12]+'-'+unix_runtime_signature(key)['constraints'][:12])
     if key == 'runtime_amd':
         parent /= 'amd'
     return parent / 'ComfyUI_windows_portable'
@@ -97,7 +109,17 @@ def available_path(spec):
 
 def runtime_ready(key='runtime'):
     root = runtime_root(key)
+    if UNIX_RUNTIME:
+        return (python_path(root, PLATFORM).is_file() and (root/'ComfyUI/main.py').is_file()
+                and load_json(root/'.dreamhild-native.json', {}) == unix_runtime_signature(key))
     return all((root / p).is_file() for p in ('python_embeded/python.exe', 'ComfyUI/main.py', '.dreamhild-v1'))
+
+def unix_runtime_signature(key):
+    return {'runtime':key, 'comfy':COMFY_COMMIT,
+            'constraints':hashlib.sha256((RES/'constraints-comfy-unix.txt').read_bytes()).hexdigest()}
+
+def runtime_python(key):
+    return python_path(runtime_root(key), PLATFORM)
 
 
 # Independent model and runtime jobs may share files, including the receipt cache.
@@ -303,6 +325,9 @@ class Store:
     def install_runtime(self, key):
         if runtime_ready(key):
             return
+        if UNIX_RUNTIME:
+            self.install_unix_runtime(key)
+            return
         target = runtime_root(key)
         archive, extractor = self.ensure(key)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -327,3 +352,63 @@ class Store:
                 raise RuntimeError(tr('Der Zielordner der Laufzeit ist bereits belegt: ') + str(target))
             root.rename(target)
         archive.unlink(missing_ok=True)
+
+    def verify_compute(self, key):
+        compute = next(k for k,v in RUNTIMES.items() if v == key)
+        self.status(tr('Berechnungsgerät wird geprüft …'))
+        try:
+            self.command([runtime_python(key), '-I', '-X', 'utf8', '-c', compute_probe(compute)])
+        except (OSError, RuntimeError) as exc:
+            raise RuntimeError(tr('Das gewählte Berechnungsgerät ist nicht verfügbar. Details in logs/setup.log.')) from exc
+
+    def install_unix_runtime(self, key):
+        target = runtime_root(key)
+        compute = next(k for k,v in RUNTIMES.items() if v == key)
+        source = RES/'vendor/ComfyUI'
+        if not (source/'main.py').is_file():
+            raise RuntimeError(tr('Das native ComfyUI-Paket fehlt.'))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(target.parent).free < 8 * 1024**3:
+            raise OSError(tr('Für die ComfyUI-Laufzeit werden rund 8 GiB freier Platz zum Entpacken benötigt.'))
+        self.status(tr('ComfyUI · wird eingerichtet'))
+        with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+            stage = Path(temp)/'runtime'
+            stage.mkdir()
+            comfy = stage/'ComfyUI'
+            shutil.copytree(source, comfy)
+            environment = stage/'venv'
+            self.command([sys.executable, '-I', '-m', 'venv', environment])
+            python = environment/'bin/python'
+            executable = Path(sys.executable).resolve()
+            # The staging directory has one extra level: normalize the link for
+            # installation only after all pip commands have completed.
+            def pip(*packages, index='https://pypi.org/simple'):
+                self.command([python,'-I','-X','utf8','-m','pip','--isolated','--disable-pip-version-check',
+                              'install','--no-cache-dir','--only-binary=:all:','--index-url',index,
+                              '--constraint',RES/'constraints-comfy-unix.txt',*packages])
+            if PLATFORM == 'linux':
+                pip('torch=='+TORCH_VERSION, 'torchvision=='+VISION_VERSION,
+                    index='https://download.pytorch.org/whl/'+LINUX_TORCH_INDEX[compute])
+            pip('-r',comfy/'requirements.txt','protobuf==7.36.2','spandrel==0.4.2')
+            self.command([python,'-I','-c','import torch, google.protobuf, sentencepiece, spandrel'])
+            self.command([python,'-I','-c',compute_probe(compute)])
+            check(self.event)
+            # Match RestoRenate's relocatable venv convention.
+            for name in ('python', 'python3', 'python3.12', executable.name):
+                link = environment/'bin'/name
+                if link.exists() or link.is_symlink():
+                    link.unlink()
+                link.symlink_to(os.path.relpath(executable, target/'venv/bin'))
+            config = environment/'pyvenv.cfg'
+            config.write_text(''.join(line for line in config.read_text().splitlines(keepends=True)
+                                      if not line.startswith(('home = ', 'executable = ', 'command = '))))
+            write_json(stage/'.dreamhild-native.json', unix_runtime_signature(key))
+            if target.exists():
+                raise RuntimeError(tr('Der Zielordner der Laufzeit ist bereits belegt: ') + str(target))
+            stage.rename(target)
+            try:
+                # The marker is valid only when the installed, relocated interpreter runs.
+                self.verify_compute(key)
+            except BaseException:
+                shutil.rmtree(target)
+                raise

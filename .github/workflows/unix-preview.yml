@@ -1,0 +1,72 @@
+name: Dreamhild native engineering preview
+on:
+  push:
+    branches: [preview/unix-platforms]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: Linux
+          - os: macos-15
+            platform: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Support a virtual display on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Build native portable package
+        shell: bash
+        run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
+      - name: Pack and unpack the intended distribution format
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist extracted
+          if [[ $(uname -s) == Linux ]]; then
+            tar -C package -czf dist/Dreamhild_0.5.72_Linux_x64.tar.gz Dreamhild
+            tar -C extracted -xzf dist/Dreamhild_0.5.72_Linux_x64.tar.gz
+          else
+            ditto -c -k --sequesterRsrc --keepParent package/Dreamhild dist/Dreamhild_0.5.72_macOS_arm64.zip
+            ditto -x -k dist/Dreamhild_0.5.72_macOS_arm64.zip extracted
+          fi
+          (cd dist && shasum -a 256 Dreamhild_* > SHA256SUMS.txt)
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild package/Dreamhild
+      - name: Test portable GUI and model contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD/package/Dreamhild"
+          mv "$root" "$root portable"
+          root="$root portable"
+          "$root/runtime/python/bin/python3.12" -m unittest discover -s tests -p 'test_*.py'
+          if [[ $(uname -s) == Linux ]]; then
+            xvfb-run -a bash "$root/Start.sh" --smoke-test
+          else
+            bash "$root/Start.sh" --smoke-test
+          fi
+          test -f "$root/work/smoke-ok"
+      - name: Run real native CPU LCM and upscaler inference
+        shell: bash
+        run: |
+          root="$PWD/package/Dreamhild portable"
+          "$root/runtime/python/bin/python3.12" tests/unix_smoke.py "$root" --compute cpu
+      - name: Verify the initialized app can move
+        shell: bash
+        run: |
+          set -euo pipefail
+          mv "package/Dreamhild portable" "package/Dreamhild moved"
+          root="$PWD/package/Dreamhild moved"
+          python=$(find "$root/backend" -path '*/venv/bin/python' -print -quit)
+          "$python" -I -c 'from pathlib import Path; import sys, torch; assert Path(sys.base_prefix) == Path(sys.argv[1]) / "runtime/python"; assert (torch.ones(1)+1).item()==2' "$root"
+      - name: Show diagnostics
+        if: failure()
+        run: tail -n 50 package/Dreamhild*/logs/*.log || true
