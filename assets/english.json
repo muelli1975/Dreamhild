@@ -275,7 +275,6 @@
   "Bilddecoder wird geladen": "Loading image decoder",
   "DMD2-LoRA wird geladen": "Loading DMD2 LoRA",
   "Ausgabegröße wird angepasst": "Resizing output",
-  "Bildränder werden entfernt": "Cropping edges",
   "Upscaler wird geladen": "Loading upscaler",
   "Bearbeitung wird vorbereitet": "Preparing processing",
   "CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nWenn beide dieselbe NVIDIA-Grafikkarte nutzen, wechseln sich Chat und Bildgenerierung ab.\nBei knappem Grafikspeicher kann die CPU einen Teil des Modells übernehmen.": "CPU lets you chat while images are generated.\nWhen chat and image generation share the same NVIDIA GPU, they run one at a time.\nWhen GPU memory is limited, the CPU can handle part of the model.",
