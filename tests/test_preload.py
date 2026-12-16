@@ -11,6 +11,15 @@ from seeds import MAX_SEED, parse_seed, seed_from_metadata, variation_seeds
 
 
 class Preloads(unittest.TestCase):
+    def test_decimal_download_units(self):
+        from preload_models import amount
+        for size, expected in ((0, '0 Byte'), (999, '999 Byte'), (1000, '1.0 kB'),
+                               (24_655, '24.7 kB'), (1_000_000, '1.0 MB'),
+                               (999_900_000, '999.9 MB'), (1_000_000_000, '1.0 GB'),
+                               (6_938_040_706, '6.9 GB')):
+            with self.subTest(size=size):
+                self.assertEqual(amount(size), expected)
+
     def test_image_group_coverage(self):
         from preload_models import IMAGE_GROUPS, ASSISTANTS, EXTRAS, OPTIONAL_UPSCALERS, LABELS
         from dreamhild_workflows import MODELS
