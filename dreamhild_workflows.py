@@ -146,6 +146,16 @@ def methods_for(key):
     return (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
 
 
+def method_groups(key):
+    """Presentation only: split ordinary and optionally accelerated workflows."""
+    methods = methods_for(key)
+    accelerated = tuple(method for method in methods if method in (*LCM_METHODS, TURBO_BASE, TURBO))
+    if not accelerated:
+        return ((None, methods),)
+    ordinary = tuple(method for method in methods if method not in accelerated)
+    return (('Standardverfahren', ordinary), ('Beschleunigte Verfahren', accelerated))
+
+
 
 def use_glasses(recipe):
     return recipe.get('glasses') is True and recipe['model'] in GLASSES_MODELS

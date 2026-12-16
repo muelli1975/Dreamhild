@@ -1,4 +1,6 @@
 {
+  "Standardverfahren": "Standard methods",
+  "Beschleunigte Verfahren": "Accelerated methods",
   "Kein eindeutiges Grundbild im Ordner · Nur Ansicht": "No unique base image in this folder · View only",
   "Bild wird mit Kandinsky ImageSR vergrößert": "Upscaling with Kandinsky ImageSR",
   "Hires Fix · Latent 2-Pass": "Hires Fix · Latent 2-Pass",

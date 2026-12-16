@@ -172,8 +172,8 @@ def apply_theme(window):
               background=[('disabled', HOVER_BG), ('active', BORDER)],
               selectbackground=[('disabled', PANEL_BG), ('readonly', PANEL_BG)],
               selectforeground=[('disabled', DISABLED), ('readonly', TEXT)])
-    # Target sizes need individually disabled menu entries. Keep the same
-    # field, padding and arrow as Procedure, replacing only its editable area.
+    # Target sizes and procedures use native grouped menus. Keep the combobox
+    # field, padding and arrow, replacing only its editable area.
     def menu_layout(elements):
         for name, options in elements:
             if 'children' in options:

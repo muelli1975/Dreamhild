@@ -15,7 +15,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
-from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES
+from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -84,6 +84,55 @@ def check_menu_text(box, name):
         assert box.winfo_width() >= probe.winfo_reqwidth(), (name, box.winfo_width(), probe.winfo_reqwidth())
     finally:
         probe.destroy()
+
+
+def check_method_menu(app, win, sizes, folder):
+    from dreamhild_workflows import MODELS, LCM_PIXEL
+    from language import tr
+    from theme import GOLD
+    original = app.state()
+    original_lang = app.language
+    original_geometry = win.geometry()
+    for lang in ('de', 'en'):
+        app.change_language(lang)
+        for width, height, name in (sizes[0],sizes[-1]):
+            win.geometry(f'{width}x{height}+0+0')
+            for key, label in MODELS.items():
+                app.restore(dict(model=label,method=PROCEDURES[0]))
+                win.update()
+                menu = app.method_menu
+                assert menu.cget('disabledforeground') == GOLD
+                index = 0
+                for heading, choices in method_groups(key):
+                    if heading is not None:
+                        assert menu.type(index) == 'command'
+                        assert menu.entrycget(index,'state') == 'disabled'
+                        assert menu.entrycget(index,'label') == tr(heading)
+                        index += 1
+                    for method in choices:
+                        assert menu.type(index) == 'radiobutton'
+                        assert menu.entrycget(index,'label') == METHOD_NAMES[method]
+                        assert menu.entrycget(index,'value') == method
+                        menu.invoke(index)
+                        win.update_idletasks()
+                        assert app.method.get() == method and app.state()['method'] == method
+                        check_menu_text(app.methodbox,METHOD_NAMES[method])
+                        index += 1
+                assert menu.index('end') == index-1
+                if key in ('dream','jug','z') and name == sizes[-1][2]:
+                    menu.post(app.methodbox.winfo_rootx(),app.methodbox.winfo_rooty()+app.methodbox.winfo_height())
+                    win.update()
+                    ImageGrab.grab().save(folder/f'Dreamhild-method-{key}-{lang}.png')
+                    menu.unpost()
+                    app.method_hints.hide()
+            app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
+            app.restore(dict(model=MODELS['z']))
+            assert app.method.get() == PROCEDURES[0]
+            assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+    app.change_language(original_lang)
+    app.restore(original)
+    win.geometry(original_geometry)
+    win.update()
 
 
 def main():
@@ -225,11 +274,10 @@ def check_interface():
         for width,height,name in (sizes[0],sizes[-1]):
             win.geometry(f'{width}x{height}+0+0')
             win.update()
-            assert app.methodbox.get() == 'Hires Fix · Latent 2-Pass'
-            x, _, glyph, _ = app.methodbox.bbox(len(app.methodbox.get())-1)
-            assert glyph > 0 and x+glyph <= app.methodbox.winfo_width()-12
+            check_menu_text(app.methodbox, 'Hires Fix · Latent 2-Pass')
             assert ('länger' if language=='de' else 'longer') in app.method_hint(LATENT_TWO_PASS)
             snapshot(win,folder/(name+'-2-Pass-'+language+'.png'))
+    check_method_menu(app, win, sizes, folder)
     app.method.set(PROCEDURES[0])
     win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
@@ -411,7 +459,7 @@ def check_interface():
     app.change_language('en')
     win.update()
     assert assistant.entry.get('1.0', 'end-1c') == 'Sonnenaufgang am Meer'
-    assert app.state() == original and app.methodbox.get() == 'Base'
+    assert app.state() == original and app.methodbox.cget('text') == 'Base'
     assert assistant.message_label.cget('text') == 'Message'
     assistant.choose_model('gemma')
     assistant.build_model_menu()
@@ -425,8 +473,8 @@ def check_interface():
     assert app.profile_menu.entrycget(0,'label') == 'Model defaults'
     assert assistant.title().startswith('Prompt Assistant · ')
     snapshot(assistant,folder/'Dreamhild-Prompt-Assistant-English.png')
-    app.methodbox.current(1)
-    app.methodbox.event_generate('<<ComboboxSelected>>')
+    menu, index = app.method_menu.choices[PROCEDURES[1]]
+    menu.invoke(index)
     win.update()
     assert app.method.get() == PROCEDURES[1]
     app.change_language('de')
@@ -1079,15 +1127,16 @@ def check_interface():
         win.update()
         app.methodbox.event_generate('<Enter>')
         deadline=time.monotonic()+3
-        while not app.methodbox.winfo_children() and time.monotonic()<deadline:
+        while app.method_hints.window is None and time.monotonic()<deadline:
             win.update();time.sleep(.02)
-        popup,=app.methodbox.winfo_children()
+        popup=app.method_hints.window
+        assert popup is not None
         tip,=popup.winfo_children()
         assert expected in tip.cget('text') and '3157 × 2160 px' in tip.cget('text')
         assert app.up.get() in tip.cget('text')
         app.methodbox.event_generate('<Leave>')
         win.update()
-        assert not app.methodbox.winfo_children()
+        assert app.method_hints.window is None
     from dreamhild_workflows import WORK_SIZE, TURBO, SD15_LATENT, SD15_PIXEL
     for model,method,size,expected in [('dream',SD15_LATENT,'512 × 768',1536),
             ('dream',SD15_PIXEL,'512 × 768',1536),('jug',LATENT,'1216 × 832',1248),
@@ -1114,9 +1163,7 @@ def check_interface():
             win.geometry(f'{width}x{height}+0+0')
             for method in (LCM_BASE,LCM_LATENT,LCM_PIXEL):
                 app.method.set(method); win.update()
-                assert app.methodbox.get() == METHOD_NAMES[method]
-                x, _, glyph, _ = app.methodbox.bbox(len(app.methodbox.get())-1)
-                assert glyph > 0 and x+glyph <= app.methodbox.winfo_width()-12
+                check_menu_text(app.methodbox, METHOD_NAMES[method])
             snapshot(win,folder/(name+'-LCM-'+lang+'.png'))
     app.change_language('de')
     app.restore(dict(model=MODELS['dream'],method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
@@ -1254,7 +1301,8 @@ def check_interface():
     win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert tuple(app.methodbox['values']) == ('Base','Upscale')
+    assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+    assert app.method_menu.index('end') == 1
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']
@@ -1463,20 +1511,22 @@ def check_interface():
         win.update()
         default_size='{} × {}'.format(*sizes_for(key)[0])
         assert app.format.get()==default_size and app.profile.get()=='Modellvorgabe',key
-        assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
+        assert tuple(app.method_menu.choices)==tuple(m for _,group in method_groups(key) for m in group)
         assert len(app.formatbox['values'])==len(sizes_for(key))
-        for method in app.method_choices.values:
+        for method in app.method_menu.choices:
             assert app.method_hint(method), (key, method)
         for choice in app.size_menu.choices:
             assert 'px' in app.height_hint(choice), (key, choice)
         if key in SD15:
-            assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_choices.values
+            assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_menu.choices
             assert app.up.get()==UPSCALERS['ultra']
-            assert CLASSIC in app.method_choices.values
+            assert CLASSIC in app.method_menu.choices
             app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
             assert app.method.get() == CLASSIC
             first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',cyber='NickelbackFS 4×')[key]
-            assert app.methodbox['values'][-1] == 'Hires Fix · Ultimate'
+            assert method_groups(key)[0][1][-1] == CLASSIC
+            menu,index = app.method_menu.choices[CLASSIC]
+            assert menu.entrycget(index,'label') == 'Hires Fix · Ultimate'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
             assert f'{first} → Siax' in app.summary.get()
@@ -1495,7 +1545,7 @@ def check_interface():
             assert app.output_height()==2160 and app.scaling.winfo_ismapped()
             assert app.final_box.winfo_ismapped() and app.final_box.instate(['!disabled'])
             assert not app.size_button.winfo_ismapped() and '4× UltraSharp' in app.method_hint(CLASSIC)
-            assert not app.upbox.winfo_ismapped() and tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
+            assert not app.upbox.winfo_ismapped() and tuple(app.method_menu.choices)==tuple(m for _,group in method_groups(key) for m in group)
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
                 app.restore(dict(model=label,size=size,method=CLASSIC))
@@ -1892,7 +1942,7 @@ def check_interface():
         app.method.set(PROCEDURES[0])
         win.update()
         assert preview_geometry()==original
-    app.methodbox.current(2); app.method.set(PROCEDURES[2])
+    app.method.set(PROCEDURES[2])
     win.update()
     assert app.scaling.winfo_ismapped() and app.apply.winfo_ismapped() and app.output_height()==2160
     def result_text(method,size,up=None,final=None):
@@ -1973,7 +2023,7 @@ def check_interface():
     check_navigation(False,True)
     app.prev_button.invoke()
     assert app.history.current()==0 and app.variant is None and app.canvas.left is fixture
-    app.methodbox.current(0); app.method.set(PROCEDURES[0])
+    app.method.set(PROCEDURES[0])
     win.update()
     assert app.apply.winfo_ismapped() and app.apply.instate(['disabled']) and app.output_height()==0
     # While parked on an older image, a new base and its variant stay paired.

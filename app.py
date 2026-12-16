@@ -1,5 +1,5 @@
 """Dreamhild – portable Windows front end."""
-from language import ChoiceLabels, ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
+from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
 from pathlib import Path
@@ -37,7 +37,7 @@ from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -390,13 +390,24 @@ class App:
         method_row = ttk.Frame(form)
         method_row.grid(row=7, column=0, sticky='ew')
         method_row.columnconfigure(0, minsize=label_width)
-        method_row.columnconfigure(1, weight=1)
         label(method_row,tr('Verfahren')).grid(row=0,column=0,sticky='w')
-        self.methodbox = choices(method_row,self.method,methods_for(self.prompt_model),1)
-        self.method_choices = ChoiceLabels(self.methodbox, self.method, methods_for(self.prompt_model), METHOD_NAMES.__getitem__)
+        self.method_display = tk.StringVar(value=METHOD_NAMES[self.method.get()])
+        self.method.trace_add('write', lambda *_: self.method_display.set(METHOD_NAMES[self.method.get()]))
+        self.methodbox = ttk.Menubutton(method_row,textvariable=self.method_display,style='Target.TCombobox')
+        self.controls.append((self.methodbox,'normal'))
+        # Match the target-size field and reserve the widest method at the active font/DPI.
+        probe = ttk.Menubutton(method_row,style=self.methodbox.cget('style'))
+        method_width = 0
+        for name in METHOD_NAMES.values():
+            probe.configure(text=name)
+            method_width = max(method_width,probe.winfo_reqwidth())
+        probe.destroy()
+        method_row.columnconfigure(1,weight=1,minsize=method_width)
+        self.method_menu = SelectionMenu(self.methodbox,self.method,**grouped_options)
+        self.methodbox.configure(menu=self.method_menu)
         self.methodbox.grid(row=0,column=1,sticky='ew')
-        self.method_hints = ModelHints(self.methodbox, self.method.get, lambda: self.language, self.method_hint)
-        self.method_hints.bind_choices(lambda: self.method_choices.values)
+        self.method_hints = ModelHints(self.methodbox,self.method.get,lambda:self.language,self.method_hint)
+        self.method_hints.bind_menu(self.method_menu)
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,minsize=label_width)
@@ -555,6 +566,20 @@ class App:
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
 
+    def populate_methods(self,key):
+        methods = methods_for(key)
+        menu = self.method_menu
+        self.method_hints.hide()
+        menu.clear_entries()
+        for heading, group in method_groups(key):
+            if heading is not None:
+                menu.add_heading(tr(heading))
+            for method in group:
+                menu.add_choice(METHOD_NAMES[method],method,None,menu=menu)
+        if self.method.get() not in methods:
+            self.method.set(methods[0])
+        menu.update_marks()
+
     def fill_upscale_menu(self):
         for menu in (self.up_menu,self.final_menu):
             self.populate_upscalers(menu)
@@ -699,10 +724,7 @@ class App:
         self.formatbox.configure(values=[SIZE_LABELS[size] for size in options])
         if self.format.get() not in options:
             self.format.set(options[0])
-        methods=methods_for(key)
-        self.method_choices.set_values(methods)
-        if self.method.get() not in methods:
-            self.method.set(methods[0])
+        self.populate_methods(key)
         negative_tab=self.prompt_tabs['Negativ']
         negative_tab.master.columnconfigure(2,minsize=negative_tab.winfo_reqwidth()+2)
         if key in DISTILLED:
