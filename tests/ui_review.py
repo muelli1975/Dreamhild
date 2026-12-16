@@ -101,7 +101,7 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
-                assert menu.cget('disabledforeground') == GOLD
+                assert str(menu.cget('disabledforeground')) == GOLD
                 index = 0
                 for heading, choices in method_groups(key):
                     if heading is not None:
