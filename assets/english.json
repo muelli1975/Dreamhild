@@ -398,7 +398,7 @@
   "CircleStone Non-Commercial License 1.2. Die Nutzung des Modells ist auf nichtkommerzielle Zwecke beschränkt; für die Nutzung erzeugter Bilder gelten die Lizenzbedingungen.": "CircleStone Non-Commercial License 1.2. Model use is limited to non-commercial purposes; use of generated images is subject to the license terms.",
   "Apache 2.0 für Qwen-Image-2512 und die Lightning-LoRA von LightX2V.": "Apache 2.0 for Qwen-Image-2512 and the LightX2V Lightning LoRA.",
   "LCM generiert das Grundbild in 6 Schritten. Der Negativprompt bleibt bei CFG 1 wirkungslos.": "LCM generates the base image in 6 steps. The negative prompt has no effect at CFG 1.",
-  "LCM: 6 + 4 Schritte. Der Negativprompt bleibt bei CFG 1 wirkungslos.": "LCM: 6 + 4 steps. The negative prompt has no effect at CFG 1.",
+  "LCM: 6 + {} Schritte. Der Negativprompt bleibt bei CFG 1 wirkungslos.": "LCM: 6 + {} steps. The negative prompt has no effect at CFG 1.",
   "LCM-LoRA wird geladen": "Loading LCM LoRA",
   "Beschleunigt die drei LCM-Verfahren für SD 1.5.": "Accelerates the three LCM workflows for SD 1.5."
 }

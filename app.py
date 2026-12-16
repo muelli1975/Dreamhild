@@ -29,7 +29,7 @@ from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, ordinary_method
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, load_files
 from prompting import EXAMPLES, NEGATIVE, POSITIVE, START_PROMPT
@@ -1400,7 +1400,7 @@ class App:
         if method == LCM_BASE:
             return tr('LCM generiert das Grundbild in 6 Schritten. Der Negativprompt bleibt bei CFG 1 wirkungslos.')
         if method in LCM_HIRES:
-            return self.method_hint(ordinary_method(method)) + ' ' + tr('LCM: 6 + 4 Schritte. Der Negativprompt bleibt bei CFG 1 wirkungslos.')
+            return self.method_hint(ordinary_method(method)) + ' ' + tr('LCM: 6 + {} Schritte. Der Negativprompt bleibt bei CFG 1 wirkungslos.', LCM_REFINE_STEPS[ordinary_method(method)])
         if method == TURBO_BASE:
             return tr('DMD2 beschleunigt die Generierung. Das Grundbild entsteht in 8 Schritten.')
         if method == PROCEDURES[0]:

@@ -64,6 +64,7 @@ LCM_LATENT = 'LCM · Hires Fix · Latent'
 LCM_PIXEL = 'LCM · Hires Fix · Upscaler'
 LCM_METHODS = (LCM_BASE, LCM_LATENT, LCM_PIXEL)
 LCM_HIRES = (LCM_LATENT, LCM_PIXEL)
+LCM_REFINE_STEPS = {SD15_LATENT: 4, SD15_PIXEL: 3}
 SD15_HIRES = (SD15_LATENT, SD15_PIXEL, *LCM_HIRES)
 
 def ordinary_method(method):
@@ -202,7 +203,7 @@ def sample(recipe, latent, *, second_pass=None, turbo=False, pass_index=0):
     if turbo:
         steps,cfg,sampler,scheduler,denoise = (4 if second_pass is not None else 8),1.5,'euler_ancestral','beta',(.6 if second_pass is not None else 1)
     if use_lcm(recipe):
-        steps,cfg,sampler,scheduler = (6 if second_pass is None else 4),1.0,'lcm','sgm_uniform'
+        steps,cfg,sampler,scheduler = (6 if second_pass is None else LCM_REFINE_STEPS[second_pass]),1.0,'lcm','sgm_uniform'
     return node('KSampler',model=['81' if use_lcm(recipe) else '10' if turbo or key in Z_MODELS else '9' if use_glasses(recipe) else '1',0],positive=['3',0],negative=['4',0],
                 latent_image=latent,seed=recipe['seed'],steps=steps,cfg=cfg,sampler_name=sampler,
                 scheduler=scheduler,denoise=denoise)

@@ -50,7 +50,7 @@ class LCMWorkflowTests(unittest.TestCase):
                             with self.subTest(key=key,size=(w,h),method=method,fresh=fresh,target=target):
                                 graph=output_graph(r,'base.png',FILES,'ultra',target,True,method=method,
                                                    fresh=fresh,final_upscaler='remacri')
-                                self.assert_lcm(graph,slot,4,denoise)
+                                self.assert_lcm(graph,slot,4 if method==LCM_LATENT else 3,denoise)
                                 self.assertEqual(selected_height(method,WORK_SIZE,w,h),h*2)
                                 self.assertEqual(uses_upscaler(method,w,h,target),method==LCM_PIXEL or target>h*2)
                                 if method==LCM_LATENT:

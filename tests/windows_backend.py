@@ -214,10 +214,10 @@ def check_lcm(store,event,report):
         shutil.copyfile(base,engine.input/'lcm.png')
         for method,slot,denoise in ((LCM_LATENT,'16',.55),(LCM_PIXEL,'52',.35)):
             graph=output_graph(recipe,'lcm.png',names,'ultra',256,True,method=method,fresh=True)
-            assert (graph[slot]['inputs']['steps'],graph[slot]['inputs']['denoise'])==(4,denoise)
+            assert (graph[slot]['inputs']['steps'],graph[slot]['inputs']['denoise'])==((4 if method==LCM_LATENT else 3),denoise)
             render(graph,dict(recipe,source=base.name,method=method,
                               upscaler='ultra' if method==LCM_PIXEL else None),(384,256))
-        print('Actual SD 1.5 LCM 6-step base and both 4-step Hires passes verified on Windows CPU.',flush=True)
+        print('Actual SD 1.5 LCM 6-step base and 4-step latent and 3-step pixel Hires passes verified on Windows CPU.',flush=True)
     finally:
         engine.stop()
 
