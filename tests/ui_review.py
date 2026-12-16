@@ -1342,7 +1342,8 @@ def check_interface():
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
-    assert len(glasses_models)==12
+    assert glasses_models == {'real','jug','alb','art','night','cyberxl','dreamxl',
+                              'illsemi','ill','perfect','pony','ponysemi','ponyultra'}
     # The model's own default wins over the previous automatic size.
     previous_state, previous_explicit = app.state(), app.size_explicit
     app.restore(dict(model=MODELS['jug'], size='1216 × 832', method=PROCEDURES[0]))
