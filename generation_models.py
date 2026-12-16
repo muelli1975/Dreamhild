@@ -4,10 +4,10 @@ See docs/generation-models.md for the pinned download and workflow sources.
 NEW_MODELS = {'flux3': 'FLUX.3 Image Klein · INT8', 'qwen2512': 'Qwen-Image-2512 · Lightning', 'anima': 'Anima Turbo · v1.2'}
 NEW_SIZES = {
     # BFL and Anima: ComfyUI ResolutionSelector at one megapixel, divisible by 16.
-    'flux3': [(1024,1024),(1248,832),(832,1248),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
-    'anima': [(1024,1024),(1248,832),(832,1248),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
-    # Explicit model-card sizes, in square-first order.
-    'qwen2512': [(1328,1328),(1664,928),(928,1664),(1472,1104),(1104,1472),(1584,1056),(1056,1584)],
+    'flux3': [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
+    'anima': [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
+    # Explicit model-card sizes, in landscape 3:2-first order.
+    'qwen2512': [(1584,1056),(1056,1584),(1328,1328),(1664,928),(928,1664),(1472,1104),(1104,1472)],
 }
 NEW_ROLES = {
     'flux3': ('modern_model','modern_text','modern_vae','modern_enhancer'),

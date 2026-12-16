@@ -23,6 +23,9 @@ class Workflows(unittest.TestCase):
 
     def test_z_image_base_and_regular_upscale(self):
         from dreamhild_workflows import Z_SIZES, Z_MODELS, PROCEDURES, methods_for
+        self.assertEqual(Z_SIZES[0],(1536,1024))
+        self.assertNotIn((1920,1080),Z_SIZES)
+        self.assertNotIn((1080,1920),Z_SIZES)
         for model in Z_MODELS:
             files = dict(z_model='model', z_text='text', z_vae='vae')
             base = base_graph(dict(RECIPE,model=model), files)
@@ -31,6 +34,11 @@ class Workflows(unittest.TestCase):
             self.assertEqual(methods_for(model), PROCEDURES[:2])
             for w,h in Z_SIZES:
                 recipe = dict(RECIPE,model=model,width=w,height=h)
+                self.assertEqual((w%16,h%16),(0,0))
+                graph=base_graph(recipe,files)
+                self.assertEqual((graph['5']['inputs']['width'],graph['5']['inputs']['height']),(w,h))
+                self.assertEqual(graph['99']['inputs']['images'],['7',0])
+                self.assertFalse(any(n['class_type']=='ImageCrop' for n in graph.values()))
                 for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
                     graph = output_graph(recipe,'saved.png',dict(FILES,esrplus2='2x',esrplus4='4x'),
                                          up,2*h,False,method=PROCEDURES[1])
@@ -205,10 +213,13 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(graph['6']['inputs']['steps'],16 if key=='flux3' else 8)
                 self.assertEqual(graph['6']['inputs']['cfg'],1.0)
             else:self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
-            if key=='z':
-                graph=base_graph(dict(recipe,width=1920,height=1080),files)
-                self.assertEqual(graph['5']['inputs']['height'],1088)
-                self.assertEqual(graph['12']['inputs']['height'],1080)
+            if key in ('z','zanime'):
+                for w,h in ((1920,1080),(1080,1920)):
+                    with self.assertRaises(ValueError):
+                        base_graph(dict(recipe,width=w,height=h),files)
+                params=graph['6']['inputs']
+                self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
+                                 (9 if key=='z' else 8,1,'euler_ancestral','beta',1))
             for method in (LATENT,TURBO):
                 if method not in methods_for(key):
                     continue

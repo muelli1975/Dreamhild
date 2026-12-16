@@ -84,7 +84,7 @@ ORIGINAL_HIRES = {
 }
 SD15 = tuple(ORIGINAL_HIRES)
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
-Z_SIZES = [(1920,1080), (1080,1920), (1024,1024), (1024,1536), (1536,1024), (1920,1088), (1088,1920),
+Z_SIZES = [(1536,1024), (1024,1536), (1024,1024), (1920,1088), (1088,1920),
            (1152,896), (896,1152), (1152,864), (864,1152), (1248,832), (832,1248),
            (1280,720), (720,1280), (1344,576), (576,1344),
            (1216,832), (832,1216), (1344,768), (768,1344)]
@@ -231,16 +231,13 @@ def base_graph(recipe, files):
     graph = conditioning(recipe, files, turbo)
     z = recipe['model'] in Z_MODELS
     width,height=recipe['width'],recipe['height']
+    if z and (width%16 or height%16):
+        raise ValueError(tr('Die Bildseiten müssen durch 16 teilbar sein.'))
     graph['5'] = node('EmptySD3LatentImage' if z else 'EmptyLatentImage',
-                      width=ceil(width/16)*16 if z else width, height=ceil(height/16)*16 if z else height,batch_size=1)
+                      width=width, height=height, batch_size=1)
     graph['6'] = sample(recipe, ['5', 0], turbo=turbo)
     graph['7'] = node('VAEDecode', samples=['6', 0], vae=['11',0] if z else ['1',2])
-    image=['7',0]
-    if z and (width%16 or height%16):
-        graph['12']=node('ImageCrop',image=image,width=width,height=height,
-                         x=(ceil(width/16)*16-width)//2,y=(ceil(height/16)*16-height)//2)
-        image=['12',0]
-    graph['99'] = save(image, 'base')
+    graph['99'] = save(['7',0], 'base')
     return graph
 
 def resize(image, width, height):

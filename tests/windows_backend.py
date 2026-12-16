@@ -281,7 +281,7 @@ def main():
     try:
         engine.start({'ultra':ultra},report,event)
         for name in ['VOSR2ModelLoader','VOSR2Upscale','SeedVR2Preprocess','SeedVR2Conditioning',
-                     'LatentUpscaleBy','LoraLoader','ImageCrop','EmptySD3LatentImage','ModelSamplingAuraFlow','CLIPLoader',
+                     'LatentUpscaleBy','LoraLoader','EmptySD3LatentImage','ModelSamplingAuraFlow','CLIPLoader',
                      'ConditioningZeroOut','SeedVR2PostProcessing','CheckpointLoaderSimple','CLIPSetLastLayer','KSampler','UpscaleModelLoader']:
             info=engine.api('/object_info/'+name)
             if name not in info:raise AssertionError('Knoten fehlt: '+name)

@@ -27,7 +27,7 @@ STAGES = {
     'CLIPLoader': 'Textencoder wird geladen', 'TextGenerateV2': 'Prompt wird erweitert',
     'LoraLoaderModelOnly': 'Lightning-LoRA wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
-    'ImageCrop': 'Bildränder werden entfernt', 'ImageUpscaleWithModel': 'Bild wird hochskaliert',
+    'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert',

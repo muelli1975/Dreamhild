@@ -1240,7 +1240,7 @@ def check_interface():
                 if index in (0,1,3,4):
                     snapshot(win,folder/f'Dreamhild-target-{lang}-{width}-{index}.png')
     win.geometry(previous_geometry)
-    app.restore(dict(model=MODELS['z'],size='1920 × 1080',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
+    app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
     assert tuple(app.methodbox['values']) == ('Base','Upscale')
     assert WORK_SIZE not in app.size_menu.choices
@@ -1283,7 +1283,7 @@ def check_interface():
         assert app.start.instate(['disabled'])
         app.side_pixels.set('2401')
         assert app.height_hint(scale_sizes.SHORT).startswith('Start · ')
-        assert not app.start.instate(['disabled']) and '4268 × 2401' in app.summary.get()
+        assert not app.start.instate(['disabled']) and '4237 × 2401' in app.summary.get()
         win.update()
         snapshot(win,folder/f'Dreamhild-size-{lang}.png')
     saved_size=app.state()
@@ -1297,11 +1297,15 @@ def check_interface():
             ('zanime','1024 × 1536','flux','1024 × 1536'),
             ('real','1024 × 1024','flux','1024 × 1024'),
             ('dream','640 × 512','cyber','640 × 512'),
-            ('z','1080 × 1920','zanime','1080 × 1920'),
+            ('z','1088 × 1920','zanime','1088 × 1920'),
             ('zanime','1024 × 1536','z','1024 × 1536'),
             ('real','896 × 1152','zanime','896 × 1152'),
             ('real','1216 × 832','cyber','768 × 512'),
-            ('dream','512 × 768','zanime','1920 × 1080')):
+            ('dream','512 × 768','zanime','1536 × 1024'),
+            ('dream','512 × 768','z','1536 × 1024'),
+            ('dream','512 × 768','flux3','1248 × 832'),
+            ('dream','512 × 768','anima','1248 × 832'),
+            ('dream','512 × 768','qwen2512','1584 × 1056')):
         app.restore(dict(model=MODELS[source],size=size))
         menu,index=app.model_menu.choices[MODELS[destination]]
         menu.invoke(index)

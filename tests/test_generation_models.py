@@ -35,6 +35,10 @@ class GenerationModels(TestCase):
         self.assertEqual(CAT['qwen2512'][2],CAT['anima'][2])
         self.assertEqual(CAT['flux3'][2],CAT['flux'][2])
 
+    def test_landscape_defaults(self):
+        for key,size in {'flux3':(1248,832),'anima':(1248,832),'qwen2512':(1584,1056)}.items():
+            self.assertEqual(sizes_for(key)[0], size)
+
     def test_graph_and_metadata_each_supported_size(self):
         expected={'flux3':(16,'flux3','EmptyFlux2LatentImage'),
                   'qwen2512':(8,'qwen_image','EmptySD3LatentImage'),

@@ -25,7 +25,7 @@ class ComfyPNG(unittest.TestCase):
             path=Path(folder)/'base.png'
             for key in MODELS:
                 with self.subTest(key=key):
-                    width,height=(1920,1080) if key=='z' else sizes_for(key)[0]
+                    width,height=sizes_for(key)[0]
                     filename=Path(CAT[key][0]['path']).name
                     files=dict(checkpoint=filename,z_model=filename,z_text='t',z_vae='v',
                                flux_model=filename,flux_clip='clip',flux_text='t',flux_vae='v',modern_model=filename,modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')

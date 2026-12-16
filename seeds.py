@@ -186,16 +186,10 @@ def _comfy_values(graph):
             if len(candidates)==1:
                 row[name]=candidates.pop()
         if single_pass and len(outputs)==1 and 'size' in row:
-            # Only a direct decoded text-to-image pass (possibly cropped for Z-Image).
+            # Only a direct decoded text-to-image pass.
             def child(node,port):
                 return source(graph.get(node,('',{}))[1].get(port))
             decoder=child(outputs[0],'images')
-            if graph.get(decoder,('',{}))[0]=='ImageCrop':
-                crop=graph[decoder][1]
-                dims=tuple(crop.get(k) for k in ('width','height'))
-                if all(type(n) is int and n>0 for n in dims):
-                    row['size']=dims
-                decoder=child(decoder,'image')
             if (graph.get(decoder,('',{}))[0] in ('VAEDecode','VAEDecodeTiled')
                     and child(decoder,'samples')==key and not any(graph[n][0]=='LoadImage' for n in latent)):
                 row['base']=True
