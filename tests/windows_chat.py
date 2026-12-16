@@ -96,8 +96,11 @@ def check_stream(root, app, model, *, short_brief=False):
             # promise of a draft is not.
             assert '?' in answer['content'] and not draft_announcement(answer['content'])[0], answer
         else:
-            assert len(items) == 1, (model, items, answer)
-            assert chat.drafts[items[0][1]][1].strip()
+            # An open image brief may yield any number of useful drafts.
+            # The explicit single-draft requests must still return one.
+            if not short_brief:
+                assert len(items) == 1, (model, items, answer)
+            assert items and all(chat.drafts[item[1]][1].strip() for item in items), (model, items, answer)
     if model == 'night':
         assert 'compass' in chat.drafts[chat.latest[0]][1].casefold(), chat.drafts[chat.latest[0]]
     assert chat.chat.yview()[1] == 1 and chat.chat.dlineinfo('end-1c')

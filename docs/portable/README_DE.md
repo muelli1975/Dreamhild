@@ -6,7 +6,7 @@ Das ZIP vollständig in einen kurzen, beschreibbaren Ordner entpacken, etwa `D:\
 
 Unter **Berechnung** stehen NVIDIA, CPU und AMD (ROCm, experimentell) zur Wahl. Ein Gerätewechsel wird beim nächsten Programmstart wirksam. CPU und GPU merken sich Verfahren und Ausgabegröße getrennt.
 
-**Modelle vorab laden …** zeigt den verbleibenden Downloadumfang. Über **Details** sind die einzelnen Dateien einsehbar. Das Fenster lässt sich während der Übertragung ausblenden. Sobald die Laufzeit und das gewählte Bildmodell bereitstehen, ist die Berechnung auch offline möglich. Die verwalteten Modelle liegen im Unterordner `models`.
+**Modelle vorab laden …** zeigt den verbleibenden Downloadumfang. Das Fenster lässt sich während der Übertragung ausblenden. Sobald die Laufzeit und das gewählte Bildmodell bereitstehen, ist die Berechnung auch offline möglich. Die verwalteten Modelle liegen im Unterordner `models`.
 
 ## Bilder erzeugen und vergleichen
 

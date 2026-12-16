@@ -6,7 +6,7 @@ Extract the entire ZIP into a short, writable folder such as `D:\Dreamhild`. Ope
 
 Under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimental). Restart Dreamhild to apply a device change. CPU and GPU keep separate processing and output size settings.
 
-**Download models …** shows the remaining download size. Expand **Details** to see individual files. You can hide the window while files download. Once the runtime and selected image model are ready, generation works offline. Managed model files are stored in the `models` subfolder.
+**Download models …** shows the remaining download size. You can hide the window while files download. Once the runtime and selected image model are ready, generation works offline. Managed model files are stored in the `models` subfolder.
 
 ## Generate and compare images
 

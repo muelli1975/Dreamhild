@@ -1,8 +1,10 @@
-# Dreamhild 0.5.69
+# Dreamhild
 
 [Deutsch](README_DE.md) · [User guide](docs/portable/README_EN.md)
 
 Dreamhild is a portable Windows x64 application for generating images locally with ComfyUI. Choose an image model, write a prompt and generate a base image. You can refine or upscale the result, compare variants side by side and save a colour look. An optional local prompt assistant helps draft image descriptions.
+
+The Windows version is currently in pre-release testing.
 
 ## Quick start
 

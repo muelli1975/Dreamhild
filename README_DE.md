@@ -1,8 +1,10 @@
-# Dreamhild 0.5.69
+# Dreamhild
 
 [English](README.md) · [Bedienungsanleitung](docs/portable/README_DE.md)
 
 Dreamhild ist ein portables Windows-Programm zur lokalen Bildgenerierung mit ComfyUI. Aus einem Prompt erzeugt ein Bildmodell zunächst ein Grundbild. Dieses lässt sich verfeinern, vergrößern und direkt mit seinen Varianten vergleichen. Farblooks lassen sich als zusätzliche Variante speichern. Eine optionale lokale Prompt-Assistenz hilft beim Formulieren von Bildideen.
+
+Die Windows-Version befindet sich derzeit in der Testphase vor der ersten Veröffentlichung.
 
 ## Schnellstart
 
