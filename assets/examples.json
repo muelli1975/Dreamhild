@@ -627,7 +627,91 @@
       "prompt": "medieval fantasy, outdoors, deep forest,snow storm, heavy wind, path,\nwoman, early 20s, red hair, shoulder-length hair, green eyes, medium breasts, green gold trimmed hooded coat, coat hood pulled up, dark blue long sleeve shirt, walking, portrait, looking back at viewer,\n\ntavern in distance along path,"
     }
   ],
-  "flux3": [],
-  "qwen2512": [],
-  "anima": []
+  "flux3": [
+    {
+      "title": {
+        "de": "Fuchs im Laternenlicht",
+        "en": "Fox by Lantern Light"
+      },
+      "author": "Wispvue",
+      "source": "https://flux3klein.org/gallery/",
+      "prompt": "Children’s book illustration of a fox reading a map under a lantern in a forest, warm gouache texture"
+    },
+    {
+      "title": {
+        "de": "Sneaker – Produktfotografie",
+        "en": "Sneakers – Product Photography"
+      },
+      "author": "Wispvue",
+      "source": "https://flux3klein.org/gallery/",
+      "prompt": "Studio product photo of modern white sneakers on raw concrete, soft side light, sharp detail, clean commercial look"
+    },
+    {
+      "title": {
+        "de": "Glaspavillon im Nebelwald",
+        "en": "Glass Pavilion in a Misty Forest"
+      },
+      "author": "Wispvue",
+      "source": "https://flux3klein.org/gallery/",
+      "prompt": "Architectural photo of a glass pavilion in a misty pine forest at blue hour, warm interior light, wide angle, photoreal"
+    }
+  ],
+  "qwen2512": [
+    {
+      "title": {
+        "de": "Schlucht im Regenwald",
+        "en": "Rainforest Canyon"
+      },
+      "author": "Qwen Team",
+      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#finer-natural-detail",
+      "prompt": "A turquoise river winds through a lush canyon. Thick moss and dense ferns blanket the rocky walls; multiple waterfalls cascade from above, enveloped in mist. At noon, sunlight filters through the dense canopy, dappling the river surface with shimmering light. The atmosphere is humid and fresh, pulsing with primal jungle vitality. No humans, text, or artificial traces present."
+    },
+    {
+      "title": {
+        "de": "Leuchtturm im Morgennebel",
+        "en": "Lighthouse in Morning Mist"
+      },
+      "author": "Qwen Team",
+      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#finer-natural-detail",
+      "prompt": "At dawn, a thin mist veils the sea. An ancient stone lighthouse stands at the cliff’s edge, its beacon faintly visible through the fog. Black rocks are pounded by waves, sending up bursts of white spray. The sky glows in soft blue-purple hues under cool, hazy light—evoking solitude and solemn grandeur."
+    },
+    {
+      "title": {
+        "de": "Golden Retriever – Detailporträt",
+        "en": "Golden Retriever – Close-up Portrait"
+      },
+      "author": "Qwen Team",
+      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#finer-natural-detail",
+      "prompt": "An ultra-realistic close-up of a golden retriever outdoors under soft daylight. Hair is exquisitely detailed: strands distinct, color transitioning naturally from warm gold to light cream, light glinting delicately at the tips; a gentle breeze adds subtle volume. Undercoat is soft and dense; guard hairs are long and well-defined, with visible layering. Eyes are moist, expressive; nose is slightly damp with fine specular highlights. Background is softly blurred to emphasize the dog’s tangible texture and vivid expression."
+    }
+  ],
+  "anima": [
+    {
+      "title": {
+        "de": "Hexenbibliothek",
+        "en": "Witch’s Library"
+      },
+      "author": "Nikita Chernyi",
+      "source": "https://rakshazi.me/blog/anima-prompting-skill/#witchs-library",
+      "prompt": "anime illustration, a young witch in a wide-brimmed pointed hat and long dark cloak standing in an impossibly vast library, towering bookshelves stretching up into shadow, rolling ladders and arched galleries, books floating and drifting through the air around her, open grimoire glowing faintly in her hands, dust motes catching warm candlelight, magical circles and runes shimmering in the dark, deep one-point perspective, rich teal and amber palette, highly detailed environment, atmospheric depth, cel-shaded with painterly light"
+    },
+    {
+      "title": {
+        "de": "Quallenaquarium",
+        "en": "Jellyfish Room"
+      },
+      "author": "Nikita Chernyi",
+      "source": "https://rakshazi.me/blog/anima-prompting-skill/#jellyfish-room",
+      "prompt": "anime illustration, a dim blue aquarium room dominated by a tall cylindrical tank filled with dozens of glowing jellyfish drifting slowly, soft bioluminescent pinks, violets and pale blues, caustic light patterns rippling across the floor and walls, a girl seen from behind in silhouette pressing a hand lightly to the glass, reflections on the polished floor, dark ceiling with faint spotlights, quiet dreamlike atmosphere, volumetric light in the water, highly detailed environment, anime cel shading, painterly glow"
+    },
+    {
+      "title": {
+        "de": "Verschneiter Schrein",
+        "en": "Snowy Shrine"
+      },
+      "author": "Nikita Chernyi",
+      "source": "https://rakshazi.me/blog/anima-prompting-skill/#snowy-shrine",
+      "prompt": "anime illustration, a Shinto shrine festival on a snowy winter night, stone steps and a large torii gate covered in snow, rows of paper lanterns glowing warm orange along the path, small food stalls with steam rising into the cold air, visitors in coats and scarves, a miko in white and red, snowflakes falling softly and settling on the lanterns and roof, deep blue night sky, warm light against cool shadows, tranquil festive mood, detailed background, cinematic composition, anime cel shading"
+    }
+  ]
 }
