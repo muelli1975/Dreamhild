@@ -18,7 +18,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '0.5.75'
+VERSION = '0.5.76'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else RES
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
@@ -29,8 +29,9 @@ for embedding in CAT['dream'][1:]:
 # Share the text encoder and VAE between the catalogued models.
 CAT['zanime'].extend(CAT['z'][1:])
 CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
-# Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
+# Z-Image, FLUX.1 and Chroma share the same VAE; Kandinsky keeps its own GGUF dependency.
 CAT['schnell'].append(CAT['z'][2])
+CAT['chroma'].append(CAT['z'][2])
 CAT['kandinsky'].extend(CAT['sr_tools'])
 # Only the fixed Ultimate passes belong in these bundles.
 CAT['photon_hires'] = CAT['esr4'] + CAT['siax']

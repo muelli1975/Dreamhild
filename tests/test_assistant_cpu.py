@@ -122,6 +122,77 @@ class RequestTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(review_scene(text))
 
+    def test_draft_announcement_distinguishes_promises_from_explanations(self):
+        from assistant_backend import draft_announcement
+        for message,count in (
+                ('Hier ist ein Prompt für deine Punk-Mädchen-Idee.',1),
+                ('Gerne! Hier ist dein Prompt:',None),
+                ("Here's a creative prompt for your idea.",1),
+                ('Here are three new drafts:',3),
+                ('Hier ist ein Prompt:\nA red fox on a rock.',1)):
+            with self.subTest(message=message):
+                self.assertEqual(draft_announcement(message),(True,count))
+        for message in (
+                'Hier ist eine Erklärung für deinen Prompt.',
+                'Hier ist ein Prompt sinnvoll, wenn das Motiv klar ist.',
+                'Hier ist ein Prompt-Editor.',
+                'Here is a prompt generator.',
+                'Here is an explanation of your prompt.',
+                'Soll ich dir einen Prompt erstellen?'):
+            with self.subTest(message=message):
+                self.assertEqual(draft_announcement(message),(False,None))
+
+    def test_missing_draft_after_chat_announcement(self):
+        from storage import ROOT, CAT
+        from assistant_backend import SYSTEM
+        brief = 'Eine wunderschönes Punk Mädel'
+        announcement = dict(action='answer', message='Hier ist ein Prompt für deine Punk-Mädchen-Idee.', drafts=[])
+        prompt = 'A beautiful adult punk woman with a spiked leather jacket, neon-lit street.'
+        draft = dict(action='replace', message='', drafts=[dict(index=1,title='Punk',english_prompt=prompt)])
+
+        def run(key, instruction, replies):
+            runtime = Mock()
+            runtime.start.return_value = (server_process(),'http://localhost','test')
+            calls = []
+            status = Mock()
+            def respond(req, timeout):
+                if req.full_url.endswith('/health'):
+                    return io.BytesIO(b'{"status":"ok"}')
+                if req.full_url.endswith('/props'):
+                    return io.BytesIO(b'{"default_generation_settings":{"n_ctx":16384}}')
+                calls.append(json.loads(req.data))
+                chunk = dict(choices=[dict(delta=dict(content=json.dumps(replies[len(calls)-1])))])
+                return io.BytesIO(('data: '+json.dumps(chunk)+'\ndata: [DONE]\n').encode())
+            with patch('assistant_backend.request.build_opener') as opener:
+                opener.return_value.open.side_effect = respond
+                task = dict(instruction=instruction,drafts=[],positive='',negative='')
+                result = complete(None, ROOT / CAT[key][0]['path'],
+                                  [dict(role='user',content=json.dumps(task,ensure_ascii=False))],
+                                  Event(),status,runtime=runtime,model_key='dream')
+            return result,calls
+
+        for key in ('assistant','assistant_gemma'):
+            for action in ('answer','replace'):
+                with self.subTest(key=key, action=action):
+                    result,calls = run(key,brief,[dict(announcement,action=action),draft])
+                    self.assertEqual(len(calls),2)
+                    self.assertEqual(result['action'],'replace')
+                    self.assertEqual([r['prompt'] for r in result['drafts']],[prompt])
+                    first,repair = [c['response_format']['json_schema']['schema']['properties'] for c in calls]
+                    self.assertNotIn('minItems',first['drafts'])
+                    self.assertEqual((repair['drafts']['minItems'],repair['drafts']['maxItems']),(1,1))
+                    self.assertEqual(calls[0]['messages'],calls[1]['messages'])
+                    self.assertTrue(calls[0]['messages'][0]['content'].startswith(SYSTEM))
+            # Successful output and normal chat each use just one completion.
+            for instruction,reply in ((brief,draft),
+                    ('Wie funktioniert ein Prompt?',dict(action='answer',message='Hier ist eine Erklärung für deinen Prompt.',drafts=[])),
+                    (brief,dict(action='answer',message='Soll es eher ein Foto oder eine Illustration sein?',drafts=[]))):
+                with self.subTest(key=key,instruction=instruction):
+                    _,calls=run(key,instruction,[reply])
+                    self.assertEqual(len(calls),1)
+            with self.assertRaises(ValueError):
+                run(key,brief,[announcement,announcement])
+
     def test_call_counts_and_system_instructions(self):
         runtime = Mock()
         runtime.start.return_value = (server_process(),'http://localhost','test')

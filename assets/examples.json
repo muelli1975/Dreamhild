@@ -713,5 +713,37 @@
       "source": "https://rakshazi.me/blog/anima-prompting-skill/#snowy-shrine",
       "prompt": "anime illustration, a Shinto shrine festival on a snowy winter night, stone steps and a large torii gate covered in snow, rows of paper lanterns glowing warm orange along the path, small food stalls with steam rising into the cold air, visitors in coats and scarves, a miko in white and red, snowflakes falling softly and settling on the lanterns and roof, deep blue night sky, warm light against cool shadows, tranquil festive mood, detailed background, cinematic composition, anime cel shading"
     }
+  ],
+  "chroma": [
+    {
+      "title": {
+        "de": "Modeporträt mit Farbkontrast",
+        "en": "Fashion Portrait in Split Colors"
+      },
+      "author": "lodestones",
+      "source": "https://huggingface.co/lodestones/Chroma1-HD#diffusers-library",
+      "prompt": "A high-fashion close-up portrait of a blonde woman in clear sunglasses. The image uses a bold teal and red color split for dramatic lighting. The background is a simple teal-green. The photo is sharp and well-composed, and is designed for viewing with anaglyph 3D glasses for optimal effect. It looks professionally done.",
+      "negative": "low quality, ugly, unfinished, out of focus, deformed, disfigure, blurry, smudged, restricted palette, flat colors"
+    },
+    {
+      "title": {
+        "de": "Tiger – Detailaufnahme",
+        "en": "Tiger Close-up"
+      },
+      "author": "Comfy-Org",
+      "source": "https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_chroma_text_to_image.json",
+      "prompt": "This is a nature documentary close-up photograph of the right side of the face of a tiger. The photograph is centered on it's highly detailed and speckled eye surrounded by intricately detailed fur. Overlaid at the center of the image is a title text that says \"CHROMA1-HD\" in a large white 3D letters. Amateur photography. Unfiltered. Real life. Natural light. Subtle shadows. ",
+      "negative": "This low quality greyscale unfinished sketch is inaccurate and flawed. The image is very blurred and lacks detail with excessive chromatic aberrations and artifacts. The image is overly saturated with excessive bloom. It has a toony aesthetic with bold outlines and flat colors. "
+    },
+    {
+      "title": {
+        "de": "Anime – verschneiter Bergwald",
+        "en": "Anime – Snowy Mountain Forest"
+      },
+      "author": "comfyanonymous",
+      "source": "https://comfyanonymous.github.io/ComfyUI_examples/chroma/chroma_example.png",
+      "prompt": "aesthetic 11, anime rpg game style, cute anime girl with gigantic fennec ears and a big fluffy fox tail with long wavy blonde hair and large blue eyes blonde colored eyelashes wearing a pink sweater a large oversized gold trimmed black winter coat and a long blue maxi skirt and large winter boots and a red scarf and large gloves dirty clothes muddy clothes, she is happy and holding a sword in a winter forest with evergreen trees there are the beautiful snow mountains in the background",
+      "negative": "low quality, bad anatomy, extra digits, missing digits, extra limbs, missing limbs"
+    }
   ]
 }

@@ -1,7 +1,7 @@
 import unittest
 from urllib.parse import urlsplit
 from prompting import NEGATIVE, POSITIVE
-from dreamhild_workflows import DISTILLED, MODELS, base_graph
+from dreamhild_workflows import DISTILLED, MODELS, base_graph, sizes_for
 from seeds import png_values
 import json
 
@@ -53,7 +53,8 @@ class Prompts(unittest.TestCase):
             for negative in (NEGATIVE[model], 'blur, (text:1.2)', ''):
                 with self.subTest(model=model,negative=negative):
                     pos='a clock,\n(wooden table:1.2)'
-                    recipe=dict(width=1216,height=832,model=model,seed=12,positive=pos,negative=negative)
+                    w,h=sizes_for(model)[0]
+                    recipe=dict(width=w,height=h,model=model,seed=12,positive=pos,negative=negative)
                     graph=base_graph(recipe,files)
                     self.assertEqual(png_values({'prompt': json.dumps(graph)})['positive'],pos)
                     if model in ('flux3','anima'):
@@ -77,6 +78,7 @@ class Prompts(unittest.TestCase):
             'flux3': ['Fuchs im Laternenlicht', 'Sneaker – Produktfotografie', 'Glaspavillon im Nebelwald'],
             'qwen2512': ['Schlucht im Regenwald', 'Leuchtturm im Morgennebel', 'Golden Retriever – Detailporträt'],
             'anima': ['Hexenbibliothek', 'Quallenaquarium', 'Verschneiter Schrein'],
+            'chroma': ['Modeporträt mit Farbkontrast', 'Tiger – Detailaufnahme', 'Anime – verschneiter Bergwald'],
         }
         for key, titles in expected_titles.items():
             self.assertEqual([item['title']['de'] for item in EXAMPLES[key]], titles)

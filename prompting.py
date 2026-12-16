@@ -38,6 +38,9 @@ NEGATIVE = {
     'illsemi': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 
-for key in ('alb','art','night','zanime','dreamxl','flux3','qwen2512','anima'):
+for key in ('alb','art','night','zanime','dreamxl','flux3','qwen2512','anima','chroma'):
     POSITIVE[key] = ''
     NEGATIVE[key] = ''
+
+# The author's concise negative prompt from the Chroma1-HD model card.
+NEGATIVE['chroma'] = 'low quality, ugly, unfinished, out of focus, deformed, disfigure, blurry, smudged, restricted palette, flat colors'

@@ -38,6 +38,7 @@ IMAGE_GROUPS = (
     ('FLUX', alphabetical(FLUX_MODELS)),
     ('Qwen-Image', ('qwen2512',)),
     ('Anima', ('anima',)),
+    ('Chroma', ('chroma',)),
 )
 EXTRAS = ('glasses','dmd','lcm')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
@@ -46,7 +47,7 @@ ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
-    'anima':'CircleStone Non-Commercial License 1.2',
+    'anima':'CircleStone Non-Commercial License 1.2', 'chroma':'Apache 2.0',
     'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
     'zanime':'Apache 2.0', 'nickel':'GPL-3.0-only',
@@ -83,6 +84,7 @@ MODEL_PAGES = {
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
     'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
     'anima':'https://huggingface.co/circlestone-labs/Anima',
+    'chroma':'https://huggingface.co/lodestones/Chroma1-HD',
     'dreamxl': 'https://civitai.com/models/license/126688',
     'alb': 'https://civitai.com/models/license/1041855',
     'art': 'https://civitai.com/models/license/2653358',

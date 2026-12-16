@@ -9,18 +9,21 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import App
-from assistant_backend import prepare_assistant
+from assistant_backend import prepare_assistant, draft_announcement
 from dreamhild_workflows import MODELS
 from storage import Store
 
 
-def check_stream(root, app, model):
+def check_stream(root, app, model, *, short_brief=False):
     app.model.set(MODELS[model])
     app.change_model()
     chat = app.assistant
     assert chat.model_key == model
     count = len(chat.messages)
-    if model == 'art':
+    if short_brief:
+        chat.entry.insert('1.0', 'Eine wunderschönes Punk Mädel')
+        chat.send()
+    elif model == 'art':
         chat.entry.insert('1.0', 'Wie kann ich eine nächtliche Zugfahrt in einem Gemälde '
                           'darstellen? Sprich mich direkt an und erkläre mir Licht und Komposition in vier Sätzen im Chat.')
         chat.send()
@@ -61,8 +64,13 @@ def check_stream(root, app, model):
     assert answer['role'] == 'assistant' and answer['content'].strip()
     if model != 'art':
         items = chat.turns[-1].get('items', [])
-        assert len(items) == 1, (model, items, answer)
-        assert chat.drafts[items[0][1]][1].strip()
+        if short_brief and not items:
+            # Clarification is a legitimate conversational reply; an empty
+            # promise of a draft is not.
+            assert '?' in answer['content'] and not draft_announcement(answer['content'])[0], answer
+        else:
+            assert len(items) == 1, (model, items, answer)
+            assert chat.drafts[items[0][1]][1].strip()
     if model == 'night':
         assert 'compass' in chat.drafts[chat.latest[0]][1].casefold(), chat.drafts[chat.latest[0]]
     assert chat.chat.yview()[1] == 1 and chat.chat.dlineinfo('end-1c')
@@ -85,6 +93,7 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
+            check_stream(root, app, 'chroma', short_brief=True)
             if language_model == 'qwen':
                 check_stream(root, app, 'jug')
             project = Path(temp) / 'project.txt'

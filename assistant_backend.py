@@ -61,6 +61,7 @@ PROMPT_STYLE = {
 PROMPT_STYLE.update({
     'flux3': 'Write a concrete natural-language visual request, preserving exact counts, composition, and any quoted lettering.',
     'qwen2512': 'Describe the visible subject, style, materials, lighting and exact text in complete sentences.',
+    'chroma': 'Use a natural-language visual description of the subject, medium, composition, light and details. Concise visual tags also work for illustration; preserve the intended style and exact quoted lettering.',
     'anima': 'Write a natural-language illustration description or concise lowercase tags. Specify medium and shading; omit generic quality tags by default.',
 })
 PROMPT_STYLE['schnell'] = PROMPT_STYLE['flux']
@@ -235,12 +236,25 @@ def draft_schema(schema, count=None, required=False):
     return dict(schema, properties=dict(properties, drafts=drafts))
 
 
-def announces_drafts(message):
-    return bool(re.fullmatch(
-        r"(?:(?:gerne|gern|klar|natürlich|sure|of course)[!.,: ]+)?"
-        r"(?:hier (?:ist|sind|kommt|kommen)|here(?: is| are|['’]s)) "
-        r"(?:[\w-]+ ){0,6}(?:bildprompts?|prompts?|entwurf|entwürfe|szenen?|scenes?|drafts?)[\s.!:]*",
-        message.strip().replace('*', ''), re.I))
+def draft_announcement(message):
+    """Recognize a direct promise to supply drafts, not discussion about prompts."""
+    numbers = '|'.join(COUNT_WORDS)
+    match = re.match(
+        r"(?:(?:gerne|gern|klar|natürlich|sure|of course)[!.,:\s]+)?"
+        r"(?:hier (?:ist|sind|kommt|kommen)|here(?: is| are|['’]s))\s+"
+        rf"(?:(?P<count>\d{{1,3}}|{numbers})\s+|(?:der|die|das|dein(?:e|en)?|the|your|"
+        r"ein paar|a few|some|several|mehrere)\s+)?"
+        r"(?:(?:neu\w*|weiter\w*|passend\w*|kreativ\w*|detailliert\w*|ausgearbeitet\w*|"
+        r"phantasie\w*|fantasie\w*|überarbeitet\w*|englisch\w*|"
+        r"new|more|creative|detailed|revised|expanded|English|image|imaginative|suggested)\s+){0,4}"
+        r"(?:bildprompts?|prompts?|entwurf|entwürfe|szenen?|scenes?|drafts?)"
+        r"(?=\s*(?:$|[.!:,]|\b(?:für|zu|mit|basierend auf|for|about|with|on|based on|inspired by|that|you can)\b))",
+        message.strip().replace('*', ''), re.I)
+    if not match:
+        return False, None
+    word = match['count']
+    count = (int(word) if word.isdecimal() else COUNT_WORDS[word.casefold()]) if word else None
+    return True, count if count and 1 <= count <= 100 else None
 
 
 def decode_reply(content, finish):
@@ -656,12 +670,16 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                         if not standard_reply:
                             break
                         rows = result['drafts']
-                        missing = not rows and (required_count or announces_drafts(result['message']))
+                        announced, announced_count = draft_announcement(result['message']) if not rows else (False, None)
+                        missing = not rows and (required_count or announced)
                         invalid = any(not row['english_prompt'].strip() for row in rows)
                         if not (missing or invalid or (count and len(rows) > count)):
                             break
                         if attempt:
                             raise ValueError(tr('Unvollständiger Prompt im Entwurf.'))
+                        # Repair a missing promised draft, without reclassifying a
+                        # genuine conversational answer. Preserve a singular promise.
+                        count = count or announced_count
                         schema = draft_schema(schema, count, required=True)
                         data['response_format']['json_schema']['schema'] = schema
                     check(event)

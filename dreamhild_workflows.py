@@ -30,9 +30,10 @@ GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
 DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
+BASE_UPSCALE_ONLY = (*DISTILLED, 'chroma')
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
-SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
+SIZES = [(1216, 832), (832, 1216), (1024, 1024), (1152, 896), (896, 1152),
          (1344, 768), (768, 1344), (1536, 640), (640, 1536)]
 SHORT_EDGE = '2160 px kurze Seite'
 WORK_SIZE = '2× Grundgröße'  # Stable settings key. The menu displays the localized Hires size.
@@ -96,13 +97,15 @@ ORIGINAL_HIRES = {
     'cyber': OriginalHires('NickelbackFS 4×', 12, .30),
 }
 SD15 = tuple(ORIGINAL_HIRES)
-SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,432), (432,768), (768,576), (576,768)]
-Z_SIZES = [(1536,1024), (1024,1536), (1024,1024), (1920,1088), (1088,1920),
-           (1152,896), (896,1152), (1152,864), (864,1152), (1248,832), (832,1248),
-           (1280,720), (720,1280), (1344,576), (576,1344),
-           (1216,832), (832,1216), (1344,768), (768,1344)]
-FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248),
-              (1024,1024), (1280,720), (720,1280)]
+SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,576), (576,768), (768,432), (432,768)]
+# Selection order: 3:2 first (model default pair), square, then other ratios
+# from narrower to wider. Each supported landscape/portrait pair stays together.
+Z_SIZES = [(1536,1024), (1024,1536), (1216,832), (832,1216), (1248,832), (832,1248),
+           (1024,1024), (1152,896), (896,1152), (1152,864), (864,1152),
+           (1280,720), (720,1280), (1344,768), (768,1344), (1920,1088), (1088,1920),
+           (1344,576), (576,1344)]
+FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248), (1024,1024),
+              (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
     'dreamxl': (30,8,'dpmpp_2s_ancestral','normal',1),
@@ -139,7 +142,7 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in DISTILLED:
+    if key in BASE_UPSCALE_ONLY:
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, CLASSIC)

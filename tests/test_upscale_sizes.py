@@ -8,8 +8,10 @@ class UpscaleSizeTest(unittest.TestCase):
         for key in MODELS:
             for w,h in sizes_for(key):
                 for i,choice in enumerate(CHOICES):
-                    if choice==FULL_HD and h>=1080:
-                        self.assertFalse(available((w,h),choice))
+                    # Current safety limits apply even to newer native 2K formats.
+                    if choice not in (LONG,SHORT) and not available((w,h),choice):
+                        with self.assertRaises(ValueError):
+                            upscale_size((w,h),choice,2501)
                         continue
                     a,b=upscale_size((w,h),choice,2501)
                     self.assertTrue(a>w and b>h)
@@ -22,6 +24,8 @@ class UpscaleSizeTest(unittest.TestCase):
         for pixels in ('','0','-4','1.1','x','1920', '16385','12000','0'*5000):
             with self.assertRaises(ValueError):upscale_size((1920,1080),LONG,pixels)
         self.assertFalse(available((3840,2160),'4×'))
+        self.assertFalse(available((2048,2048),'4×'))
+        self.assertTrue(available((2048,2048),'2×'))
         self.assertFalse(available((1920,1080),FULL_HD))
 
     def test_reduce_refined_only(self):

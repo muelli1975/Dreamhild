@@ -446,7 +446,7 @@ def check_interface():
             x = widget.winfo_rootx()-win.winfo_rootx()
             y = widget.winfo_rooty()-win.winfo_rooty()
             assert 0 <= x < x+widget.winfo_width() <= width and 0 <= y < y+widget.winfo_height() <= height, (widget,x,y,width,height)
-        ratios = ('~3:2','~2:3','~5:4','~4:5','1:1','~16:9','~9:16','2.40:1','1:2.40')
+        ratios = ('~3:2','~2:3','1:1','~5:4','~4:5','~16:9','~9:16','2.40:1','1:2.40')
         for index, ((w,h),ratio) in enumerate(zip(SIZES,ratios,strict=True)):
             pixels = f'{w} × {h}'
             app.restore({'size':pixels})
@@ -1376,6 +1376,9 @@ def check_interface():
             menu.invoke(index)
             win.update()
             assert app.model.get()==label and app.prompt_model==key
+            from dreamhild_workflows import sizes_for
+            from app import size_label
+            assert tuple(app.formatbox.cget('values'))==tuple(size_label(w,h) for w,h in sizes_for(key)), key
             check_menu_text(app.modelbox, label)
             assert bool(app.glasses_row.winfo_ismapped()) == (key in glasses_models), key
             assert app.state()['prompt']==text and app.state()['negative']==negative, key
