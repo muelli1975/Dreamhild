@@ -3,7 +3,7 @@ from language import tr
 from math import ceil
 from typing import NamedTuple
 import re
-from generation_models import NEW_MODELS, NEW_SIZES, NEW_ROLES, FLUX_SIZES, modern_graph
+from generation_models import NEW_MODELS, NEW_SIZES, NEW_ROLES, modern_graph
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponysemi': 'CyberRealistic Pony Semi-Realistic · v5',
@@ -29,8 +29,7 @@ PONY_MODELS = ('pony','ponysemi')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
-DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima', 'chroma')
-BASE_UPSCALE_ONLY = DISTILLED
+DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1024, 1024), (1152, 896), (896, 1152),
@@ -104,6 +103,8 @@ Z_SIZES = [(1536,1024), (1024,1536), (1216,832), (832,1216), (1248,832), (832,12
            (1024,1024), (1152,896), (896,1152), (1152,864), (864,1152),
            (1280,720), (720,1280), (1344,768), (768,1344), (1920,1088), (1088,1920),
            (1344,576), (576,1344)]
+FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248), (1024,1024),
+              (1280,720), (720,1280)]
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
     'dreamxl': (30,8,'dpmpp_2s_ancestral','normal',1),
@@ -140,7 +141,7 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in BASE_UPSCALE_ONLY:
+    if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, CLASSIC)

@@ -809,25 +809,5 @@
       "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
       "source_path": "split_files/vae/qwen_image_vae.safetensors"
     }
-  ],
-  "chroma": [
-    {
-      "path": "models/diffusion_models/Chroma1-HD-flash-heun-fp8_scaled_original_full.safetensors",
-      "size": 8902172022,
-      "sha256": "2318c4126c3ac33e508f24b961bd2182ea4cbe32889753729e8a21feac602cfe",
-      "url": "https://huggingface.co/silveroxides/Chroma-Misc-Models/resolve/43bbda9a81ed550ad7e86fdd4c840161a1eb4f49/Chroma1-HD-flash-heun/Chroma1-HD-flash-heun-fp8_scaled_original_full.safetensors?download=true",
-      "repo": "silveroxides/Chroma-Misc-Models",
-      "revision": "43bbda9a81ed550ad7e86fdd4c840161a1eb4f49",
-      "source_path": "Chroma1-HD-flash-heun/Chroma1-HD-flash-heun-fp8_scaled_original_full.safetensors"
-    },
-    {
-      "path": "models/text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors",
-      "size": 5157348688,
-      "sha256": "a498f0485dc9536735258018417c3fd7758dc3bccc0a645feaa472b34955557a",
-      "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5/t5xxl_fp8_e4m3fn_scaled.safetensors?download=true",
-      "repo": "comfyanonymous/flux_text_encoders",
-      "revision": "6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5",
-      "source_path": "t5xxl_fp8_e4m3fn_scaled.safetensors"
-    }
   ]
 }

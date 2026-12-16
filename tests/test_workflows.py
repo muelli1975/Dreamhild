@@ -192,8 +192,6 @@ class Workflows(unittest.TestCase):
         files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         for key in MODELS:
             recipe=dict(RECIPE,model=key)
-            if key == 'chroma':
-                recipe.update(zip(('width','height'),sizes_for(key)[0]))
             graph=base_graph(recipe,files)
             self.assert_connected(graph)
             if key=='flux':
@@ -205,10 +203,6 @@ class Workflows(unittest.TestCase):
                 params = graph['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                                  (4,1,'euler','simple',1))
-            elif key == 'chroma':
-                self.assertEqual(graph['15']['inputs']['steps'],8)
-                self.assertEqual(graph['13']['inputs']['cfg'],1.0)
-                self.assertEqual(graph['14']['inputs']['sampler_name'],'heun')
             elif key in ('anima','qwen2512','flux3'):
                 self.assertEqual(graph['6']['inputs']['steps'],16 if key=='flux3' else 8)
                 self.assertEqual(graph['6']['inputs']['cfg'],1.0)

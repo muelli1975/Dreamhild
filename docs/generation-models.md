@@ -1,6 +1,6 @@
 # Festlegung der Bildmodelle für Dreamhild 1.0 (Teststand)
 
-24 Bildmodelle in neun Familien: SDXL 7, Illustrious 3, Pony 2, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1, Chroma 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
+23 Bildmodelle in acht Familien: SDXL 7, Illustrious 3, Pony 2, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
 
 ## Quellen und Workflows
 
@@ -22,16 +22,6 @@ FLUX.3 verwendet die vom offiziellen Comfy-Template vorgesehene W4A8-Variante de
 Der Systemtext des modellinternen FLUX.3-Prompt-Erweiterers stammt unverändert aus der verlinkten ComfyUI-Vorlage. Der vom Nutzer eingegebene Ausgangsprompt wird in den nativen Comfy-Knoten beibehalten, nicht durch erfundene Metadaten ergänzt.
 
 Lizenz: Qwen Apache 2.0; FLUX.3 FLUX Kommunity License v1.0; Anima CircleStone Non-Commercial License 1.2. Verbindlich sind die Lizenztexte der verlinkten Modellseiten. Die verifizierten Beispielprompts stehen in `assets/examples.json` (drei pro Modell).
-
-## Chroma1-HD Flash-Heun FP8 · isolierter Test
-
-Testweise ersetzt der [FP8-Scaled-Checkpoint von silveroxides](https://huggingface.co/silveroxides/Chroma-Misc-Models/tree/main/Chroma1-HD-flash-heun) den bisherigen Chroma1-HD-Checkpoint. 8.902.172.022 Byte; Revision und SHA-256 sind im Downloadkatalog festgeschrieben. Die Apache-2.0-Lizenz ist für [Chroma1-HD](https://huggingface.co/lodestones/Chroma1-HD) dokumentiert; die konkrete Flash-Variante hat keine eigene Modellkarte mit Lizenzangabe. Keine Aussage über die Lizenz der Flash-Ableitung über diese Grundlage hinaus.
-
-Der native ComfyUI-Chroma-Aufbau (T5TokenizerOptions 0/0, derselbe FP8-Scaled-T5-XXL und gemeinsame FLUX-VAE) bleibt erhalten. Der [ursprüngliche Flash-Heun-Dateiname von lodestones](https://huggingface.co/lodestones/chroma-debug-development-only/tree/main/flash) und der [Community-Leitfaden](https://github.com/easydiffusion/chromaforge/blob/main/levzzz_chroma_guide.md) nennen acht Schritte, Heun und CFG 1. Beta-Scheduler und Shift 1,0 stammen aus der bisherigen [ComfyUI-Chroma-Vorlage](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_chroma_text_to_image.json); sie sind Testparameter, keine separat belegte Flash-Heun-Vorgabe. Denoise 1, Negativprompt deaktiviert. Base und Upscale, keine zusätzliche Hires-Verfeinerung, kein separater LoRA-Download.
-
-Mangels einer dokumentierten spezifischen Flash-Heun-Auflösungsliste verwendet der Test die bestehende FLUX.1-Schnell-Liste: 1536×1024 (Vorauswahl für automatischen Modellwechsel), 1024×1536, 1248×832, 832×1248, 1024×1024, 1280×720 und 720×1280. Es handelt sich um die vereinbarte 16-ausgerichtete Testauswahl, nicht um vom Flash-Heun-Entwickler einzeln bestätigte Auflösungen. GPU-Bildqualität und Laufzeit auf Christophs RTX 3060 sind noch zu testen.
-
-Die drei gewählten Beispiele aus dem [VRAM16 Chroma1-HD-Modelltest](https://vram16.ullu-egg.com/en/models/chroma1-hd/) bleiben als Texte in der bisherigen Reihenfolge erhalten: Frau am Caféfenster, japanische Reisterrassen im Morgennebel, schwebende Baumstadt. Die Negativtexte bleiben als Quellenangabe in der Beispieldatei, werden für Flash-Heun aber nicht angewendet. Keine mitgelieferten Bilder. Der Austausch gilt nur für die Testversion; keine Löschung vorhandener Nutzergewichte.
 
 ## Auflösungsreihenfolge
 

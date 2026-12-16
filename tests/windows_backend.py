@@ -322,16 +322,6 @@ def main():
                      'ConditioningZeroOut','SeedVR2PostProcessing','CheckpointLoaderSimple','CLIPSetLastLayer','KSampler','UpscaleModelLoader']:
             info=engine.api('/object_info/'+name)
             if name not in info:raise AssertionError('Knoten fehlt: '+name)
-        # Verify the graph schema on the pinned backend, without downloading
-        # GPU-sized Chroma Flash-Heun weights for the Windows CPU runtime smoke test.
-        chroma_graph=base_graph(dict(model='chroma',width=1536,height=1024,seed=42,positive='a forest',negative='blur'),
-                                dict(modern_model='Chroma1-HD-flash-heun-fp8_scaled_original_full.safetensors',
-                                     modern_text='t5xxl_fp8_e4m3fn_scaled.safetensors',modern_vae='ae.safetensors'))
-        for kind in set(node['class_type'] for node in chroma_graph.values()):
-            assert kind in engine.api('/object_info/'+kind), kind
-        clip_info=engine.api('/object_info/CLIPLoader')['CLIPLoader']
-        assert 'chroma' in clip_info['input']['required']['type'][0]
-        print('Pinned ComfyUI exposes Chroma Flash-Heun and its native sampling nodes.',flush=True)
         img=Image.new('RGB',(64,64),'navy')
         ImageDraw.Draw(img).ellipse((12,8,50,53),fill='gold')
         img.save(engine.input/'test.png')

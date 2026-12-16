@@ -38,7 +38,7 @@ NEGATIVE = {
     'illsemi': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 
-for key in ('alb','art','night','zanime','dreamxl','flux3','qwen2512','anima','chroma'):
+for key in ('alb','art','night','zanime','dreamxl','flux3','qwen2512','anima'):
     POSITIVE[key] = ''
     NEGATIVE[key] = ''
 

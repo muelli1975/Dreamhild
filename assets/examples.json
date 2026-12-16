@@ -713,37 +713,5 @@
       "source": "https://rakshazi.me/blog/anima-prompting-skill/#snowy-shrine",
       "prompt": "anime illustration, a Shinto shrine festival on a snowy winter night, stone steps and a large torii gate covered in snow, rows of paper lanterns glowing warm orange along the path, small food stalls with steam rising into the cold air, visitors in coats and scarves, a miko in white and red, snowflakes falling softly and settling on the lanterns and roof, deep blue night sky, warm light against cool shadows, tranquil festive mood, detailed background, cinematic composition, anime cel shading"
     }
-  ],
-  "chroma": [
-    {
-      "title": {
-        "de": "Frau am Caféfenster",
-        "en": "Woman at a Café Window"
-      },
-      "author": "VRAM16",
-      "source": "https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text=Photorealistic%20portrait%20of%20a%20young%20woman",
-      "prompt": "Photorealistic portrait of a young woman in a cream knit sweater sitting by a cafe window on a rainy afternoon, soft natural light, shallow depth of field, 85mm lens, film grain, candid expression",
-      "negative": "This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. "
-    },
-    {
-      "title": {
-        "de": "Reisterrassen im Morgennebel",
-        "en": "Rice Terraces in Morning Mist"
-      },
-      "author": "VRAM16",
-      "source": "https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text=Photorealistic%20landscape%20of%20terraced%20rice%20fields",
-      "prompt": "Photorealistic landscape of terraced rice fields in the Japanese countryside at sunrise, morning mist in the valleys, golden light on the water, a small wooden farmhouse, wide angle, highly detailed",
-      "negative": "This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. "
-    },
-    {
-      "title": {
-        "de": "Schwebende Baumstadt",
-        "en": "Floating Tree City"
-      },
-      "author": "VRAM16",
-      "source": "https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text=Fantasy%20digital%20painting%20of%20a%20giant%20ancient%20tree%20city",
-      "prompt": "Fantasy digital painting of a giant ancient tree city floating above the clouds, wooden bridges and glowing lanterns between the branches, small airships flying around, epic scale, rich colors, painterly brushwork",
-      "negative": "This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. "
-    }
   ]
 }

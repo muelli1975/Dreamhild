@@ -4,8 +4,6 @@ from dreamhild_workflows import MODELS, UPSCALERS
 
 # Adapt documented model strengths to the choice of a generated image.
 DESCRIPTIONS = {
-    MODELS['chroma']: ('Fotografie und Illustrationen in vielfältigen Stilen. Motiv, Medium, Licht und Bildaufbau beschreiben.',
-                       'Photography and illustration in diverse styles. Describe subject, medium, lighting and composition.'),
     MODELS['flux3']: ('Fotografie und komplexe Szenen. Bildaufbau, räumliche Beziehungen und Schrift präzise beschreiben.',
                       'Photography and complex scenes. Describe layout, spatial relationships and lettering precisely.'),
     MODELS['qwen2512']: ('Fotografie, Illustrationen und Schrift. Motiv und Bildaufbau in ganzen Sätzen beschreiben.',
