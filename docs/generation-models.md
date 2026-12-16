@@ -1,4 +1,4 @@
-# Festlegung der Bildmodelle für Dreamhild 1.0 (Teststand)
+# Festlegung der Bildmodelle für Dreamhild 1.0
 
 24 Bildmodelle in acht Familien: SDXL 7, Illustrious 3, Pony 3, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
 
@@ -37,7 +37,7 @@ Die modellspezifischen Größen aller zuvor vorhandenen Checkpoints bleiben unve
 
 ## SD 1.5 LCM · Teststand 0.5.71
 
-Der isolierte [Vergleichslauf](https://github.com/muelli1975/Dreamhild/actions/runs/49728411184) prüfte an den vier SD-1.5-Checkpoints Basis und Latent-Hires mit vier LCM-Schritten sowie Denoise 0,55 und 0,65. Die neue Testversion ergänzt drei optionale Verfahren: LCM · Base, LCM · Hires Fix · Upscaler und LCM · Hires Fix · Latent.
+Der isolierte [Vergleichslauf](https://github.com/muelli1975/Dreamhild/actions/runs/49728411184) prüfte an den vier SD-1.5-Checkpoints Basis und Latent-Hires mit vier LCM-Schritten sowie Denoise 0,55 und 0,65. Dreamhild 1.0 enthält drei optionale Verfahren: LCM · Base, LCM · Hires Fix · Upscaler und LCM · Hires Fix · Latent.
 
 Alle vier Checkpoints verwenden dieselbe [LCM-LoRA SDv1.5](https://huggingface.co/latent-consistency/lcm-lora-sdv1-5) (Modellkarte: Open RAIL++). Gemäß den [ComfyUI-LCM-Beispielen](https://comfyanonymous.github.io/ComfyUI_examples/lcm/) wird die LoRA ausschließlich auf das Modell angewendet (Stärke 1), ergänzt durch ModelSamplingDiscrete LCM (zsnr aus), LCM-Sampler, SGM Uniform und CFG 1. Der Negativprompt hat bei CFG 1 keine Wirkung. Grundbild: sechs Schritte; Hires bei 2×: vier zusätzliche Schritte, Denoise 0,55 (Latent) beziehungsweise 0,35 (Upscaler). Grundgrößen, klassische Verfahren und Modellvorgaben bleiben unverändert.
 

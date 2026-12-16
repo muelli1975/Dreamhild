@@ -1,6 +1,6 @@
 # Plattformen · Entwicklungsstand vor 1.0
 
-Dreamhild wird auf Windows x64, macOS 15+ (Apple Silicon) und Ubuntu 24.04 x86-64 vorbereitet. Eine vorhandene Paketstruktur oder ein erfolgreich ausgeführtes Startprogramm ist noch kein Nachweis funktionierender Bildgenerierung auf einer Plattform.
+Dreamhild 1.0 wird zunächst für Windows x64 veröffentlicht. macOS 15+ (Apple Silicon) und Ubuntu 24.04 x86-64 folgen separat nach der nativen Plattformprüfung. Eine vorhandene Paketstruktur oder ein erfolgreich ausgeführtes Startprogramm ist noch kein Nachweis funktionierender Bildgenerierung auf einer Plattform.
 
 | Plattform | Aktueller Stand |
 | --- | --- |
@@ -8,7 +8,7 @@ Dreamhild wird auf Windows x64, macOS 15+ (Apple Silicon) und Ubuntu 24.04 x86-6
 | macOS 15+ · Apple Silicon | Paketentwurf, noch keine integrierte native Modell-Laufzeit. Apple Metal (MPS) ist das vorgesehene Standardgerät. |
 | Ubuntu 24.04 x86-64 | Paketentwurf, noch keine integrierte native Modell-Laufzeit. CPU ist das vorgesehene Standardgerät. |
 
-## Noch vor der Veröffentlichung zu verifizieren
+## Vor Veröffentlichung der jeweiligen Plattform zu verifizieren
 
 - Native Laufzeitinstallation, portable Pfade und Auswahl der tatsächlich verfügbaren Geräte anhand der RestoRenate-1.6-Implementierung.
 - Native ComfyUI- und llama.cpp-Prozesse auf macOS und Ubuntu; keine Wiederverwendung des Windows-EXE-Pfads.
