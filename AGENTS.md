@@ -24,6 +24,8 @@ For model examples use the user's selected sources in order. Extract the actual 
 
 ## F1 help
 
+Copy the labels and descriptions of equivalent controls verbatim from the actual RestoRenate 1.5 F1 guide (look_controls.py and language.py), in both German and English. Do not paraphrase them or add adjectives. Adapt the text only where the Dreamhild-specific functionality actually differs, and keep the prompt/preset explanation to the distinction between prompt texts and model, generation and output settings.
+
 Keep the four agreed sections for results and navigation, LUTs, models and prompts, and the prompt assistant. Include shortcuts, gestures and practical consequences that the control label leaves unclear. Omit button paraphrases, model descriptions, downloads and setup. When a feature changes, review the whole guide in both languages and remove redundant entries. A new control does not automatically need an F1 entry. Use neutral descriptions in both languages. In German, use infinitives for gestures and shortcuts or describe what the program does. Avoid addressing the reader and omit everyday instructions such as how to scroll. The conversational tone of the prompt assistant applies only to its chat replies. The two supplementary notes cover image series and prompt templates versus presets. Discuss further explanatory topics with Christoph before adding them.
 
 ## Shared desktop conventions

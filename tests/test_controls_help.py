@@ -6,6 +6,45 @@ from language import ENGLISH
 
 
 class ControlsHelp(unittest.TestCase):
+    def test_shared_help_text_matches_resto_renate_15_verbatim(self):
+        # RestoRenate v1.5: look_controls.GUIDE_COLUMNS and language.ENGLISH.
+        # The two applications share these functions; wording is not independent.
+        reference = (
+            ('Trennlinie mit der linken Maustaste ziehen', 'Vorher und Nachher vergleichen',
+             'Drag the divider with the left mouse button', 'Compare before and after'),
+            ('← / →', 'Nach einem Klick ins Vorschaubild die Trennlinie verschieben',
+             '← / →', 'Click in the preview, then use the arrow keys to move the divider'),
+            ('Mausrad', 'Ansichtszoom', 'Mouse wheel', 'View zoom'),
+            ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben',
+             'Middle-button drag', 'Pan magnified view'),
+            ('Strg + 1', '100-%-Ansicht', 'Ctrl + 1', '100% view'),
+            ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen',
+             'Ctrl + 0 / double-click / Esc', 'Fit view'),
+            ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis',
+             'Page Up / Page Down', 'Previous / next result'),
+            ('F1', 'Bedienhilfe öffnen oder schließen', 'F1', 'Open or close controls'),
+            ('C', 'LUT ein-/ausschalten', 'C', 'Toggle LUT'),
+            ('C halten + ← / →', 'Durch Looks blättern', 'Hold C + ← / →', 'Browse looks'),
+            ('C halten + ↑ / ↓', 'LUT-Stärke um 5 Prozentpunkte ändern',
+             'Hold C + ↑ / ↓', 'Adjust LUT strength by 5 percentage points'),
+        )
+        entries = dict(pair for column in GUIDE_COLUMNS for _, rows in column for pair in rows)
+        for key, action, english_key, english_action in reference:
+            with self.subTest(key=key):
+                self.assertEqual(entries[key], action)
+                self.assertEqual(ENGLISH.get(key, key), english_key)
+                self.assertEqual(ENGLISH[action], english_action)
+        for heading, english in (('Ansicht und Ergebnisse', 'View and results'),
+                                 ('LUT', 'LUT'), ('Bedienhilfe', 'Controls'), ('Schließen', 'Close')):
+            self.assertEqual(ENGLISH[heading], english)
+
+    def test_preset_explanation_describes_settings_without_model_specific_examples(self):
+        entries = dict(pair for column in GUIDE_COLUMNS for _, rows in column for pair in rows)
+        action = entries['Prompt / Presets']
+        self.assertEqual(action, 'Prompt-Vorlagen speichern die Prompttexte. Presets speichern zusätzlich Modell, Generierungs- und Ausgabeeinstellungen.')
+        self.assertEqual(ENGLISH[action], 'Prompt templates store the prompt texts. Presets also store the model, generation and output settings.')
+        self.assertNotIn('3D-Brille', str(GUIDE_COLUMNS))
+
     def test_controls_stay_with_their_topics(self):
         sections = {heading: [key for key, _ in rows]
                     for column in GUIDE_COLUMNS for heading, rows in column}

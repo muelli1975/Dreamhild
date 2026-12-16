@@ -9,27 +9,27 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 GUIDE_COLUMNS = (
     (
         ('Ansicht und Ergebnisse', (
-            ('Trennlinie mit der linken Maustaste ziehen', 'Grundbild und Variante vergleichen'),
-            ('← / →', 'Nach einem Klick ins Bild die Trennlinie fein verschieben'),
-            ('Mausrad', 'Am Mauszeiger zoomen'),
+            ('Trennlinie mit der linken Maustaste ziehen', 'Vorher und Nachher vergleichen'),
+            ('← / →', 'Nach einem Klick ins Vorschaubild die Trennlinie verschieben'),
+            ('Mausrad', 'Ansichtszoom'),
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
-            ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis anzeigen'),
+            ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
             ('Bildreihen', '„Start“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. Beim Öffnen einer Variante wird die zugehörige Reihe geladen.'),
         )),
     ),
     (
         ('LUT', (
-            ('C', 'LUT ein- oder ausschalten'),
-            ('C halten + ← / →', 'Durch die Looks blättern'),
+            ('C', 'LUT ein-/ausschalten'),
+            ('C halten + ← / →', 'Durch Looks blättern'),
             ('C halten + ↑ / ↓', 'LUT-Stärke um 5 Prozentpunkte ändern'),
             ('Umschalt + Mausrad über dem Regler', 'LUT-Stärke um 5 Prozentpunkte ändern'),
             ('Doppelklick auf den Regler', 'Stärke auf 100 % zurücksetzen'),
         )),
         ('Modell und Prompts', (
-            ('Prompt / Presets', 'Eine Prompt-Vorlage speichert Text. Ein Preset enthält auch Modell, Seed und 3D-Brille.'),
+            ('Prompt / Presets', 'Prompt-Vorlagen speichern die Prompttexte. Presets speichern zusätzlich Modell, Generierungs- und Ausgabeeinstellungen.'),
         )),
         ('Prompt-Assistenz', (
             ('Enter im Chat', 'Nachricht senden'),
