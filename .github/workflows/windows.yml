@@ -170,6 +170,16 @@ jobs:
           foreach ($guide in 'README_EN.md','README_DE.md') {
             if (-not (Test-Path "smoke/Dreamhild/$guide" -PathType Leaf)) { throw "Missing $guide" }
           }
+          $examples = Get-Content 'smoke/Dreamhild/_internal/assets/examples.json' -Raw | ConvertFrom-Json
+          $downloads = Get-Content 'smoke/Dreamhild/_internal/assets/downloads.json' -Raw | ConvertFrom-Json
+          $models = @($examples.PSObject.Properties)
+          if ($models.Count -ne 24) { throw 'Expected 24 checkpoint example groups in the portable archive' }
+          foreach ($model in $models) {
+            if (@($model.Value).Count -ne 3) { throw "Expected three prompts for $($model.Name)" }
+            if ($null -eq $downloads.PSObject.Properties[$model.Name]) { throw "Checkpoint missing from download manifest: $($model.Name)" }
+          }
+          if ($downloads.ponyultra[0].sha256 -ne '06b76e07b79f3955fe7c0beb15b5b6043c895c39cbdb9f66a9c9bed402f5a302') { throw 'Incorrect Pony Realism ULTRA payload' }
+          if ($null -ne $downloads.PSObject.Properties['chroma'] -or $null -ne $downloads.PSObject.Properties['ernie']) { throw 'Retired models must not be bundled in the catalogue' }
           if (Test-Path smoke/Dreamhild/_internal/vendor/gguf) { throw 'Retired FLUX.1 GGUF adapter must not be packaged' }
           $sr = 'smoke/Dreamhild/_internal/vendor/sr/DreamhildSR'
           if (-not (Test-Path "$sr/__init__.py") -or (Get-ChildItem "$sr/*.py").Count -ne 1) { throw 'Unexpected SR adapter set' }
