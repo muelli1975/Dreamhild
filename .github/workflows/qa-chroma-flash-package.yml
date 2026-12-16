@@ -4,6 +4,7 @@ on:
     branches: [qa/chroma-flash-heun-20261216]
     paths:
       - '.github/workflows/qa-chroma-flash-package.yml'
+      - 'tests/ui_review.py'
 permissions:
   contents: read
 jobs:

@@ -1759,7 +1759,12 @@ def check_interface():
                 if key not in DISTILLED:
                     app.put_text(app.negative,'previous exclusion')
                     app.prompt_tabs['Negativ'].invoke()
-                expected=dict(app.state(),prompt=item['prompt'],negative=item.get('negative',app.state()['negative']))
+                # Distilled checkpoints may retain source negatives as provenance only.
+                # They must not overwrite the inactive editor when applying an example.
+                negative = app.state()['negative']
+                if key not in DISTILLED:
+                    negative = item.get('negative', negative)
+                expected=dict(app.state(),prompt=item['prompt'],negative=negative)
                 app.examples_menu.invoke(i)
                 win.update()
                 assert app.state()==expected and app.prompt_tab.get()=='Positiv',(lang,key,i)
