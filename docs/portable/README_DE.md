@@ -15,7 +15,9 @@ Unter **Berechnung** stehen NVIDIA, CPU und AMD (ROCm, experimentell) zur Wahl. 
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
 
-Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Latent** und **LCM · Hires Fix · Upscaler** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Der Negativprompt hat keine Wirkung. Die klassischen Verfahren sind unverändert.
+**Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf der Zielgröße, bei SD 1.5 auf der doppelten Grundgröße. **Hires Fix · Latent** verfeinert im Latentraum.
+
+Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Der Negativprompt hat keine Wirkung. Die klassischen Verfahren sind unverändert.
 
 ## Prompts, Presets und Farblooks
 

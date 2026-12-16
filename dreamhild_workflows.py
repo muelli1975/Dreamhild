@@ -129,7 +129,7 @@ REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
-    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Upscale + Refine',
+    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     CLASSIC: 'Hires Fix · Ultimate',
@@ -157,6 +157,11 @@ def method_groups(key):
     if not accelerated:
         return ((None, methods),)
     ordinary = tuple(method for method in methods if method not in accelerated)
+    # Place pixel-space refinement before latent refinement in every family.
+    # Keep methods_for() and all canonical workflow keys unchanged.
+    if key in SD15:
+        ordinary = (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, CLASSIC)
+        accelerated = (LCM_BASE, LCM_PIXEL, LCM_LATENT)
     return (('Standardverfahren', ordinary), ('Beschleunigte Verfahren', accelerated))
 
 
