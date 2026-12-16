@@ -1,0 +1,101 @@
+name: Chroma Flash-Heun isolated image QA
+on:
+  push:
+    branches: [qa/chroma-flash-heun-20261216]
+    paths: ['.github/workflows/qa-chroma-flash-heun.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [flash, hd]
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      QA_MODEL: ${{ matrix.model }}
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Native ComfyUI loader and full-resolution render (CPU)
+        shell: python
+        run: |
+          import json, os, shutil, struct, sys, time
+          from pathlib import Path
+          from threading import Event
+          from PIL import Image, ImageStat
+          sys.path.insert(0,str(Path.cwd()))
+          from storage import CAT, CPU, ROOT, Store
+          from generation_models import NEW_ROLES, chroma_graph
+          from engine import Engine
+          from prompting import EXAMPLES
+          from seeds import png_values
+          mode = os.environ['QA_MODEL']
+          event = Event()
+          store = Store(lambda msg: print(msg,flush=True) if ' MB' not in msg else None,event)
+          candidate = dict(path='models/diffusion_models/Chroma1-HD-flash-heun-fp8_scaled_original_full.safetensors',
+                           url='https://huggingface.co/silveroxides/Chroma-Misc-Models/resolve/43bbda9a81ed550ad7e86fdd4c840161a1eb4f49/Chroma1-HD-flash-heun/Chroma1-HD-flash-heun-fp8_scaled_original_full.safetensors?download=true',
+                           sha256='2318c4126c3ac33e508f24b961bd2182ea4cbe32889753729e8a21feac602cfe',
+                           size=8902172022)
+          CAT['qa_chroma'] = [candidate,*CAT['chroma'][1:]] if mode == 'flash' else CAT['chroma']
+          store.runtime()
+          paths = store.ensure('qa_chroma')
+          files = dict(zip(NEW_ROLES['chroma'],paths,strict=True))
+          with paths[0].open('rb') as source:
+              n=struct.unpack('<Q',source.read(8))[0]
+              header=json.loads(source.read(n))
+          from collections import Counter
+          print('FP8 header dtypes:',Counter(t.get('dtype') for k,t in header.items() if k!='__metadata__'),flush=True)
+          print('Verified model:',paths[0].name,paths[0].stat().st_size,flush=True)
+          print('Native loader only; no custom quantization node.',flush=True)
+          engine=Engine(CPU)
+          output=ROOT/'work/chroma-qa'
+          output.mkdir(parents=True,exist_ok=True)
+          example=EXAMPLES['chroma'][0]
+          cases=[(1536,1024),(1392,928)] if mode=='flash' else [(1392,928)]
+          try:
+              engine.start(files,lambda msg:print(msg,flush=True),event)
+              for width,height in cases:
+                  recipe=dict(model='chroma',checkpoint=paths[0].stem,width=width,height=height,
+                              seed=20261216,subject=example['prompt'],positive=example['prompt'],
+                              negative=example['negative'] if mode=='hd' else '')
+                  # The Flash test intentionally probes the agreed FLUX.1 geometry
+                  # without changing Dreamhild's existing Chroma catalogue.
+                  blueprint=dict(recipe,width=1392,height=928)
+                  graph=chroma_graph(blueprint,{k:p.name for k,p in files.items()})
+                  graph['5']['inputs'].update(width=width,height=height)
+                  if mode=='flash':
+                      graph['4']={'class_type':'ConditioningZeroOut','inputs':{'conditioning':['3',0]}}
+                      graph['13']['inputs']['cfg']=1.0
+                      graph['14']['inputs']['sampler_name']='heun'
+                      graph['15']['inputs']['steps']=8
+                  print('BEGIN',mode,width,height,flush=True)
+                  start=time.monotonic()
+                  result,elapsed=engine.render(graph,recipe,output,lambda msg,progress:print(msg,progress,flush=True),lambda img:None,event)
+                  with Image.open(result) as image:
+                      assert image.size==(width,height)
+                      assert max(ImageStat.Stat(image.convert('RGB')).stddev)>5
+                      recorded=png_values(image.info)
+                      assert recorded.get('seed')==recipe['seed'],recorded
+                      assert recorded.get('positive')==recipe['positive'],recorded
+                  destination=output/f'{mode}-{width}x{height}.png'
+                  result.replace(destination)
+                  print('SUCCESS',mode,width,height,'CPU seconds',round(elapsed,2),flush=True)
+                  (output/f'{mode}-{width}x{height}.json').write_text(json.dumps(dict(width=width,height=height,model=paths[0].name,seed=recipe['seed'],seconds=elapsed,prompt=example['prompt'],negative=recipe['negative'],steps=graph['15']['inputs']['steps'],sampler=graph['14']['inputs']['sampler_name'],scheduler=graph['15']['inputs']['scheduler'],cfg=graph['13']['inputs']['cfg']),indent=2),encoding='utf-8')
+          finally:
+              engine.stop()
+      - name: Archive generated PNGs and timings (no weights)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chroma-qa-${{ matrix.model }}
+          path: work/chroma-qa/*
+          if-no-files-found: warn
+          retention-days: 7
+      - if: failure()
+        run: Get-Content logs/setup.log,logs/backend.log -Tail 100 -ErrorAction SilentlyContinue
