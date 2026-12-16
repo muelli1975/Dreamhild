@@ -1,0 +1,31 @@
+name: Isolated SD1.5 LCM and Hires CPU comparison
+on:
+  push:
+    branches: [compare/sd15-lcm]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [dream, photon, rev, cyber]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Render model examples with original and LCM workflows on CPU
+        run: python tests/compare_sd15_lcm.py ${{ matrix.model }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SD15-LCM-${{ matrix.model }}
+          path: work/lcm-comparison/${{ matrix.model }}
+          retention-days: 10
+      - if: failure()
+        run: Get-Content logs/backend.log,logs/setup.log -Tail 100 -ErrorAction SilentlyContinue
