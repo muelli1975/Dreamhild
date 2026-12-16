@@ -41,6 +41,7 @@ and return only the changed indices. Keep commentary out of the prompts. When re
 PROMPT_STYLE = {
     'perfect': 'Name the intended medium, including anime, semi-realism or 3D illustration when requested. Use precise visual tags for characters. For landscapes or complex interactions, describe the scene and spatial relationships in sentences. Avoid score tags.',
     'cyberxl': 'Describe a photograph in vivid detail. Establish the subject, viewpoint and surroundings, then describe how light reveals textures and creates the atmosphere. Avoid score tags.',
+    'ponyultra': 'Use Danbooru-style tags for the subject, appearance, pose, setting, framing and lighting. Preserve existing Pony score tags. Describe natural light and skin texture when relevant.',
     'ponysemi': 'Use Danbooru-style tags for the subject, expression, pose, clothing, action, setting and lighting. Preserve existing Pony score tags and the requested level of stylization.',
     'pony': 'Use descriptive tags for the subject, action, pose, expression and surroundings. Include the framing and lighting that make the action readable. Keep the existing Pony score prefix if present.',
     'illsemi': 'Use Danbooru-style tags with underscores. Depict expression, gaze, pose, clothing, surroundings and lighting with specific visual details. Preserve the active quality prefix.',

@@ -14,6 +14,7 @@ MODEL_NAMES = {
     'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'anima':'Anima-Turbo',
     'dreamxl': 'DreamShaperXL', 
     'perfect': 'PerfectDeliberate', 'cyberxl': 'CyberRealisticXL', 'ponysemi': 'CyberRealistic-Pony-Semi',
+    'ponyultra': 'PonyRealism-V23ULTRA',
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
     'cyber': 'CyberRealistic', 'real': 'RealVisXL',
     'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',

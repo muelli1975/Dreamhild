@@ -7,6 +7,7 @@ from generation_models import NEW_MODELS, NEW_SIZES, NEW_ROLES, modern_graph
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponysemi': 'CyberRealistic Pony Semi-Realistic · v5',
+          'ponyultra': 'Pony Realism · v2.3 ULTRA',
           'cyberxl': 'CyberRealistic XL · v10.0',
           'perfect': 'PerfectDeliberate · v10',
 
@@ -25,7 +26,7 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           **NEW_MODELS}
 SDXL_MODELS = ('real','jug','alb','art','night','cyberxl','dreamxl')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
-PONY_MODELS = ('pony','ponysemi')
+PONY_MODELS = ('pony','ponysemi','ponyultra')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
@@ -112,6 +113,7 @@ BASE = {
     'perfect': (30,6,'euler_ancestral','normal',1),
     'cyberxl': (30,4.5,'dpmpp_2m_sde','karras',1),
     'ponysemi': (24,7,'euler_ancestral','normal',1),
+    'ponyultra': (30,6.5,'dpmpp_2m_sde','karras',1),
 
     'pony': (30,5,'dpmpp_2m_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),

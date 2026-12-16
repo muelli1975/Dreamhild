@@ -16,7 +16,7 @@ from storage import CAT
 
 class GenerationModels(TestCase):
     def test_exact_catalog_and_pinned_bundles(self):
-        self.assertEqual(len(MODELS),23)
+        self.assertEqual(len(MODELS),24)
         self.assertEqual(len(IMAGE_GROUPS),8)
         self.assertFalse({'par','zavy','rv','ponyrealism','rv_hires','ernie'} & CAT.keys())
         self.assertNotIn('ernie', MODELS)
@@ -49,6 +49,44 @@ class GenerationModels(TestCase):
         self.assertFalse(any('krea' in spec['path'].lower() for specs in CAT.values() for spec in specs))
         self.assertEqual(CAT['flux3'][2],CAT['flux'][2])
 
+    def test_pony_realism_ultra_exact_checkpoint_and_sampling(self):
+        from dreamhild_workflows import LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO, output_graph
+        from preload_models import NOTES, MODEL_PAGES
+        from output_names import MODEL_NAMES
+        spec, = CAT['ponyultra']
+        basename = 'ponyRealism_V23ULTRA.safetensors'
+        self.assertEqual(spec['path'], 'models/checkpoints/' + basename)
+        self.assertEqual(spec['size'], 6938040706)
+        self.assertEqual(spec['sha256'], '06b76e07b79f3955fe7c0beb15b5b6043c895c39cbdb9f66a9c9bed402f5a302')
+        self.assertEqual(spec['url'], 'https://huggingface.co/75dhsx/ZyloO/resolve/2e6b90b07b62b507ef84ad8efdffdb7a88a1f333/' + basename + '?download=true')
+        self.assertEqual(checkpoint_key(basename), 'ponyultra')
+        self.assertIsNone(checkpoint_key('ponyRealism_V23.safetensors'))
+        self.assertIsNone(checkpoint_key('PonyRealism_v2.3_VAE.safetensors'))
+        self.assertEqual(NOTES['ponyultra'], 'FAIPL · Pony-Basis')
+        self.assertTrue(MODEL_PAGES['ponyultra'].endswith('modelVersionId=1920896'))
+        self.assertEqual(MODEL_NAMES['ponyultra'], 'PonyRealism-V23ULTRA')
+        self.assertEqual(methods_for('ponyultra'), (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO))
+        store = Mock()
+        store.ensure.return_value = [Path(spec['path'])]
+        self.assertEqual(App.prepare(None,store,['ponyultra']), {'checkpoint':Path(spec['path'])})
+        for w,h in sizes_for('ponyultra'):
+            with self.subTest(size=(w,h)):
+                recipe=dict(model='ponyultra',width=w,height=h,seed=42,positive='a red scarf',negative='blur')
+                graph=base_graph(recipe,basename)
+                sampler=graph['6']['inputs']
+                self.assertEqual((sampler['steps'],sampler['cfg'],sampler['sampler_name'],sampler['scheduler'],sampler['denoise']),
+                                 (30,6.5,'dpmpp_2m_sde','karras',1))
+                self.assertEqual(graph['2']['inputs'], dict(clip=['1',1],stop_at_clip_layer=-2))
+                self.assertEqual(graph['3']['inputs']['clip'], ['2',0])
+                self.assertEqual(graph['4']['inputs']['clip'], ['2',0])
+                self.assertEqual(png_values({'prompt':json.dumps(graph)}),
+                                 dict(size=(w,h),base=True,seed=42,positive='a red scarf',negative='blur',checkpoint=basename))
+                hires=output_graph(recipe,'saved.png',{'checkpoint':basename},'ultra',2*h,True,method=LATENT_TWO_PASS)
+                for index,strength in (('16',.55),('19',.45)):
+                    inputs=hires[index]['inputs']
+                    self.assertEqual((inputs['steps'],inputs['cfg'],inputs['sampler_name'],inputs['scheduler'],inputs['denoise']),
+                                     (15,6.5,'dpmpp_2m_sde','karras',strength))
+
     def test_agreed_model_default_sizes(self):
         # Explicit independent expectations, not derived from the production lists.
         expected = {
@@ -56,6 +94,7 @@ class GenerationModels(TestCase):
             'art': (1216, 832), 'night': (1216, 832), 'cyberxl': (1216, 832),
             'dreamxl': (1216, 832), 'ill': (1216, 832), 'illsemi': (1216, 832),
             'perfect': (1216, 832), 'pony': (1216, 832), 'ponysemi': (1216, 832),
+            'ponyultra': (1216, 832),
             'dream': (768, 512), 'photon': (768, 512), 'rev': (768, 512),
             'cyber': (768, 512), 'z': (1536, 1024), 'zanime': (1536, 1024),
             'flux': (1536, 1024), 'schnell': (1536, 1024), 'flux3': (1248, 832),

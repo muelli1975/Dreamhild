@@ -1,6 +1,6 @@
 # Festlegung der Bildmodelle für Dreamhild 1.0 (Teststand)
 
-23 Bildmodelle in acht Familien: SDXL 7, Illustrious 3, Pony 2, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
+24 Bildmodelle in acht Familien: SDXL 7, Illustrious 3, Pony 3, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
 
 ## Quellen und Workflows
 
@@ -21,11 +21,19 @@ FLUX.3 verwendet die vom offiziellen Comfy-Template vorgesehene W4A8-Variante de
 
 Der Systemtext des modellinternen FLUX.3-Prompt-Erweiterers stammt unverändert aus der verlinkten ComfyUI-Vorlage. Der vom Nutzer eingegebene Ausgangsprompt wird in den nativen Comfy-Knoten beibehalten, nicht durch erfundene Metadaten ergänzt.
 
-Lizenz: Qwen Apache 2.0; FLUX.3 FLUX Kommunity License v1.0; Anima CircleStone Non-Commercial License 1.2. Verbindlich sind die Lizenztexte der verlinkten Modellseiten. Die verifizierten Beispielprompts stehen in `assets/examples.json` (drei pro Modell).
+Lizenz: Qwen Apache 2.0; FLUX.3 FLUX Kommunity License v1.0; Anima CircleStone Non-Commercial License 1.2. Verbindlich sind die Lizenztexte der verlinkten Modellseiten. Die verifizierten Beispielprompts stehen in `assets/examples.json` (drei pro Modell; Pony Realism ULTRA wartet noch auf die Originalprompts der ausgewählten Bilder).
+
+## Pony Realism v2.3 ULTRA
+
+Von Christoph am 16.12.2026 als 24. Checkpoint freigegeben. [Originalversion von ZyloO](https://civitai.com/models/372465?modelVersionId=1920896), [archivierte Modellbeschreibung mit Empfehlungen](https://civarchive.com/models/372465?modelVersionId=1920896), [festgeschriebener Hugging-Face-Mirror](https://huggingface.co/75dhsx/ZyloO/blob/2e6b90b07b62b507ef84ad8efdffdb7a88a1f333/ponyRealism_V23ULTRA.safetensors). SHA-256 und exakte Größe (6.938.040.706 Byte) aus dem LFS-Pointer stimmen mit dem Originalhash überein. FP16-SDXL/Pony-Checkpoint mit integriertem VAE. Kein alter Main-Checkpoint und keine Alias-Zuordnung.
+
+Der Autor empfiehlt lokal mindestens 30 Schritte, CFG 6–7, unter anderem DPM++ 2M SDE Karras und CLIP Skip 2. Dreamhild setzt 30 Schritte, CFG 6,5 (Mitte des empfohlenen Bereichs), DPM++ 2M SDE/Karras, Denoise 1 und CLIPSetLastLayer −2. Die bestehende 3:2-nahe Pony-Standardgröße 1216 × 832 und die neun SDXL-Formate werden unverändert verwendet. Die gewöhnlichen Hires-Durchgänge übernehmen CFG, Sampler und Scheduler des Modells; optionale DMD2-Verfahren behalten ihre eigenen abgestimmten Parameter. Die editierbare positive Score-Kette bleibt wie bei den anderen Pony-Modellen; negative Vorgabe: score_4, score_5, score_6 nach Autor. Keine zusätzlichen Embeddings oder LoRAs nötig. Die Pony-Basis steht unter der modifizierten Fair AI Public License 1.0-SD; zusätzliche Berechtigungen auf der Originalmodellseite prüfen. Kein echter GPU-Test durchgeführt.
+
+Christoph hat die drei Beispiele in dieser Reihenfolge gewählt: [83288156](https://civitai.com/images/83288156), [83288153](https://civitai.com/images/83288153), [83288165](https://civitai.com/images/83288165). Die Originalprompts sind derzeit nicht abrufbar; bis zur Übernahme der Metadaten bleibt das Beispielmenü für diesen Checkpoint deaktiviert.
 
 ## Auflösungsreihenfolge
 
-Die modellspezifischen Größen der bestehenden 23 Checkpoints bleiben unverändert. Christoph bestätigte, dass Z-Image Turbo und Z-Anime weiterhin dieselbe Auswahl verwenden. Ziel sind übersichtliche, modellbezogene Grundauflösungen in den gängigen Seitenformaten, keine vollständigen Listen aller technisch unterstützten Dimensionen oder sämtlicher Finetune-Empfehlungen. Das Menü beginnt mit der jeweils festgelegten 3:2-Größe und dem Hochformat; weitere unterstützte 3:2-Größen, Quadrate und andere Quer-/Hochformat-Paare folgen gruppiert. [Stability AI dokumentiert die neun SDXL-Größen](https://stability.ai/sdxl-aws-documentation); Qwen-Image-2512 übernimmt exakt die sieben Modellkartenformate. SD 1.5, FLUX.1/2 und Z-Image verwenden die modellabhängig vereinbarte Auswahl technisch unterstützter Größen, nicht eine universelle Bucket-Liste. FLUX.3 und Anima verwenden die 16-ausgerichteten ein-Megapixel-Größen des nativen ResolutionSelector.
+Die modellspezifischen Größen aller zuvor vorhandenen Checkpoints bleiben unverändert; Pony Realism ULTRA verwendet dieselben neun Größen wie die anderen Pony-Modelle. Christoph bestätigte, dass Z-Image Turbo und Z-Anime weiterhin dieselbe Auswahl verwenden. Ziel sind übersichtliche, modellbezogene Grundauflösungen in den gängigen Seitenformaten, keine vollständigen Listen aller technisch unterstützten Dimensionen oder sämtlicher Finetune-Empfehlungen. Das Menü beginnt mit der jeweils festgelegten 3:2-Größe und dem Hochformat; weitere unterstützte 3:2-Größen, Quadrate und andere Quer-/Hochformat-Paare folgen gruppiert. [Stability AI dokumentiert die neun SDXL-Größen](https://stability.ai/sdxl-aws-documentation); Qwen-Image-2512 übernimmt exakt die sieben Modellkartenformate. SD 1.5, FLUX.1/2 und Z-Image verwenden die modellabhängig vereinbarte Auswahl technisch unterstützter Größen, nicht eine universelle Bucket-Liste. FLUX.3 und Anima verwenden die 16-ausgerichteten ein-Megapixel-Größen des nativen ResolutionSelector.
 
 ## SD 1.5 LCM · Teststand 0.5.71
 

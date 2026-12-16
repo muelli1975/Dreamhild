@@ -21,6 +21,14 @@
       "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.45.0/ComfyUI_windows_portable_amd.7z"
     }
   ],
+  "ponyultra": [
+    {
+      "path": "models/checkpoints/ponyRealism_V23ULTRA.safetensors",
+      "url": "https://huggingface.co/75dhsx/ZyloO/resolve/2e6b90b07b62b507ef84ad8efdffdb7a88a1f333/ponyRealism_V23ULTRA.safetensors?download=true",
+      "sha256": "06b76e07b79f3955fe7c0beb15b5b6043c895c39cbdb9f66a9c9bed402f5a302",
+      "size": 6938040706
+    }
+  ],
   "pony": [
     {
       "path": "models/checkpoints/CyberRealisticPony_V18.0_F16.safetensors",

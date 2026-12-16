@@ -39,12 +39,14 @@ class Prompts(unittest.TestCase):
     def test_model_defaults(self):
         self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))
         self.assertEqual(POSITIVE['ponysemi'], POSITIVE['pony'])
+        self.assertEqual(POSITIVE['ponyultra'], 'score_9, score_8_up, score_7_up')
+        self.assertEqual(NEGATIVE['ponyultra'], 'score_4, score_5, score_6')
         self.assertEqual(POSITIVE['illsemi'], 'masterpiece, best quality, high quality, ultra-detailed')
         self.assertEqual(NEGATIVE['illsemi'], '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands')
         self.assertEqual(NEGATIVE['ponysemi'], 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored')
         self.assertTrue(NEGATIVE['cyberxl'].startswith('cartoon, illustration, anime, painting'))
         for key in MODELS:
-            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponysemi'))
+            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponysemi', 'ponyultra'))
 
     def test_sampler_receives_exact_pair_even_for_empty_negative(self):
         files=dict(flux_clip='clip',flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
@@ -96,7 +98,9 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         sources=set()
         for key,items in EXAMPLES.items():
-            self.assertEqual(len(items), 3)
+            # User-selected ULTRA examples are pending their original metadata;
+            # no guessed prompts or misleading menu entries. All other models remain complete.
+            self.assertEqual(len(items), 0 if key == 'ponyultra' else 3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}
                 self.assertEqual(len(titles),len(items))

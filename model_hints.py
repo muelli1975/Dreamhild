@@ -19,6 +19,9 @@ DESCRIPTIONS = {
     MODELS['cyberxl']: (
         'Fotorealistische Porträts und Szenen. Bildausschnitt, Licht und Oberflächen beschreiben.',
         'Photorealistic portraits and scenes. Describe framing, light and textures.'),
+    MODELS['ponyultra']: (
+        'Fotorealistische Porträts und Szenen mit natürlichem Licht und detaillierter Hautstruktur. Motiv, Pose und Licht als Tags angeben.',
+        'Photorealistic portraits and scenes with natural light and detailed skin texture. Use tags for subject, pose and lighting.'),
     MODELS['ponysemi']: (
         'Stilisierte Porträts und halbrealistische Szenen. Nach den Score-Tags Motiv, Ausdruck und Licht angeben.',
         'Stylized portraits and semi-realistic scenes. Follow the score tags with subject, expression and lighting.'),

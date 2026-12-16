@@ -22,7 +22,7 @@ class Glasses(unittest.TestCase):
                            seed=917,glasses=True)
 
     def test_explicit_opt_in(self):
-        self.assertEqual(len(GLASSES_MODELS),12)
+        self.assertEqual(len(GLASSES_MODELS),13)
         for key in MODELS:
             with self.subTest(key=key):
                 recipe = dict(self.recipe,model=key)
@@ -37,7 +37,7 @@ class Glasses(unittest.TestCase):
                 self.assertEqual(base['9']['inputs'],dict(model=['1',0],clip=['1',1],
                     lora_name='3DGlasses.safetensors',strength_model=1.,strength_clip=1.))
                 self.assertEqual(base['6']['inputs']['model'],['9',0])
-                pony = key in ('pony','ponysemi')
+                pony = key in ('pony','ponysemi','ponyultra')
                 clip = ['2',0] if pony else ['9',1]
                 if pony:
                     self.assertEqual(base['2']['inputs'],dict(clip=['9',1],stop_at_clip_layer=-2))

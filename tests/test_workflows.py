@@ -62,6 +62,7 @@ class Workflows(unittest.TestCase):
                 ('illsemi', 'Illustrious', 'dpmpp_sde', 'karras', 5),
                 ('cyberxl', 'SDXL', 'dpmpp_2m_sde', 'karras', 4.5),
                 ('ponysemi', 'Pony', 'euler_ancestral', 'normal', 7),
+                ('ponyultra', 'Pony', 'dpmpp_2m_sde', 'karras', 6.5),
                 ('dreamxl', 'SDXL', 'dpmpp_2s_ancestral', 'normal', 8),
                 ('alb', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 7),
                 ('art', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 5)):
