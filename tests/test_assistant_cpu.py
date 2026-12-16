@@ -125,7 +125,7 @@ class RequestTests(unittest.TestCase):
     def test_draft_announcement_distinguishes_promises_from_explanations(self):
         from assistant_backend import draft_announcement
         for message,count in (
-                ('Hier ist ein Prompt für deine Punk-Mädchen-Idee.',1),
+                ('Hier ist ein Prompt für deine Leuchtturm-Idee.',1),
                 ('Gerne! Hier ist dein Prompt:',None),
                 ("Here's a creative prompt for your idea.",1),
                 ('Here are three new drafts:',3),
@@ -145,10 +145,10 @@ class RequestTests(unittest.TestCase):
     def test_missing_draft_after_chat_announcement(self):
         from storage import ROOT, CAT
         from assistant_backend import SYSTEM
-        brief = 'Eine wunderschönes Punk Mädel'
-        announcement = dict(action='answer', message='Hier ist ein Prompt für deine Punk-Mädchen-Idee.', drafts=[])
-        prompt = 'A beautiful adult punk woman with a spiked leather jacket, neon-lit street.'
-        draft = dict(action='replace', message='', drafts=[dict(index=1,title='Punk',english_prompt=prompt)])
+        brief = 'Ein Leuchtturm im Morgennebel'
+        announcement = dict(action='answer', message='Hier ist ein Prompt für deine Leuchtturm-Idee.', drafts=[])
+        prompt = 'A stone lighthouse on a rocky coast at dawn, surrounded by soft mist.'
+        draft = dict(action='replace', message='', drafts=[dict(index=1,title='Leuchtturm',english_prompt=prompt)])
 
         def run(key, instruction, replies):
             runtime = Mock()

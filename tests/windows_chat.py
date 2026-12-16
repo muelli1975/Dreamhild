@@ -48,7 +48,7 @@ def check_stream(root, app, model, *, short_brief=False):
     assert chat.model_key == model
     count = len(chat.messages)
     if short_brief:
-        chat.entry.insert('1.0', 'Eine wunderschönes Punk Mädel')
+        chat.entry.insert('1.0', 'Ein Leuchtturm im Morgennebel')
         chat.send()
     elif model == 'art':
         chat.entry.insert('1.0', 'Wie kann ich eine nächtliche Zugfahrt in einem Gemälde '
