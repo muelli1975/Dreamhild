@@ -88,6 +88,25 @@ class Prompts(unittest.TestCase):
             self.assertTrue(item['prompt'].startswith('anime illustration,'))
             self.assertNotRegex(item['prompt'], r'(?i)masterpiece|best quality|score_\d')
 
+    def test_selected_pony_ultra_examples(self):
+        from prompting import EXAMPLES
+        examples = EXAMPLES['ponyultra']
+        self.assertEqual([item['source'].rsplit('/', 1)[-1] for item in examples],
+                         ['83288156', '83288153', '83288165'])
+        self.assertEqual([item['title']['de'] for item in examples],
+                         ['Blondes Porträt im Korsett', 'Hexe mit grüner Flamme', 'Dämonin im Kerzenlicht'])
+        # Verbatim prompt pairs received from Christoph. No rendering settings are imported.
+        expected = [
+            ('score_9, score_8_up, score_7_up, young woman, blonde hair, wavy hair, bedroom eyes, red lipstick, chill, portrait, corset, (clutter:0.3), choker, piercing, ear ring, supported on bedside table, solo, curvy, busty, large breasts, looking at viewer, soft lighting, highly detailed',
+             'score_6, score_5, score_4, text, censored, deformed, bad hand, warm lighting, contrast'),
+            ('score_9, score_8_up, score_7_up, woman, milf, witch, makeup, pale, (smirk:0.2), bedroom eyes, torn clothing, dark, green fire on hand, portrait, highly detailed, high contrast, film grain, superabsurd res, 8k',
+             'score_1, score_2, score_3, text, deformed, deformed face, low quality, bad quality, worst quality, plain background'),
+            ('score_9, score_8_up, score_7_up, solo, female, demon, scales, portrait, holding candle, pitch black, dramatic lighting, dark, night, extreme darkness, deep shadows , dark ambiance, high contrast lighting, very low light, depth of field, highly detailed',
+             'score_6, score_5, score_4, text, censored, deformed, bad hand, warm lighting, contrast'),
+        ]
+        self.assertEqual([(item['prompt'],item['negative']) for item in examples],expected)
+        self.assertTrue(all(set(item)=={'title','author','source','prompt','negative'} for item in examples))
+
     def test_examples_are_complete_and_reach_the_graph(self):
         from prompting import EXAMPLES
         from embeddings import OPTIONS, active
@@ -98,9 +117,7 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         sources=set()
         for key,items in EXAMPLES.items():
-            # User-selected ULTRA examples are pending their original metadata;
-            # no guessed prompts or misleading menu entries. All other models remain complete.
-            self.assertEqual(len(items), 0 if key == 'ponyultra' else 3)
+            self.assertEqual(len(items), 3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}
                 self.assertEqual(len(titles),len(items))

@@ -21,7 +21,7 @@ FLUX.3 verwendet die vom offiziellen Comfy-Template vorgesehene W4A8-Variante de
 
 Der Systemtext des modellinternen FLUX.3-Prompt-Erweiterers stammt unverändert aus der verlinkten ComfyUI-Vorlage. Der vom Nutzer eingegebene Ausgangsprompt wird in den nativen Comfy-Knoten beibehalten, nicht durch erfundene Metadaten ergänzt.
 
-Lizenz: Qwen Apache 2.0; FLUX.3 FLUX Kommunity License v1.0; Anima CircleStone Non-Commercial License 1.2. Verbindlich sind die Lizenztexte der verlinkten Modellseiten. Die verifizierten Beispielprompts stehen in `assets/examples.json` (drei pro Modell; Pony Realism ULTRA wartet noch auf die Originalprompts der ausgewählten Bilder).
+Lizenz: Qwen Apache 2.0; FLUX.3 FLUX Kommunity License v1.0; Anima CircleStone Non-Commercial License 1.2. Verbindlich sind die Lizenztexte der verlinkten Modellseiten. Die verifizierten Beispielprompts stehen in `assets/examples.json` (drei pro Modell, 72 insgesamt).
 
 ## Pony Realism v2.3 ULTRA
 
@@ -29,7 +29,7 @@ Von Christoph am 16.12.2026 als 24. Checkpoint freigegeben. [Originalversion von
 
 Der Autor empfiehlt lokal mindestens 30 Schritte, CFG 6–7, unter anderem DPM++ 2M SDE Karras und CLIP Skip 2. Dreamhild setzt 30 Schritte, CFG 6,5 (Mitte des empfohlenen Bereichs), DPM++ 2M SDE/Karras, Denoise 1 und CLIPSetLastLayer −2. Die bestehende 3:2-nahe Pony-Standardgröße 1216 × 832 und die neun SDXL-Formate werden unverändert verwendet. Die gewöhnlichen Hires-Durchgänge übernehmen CFG, Sampler und Scheduler des Modells; optionale DMD2-Verfahren behalten ihre eigenen abgestimmten Parameter. Die editierbare positive Score-Kette bleibt wie bei den anderen Pony-Modellen; negative Vorgabe: score_4, score_5, score_6 nach Autor. Keine zusätzlichen Embeddings oder LoRAs nötig. Die Pony-Basis steht unter der modifizierten Fair AI Public License 1.0-SD; zusätzliche Berechtigungen auf der Originalmodellseite prüfen. Kein echter GPU-Test durchgeführt.
 
-Christoph hat die drei Beispiele in dieser Reihenfolge gewählt: [83288156](https://civitai.com/images/83288156), [83288153](https://civitai.com/images/83288153), [83288165](https://civitai.com/images/83288165). Die Originalprompts sind derzeit nicht abrufbar; bis zur Übernahme der Metadaten bleibt das Beispielmenü für diesen Checkpoint deaktiviert.
+Christoph hat die drei Beispiele in dieser Reihenfolge gewählt: [83288156](https://civitai.com/images/83288156), [83288153](https://civitai.com/images/83288153), [83288165](https://civitai.com/images/83288165). Christoph hat die positiven und negativen Originalprompts zu diesen drei Bildern bereitgestellt; sie werden unverändert als Promptpaare übernommen. Die Urheberschaft der Bilder konnte nicht unabhängig verifiziert werden. Keine Übernahme von ADetailer, Seed, Größe oder sonstigen Generierungsparametern.
 
 ## Auflösungsreihenfolge
 

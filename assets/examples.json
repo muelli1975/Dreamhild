@@ -380,7 +380,38 @@
       "negative": "lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored, watermark"
     }
   ],
-  "ponyultra": [],
+  "ponyultra": [
+    {
+      "title": {
+        "de": "Blondes Porträt im Korsett",
+        "en": "Blonde Portrait in a Corset"
+      },
+      "author": "Civitai (author unverified; prompts supplied by Christoph)",
+      "source": "https://civitai.com/images/83288156",
+      "prompt": "score_9, score_8_up, score_7_up, young woman, blonde hair, wavy hair, bedroom eyes, red lipstick, chill, portrait, corset, (clutter:0.3), choker, piercing, ear ring, supported on bedside table, solo, curvy, busty, large breasts, looking at viewer, soft lighting, highly detailed",
+      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, warm lighting, contrast"
+    },
+    {
+      "title": {
+        "de": "Hexe mit grüner Flamme",
+        "en": "Witch with a Green Flame"
+      },
+      "author": "Civitai (author unverified; prompts supplied by Christoph)",
+      "source": "https://civitai.com/images/83288153",
+      "prompt": "score_9, score_8_up, score_7_up, woman, milf, witch, makeup, pale, (smirk:0.2), bedroom eyes, torn clothing, dark, green fire on hand, portrait, highly detailed, high contrast, film grain, superabsurd res, 8k",
+      "negative": "score_1, score_2, score_3, text, deformed, deformed face, low quality, bad quality, worst quality, plain background"
+    },
+    {
+      "title": {
+        "de": "Dämonin im Kerzenlicht",
+        "en": "Demon in Candlelight"
+      },
+      "author": "Civitai (author unverified; prompts supplied by Christoph)",
+      "source": "https://civitai.com/images/83288165",
+      "prompt": "score_9, score_8_up, score_7_up, solo, female, demon, scales, portrait, holding candle, pitch black, dramatic lighting, dark, night, extreme darkness, deep shadows , dark ambiance, high contrast lighting, very low light, depth of field, highly detailed",
+      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, warm lighting, contrast"
+    }
+  ],
   "ponysemi": [
     {
       "title": {
