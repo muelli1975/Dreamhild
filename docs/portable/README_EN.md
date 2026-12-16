@@ -29,4 +29,4 @@ Choose a colour look and its strength below the preview. **Save LUT variant** sa
 
 ## Sources and terms of use
 
-Download URLs and checksums are listed in `_internal/assets/downloads.json` and example prompt sources in `_internal/assets/examples.json`. See `_internal/docs/upscaler-licenses.md` for upscaler licensing, `_internal/assets/luts/CREDITS.md` for LUT credits and `_internal/notices` for third-party notices. For DMD2 see the [model provider's licence](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).
+Dreamhild’s own source code is MIT-licensed (file `LICENSE`); third-party resources keep their own licences. See `_internal/notices/INDEX.md` and `_internal/docs/model-licenses.md` for model and component licensing. Download URLs and checksums are listed in `_internal/assets/downloads.json` and example prompt sources in `_internal/assets/examples.json`. See `_internal/docs/upscaler-licenses.md` for upscaler licensing, `_internal/assets/luts/CREDITS.md` for LUT credits and `_internal/notices` for third-party notices. For DMD2 see the [model provider's licence](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).

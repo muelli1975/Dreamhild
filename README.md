@@ -14,4 +14,6 @@ The Windows version is currently in pre-release testing.
 
 The interface is available in English and German. NVIDIA is the default processing device. CPU and experimental AMD (ROCm) modes are also available. Generation runs offline once the required files are installed.
 
-[Model sources](assets/downloads.json) · [Upscaler licences](docs/upscaler-licenses.md) · [LUT credits](assets/luts/CREDITS.md) · [Third-party notices](notices/)
+Dreamhild’s own source code is [MIT-licensed](LICENSE). Third-party resources remain under their respective licences.
+
+[Model licences](docs/model-licenses.md) · [Model sources](assets/downloads.json) · [Upscaler licences](docs/upscaler-licenses.md) · [LUT credits](assets/luts/CREDITS.md) · [Third-party notices](notices/INDEX.md)

@@ -14,4 +14,6 @@ Die Windows-Version befindet sich derzeit in der Testphase vor der ersten Veröf
 
 Die Oberfläche ist auf Deutsch und Englisch verfügbar. Für die Berechnung ist NVIDIA voreingestellt. CPU und AMD (ROCm, experimentell) stehen ebenfalls zur Wahl. Nach dem Laden der benötigten Dateien funktioniert die Bildgenerierung offline.
 
-[Modellquellen](assets/downloads.json) · [Upscaler-Lizenzen](docs/upscaler-licenses.md) · [LUT-Quellen](assets/luts/CREDITS.md) · [Lizenztexte der Drittanbieter](notices/)
+Dreamhilds eigener Quellcode steht unter der [MIT-Lizenz](LICENSE). Für Ressourcen von Drittanbietern gelten weiterhin deren jeweilige Lizenzen.
+
+[Modelllizenzen](docs/model-licenses.md) · [Modellquellen](assets/downloads.json) · [Upscaler-Lizenzen](docs/upscaler-licenses.md) · [LUT-Quellen](assets/luts/CREDITS.md) · [Lizenztexte der Drittanbieter](notices/INDEX.md)

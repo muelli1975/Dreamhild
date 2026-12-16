@@ -164,6 +164,14 @@ jobs:
         run: |
           Expand-Archive "dist/${env:DREAMHILD_ARCHIVE}.zip" -DestinationPath smoke
           if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
+          $licences = @('LICENSE', '_internal/notices/INDEX.md', '_internal/notices/runtime/INDEX.md', '_internal/docs/model-licenses.md', '_internal/docs/upscaler-licenses.md', '_internal/assets/luts/CREDITS.md', '_internal/notices/CC-BY-4.0.txt', '_internal/notices/CC-BY-NC-SA-4.0.txt', '_internal/notices/CC-BY-SA-4.0.txt', '_internal/notices/WTFPL-2.0.txt', '_internal/notices/Real-ESRGAN-BSD-3-Clause.txt', '_internal/notices/AI-Forever-Real-ESRGAN-BSD-3-Clause.txt', '_internal/notices/Fooocus-GPL-3.0.txt', '_internal/vendor/ComfyUI-VOSR2/LICENSE', '_internal/vendor/hires/ComfyUI_UltimateSDUpscale/LICENSE')
+          foreach ($licence in $licences) {
+            if (-not (Test-Path "smoke/Dreamhild/$licence" -PathType Leaf)) { throw "Missing licence: $licence" }
+          }
+          if ((Get-FileHash LICENSE).Hash -ne (Get-FileHash smoke/Dreamhild/LICENSE).Hash) { throw 'MIT licence was changed in packaging' }
+          foreach ($notice in (Get-ChildItem notices -File)) {
+            if ((Get-FileHash $notice.FullName).Hash -ne (Get-FileHash "smoke/Dreamhild/_internal/notices/$($notice.Name)").Hash) { throw "Changed licence text: $($notice.Name)" }
+          }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/embeddings.md)) { throw 'Embedding guide missing' }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/generation-models.md)) { throw 'Generation model guide missing' }
           if (-not (Test-Path smoke/Dreamhild/_internal/cpu_threads.py -PathType Leaf)) { throw 'CPU thread probe missing' }

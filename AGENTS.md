@@ -73,3 +73,7 @@ Christoph approved replacing the active FLUX.1 Schnell Q4_K_M GGUF with the pinn
 
 Christoph reaffirmed on 2026-12-16: Dreamhild has not been released; do not retain migration layers, historical model aliases or deprecated workflow paths for earlier test versions. Keep one current settings/preset schema and workflow catalogue. Retain normal external PNG prompt/seed import, safe view-only handling of unrecognized results, current format validation and user-owned files. Do not silently reinterpret outdated identifiers as current workflows. Preserve explicitly selected compatible dimensions on model changes, but always use the selected model family's agreed default after switching from an automatic default.
 
+
+## Release licensing
+
+Christoph confirmed on 2026-12-16: Dreamhild’s own source code uses MIT (Copyright 2026 Christoph Mueller), like RestoRenate. Preserve independent third-party licence texts and attribution, including exact-version build-environment notices. Keep the 21 bundled classic upscaler weights unchanged, including 8× NMKD Superscale (WTFPL; exact-file converter and archive evidence) and NickelbackFS (GPL-3.0-only; exact OpenModelDB hash). Document the residual provenance / GPL corresponding-source uncertainty; do not imply additional author permission. Do not remove examples, replace model files, or change workflows without Christoph’s agreement.

@@ -5,7 +5,7 @@ from functools import lru_cache
 from langdetect import DetectorFactory, detect_langs, LangDetectException
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from technical_logs import start_logged
 import socket
 import subprocess
@@ -20,6 +20,7 @@ import zipfile
 from dreamhild_workflows import MODELS
 from prompting import POSITIVE
 from storage import CAT, ROOT, NO_WINDOW, check, exclusive
+from release_notices import notice_file
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
 In German conversation, address the user informally with du, dir and dein. Never use formal Sie or Ihnen to address the user.
@@ -417,12 +418,19 @@ def install_server(archive, event, cuda_archive=None):
             with zipfile.ZipFile(package) as source:
                 for entry in source.infolist():
                     check(event)
-                    name = Path(entry.filename)
-                    if entry.is_dir() or name.suffix.lower() not in ('.dll', '.exe'):
+                    name = PurePosixPath(entry.filename.replace('\\', '/'))
+                    if entry.is_dir() or not name.parts or name.is_absolute() or '..' in name.parts or ':' in name.parts[0]:
                         continue
-                    target = destination / name.name
+                    if name.suffix.lower() in ('.dll', '.exe'):
+                        target = destination / name.name
+                    elif notice_file(name):
+                        # Keep upstream notices for each separately downloaded runtime archive.
+                        target = destination / 'notices' / package.stem / Path(*name.parts)
+                    else:
+                        continue
                     if target.is_file() and target.stat().st_size == entry.file_size:
                         continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
                     # Publish a complete binary, even after cancellation or a failed repair.
                     with tempfile.TemporaryDirectory(dir=destination) as stage:
                         staged = Path(stage) / name.name

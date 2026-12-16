@@ -54,7 +54,9 @@ NOTES = {
     **dict.fromkeys(('cyber','dream','photon'),'Open RAIL-M'),
     **dict.fromkeys(('ill','illsemi','perfect'),'FAIPL · Illustrious-Basis'),
     **dict.fromkeys(('pony','ponysemi','ponyultra'),'FAIPL · Pony-Basis'),
-    'rev':'CC BY-NC-ND 4.0', 'dmd':'CC BY-NC-SA 4.0', 'lcm':'Open RAIL++', 'nmkd8':'WTFPL (Archiv)',
+    **dict.fromkeys(('CyberRealistic_Negative_New','CyberRealistic_Negative_PONY','sdxl_cyberrealistic_simpleneg'),'Open RAIL-M'),
+    **dict.fromkeys(('EasyNegative','BadDream','UnrealisticDream'),'Lizenz unklar'),
+    'rev':'CC BY-NC-ND 4.0', 'dmd':'CC BY-NC-SA 4.0', 'lcm':'Open RAIL++', 'nmkd8':'WTFPL',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esr4':'BSD 3-Clause',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
@@ -65,8 +67,8 @@ NOTES = {
 
 
 LICENSE_TIPS = {
-    'flux3': 'FLUX Kommunity License v1.0; die Ladequelle ist der öffentlich abrufbare Mirror der Originalgewichte.',
-    'anima': 'CircleStone Non-Commercial License 1.2. Die Nutzung des Modells ist auf nichtkommerzielle Zwecke beschränkt; für die Nutzung erzeugter Bilder gelten die Lizenzbedingungen.',
+    'flux3': 'FLUX Kommunity License v1.0. Der öffentliche Mirror ändert die Bedingungen für Modellnutzung und kommerzielle Bildausgabe nicht.',
+    'anima': 'CircleStone Non-Commercial License 1.2: nichtkommerzielle Modellnutzung; kommerzielle Nutzung erzeugter Bilder unter den separaten Lizenzbedingungen.',
     'qwen2512': 'Apache 2.0 für Qwen-Image-2512 und die Lightning-LoRA von LightX2V.',
     'jug': 'Civitai nennt Open RAIL++-M mit Zusatzbedingungen. Kandoos Modellkarte auf Hugging Face nennt OpenRAIL-M. Der Link öffnet die Bedingungen der Civitai-Version.',
     'cyber': 'Civitai nennt Open RAIL-M mit Zusatzbedingungen. Cyberdelias Modellkarte nennt im Text Open RAIL++-M.',
@@ -77,7 +79,8 @@ LICENSE_TIPS = {
     **dict.fromkeys(('pony','ponysemi'), 'Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.'),
     'ponyultra': 'Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Die Modellseite führt die zusätzlichen Berechtigungen für diesen Checkpoint auf.',
     'dmd': 'Im Lizenzabschnitt der Modellkarte und im Lizenztext des Projekts steht CC BY-NC-SA 4.0.',
-    'nmkd8': 'Ein Modellarchiv nennt WTFPL für die Datei mit identischer SHA-256-Prüfsumme. Eine Bestätigung des Autors für dieses 8×-Gewicht fehlt.',
+    'nickel': 'OpenModelDB nennt GPL-3.0-only für das Gewicht mit identischer SHA-256-Prüfsumme. Die vollständige Quellfreigabe wurde nicht unabhängig bestätigt.',
+    'nmkd8': 'Der Modellkatalog von waifu2x-ios und ein Archiv nennen WTFPL für genau diese 8×-Datei mit identischer SHA-256-Prüfsumme. Eine direkte Bestätigung des Autors fehlt.',
 }
 
 MODEL_PAGES = {
@@ -102,12 +105,14 @@ MODEL_PAGES = {
     'photon': 'https://civitai.com/models/license/90072',
     'rev': 'https://civitai.com/models/7371?modelVersionId=428862',
     'z': 'https://huggingface.co/Tongyi-MAI/Z-Image-Turbo',
+    'zanime': 'https://huggingface.co/SeeSee21/Z-Anime',
     'schnell': 'https://huggingface.co/black-forest-labs/FLUX.1-schnell',
     'flux': 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B',
     'glasses': 'https://civitai.com/models/license/266148',
     'dmd': 'https://huggingface.co/tianweiy/DMD2#license',
     'lcm': 'https://huggingface.co/latent-consistency/lcm-lora-sdv1-5',
     'assistant': 'https://huggingface.co/Qwen/Qwen3.5-4B',
+    'assistant_gemma': 'https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf',
     'pure': 'https://github.com/starinspace/StarinspaceUpscale',
     'animeplus': 'https://github.com/xinntao/Real-ESRGAN',
     'remacri': 'https://openmodeldb.info/models/4x-Remacri',
@@ -119,7 +124,7 @@ MODEL_PAGES = {
     'kandinsky': 'https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0#license',
     'nickel': 'https://openmodeldb.info/models/4x-NickelbackFS',
     'supersp': 'https://openmodeldb.info/models/4x-NMKD-Superscale',
-    'nmkd8': 'https://huggingface.co/spaces/imxieyi/waifu2x-ios-model-converter/blob/main/known_models.yaml#L701-L710',
+    'nmkd8': 'https://github.com/imxieyi/waifu2x-ios-model-converter/blob/master/known_models.yaml#L3215-L3232',
 }
 
 def amount(size):
@@ -241,7 +246,7 @@ class PreloadDialog(tk.Toplevel):
                     url = MODEL_PAGES.get(model_key, CAT[key][0]['url'].split('/resolve/')[0])
                     tip = LICENSE_TIPS.get(model_key)
                     if tip is None and '/models/license/' in url:
-                        tip = 'Die Lizenzseite dieser Modellversion enthält die CreativeML-Lizenz und den Anhang mit den zusätzlichen Bedingungen.'
+                        tip = 'Die verlinkte Lizenzseite dokumentiert die Lizenz und Zusatzbedingungen dieser Modellversion.'
                     if tip:
                         attach_tooltip(note, lambda tip=tip: fill(tr(tip), 68))
                     note.bind('<Button-1>',lambda _,url=url:webbrowser.open(url))
