@@ -120,11 +120,9 @@ def check_method_menu(app, win, sizes, folder):
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z') and name == sizes[-1][2]:
-                    menu.post(app.methodbox.winfo_rootx(),app.methodbox.winfo_rooty()+app.methodbox.winfo_height())
-                    win.update()
-                    ImageGrab.grab().save(folder/f'Dreamhild-method-{key}-{lang}.png')
-                    menu.unpost()
-                    app.method_hints.hide()
+                    # Native Win32 popup menus can enter a blocking message loop.
+                    # Verify their rows above; capture the actual selected field here.
+                    snapshot(win,folder/f'Dreamhild-method-{key}-{lang}.png')
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
