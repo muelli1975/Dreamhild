@@ -38,6 +38,27 @@ class GenerationModels(TestCase):
         self.assertEqual(CAT['qwen2512'][2],CAT['anima'][2])
         self.assertEqual(CAT['flux3'][2],CAT['flux'][2])
 
+    def test_agreed_model_default_sizes(self):
+        # Explicit independent expectations, not derived from the production lists.
+        expected = {
+            'real': (1216, 832), 'jug': (1216, 832), 'alb': (1216, 832),
+            'art': (1216, 832), 'night': (1216, 832), 'cyberxl': (1216, 832),
+            'dreamxl': (1216, 832), 'ill': (1216, 832), 'illsemi': (1216, 832),
+            'perfect': (1216, 832), 'pony': (1216, 832), 'ponysemi': (1216, 832),
+            'dream': (768, 512), 'photon': (768, 512), 'rev': (768, 512),
+            'cyber': (768, 512), 'z': (1920, 1080), 'zanime': (1920, 1080),
+            'flux': (1536, 1024), 'schnell': (1536, 1024), 'flux3': (1248, 832),
+            'qwen2512': (1584, 1056), 'anima': (1248, 832),
+        }
+        self.assertEqual(set(expected), set(MODELS))
+        for key, size in expected.items():
+            with self.subTest(model=key):
+                self.assertEqual(sizes_for(key)[0], size)
+                self.assertIn((size[1], size[0]), sizes_for(key))
+                app = Mock()
+                app.model.get.return_value = MODELS[key]
+                self.assertEqual(App.model_defaults(app)['size'], f'{size[0]} × {size[1]}')
+
     def test_graph_and_metadata_each_supported_size(self):
         expected={'flux3':(16,'flux3','EmptyFlux2LatentImage'),
                   'qwen2512':(8,'qwen_image','EmptySD3LatentImage'),
