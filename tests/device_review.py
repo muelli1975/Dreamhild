@@ -9,7 +9,7 @@ import tkinter as tk
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App, MODELS, PROCEDURES, UPSCALERS
 from dreamhild_workflows import LATENT
-from preset_files import BUNDLED_PRESETS, copy_bundled_presets
+from preset_files import CPU_PRESETS, copy_bundled_presets
 from prompting import START_PROMPT
 from storage import CPU, NVIDIA, AMD, COMPUTE_DEVICES, RUNTIMES
 
@@ -32,6 +32,11 @@ def review(folder,index):
         if index==0:
             assert app.state() == dict(app.model_defaults(), model=MODELS['jug'], size='1216 × 832',
                                        method=PROCEDURES[0], height='2160 px Höhe', seed='', prompt=START_PROMPT, negative='')
+            assert app.state() == app.presets['Standard']
+            menu, choice = app.profile_menu.choices['Standard']
+            menu.invoke(choice)
+            win.update()
+            assert app.profile.get() == 'Standard' and app.state() == app.presets['Standard']
             assert app.output_height() == 0
             app.method.set(LATENT)
             assert app.output_height() == 2160 and app.upbox.instate(['!disabled'])
@@ -46,7 +51,7 @@ def review(folder,index):
             app.height.set('2160 px Höhe')
             app.up.set(UPSCALERS['ultra'])
             previous = app.state()
-            for name, output_height in zip(BUNDLED_PRESETS, (0, 2160)):
+            for name, output_height in zip(CPU_PRESETS, (0, 2160)):
                 menu, choice = app.profile_menu.choices[name]
                 menu.invoke(choice)
                 win.update()

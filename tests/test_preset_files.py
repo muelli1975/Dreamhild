@@ -4,19 +4,25 @@ import shutil
 from tempfile import TemporaryDirectory
 import unittest
 
-from preset_files import BUNDLED_PRESETS, change_file, copy_bundled_presets, load_files
+from preset_files import BUNDLED_PRESETS, CPU_PRESETS, change_file, copy_bundled_presets, load_files
 from dreamhild_workflows import (
-    MODELS, UPSCALERS, LCM_BASE, LCM_LATENT, base_graph, output_graph,
+    MODELS, UPSCALERS, PROCEDURES, LCM_BASE, LCM_LATENT, base_graph, output_graph,
     methods_for, selected_height, target_size, uses_upscaler,
 )
 from prompting import START_PROMPT
 
 
 class PresetFilesTest(unittest.TestCase):
-    def test_standard_prompt(self):
+    def test_standard_preset_and_saved_fairy_prompt(self):
         root = Path(__file__).resolve().parents[1]
         entries = load_files(root / 'prompts', '.json')
-        self.assertEqual(entries['Standard'], {'prompt': START_PROMPT, 'negative': ''})
+        self.assertEqual(entries['Fee im nächtlichen Wald'], {'prompt': START_PROMPT, 'negative': ''})
+        self.assertNotIn('Standard', entries)
+        standard = load_files(root / 'presets', '.json')['Standard']
+        self.assertEqual(standard, dict(model=MODELS['jug'], size='1216 × 832', method=PROCEDURES[0],
+                                        glasses=False, height='2160 px Höhe', up=UPSCALERS['ultra'],
+                                        final_up=UPSCALERS['ultra'], seed='', variants=1,
+                                        prompt=START_PROMPT, negative=''))
 
     def test_bundled_cpu_presets(self):
         source = Path(__file__).resolve().parents[1] / 'presets'
@@ -29,7 +35,8 @@ class PresetFilesTest(unittest.TestCase):
             copy_bundled_presets(local, destination)
             entries = load_files(destination, '.json')
             self.assertEqual(tuple(entries), BUNDLED_PRESETS)
-            base, hires = (entries[name] for name in BUNDLED_PRESETS)
+            self.assertEqual(entries['Standard'], load_files(source, '.json')['Standard'])
+            base, hires = (entries[name] for name in CPU_PRESETS)
             self.assertEqual(base, dict(hires, method=LCM_BASE))
             self.assertEqual(hires['method'], LCM_LATENT)
             self.assertEqual(base, dict(model=MODELS['dream'], size='768 × 512', glasses=False,
@@ -54,15 +61,15 @@ class PresetFilesTest(unittest.TestCase):
             self.assertEqual(graph['16']['inputs']['denoise'], .55)
             self.assertEqual(graph['20']['inputs']['model_name'], files['clear'])
             self.assertEqual((graph['50']['inputs']['width'], graph['50']['inputs']['height']), (3240, 2160))
-            change_file(destination, '.json', BUNDLED_PRESETS[0], None, existing=True)
-            self.assertNotIn(BUNDLED_PRESETS[0], load_files(destination, '.json'))
+            change_file(destination, '.json', CPU_PRESETS[0], None, existing=True)
+            self.assertNotIn(CPU_PRESETS[0], load_files(destination, '.json'))
 
     def test_fox_woman_prompt_pair(self):
         root = Path(__file__).resolve().parents[1]
         pair = load_files(root / 'prompts', '.json')['Fuchsfrau']
         self.assertEqual(set(pair), {'prompt', 'negative'})
         cpu_presets = load_files(root / 'presets', '.json')
-        for name in BUNDLED_PRESETS:
+        for name in CPU_PRESETS:
             self.assertEqual(pair['prompt'], cpu_presets[name]['prompt'])
             self.assertEqual(cpu_presets[name]['negative'], pair['negative'])
         negative = set(pair['negative'].split(', '))

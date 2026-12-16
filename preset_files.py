@@ -7,7 +7,8 @@ from tempfile import NamedTemporaryFile
 import unicodedata
 
 
-BUNDLED_PRESETS = ('CPU · DreamShaper 8 · Base', 'CPU · DreamShaper 8 · Hires Fix')
+CPU_PRESETS = ('CPU · DreamShaper 8 · Base', 'CPU · DreamShaper 8 · Hires Fix')
+BUNDLED_PRESETS = (*CPU_PRESETS, 'Standard')
 
 
 def copy_bundled_presets(source, destination):

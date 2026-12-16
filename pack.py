@@ -20,7 +20,7 @@ for name in ('README_EN.md', 'README_DE.md'):
     shutil.copyfile(root / 'docs' / 'portable' / name, dist / 'Dreamhild' / name)
 prompt_dir = dist / 'Dreamhild' / 'prompts'
 prompt_dir.mkdir(parents=True, exist_ok=True)
-for name in ('Standard.json', 'Fuchsfrau.json'):
+for name in ('Fee im nächtlichen Wald.json', 'Fuchsfrau.json'):
     shutil.copyfile(root / 'prompts' / name, prompt_dir / name)
 copy_bundled_presets(root / 'presets', dist / 'Dreamhild' / 'presets')
 for relative, source in bundled_upscalers(Store(print, Event())).items():
