@@ -188,7 +188,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(target_size(1216,832,0),(1216,832))
 
     def test_model_graphs_and_turbo(self):
-        from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE
+        from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE, Z_MODELS, sizes_for
         files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         for key in MODELS:
             recipe=dict(RECIPE,model=key)
@@ -205,10 +205,18 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(graph['6']['inputs']['steps'],16 if key=='flux3' else 8)
                 self.assertEqual(graph['6']['inputs']['cfg'],1.0)
             else:self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
-            if key=='z':
-                graph=base_graph(dict(recipe,width=1920,height=1080),files)
-                self.assertEqual(graph['5']['inputs']['height'],1088)
-                self.assertEqual(graph['12']['inputs']['height'],1080)
+            if key in Z_MODELS:
+                for width, height in sizes_for(key):
+                    with self.subTest(model=key, size=(width, height)):
+                        direct = base_graph(dict(recipe,width=width,height=height),files)
+                        self.assertEqual((direct['5']['inputs']['width'],direct['5']['inputs']['height']), (width,height))
+                        self.assertEqual(direct['99']['inputs']['images'], ['7',0])
+                        self.assertFalse(any(n['class_type']=='ImageCrop' for n in direct.values()))
+                        self.assertEqual((width % 16, height % 16),(0,0))
+                for width,height in ((1920,1080),(1080,1920)):
+                    self.assertNotIn((width,height),sizes_for(key))
+                    with self.assertRaises(ValueError):
+                        base_graph(dict(recipe,width=width,height=height),files)
             for method in (LATENT,TURBO):
                 if method not in methods_for(key):
                     continue
