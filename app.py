@@ -337,7 +337,7 @@ class App:
         self.snippet_groups = {}
         for family in SNIPPETS:
             group = HeadingMenu(self.snippets_menu, **grouped_options)
-            self.snippets_menu.add_cascade(label=family, menu=group)
+            self.snippets_menu.add_cascade(label=tr(family), menu=group)
             self.snippet_groups[family] = group
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
@@ -900,10 +900,11 @@ class App:
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
-        for family, group in self.snippet_groups.items():
+        for index, (family, group) in enumerate(self.snippet_groups.items()):
+            self.snippets_menu.entryconfigure(index, label=tr(family))
             group.delete(0, 'end')
             for polarity, items in SNIPPETS[family].items():
-                if polarity == 'Negativ':
+                if polarity == 'Negativ' and group.index('end') is not None:
                     group.add_separator()
                 group.add_heading(tr(polarity))
                 for item in items:

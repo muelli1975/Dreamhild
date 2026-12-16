@@ -1618,8 +1618,9 @@ def check_interface():
     snippet_state = app.state()
     snippet_language = app.language
     for code, key, family, polarity in (('de', 'cyber', 'SD 1.5', 'Negativ'),
-                                         ('en', 'flux', 'SDXL', 'Positiv'),
-                                         ('de', 'real', 'Pony', 'Positiv')):
+                                         ('en', 'flux', 'Allgemein', 'Positiv'),
+                                         ('de', 'real', 'Pony', 'Positiv'),
+                                         ('en', 'real', 'Anima', 'Positiv')):
         app.change_language(code)
         app.restore(dict(model=MODELS[key], prompt='a lake', negative='rain'))
         app.prompt_tab.set(polarity)
@@ -1632,9 +1633,10 @@ def check_interface():
         def submenu(menu, label):
             return win.nametowidget(menu.entrycget(label, 'menu'))
         snippets = submenu(app.prompts_menu, tr('Textbausteine'))
-        assert [snippets.entrycget(i, 'label') for i in range(snippets.index('end') + 1)] == list(CATALOG)
+        assert [snippets.entrycget(i, 'label') for i in range(snippets.index('end') + 1)] == [tr(group) for group in CATALOG]
         for group, fields in CATALOG.items():
-            menu = submenu(snippets, group)
+            menu = submenu(snippets, tr(group))
+            assert menu.type(0) != 'separator'
             labels = [menu.entrycget(i, 'label') for i in range(menu.index('end') + 1)
                       if menu.type(i) != 'separator']
             expected = []
@@ -1649,7 +1651,7 @@ def check_interface():
         items = CATALOG[family][polarity]
         index = -1 if polarity == 'Negativ' else 0
         item = items[index]
-        submenu(snippets, family).invoke(tr(item.label) if item.label else item.text)
+        submenu(snippets, tr(family)).invoke(tr(item.label) if item.label else item.text)
         win.update()
         assert items[index].text in field.get('1.0','end-1c') and other.get('1.0','end-1c') == other_text
         field.edit_undo()

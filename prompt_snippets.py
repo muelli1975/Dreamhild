@@ -19,9 +19,17 @@ SOURCES = {
     'Community · Promptgalerie': 'https://stablediffusion.fr/prompts',
     'Onoma AI · Modellkarte': 'https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0',
     'Community · PonyXL-Leitfaden': 'https://docs.moescape.ai/image-and-video-generation-guide/ponyxl-model-guide',
+    'Cyberdelia · Pony v18': 'https://cyberdelia.nl/models/cyberrealistic-pony',
+    'Cyberdelia · CyberRealistic Final': 'https://civitai.com/models/15003?modelVersionId=2681234',
+    'Photon · Modellbeschreibung': 'https://civitai.com/models/84728?modelVersionId=90072',
+    'SG161222 · RealVisXL v5': 'https://huggingface.co/SG161222/RealVisXL_V5.0',
+    'SG161222 · Realistic Vision v5': 'https://huggingface.co/SG161222/Realistic_Vision_V5.0_noVAE',
     'Black Forest Labs · Promptbeispiel': 'https://help.bfl.ai/articles/7592221790-how-do-i-generate-quickly-with-flux-2-klein',
     'Black Forest Labs · Promptleitfaden': 'https://github.com/black-forest-labs/skills/blob/master/skills/flux-image-best-practices/AGENTS.md',
-    'Community · Z-Image-Galerie': 'https://telegram.piratediffusion.com/en/examples/?page=8&s=rnu9tusdt7',
+    'Black Forest Labs · T2I-Leitfaden': 'https://github.com/black-forest-labs/skills/blob/master/skills/flux-image-best-practices/rules/t2i-prompting.md',
+    'CircleStone Labs · Anima': 'https://huggingface.co/circlestone-labs/Anima',
+    'CircleStone Labs · Anima Turbo 1.2': 'https://civitai.com/models/2458426?modelVersionId=3497765',
+    'Dreamhild · Modellbeispiele': 'https://github.com/muelli1975/Dreamhild/blob/test/assets/examples.json',
 }
 
 WATERMARK = Snippet('watermark, text, signature, logo', 'Community · Promptgalerie')
@@ -31,55 +39,72 @@ PORTRAIT = Snippet(
     'disfigured, error, abstract, 3d render, cgi, fused fingers',
     'Dreamhild · Projektbeispiel', label='weird eyes, mutated hands, ugly, …')
 CATALOG = {
-    'SD 1.5': {
+    'Allgemein': {
         'Positiv': (
             Snippet('sharp focus', 'Lykon · Modellkarte'),
+            Snippet('highly detailed', 'Fooocus · SAI-Stile'),
+            Snippet('shallow depth of field', 'Fooocus · SAI-Stile'),
+            Snippet('film grain', 'Fooocus · SAI-Stile'),
             Snippet('soft lighting', 'Lykon · Modellkarte'),
+            Snippet('at golden hour', 'Black Forest Labs · Promptbeispiel', 'phrase'),
+            Snippet('captured with soft studio lighting', 'Black Forest Labs · Promptleitfaden', 'phrase'),
+            Snippet('natural skin texture', 'Black Forest Labs · Promptleitfaden'),
+            Snippet('rim light', 'Black Forest Labs · Promptleitfaden'),
+            Snippet('Rembrandt lighting', 'Black Forest Labs · Promptleitfaden'),
+            Snippet('volumetric light', 'Black Forest Labs · T2I-Leitfaden'),
+            Snippet('high contrast', 'Dreamhild · Modellbeispiele'),
+            Snippet('close-up', 'Dreamhild · Modellbeispiele'),
+            Snippet('full body', 'Onoma AI · Modellkarte'),
         ),
         'Negativ': (
             WATERMARK,
+            Snippet('bad anatomy, bad hands', 'Onoma AI · Modellkarte'),
+            Snippet('lowres, blurry, jpeg artifacts', 'Cyberdelia · CyberRealistic Final'),
+            # Combined from CyberRealistic Final / Onoma AI (finger-count errors)
+            # and Realistic Vision v5 / the retained portrait fragment (fused fingers).
+            Snippet('missing fingers, extra digits, fused fingers', 'SG161222 · Realistic Vision v5'),
             PORTRAIT,
+        ),
+    },
+    'SD 1.5': {
+        'Negativ': (
+            Snippet('worst quality, low quality, normal quality', 'Photon · Modellbeschreibung'),
+            Snippet('cartoon, painting, illustration', 'Photon · Modellbeschreibung'),
         ),
     },
     'SDXL': {
         'Positiv': (
-            Snippet('highly detailed', 'Fooocus · SAI-Stile'),
-            Snippet('shallow depth of field', 'Fooocus · SAI-Stile'),
-            Snippet('film grain', 'Fooocus · SAI-Stile'),
+            Snippet('RAW photography', 'Dreamhild · Modellbeispiele'),
         ),
         'Negativ': (
             Snippet('drawing, painting, crayon, sketch', 'Fooocus · SAI-Stile'),
-            WATERMARK,
-            PORTRAIT,
+            Snippet('face asymmetry, eyes asymmetry, deformed eyes, deformed mouth', 'SG161222 · RealVisXL v5'),
         ),
     },
     'Illustrious': {
         'Positiv': (
             Snippet('masterpiece, best quality', 'Onoma AI · Modellkarte'),
+            Snippet('solo', 'Dreamhild · Modellbeispiele'),
+            Snippet('looking at viewer', 'Onoma AI · Modellkarte'),
+            Snippet('upper body', 'Onoma AI · Modellkarte'),
         ),
         'Negativ': (
             Snippet('bad quality, low quality, lowres', 'Onoma AI · Modellkarte'),
-            Snippet('bad anatomy, bad hands', 'Onoma AI · Modellkarte'),
+            Snippet('multiple views', 'Onoma AI · Modellkarte'),
         ),
     },
     'Pony': {
         'Positiv': (
-            Snippet(PONY_SCORES, 'Dreamhild · Projektbeispiel', 'prefix'),
+            Snippet(PONY_SCORES, 'Cyberdelia · Pony v18', 'prefix'),
         ),
         'Negativ': (
             Snippet('score_4, score_5, score_6', 'Community · PonyXL-Leitfaden'),
         ),
     },
-    'FLUX': {
+    'Anima': {
         'Positiv': (
-            Snippet('at golden hour', 'Black Forest Labs · Promptbeispiel', 'phrase'),
-            Snippet('captured with soft studio lighting', 'Black Forest Labs · Promptleitfaden', 'phrase'),
-        ),
-    },
-    'Z-Image': {
-        'Positiv': (
-            Snippet('during golden hour', 'Community · Z-Image-Galerie', 'phrase'),
-            Snippet('shallow depth of field', 'Community · Z-Image-Galerie'),
+            Snippet('anime coloring', 'CircleStone Labs · Anima Turbo 1.2'),
+            Snippet('anime screenshot', 'CircleStone Labs · Anima'),
         ),
     },
 }
