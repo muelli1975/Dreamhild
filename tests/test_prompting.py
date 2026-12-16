@@ -119,7 +119,7 @@ class Prompts(unittest.TestCase):
                     self.assertTrue(url.hostname and url.path.strip('/'))
                     self.assertNotIn(item['source'],sources)
                     sources.add(item['source'])
-                    self.assertEqual('negative' in item,key not in DISTILLED)
+                    self.assertEqual('negative' in item,key not in DISTILLED or key == 'chroma')
                     pos,neg=item['prompt'],item.get('negative','')
                     self.assertTrue(pos.strip())
                     self.assertNotIn(neg,('Leer','Nicht angegeben'))

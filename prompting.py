@@ -42,5 +42,3 @@ for key in ('alb','art','night','zanime','dreamxl','flux3','qwen2512','anima','c
     POSITIVE[key] = ''
     NEGATIVE[key] = ''
 
-# The author's concise negative prompt from the Chroma1-HD model card.
-NEGATIVE['chroma'] = 'low quality, ugly, unfinished, out of focus, deformed, disfigure, blurry, smudged, restricted palette, flat colors'
