@@ -717,33 +717,33 @@
   "chroma": [
     {
       "title": {
-        "de": "Modeporträt mit Farbkontrast",
-        "en": "Fashion Portrait in Split Colors"
+        "de": "Frau am Caféfenster",
+        "en": "Woman at a Café Window"
       },
-      "author": "lodestones",
-      "source": "https://huggingface.co/lodestones/Chroma1-HD#diffusers-library",
-      "prompt": "A high-fashion close-up portrait of a blonde woman in clear sunglasses. The image uses a bold teal and red color split for dramatic lighting. The background is a simple teal-green. The photo is sharp and well-composed, and is designed for viewing with anaglyph 3D glasses for optimal effect. It looks professionally done.",
-      "negative": "low quality, ugly, unfinished, out of focus, deformed, disfigure, blurry, smudged, restricted palette, flat colors"
+      "author": "VRAM16",
+      "source": "https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text=Photorealistic%20portrait%20of%20a%20young%20woman",
+      "prompt": "Photorealistic portrait of a young woman in a cream knit sweater sitting by a cafe window on a rainy afternoon, soft natural light, shallow depth of field, 85mm lens, film grain, candid expression",
+      "negative": "This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. "
     },
     {
       "title": {
-        "de": "Tiger – Detailaufnahme",
-        "en": "Tiger Close-up"
+        "de": "Reisterrassen im Morgennebel",
+        "en": "Rice Terraces in Morning Mist"
       },
-      "author": "Comfy-Org",
-      "source": "https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_chroma_text_to_image.json",
-      "prompt": "This is a nature documentary close-up photograph of the right side of the face of a tiger. The photograph is centered on it's highly detailed and speckled eye surrounded by intricately detailed fur. Overlaid at the center of the image is a title text that says \"CHROMA1-HD\" in a large white 3D letters. Amateur photography. Unfiltered. Real life. Natural light. Subtle shadows. ",
-      "negative": "This low quality greyscale unfinished sketch is inaccurate and flawed. The image is very blurred and lacks detail with excessive chromatic aberrations and artifacts. The image is overly saturated with excessive bloom. It has a toony aesthetic with bold outlines and flat colors. "
+      "author": "VRAM16",
+      "source": "https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text=Photorealistic%20landscape%20of%20terraced%20rice%20fields",
+      "prompt": "Photorealistic landscape of terraced rice fields in the Japanese countryside at sunrise, morning mist in the valleys, golden light on the water, a small wooden farmhouse, wide angle, highly detailed",
+      "negative": "This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. "
     },
     {
       "title": {
-        "de": "Anime – verschneiter Bergwald",
-        "en": "Anime – Snowy Mountain Forest"
+        "de": "Schwebende Baumstadt",
+        "en": "Floating Tree City"
       },
-      "author": "comfyanonymous",
-      "source": "https://comfyanonymous.github.io/ComfyUI_examples/chroma/chroma_example.png",
-      "prompt": "aesthetic 11, anime rpg game style, cute anime girl with gigantic fennec ears and a big fluffy fox tail with long wavy blonde hair and large blue eyes blonde colored eyelashes wearing a pink sweater a large oversized gold trimmed black winter coat and a long blue maxi skirt and large winter boots and a red scarf and large gloves dirty clothes muddy clothes, she is happy and holding a sword in a winter forest with evergreen trees there are the beautiful snow mountains in the background",
-      "negative": "low quality, bad anatomy, extra digits, missing digits, extra limbs, missing limbs"
+      "author": "VRAM16",
+      "source": "https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text=Fantasy%20digital%20painting%20of%20a%20giant%20ancient%20tree%20city",
+      "prompt": "Fantasy digital painting of a giant ancient tree city floating above the clouds, wooden bridges and glowing lanterns between the branches, small airships flying around, epic scale, rich colors, painterly brushwork",
+      "negative": "This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. "
     }
   ]
 }
