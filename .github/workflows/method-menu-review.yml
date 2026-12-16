@@ -5,12 +5,15 @@ on:
     branches: [test]
     paths:
       - '.github/workflows/method-menu-review.yml'
+concurrency:
+  group: dreamhild-method-menu-review-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   native-menu:
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
