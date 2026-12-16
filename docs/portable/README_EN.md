@@ -21,7 +21,7 @@ SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Upscaler** and
 
 ## Prompts, presets and colour looks
 
-**Prompt → Snippets** inserts text at the cursor. Every model can access snippets from every model family. **General → Image medium** always inserts the selected description at the beginning of the positive prompt. **Fooocus styles …** applies a style template to the current prompt. The optional **Prompt Assistant** drafts descriptions locally. Selected drafts can be loaded into the prompt fields or generated as a series.
+**Prompt → Snippets** inserts text at the cursor. Every model can access snippets from every model family. **General → Image medium** always inserts the selected description at the beginning of the positive prompt. **Fooocus styles …** applies a style template to the current prompt. The optional **Prompt Assistant** drafts descriptions locally. **Prompt → Translate prompt** translates the positive prompt into English without applying creative revision. Selected drafts can be loaded into the prompt fields or generated as a series.
 
 Prompt templates store the text. Presets also store generation settings. The supplied templates are built in. To transfer a custom prompt template or preset, copy its JSON file into `prompts` or `presets` respectively, then restart Dreamhild.
 

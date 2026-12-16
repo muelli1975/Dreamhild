@@ -699,6 +699,14 @@ class App:
         self.open_assistant()
         self.assistant.send(improve=True)
 
+    def translate_prompt(self):
+        original = self.prompt.get('1.0','end-1c')
+        if not original.strip():
+            self.status.set(tr('Bitte einen positiven Prompt eingeben.'))
+            return
+        self.open_assistant()
+        self.assistant.translate_editor(original)
+
     def change_model(self):
         model = identity(MODELS,self.model.get())
         if model==self.prompt_model:
@@ -913,6 +921,7 @@ class App:
                 self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
+        prompts.add_command(label=tr('Prompt übersetzen'),command=self.translate_prompt)
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
         self.reset_prompt_index=prompts.index('end')
         for index, (family, group) in enumerate(self.snippet_groups.items()):

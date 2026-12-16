@@ -153,6 +153,7 @@ def main():
             if '--preset-menu-only' in sys.argv:
                 check_factory_presets(app,win,sizes,folder,Path(temp))
                 check_cancel_prompt_focus(app,win)
+                check_editor_translation(app,win)
             else:
                 check_method_menu(app,win,sizes,folder)
             win.destroy()
@@ -182,6 +183,8 @@ def check_factory_presets(app, win, sizes, folder, root):
             win.update()
             check_menu_text(app.profilebox, 'Presets')
             check_menu_text(app.prompts_button, 'Prompt')
+            assert app.prompts_menu.entrycget(0,'label') == tr('Prompt verbessern')
+            assert app.prompts_menu.entrycget(1,'label') == tr('Prompt übersetzen')
             assert tuple(app.profile_menu.choices)==('Modellvorgabe',*(preset_key(n) for n in BUILTIN_PRESETS))
             for name,state in BUILTIN_PRESETS.items():
                 menu,index=app.profile_menu.choices[preset_key(name)]
@@ -263,6 +266,46 @@ def check_factory_presets(app, win, sizes, folder, root):
     select('Standard')
     assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
     print('Factory and custom presets and prompts passed in both languages and sizes.')
+
+
+def check_editor_translation(app, win):
+    from language import tr
+    original_state = app.state()
+    original_tab = app.prompt_tab.get()
+    source = 'Nebel'
+    app.set_prompt_pair(source, 'watermark')
+    before = app.state()
+    app.open_assistant()
+    assistant = app.assistant
+    history = list(assistant.messages), list(assistant.drafts), list(assistant.turns)
+    with (patch.object(app,'assistant_device','CPU'),
+          patch('prompt_assistant.available_path',return_value=Path('cached')),
+          patch.object(app.assistant_runtime,'running_server',return_value=Path('server')),
+          patch('prompt_assistant.complete',return_value=['fog']) as completion,
+          patch.object(app,'submit') as submit):
+        app.prompts_menu.invoke(tr('Prompt übersetzen'))
+        assert assistant.working and app.state() == before
+        deadline = time.monotonic() + 8
+        while assistant.working and time.monotonic() < deadline:
+            win.update()
+            time.sleep(.01)
+        assert not assistant.working, assistant.status.get()
+        assert app.state() == dict(before, prompt='fog')
+        assert app.prompt_tab.get() == 'Positiv'
+        assert (assistant.messages, assistant.drafts, assistant.turns) == history
+        assert assistant.status.get() == tr('Prompt übersetzt.')
+        completion.assert_called_once()
+        assert completion.call_args.kwargs['translations'] == [source]
+        assert completion.call_args.kwargs['force_translation'] is True
+        assert completion.call_args.kwargs['system_prompt'] == ''
+        assert completion.call_args.args[2] == []
+        submit.assert_not_called()
+    assistant.shutdown()
+    app.assistant = None
+    app.restore(original_state)
+    app.prompt_tab.set(original_tab)
+    app.switch_prompt()
+    print('Explicit prompt translation menu, source isolation and application passed.')
 
 
 def check_cancel_prompt_focus(app, win):
@@ -1919,12 +1962,14 @@ def check_interface():
         win.update()
         assert app.prompts_button.cget('text')=='Prompt'
         assert app.prompts_menu.entrycget(0,'label')=='Prompt verbessern'
+        assert app.prompts_menu.entrycget(1,'label')=='Prompt übersetzen'
         assert app.state()==state
     app.change_language('en')
     win.update()
     assert app.prompts_button.cget('text')=='Prompt'
     assert app.prompts_menu.entrycget(app.reset_prompt_index,'label')==('Reset prompt' if app.prompt_model in DISTILLED else 'Reset both prompts')
     assert app.prompts_menu.entrycget(0,'label')=='Improve prompt'
+    assert app.prompts_menu.entrycget(1,'label')=='Translate prompt'
     app.change_language('de')
     win.update()
     app.seed.set('321')

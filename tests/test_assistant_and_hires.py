@@ -68,6 +68,87 @@ class TestUpdates(unittest.TestCase):
             self.assertIn(PROMPT_STYLE['pony'], system['content'])
             self.assertEqual(request['response_format']['type'], 'json_schema')
 
+    def test_explicit_translation_uses_only_existing_translation_instruction(self):
+        from assistant_backend import SYSTEM
+        from unittest.mock import patch
+        # Short German tags can be missed by language detection. Explicit
+        # translation must not silently return the source text in that case.
+        for source, translated in [('Nebel', 'fog'),
+                ('Eine Frau im Regen, (weiches Licht:1.3), <lora:foo:0.7>, "Geschlossen"',
+                 'A woman in the rain, (soft lighting:1.3), <lora:foo:0.7>, "Geschlossen"')]:
+            with self.subTest(source=source):
+                runtime = Mock()
+                runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+                runtime.start.return_value[0].poll.return_value = None
+                chunk = dict(choices=[dict(delta=dict(content=json.dumps(dict(english_prompt=translated))))])
+                with patch('assistant_backend.request.build_opener') as opener:
+                    send = opener.return_value.open
+                    send.side_effect = [io.BytesIO(b'{"status":"ok"}'), io.BytesIO(b'{}'),
+                                        io.BytesIO(('data: '+json.dumps(chunk)+'\n').encode())]
+                    result = complete(None, None, [dict(role='user', content='Old chat')], Event(), Mock(),
+                                      runtime=runtime, model_key='pony', translations=[source],
+                                      system_prompt='Custom creative instructions', force_translation=True)
+                    request = json.loads(send.call_args.args[0].data)
+                self.assertEqual(result, [translated])
+                self.assertEqual(send.call_count, 3)  # Health, context, one completion.
+                self.assertEqual(request['temperature'], 0)
+                self.assertEqual(request['messages'], [
+                    dict(role='system', content='Translate the image prompt into English. Preserve all visual details, syntax, weights, artist names, and quoted image lettering. Return only the translation in english_prompt.'),
+                    dict(role='user', content=source)])
+                self.assertNotIn(SYSTEM, request['messages'][0]['content'])
+                self.assertEqual(request['response_format']['json_schema']['name'], 'translation')
+
+    def test_automatic_translation_still_skips_english_drafts(self):
+        runtime = Mock()
+        runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+        runtime.start.return_value[0].poll.return_value = None
+        original = 'An orange sailboat on a quiet lake.'
+        with patch('assistant_backend.request.build_opener') as opener:
+            send = opener.return_value.open
+            send.side_effect = [io.BytesIO(b'{"status":"ok"}'), io.BytesIO(b'{}')]
+            result = complete(None, None, [], Event(), Mock(), runtime=runtime, translations=[original])
+        self.assertEqual(result, [original])
+        self.assertEqual(send.call_count, 2)
+
+    def test_editor_translation_only_applies_successful_unchanged_source(self):
+        from prompt_assistant import PromptAssistant, EditorTranslation
+        from app import App
+        original = 'Nebel'
+        app = Mock()
+        app.prompt.get.return_value = original
+        App.translate_prompt(app)
+        app.open_assistant.assert_called_once_with()
+        app.assistant.translate_editor.assert_called_once_with(original)
+        app.reset_mock()
+        app.prompt.get.return_value = '  '
+        App.translate_prompt(app)
+        app.open_assistant.assert_not_called()
+        app.assistant.translate_editor.assert_not_called()
+
+        assistant = Mock()
+        assistant.working = False
+        PromptAssistant.translate_editor(assistant, original)
+        assistant.start_worker.assert_called_once_with([], None, EditorTranslation(original))
+        assistant.working = True
+        assistant.start_worker.reset_mock()
+        PromptAssistant.translate_editor(assistant, original)
+        assistant.start_worker.assert_not_called()
+        assistant.cancel = Event()
+        assistant.app.prompt.get.return_value = original
+        PromptAssistant.finish_editor_translation(assistant, original, ['fog'])
+        assistant.apply_prompts.assert_called_once_with(False, ['fog'])
+        for changed, cancelled, result in [(True, False, ['fog']), (False, True, ['fog']),
+                                            (False, False, ['']), (False, False, []),
+                                            (False, False, ['fog', 'mist'])]:
+            with self.subTest(changed=changed, cancelled=cancelled, result=result):
+                assistant.apply_prompts.reset_mock()
+                assistant.app.prompt.get.return_value = 'edited' if changed else original
+                assistant.cancel.clear()
+                if cancelled:
+                    assistant.cancel.set()
+                PromptAssistant.finish_editor_translation(assistant, original, result)
+                assistant.apply_prompts.assert_not_called()
+
     def test_local_gguf_validates_file_and_resolves_split_model(self):
         with TemporaryDirectory() as folder:
             first = Path(folder) / 'model-00001-of-00002.gguf'

@@ -14,6 +14,33 @@ from dreamhild_workflows import MODELS
 from storage import Store
 
 
+def check_translation(root, app):
+    from language import tr
+    from assistant_backend import german_prompt
+    before = app.state()
+    source = 'Eine rote Blume, (weiches Licht:1.3), ein Schild mit der Aufschrift "Geschlossen"'
+    app.set_prompt_pair(source, 'watermark')
+    expected = app.state()
+    assistant = app.assistant
+    history = list(assistant.messages), list(assistant.drafts), list(assistant.turns)
+    app.prompts_menu.invoke(tr('Prompt übersetzen'))
+    assert assistant.working
+    start = monotonic()
+    while assistant.working:
+        root.after(40, root.quit)
+        root.mainloop()
+        assert monotonic() - start < 360, assistant.status.get()
+    result = app.prompt.get('1.0','end-1c')
+    print('Explicit translation:', ascii(result), flush=True)
+    assert assistant.status.get() == tr('Prompt übersetzt.'), assistant.status.get()
+    assert result != source and not german_prompt(result)
+    lower = result.casefold()
+    assert 'red' in lower and 'flower' in lower and '1.3' in result and 'Geschlossen' in result, result
+    assert app.state() == dict(expected, prompt=result)
+    assert (assistant.messages, assistant.drafts, assistant.turns) == history
+    app.set_prompt_pair(before['prompt'], before['negative'])
+
+
 def check_stream(root, app, model, *, short_brief=False):
     app.model.set(MODELS[model])
     app.change_model()
@@ -93,6 +120,7 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
+            check_translation(root, app)
             check_stream(root, app, 'qwen2512', short_brief=True)
             if language_model == 'qwen':
                 check_stream(root, app, 'jug')

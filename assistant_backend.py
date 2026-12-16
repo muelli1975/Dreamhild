@@ -530,7 +530,8 @@ class AssistantRuntime:
 
 
 def complete(executable, model, messages, event, status, *, edit_index=None, model_key=None,
-             preview=None, runtime=None, translations=None, device='cpu', system_prompt=''):
+             preview=None, runtime=None, translations=None, device='cpu', system_prompt='',
+             force_translation=False):
     private = runtime is None
     runtime = runtime or AssistantRuntime()
     http = request.build_opener(request.ProxyHandler({}))
@@ -604,7 +605,8 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             window = server_context(fetch)
             if translations is not None:
                 status(tr('Bildprompts werden ins Englische übersetzt …'))
-                return [translate(text) if german_prompt(text) else text for text in translations]
+                return [translate(text) if force_translation or german_prompt(text) else text
+                        for text in translations]
             status(tr('Eingabe wird verarbeitet …'))
             instructions, schema = SYSTEM, SCHEMA
             raw = messages[-1]['content']

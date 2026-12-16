@@ -1,5 +1,6 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
 from contextlib import nullcontext
+from typing import NamedTuple
 from language import tr
 import json
 from time import monotonic
@@ -47,6 +48,10 @@ def speaker_label(role):
     if role == ASSISTANT_ROLE:
         return 'Dreamhild'
     return role
+
+
+class EditorTranslation(NamedTuple):
+    original: str
 
 
 class PromptAssistant(tk.Toplevel):
@@ -681,6 +686,24 @@ class PromptAssistant(tk.Toplevel):
         else:
             self.app.submit(False,prompts=prompts)
 
+    def translate_editor(self, original):
+        if self.working or not original.strip():
+            return
+        self.start_worker([], None, EditorTranslation(original))
+
+    def finish_editor_translation(self, original, value):
+        # Do not let a late response overwrite newer user input or a cancellation.
+        if self.cancel.is_set():
+            self.status.set(tr('Abgebrochen'))
+        elif self.app.prompt.get('1.0','end-1c') != original:
+            self.status.set(tr('Prompt inzwischen bearbeitet. Übersetzung erneut anfordern.'))
+        elif not (isinstance(value, list) and len(value) == 1 and
+                  isinstance(value[0], str) and value[0].strip()):
+            self.status.set(tr('Übersetzung unvollständig. Bitte erneut versuchen.'))
+        else:
+            self.apply_prompts(False, value)
+            self.status.set(tr('Prompt übersetzt.'))
+
     def send(self, *, improve=False):
         if self.working:return
         self.commit_edit()
@@ -783,6 +806,8 @@ class PromptAssistant(tk.Toplevel):
         if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
             return
         self.transfer = transfer
+        editor_translation = isinstance(transfer, EditorTranslation)
+        translations = [transfer.original] if editor_translation else transfer[2] if transfer else None
         model_key = self.model_key
         self.request_checkpoint = model_key
         self.started_at = monotonic()
@@ -807,7 +832,7 @@ class PromptAssistant(tk.Toplevel):
                     result=complete(exe,model,messages,self.cancel,status,edit_index=target,
                                     model_key=model_key,runtime=runtime,device=device,system_prompt=system_prompt,
                                     preview=lambda text:self.events.put(('preview',text)),
-                                    translations=transfer[2] if transfer else None)
+                                    translations=translations, force_translation=editor_translation)
                 self.events.put(('reply',result))
             except Cancelled:self.events.put(('error',tr('Abgebrochen')))
             except Exception as exc:self.events.put(('error',str(exc)))
@@ -841,6 +866,9 @@ class PromptAssistant(tk.Toplevel):
                 if transfer:
                     if self.request_checkpoint != self.model_key:
                         self.status.set(tr('Bildmodell gewechselt. Bitte die Auswahl erneut bestätigen.'))
+                        continue
+                    if isinstance(transfer, EditorTranslation):
+                        self.finish_editor_translation(transfer.original, value)
                         continue
                     generate,indices,original=transfer
                     if original != [self.drafts[i][1] for i in indices]:
