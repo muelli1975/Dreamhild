@@ -309,6 +309,18 @@ class PreloadDialog(tk.Toplevel):
         columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
         self.update_idletasks()
         width,height = body.winfo_reqwidth(),body.winfo_reqheight()
+        # A vertical scrollbar can make the otherwise fitting three-column view
+        # overflow by only a few pixels on a 1024 px Windows desktop. Tighten
+        # decorative padding once more before adding a horizontal scrollbar.
+        if width + (scrollbar_width if height > limit else 0) > usable_width:
+            body.configure(padx=0)
+            self.images.configure(padx=0)
+            self.upscalers.configure(padx=0)
+            first.grid_configure(padx=(0,4))
+            for note in self.notes.values():
+                note.configure(padx=0)
+            self.update_idletasks()
+            width,height = body.winfo_reqwidth(),body.winfo_reqheight()
         if width + (scrollbar_width if height > limit else 0) > usable_width:
             horizontal = ttk.Scrollbar(viewport, orient='horizontal', command=canvas.xview)
             horizontal.pack(side='bottom', fill='x', before=canvas)
