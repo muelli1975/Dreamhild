@@ -37,7 +37,6 @@ IMAGE_GROUPS = (
     ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', alphabetical(FLUX_MODELS)),
     ('Qwen-Image', ('qwen2512',)),
-    ('ERNIE', ('ernie',)),
     ('Anima', ('anima',)),
 )
 EXTRAS = ('glasses','dmd','lcm')
@@ -46,7 +45,7 @@ OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
-    'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0', 'ernie':'Apache 2.0',
+    'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
     'anima':'CircleStone Non-Commercial License 1.2',
     'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
@@ -67,7 +66,6 @@ NOTES = {
 
 LICENSE_TIPS = {
     'flux3': 'FLUX Kommunity License v1.0; die Ladequelle ist der öffentlich abrufbare Mirror der Originalgewichte.',
-    'ernie': 'Apache 2.0. Das FP8-Gewicht ist eine Quantisierung des Originalmodells von Bedovyy.',
     'anima': 'CircleStone Non-Commercial License 1.2. Die Nutzung des Modells ist auf nichtkommerzielle Zwecke beschränkt; für die Nutzung erzeugter Bilder gelten die Lizenzbedingungen.',
     'qwen2512': 'Apache 2.0 für Qwen-Image-2512 und die Lightning-LoRA von LightX2V.',
     'jug': 'Civitai nennt Open RAIL++-M mit Zusatzbedingungen. Kandoos Modellkarte auf Hugging Face nennt OpenRAIL-M. Der Link öffnet die Bedingungen der Civitai-Version.',
@@ -84,7 +82,6 @@ LICENSE_TIPS = {
 MODEL_PAGES = {
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
     'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
-    'ernie':'https://huggingface.co/baidu/ERNIE-Image-Turbo',
     'anima':'https://huggingface.co/circlestone-labs/Anima',
     'dreamxl': 'https://civitai.com/models/license/126688',
     'alb': 'https://civitai.com/models/license/1041855',

@@ -201,7 +201,7 @@ class Workflows(unittest.TestCase):
                 params = graph['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                                  (4,1,'euler','simple',1))
-            elif key in ('anima','qwen2512','ernie','flux3'):
+            elif key in ('anima','qwen2512','flux3'):
                 self.assertEqual(graph['6']['inputs']['steps'],16 if key=='flux3' else 8)
                 self.assertEqual(graph['6']['inputs']['cfg'],1.0)
             else:self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])

@@ -822,7 +822,7 @@ def check_interface():
     assert [w.cget('text') for w in first.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
         'SDXL', 'Illustrious', 'Pony', 'SD 1.5']
     assert [w.cget('text') for w in second.winfo_children() if w.winfo_class() in ('TLabel','Label') and not w.cget('textvariable')] == [
-        'Z-Image', 'FLUX', 'Qwen-Image', 'ERNIE', 'Anima', 'Zusatzmodelle', 'Prompt-Assistenz']
+        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'Zusatzmodelle', 'Prompt-Assistenz']
     model_names = [w.cget('text') for w in descendants(dialog.images) if isinstance(w, ctk.CTkCheckBox)]
     expected_names = [catalog[key] for _, keys in IMAGE_GROUPS for key in keys]
     assert model_names == expected_names + [LABELS[k] for k in (*EXTRAS,*ASSISTANTS)]

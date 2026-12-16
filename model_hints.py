@@ -8,8 +8,6 @@ DESCRIPTIONS = {
                       'Photography and complex scenes. Describe layout, spatial relationships and lettering precisely.'),
     MODELS['qwen2512']: ('Fotografie, Illustrationen und Schrift. Motiv und Bildaufbau in ganzen Sätzen beschreiben.',
                          'Photography, illustrations and lettering. Describe the subject and composition in full sentences.'),
-    MODELS['ernie']: ('Plakate, Comics, Fotografie und strukturierte Szenen. Schrift und Anordnung genau angeben.',
-                      'Posters, comics, photography and structured scenes. Specify text and layout precisely.'),
     MODELS['anima']: ('Anime, 2,5D und künstlerische Illustrationen. Stil, Linienführung und Schattierung beschreiben.',
                       'Anime, 2.5D and artistic illustrations. Describe style, linework and shading.'),
     MODELS['dreamxl']: (
