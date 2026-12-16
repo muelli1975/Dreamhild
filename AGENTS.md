@@ -45,3 +45,5 @@ Christoph has agreed that 1.0 should ship on the same platforms as RestoRenate 1
 Christoph explicitly rejected ERNIE-Image-Turbo on 2026-12-16. Keep it completely out of the model menu, downloads, workflows, prompt guidance, examples and documentation. Current approved catalog: 23 image models in eight families; do not reintroduce a removed model or silently replace it without explicit user approval. Existing user-owned weights and images must not be deleted.
 
 Use the existing gold grouped selection menu for output methods. Only when a model offers both conventional and optional accelerated workflows, show localized headings “Standardverfahren” and “Beschleunigte Verfahren” (LCM or DMD2 below the latter). Models offering only Base and Upscale show those two entries directly, with no heading. Preserve preset names, canonical method keys and workflow settings.
+
+Christoph confirmed the SD 1.5 LCM defaults on 2026-12-16 after his own tests: six steps for Base, and four refinement steps for both Hires Fix methods (Latent denoise 0.55, Upscaler denoise 0.35). Do not differentiate refinement step counts without a new agreement.
