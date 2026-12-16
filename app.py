@@ -27,6 +27,7 @@ from prompt_assistant import PromptAssistant
 from selection_menu import HeadingMenu, SelectionMenu
 from fooocus_styles import StyleDialog
 from model_hints import ModelHints
+from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
@@ -50,12 +51,15 @@ def size_label(width, height):
     ratio = (width // divisor, height // divisor)
     familiar = {(19,13): '~3:2', (13,19): '~2:3', (9,7): '~5:4', (7,9): '~4:5',
                 (7,4): '~16:9', (4,7): '~9:16', (30,17): '~16:9', (17,30): '~9:16',
+                (79,53): '~3:2', (53,79): '~2:3', (43,24): '~16:9', (24,43): '~9:16',
+                (52,29): '~16:9', (29,52): '~9:16', (75,56): '~4:3', (56,75): '~3:4',
+                (74,55): '~4:3', (55,74): '~3:4', (85,48): '~16:9', (48,85): '~9:16',
                 (12,5): '2.40:1', (5,12): '1:2.40', (7,3): '21:9', (3,7): '9:21'}
     label = familiar.get(ratio, f'{ratio[0]}:{ratio[1]}')
     return f'{width} × {height} ({label})'
 
 
-SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES, *FLUX_SIZES)}
+SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES, *FLUX_SIZES, *(size for formats in NEW_SIZES.values() for size in formats))}
 
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
@@ -685,6 +689,7 @@ class App:
             self.assistant.update_checkpoint(key)
         self.prompts_menu.entryconfigure(self.reset_prompt_index, label=self.prompt_reset_label())
         self.examples_menu.delete(0,'end')
+        self.prompts_menu.entryconfigure(self.examples_index,state='normal' if EXAMPLES[key] else 'disabled')
         for example in EXAMPLES[key]:
             self.examples_menu.add_command(label=example['title'][self.language],
                                            command=lambda item=example:self.apply_prompt_pair(item))
@@ -870,7 +875,8 @@ class App:
                                       command=lambda snippet=item: self.add_prompt_snippet(snippet))
         prompts.add_cascade(label=tr('Textbausteine'), menu=self.snippets_menu)
         prompts.add_command(label=tr('Fooocus-Stile …'), command=self.open_styles)
-        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu)
+        prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu,state='normal' if EXAMPLES[self.prompt_model] else 'disabled')
+        self.examples_index=prompts.index('end')
         prompts.add_separator()
         for name in self.prompt_presets:
             prompts.add_command(label=name,command=lambda n=name:self.apply_prompt_pair(self.prompt_presets[n]))
@@ -1323,6 +1329,8 @@ class App:
             if k == 'schnell':
                 roles = ('flux_model', 'flux_clip', 'flux_text', 'flux_vae', 'gguf_wheel')
                 files.update(zip(roles, paths, strict=True))
+            elif k in NEW_ROLES:
+                files.update(zip(NEW_ROLES[k],paths,strict=True))
             elif k in DISTILLED:
                 family = 'z' if k in Z_MODELS else 'flux'
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))

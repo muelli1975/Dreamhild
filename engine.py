@@ -24,7 +24,8 @@ SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
-    'CLIPLoader': 'Textencoder wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
+    'CLIPLoader': 'Textencoder wird geladen', 'TextGenerateV2': 'Prompt wird erweitert',
+    'LoraLoaderModelOnly': 'Lightning-LoRA wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageCrop': 'Bildränder werden entfernt', 'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
@@ -99,7 +100,8 @@ class Engine:
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),
-                               ('seed_vae','vae'),('seed_model','diffusion_models'),('seed_model7','diffusion_models')]:
+                               ('modern_model','diffusion_models'),('modern_text','text_encoders'),('modern_vae','vae'),
+                               ('modern_enhancer','text_encoders'),('modern_lora','loras'),('seed_vae','vae'),('seed_model','diffusion_models'),('seed_model7','diffusion_models')]:
             if role in files:
                 config[role] = {'base_path':str(files[role].parent),category:'.'}
         for role in (*UPSCALERS,'esrplus2','esrplus4'):

@@ -15,7 +15,7 @@ subprocess.run([sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
                 '--collect-data', 'customtkinter', '--collect-data', 'langdetect', '--copy-metadata', 'langdetect', '--icon', 'assets/dreamhild.ico', '--add-data', 'assets;assets',
                 '--add-data', 'vendor;vendor', '--add-data', 'notices;notices',
                 '--add-data', 'cpu_threads.py;.',
-                '--add-data', 'docs/embeddings.md;docs', '--add-data', 'docs/upscaler-licenses.md;docs', 'app.py'], cwd=root, check=True)
+                '--add-data', 'docs/embeddings.md;docs', '--add-data', 'docs/upscaler-licenses.md;docs', '--add-data', 'docs/generation-models.md;docs', 'app.py'], cwd=root, check=True)
 dist = root / 'dist'
 for name in ('README_EN.md', 'README_DE.md'):
     shutil.copyfile(root / 'docs' / 'portable' / name, dist / 'Dreamhild' / name)

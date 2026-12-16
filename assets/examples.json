@@ -60,38 +60,6 @@
       "prompt": "A whimsical miniature fantasy settlement carved into jagged, frost-dusted slate crags, drifting through a freezing midnight blizzard. Intricately sculpted blown-glass dome cottages and verdigris copper pavilions perch along terraced cliff edges, interconnected by frosted filigree brass walkways. Amber candlebeams softly radiate from tiny leaded-glass windows, illuminating swirling snowflakes and icicles clinging to cedar eaves. On a suspended crystal bridge, a tiny elderly East Asian alchemist with a slender, stooped build and long braided silver hair tends an ornate brass brazier, warmly wrapped in a padded indigo-dyed silk haori, thick woolen leggings, and fur-lined leather boots. The floating landscape stretches across distant drifting ice-sheathed boulders, captured with crisp tilt-shift diorama focus, tactile velvet-soft snow textures, and deep sapphire atmospheric mist."
     }
   ],
-  "zavy": [
-    {
-      "title": {
-        "de": "Frau mit leuchtendem Hut",
-        "en": "Woman with a Glowing Hat"
-      },
-      "author": "Zavy",
-      "source": "https://civitai.com/images/32530768",
-      "prompt": "glamour portrait photo, macro, a captivating vibrant dark green-neon capturing the essence of a cyborg Bedouin sorcerer in fight stance, defying expectations by conjuring a whimsical robot 'freak' from an oversized sedge hat. ethereal, smoky backdrop. throwing a translucent orange/tanslucent purple/black iaidow, weapon, katana, holding sword, 100mm f/2.8 macro lens, atmospheric haze, Film grain, cinematic film still, shallow depth of field, highly detailed, high budget, cinemascope, moody, epic, gorgeous, 2000s vintage RAW photo, photorealistic, candid camera, color graded cinematic, eye catchlights, atmospheric lighting, skin pores, imperfections, natural, shallow dof",
-      "negative": ""
-    },
-    {
-      "title": {
-        "de": "Vogel auf einem moosigen Ast",
-        "en": "Bird on a Mossy Branch"
-      },
-      "author": "Zavy",
-      "source": "https://civitai.com/images/32530772",
-      "prompt": "intricate diorama, photorealism, intricate details, extremely detailed, masterpiece, masterpiece, outstanding intricacies, best quality, hires textures, high detail, incredibly detailed, cinematic lighting, creating an endearing expression as it gazes directly into the camera. the surrounding foliage adds depth to the scene, a holographic digital style image captures a single brown bird perched on a mossy branch. the feathered creature, casting an eerie glow that illuminates their surroundings. the figure's stance is firm and unwavering, casting a gentle glow on its surroundings. its location within the room is not discernible from the image, circular windows, warm light. this gives the impression of a bioluminescent creature, intricately detailed, true masterpiece, uhd, vibrant neon, studio quality overall detail, painstaking attention to details, uhd (3d framed)",
-      "negative": ""
-    },
-    {
-      "title": {
-        "de": "Porträt in Petrol und Gold",
-        "en": "Portrait in Teal and Gold"
-      },
-      "author": "Zavy",
-      "source": "https://civitai.com/images/32530764",
-      "prompt": "professional photography of teal and gold, use of palette knives, full body wide shot painting oel of teachment, imposing, modern minimalism, elegant, and mystery. mythical, legendary, powerful, ((dark, evening)), cinematic, trending on ArtStation, (close-up))",
-      "negative": ""
-    }
-  ],
   "alb": [
     {
       "title": {
@@ -250,38 +218,6 @@
       "source": "https://civitai.com/images/16068104",
       "prompt": "[art by Kenji Mizoguchi and Takashi Miike and Jan Svankmajer:8], photograph, As the sun begins to set, a soothing man with thick-rimmed glasses and long blonde hair stares out at the world. He wears a bright red Bowler hat, the iconic bowtie, and a pair of round sunglasses, complete the spectacle as his piercing gazes straight towards him. His face is obscured by twisted gears and sharp teeth, Winter, Panorama, Moonlit, Orton effect, Fujifilm Neopan 100, pov, (key visual, cinematic brown Color grading)",
       "negative": ""
-    }
-  ],
-  "par": [
-    {
-      "title": {
-        "de": "Porträt in silberner Rüstung",
-        "en": "Portrait in Silver Armor"
-      },
-      "author": "Thaevilone",
-      "source": "https://civitai.com/images/10974524",
-      "prompt": "studio photo closeup portrait victorian (woman1-420:1.3) with blue eyes and red hair wearing intricate silver metal crystal medieval armour (sitting inside a castle:1.3), black victorian attire, rembrandt light, zbrush, (black background:1.7), glossy, rtx, reflections, soft light, soft shadows, dramatic lighting, atmospheric, global illumination, unreal, octane, (two tone lighting:1.5), (cyan light:1.4), alphonse mucha, bokeh",
-      "negative": "hands, arms, illustration, fake, cgi, drawing, miniature, blocky, angular, glasses, (large eyes:1.3), freckles, face paint, mask, glasses"
-    },
-    {
-      "title": {
-        "de": "Poseidon und das versunkene Raumschiff",
-        "en": "Poseidon and the Sunken Spaceship"
-      },
-      "author": "Thaevilone",
-      "source": "https://civitai.com/images/10974531",
-      "prompt": "Double Exposure: Deep beneath the ocean waves, a cinematic story takes shape. A mermaid, the epitome of aquatic elegance, and Poseidon, with his iconic trident, delve into the enigmas of a colossal sunken spacecraft. The craft, with its unique blend of ancient charm and advanced tech, glows with enigmatic alien symbols. Sunlight cascades, spotlighting the figures and revealing the spacecraft's grandeur. The vibrant coral ecosystem, alive with marine wonders, contrasts the spacecraft's polished design, creating a scene of wonder and awe.",
-      "negative": "mulitple poeple"
-    },
-    {
-      "title": {
-        "de": "Das gebrochene Herz",
-        "en": "The Broken Heart"
-      },
-      "author": "Thaevilone",
-      "source": "https://civitai.com/images/10976111",
-      "prompt": "masterpeace trending artstation, The digital painting captures the intricacies of the woman's emotional turmoil, with each stroke of the artist's brush adding depth to the scene.\nThe quality of the artwork is exceptional, with every detail of the woman's tear-streaked face and the broken heart rendered in exquisite detail.\nThe canvas comes alive with the image of a young woman, her eyes brimming with tears as she clutches a broken heart.",
-      "negative": "out of frame, lowres, text, error, cropped, worst quality, low quality, jpeg artifacts, ugly, duplicate, morbid, mutilated, out of frame, extra fingers, mutated hands, poorly drawn hands, poorly drawn face, mutation, deformed, blurry, dehydrated, bad anatomy, bad proportions, extra limbs, cloned face, disfigured, gross proportions, malformed limbs, missing arms, missing legs, extra arms, extra legs, fused fingers, too many fingers, long neck, username, watermark, signature"
     }
   ],
   "real": [
@@ -476,38 +412,6 @@
       "negative": "score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored"
     }
   ],
-  "ponyrealism": [
-    {
-      "title": {
-        "de": "Blick einer Ritterin",
-        "en": "A Knight’s Gaze"
-      },
-      "author": "ZyloO",
-      "source": "https://civitai.com/images/75043946",
-      "prompt": "score_9, score_8_up, score_7_up, female, eye, close-up, solo, dynamic angle, white hair, golden knight armor, warpaint, shocked, terror, shiny, ash, dirty face,  lens flare, sunset, battlefield, smoke on background, medieval fantasy, cinematic, movie, highly detailed, high contrast, film grain, superabsurd res, 8k",
-      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, watermark"
-    },
-    {
-      "title": {
-        "de": "Junger Mann im 19. Jahrhundert",
-        "en": "Young Man in the 19th Century"
-      },
-      "author": "ZyloO",
-      "source": "https://civitai.com/images/75043952",
-      "prompt": "score_9, score_8_up, score_7_up, young man, 1800s, brown suit, watch, firm face, highly detailed, high contrast, film grain, superabsurd res, 8k",
-      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, watermark"
-    },
-    {
-      "title": {
-        "de": "Wassertropfen im Wald",
-        "en": "Water Droplets in the Forest"
-      },
-      "author": "ZyloO",
-      "source": "https://civitai.com/images/75043948",
-      "prompt": "score_9, score_8_up, score_7_up, forest, plant close-up, water drops, highly detailed, film grain, DSLR photo, best quality, 85mm lens, shallow depth of field, soft lighting, highly detailed, cinematic composition, Product-View",
-      "negative": "score_6, score_5, score_4, text, censored, deformed, bad hand, watermark"
-    }
-  ],
   "cyber": [
     {
       "title": {
@@ -602,38 +506,6 @@
       "source": "https://civitai.com/images/1044402",
       "prompt": "A photo of a secret underwater world teeming with colorful coral reefs, iridescent fish, and hidden treasure chests.\nabandoned wooden chest",
       "negative": "cartoon, painting, illustration, (worst quality, low quality, normal quality:2)"
-    }
-  ],
-  "rv": [
-    {
-      "title": {
-        "de": "Porträt im Licht der Stadt",
-        "en": "Portrait in City Lights"
-      },
-      "author": "SG_161222",
-      "source": "https://civitai.com/images/1804580",
-      "prompt": "instagram photo, closeup face photo of 18 y.o swedish woman in dress, beautiful face, makeup, night city street, bokeh, motion blur",
-      "negative": "(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime, mutated hands and fingers:1.4), (deformed, distorted, disfigured:1.3), poorly drawn, bad anatomy, wrong anatomy, extra limb, missing limb, floating limbs, disconnected limbs, mutation, mutated, ugly, disgusting, amputation"
-    },
-    {
-      "title": {
-        "de": "Porträt im Neonlicht",
-        "en": "Neon Portrait"
-      },
-      "author": "SG_161222",
-      "source": "https://civitai.com/images/2025535",
-      "prompt": "city street, neon, fog, volumetric, closeup portrait photo of young woman in dark clothes",
-      "negative": "embedding:BadDream, (embedding:UnrealisticDream:1.2)"
-    },
-    {
-      "title": {
-        "de": "Herbstlandschaft unter dunklen Wolken",
-        "en": "Autumn Landscape Under Dark Clouds"
-      },
-      "author": "SG_161222",
-      "source": "https://civitai.com/images/1804577",
-      "prompt": "professional photo, photo of autumn landscape, dramatic lighting, gloomy, cloudy weather",
-      "negative": "(deformed iris, deformed pupils, semi-realistic, cgi, 3d, render, sketch, cartoon, drawing, anime:1.4), text, cropped, out of frame, worst quality, low quality, jpeg artifacts, ugly, duplicate, morbid, mutilated, extra fingers, mutated hands, poorly drawn hands, poorly drawn face, mutation, deformed, blurry, dehydrated, bad anatomy, bad proportions, extra limbs, cloned face, disfigured, gross proportions, malformed limbs, missing arms, missing legs, extra arms, extra legs, fused fingers, too many fingers, long neck, embedding:BadDream, embedding:UnrealisticDream"
     }
   ],
   "rev": [
@@ -754,5 +626,9 @@
       "source": "https://civitai.com/images/128248032",
       "prompt": "medieval fantasy, outdoors, deep forest,snow storm, heavy wind, path,\nwoman, early 20s, red hair, shoulder-length hair, green eyes, medium breasts, green gold trimmed hooded coat, coat hood pulled up, dark blue long sleeve shirt, walking, portrait, looking back at viewer,\n\ntavern in distance along path,"
     }
-  ]
+  ],
+  "flux3": [],
+  "qwen2512": [],
+  "ernie": [],
+  "anima": []
 }

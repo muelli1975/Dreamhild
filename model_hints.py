@@ -4,12 +4,17 @@ from dreamhild_workflows import MODELS, UPSCALERS
 
 # Adapt documented model strengths to the choice of a generated image.
 DESCRIPTIONS = {
+    MODELS['flux3']: ('Fotografie und komplexe Szenen. Bildaufbau, räumliche Beziehungen und Schrift präzise beschreiben.',
+                      'Photography and complex scenes. Describe layout, spatial relationships and lettering precisely.'),
+    MODELS['qwen2512']: ('Fotografie, Illustrationen und Schrift. Motiv und Bildaufbau in ganzen Sätzen beschreiben.',
+                         'Photography, illustrations and lettering. Describe the subject and composition in full sentences.'),
+    MODELS['ernie']: ('Plakate, Comics, Fotografie und strukturierte Szenen. Schrift und Anordnung genau angeben.',
+                      'Posters, comics, photography and structured scenes. Specify text and layout precisely.'),
+    MODELS['anima']: ('Anime, 2,5D und künstlerische Illustrationen. Stil, Linienführung und Schattierung beschreiben.',
+                      'Anime, 2.5D and artistic illustrations. Describe style, linework and shading.'),
     MODELS['dreamxl']: (
         'Fotografie, Malerei und Fantasy-Illustrationen. Medium und Licht im Prompt bestimmen den Bildeindruck mit.',
         'Photography, painting and fantasy illustration. The medium and lighting in the prompt help shape the look.'),
-    MODELS['zavy']: (
-        'Fotografie und stilisierte Illustrationen. Angaben zu Licht, Farbgebung und Blickwinkel prägen den Stil.',
-        'Photography and stylized illustration. Lighting, color and viewpoint help define the style.'),
     MODELS['perfect']: (
         'Anime, halbrealistische Motive und 3D-Illustrationen. Stil, Motiv und Bildaufbau als Tags angeben.',
         'Anime, semi-realism and 3D illustration. Use tags for style, subject and composition.'),
@@ -22,9 +27,6 @@ DESCRIPTIONS = {
     MODELS['pony']: (
         'Fotorealistische Motive. Kurze englische Tags zu Motiv, Pose und Licht.',
         'Photorealism. Use short tags for subject, pose and lighting.'),
-    MODELS['ponyrealism']: (
-        'Fotografie. Score-Tags und Motiv mit BREAK trennen.',
-        'Photography. Separate score tags and subject with BREAK.'),
     MODELS['illsemi']: (
         'Halbrealistische Illustrationen. Pose, Kleidung und Licht als Tags angeben.',
         'Semi-realistic illustration. Use tags for pose, clothing and light.'),
@@ -40,9 +42,6 @@ DESCRIPTIONS = {
     MODELS['alb']: (
         'SDXL für Fotos und Illustration. Material, Licht und Perspektive beschreiben.',
         'SDXL for photos and illustrations. Describe materials, lighting and perspective.'),
-    MODELS['par']: (
-        'Fantasie und surreale Szenen. Motiv und Umgebung präzise beschreiben.',
-        'Fantasy and surreal scenes. Specify the subject and setting.'),
     MODELS['art']: (
         'Künstlerische SDXL-Motive. Technik und Farbpalette angeben.',
         'Artistic SDXL images. Name the technique and palette.'),
@@ -58,9 +57,6 @@ DESCRIPTIONS = {
     MODELS['rev']: (
         'SD 1.5 für Fantasy und stilisierte Illustrationen. Motiv und Handlung zuerst, danach Stil und Bildaufbau.',
         'SD 1.5 for fantasy and stylized illustration. Start with the subject and action, then describe style and composition.'),
-    MODELS['rv']: (
-        'SD 1.5 für realistische Fotos. Perspektive, Licht und Material kurz beschreiben. Der VAE ist enthalten.',
-        'SD 1.5 for realistic photographs. Briefly describe perspective, light and materials. Includes the VAE.'),
     MODELS['cyber']: (
         'SD 1.5 für fotorealistische Porträts und Szenen. Motiv, Umgebung und Licht zuerst beschreiben. Der VAE ist enthalten.',
         'SD 1.5 for photorealistic portraits and scenes. Describe the subject, setting and light first. Includes the VAE.'),

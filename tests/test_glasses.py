@@ -22,7 +22,7 @@ class Glasses(unittest.TestCase):
                            seed=917,glasses=True)
 
     def test_explicit_opt_in(self):
-        self.assertEqual(len(GLASSES_MODELS),15)
+        self.assertEqual(len(GLASSES_MODELS),12)
         for key in MODELS:
             with self.subTest(key=key):
                 recipe = dict(self.recipe,model=key)
@@ -37,7 +37,7 @@ class Glasses(unittest.TestCase):
                 self.assertEqual(base['9']['inputs'],dict(model=['1',0],clip=['1',1],
                     lora_name='3DGlasses.safetensors',strength_model=1.,strength_clip=1.))
                 self.assertEqual(base['6']['inputs']['model'],['9',0])
-                pony = key in ('pony','ponysemi','ponyrealism')
+                pony = key in ('pony','ponysemi')
                 clip = ['2',0] if pony else ['9',1]
                 if pony:
                     self.assertEqual(base['2']['inputs'],dict(clip=['9',1],stop_at_clip_layer=-2))
@@ -45,25 +45,8 @@ class Glasses(unittest.TestCase):
                 self.assertEqual(base['3']['inputs'],dict(clip=clip,text=text))
                 self.assertEqual(base['4']['inputs'],dict(clip=clip,text='blur'))
                 self.assertEqual(recipe['positive'],'forest')
-        for key in ('dream','photon','cyber','rev','rv'):
+        for key in ('dream','photon','cyber','rev'):
             self.assertNotIn('9',base_graph(dict(self.recipe,model=key),'plain.safetensors'))
-
-    def test_pony_break_and_clip_skip(self):
-        from prompting import POSITIVE
-        for turbo in (False,True):
-            positive = POSITIVE['ponyrealism'] + 'watchmaker'
-            recipe = dict(self.recipe,model='ponyrealism',positive=positive)
-            if turbo:
-                recipe['base_pass']='dmd'
-            graph=base_graph(recipe,self.files)
-            self.assertEqual(graph['2']['inputs']['clip'],['10' if turbo else '9',1])
-            self.assertEqual(graph['positive_0']['inputs']['text'],positive.splitlines()[0])
-            self.assertEqual(graph['positive_1']['inputs']['text'],'watchmaker, 3dglasses')
-            self.assertEqual(graph['positive_1']['inputs']['clip'],['2',0])
-            values=png_values(dict(prompt=json.dumps(graph)))
-            self.assertTrue(values['glasses'])
-            self.assertEqual(values['positive'],positive+', 3dglasses')
-            self.assertEqual(values.get('base_pass')=='dmd',turbo)
 
     def test_refine_and_dmd(self):
         for method,fresh in [(LATENT,True),(LATENT,False),(LATENT_TWO_PASS,True),(LATENT_TWO_PASS,False),(TURBO,True),(TURBO,False),(PROCEDURES[2],False)]:

@@ -1,4 +1,4 @@
-# Dreamhild 0.5.67
+# Dreamhild 0.5.68
 
 [Deutsch](README_DE.md) · [User guide](docs/portable/README_EN.md)
 

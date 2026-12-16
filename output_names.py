@@ -11,13 +11,14 @@ from language import lut_label
 from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO
 
 MODEL_NAMES = {
-    'dreamxl': 'DreamShaperXL', 'zavy': 'ZavyChromaXL',
+    'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'ernie':'ERNIE-Image-Turbo', 'anima':'Anima-Turbo',
+    'dreamxl': 'DreamShaperXL', 
     'perfect': 'PerfectDeliberate', 'cyberxl': 'CyberRealisticXL', 'ponysemi': 'CyberRealistic-Pony-Semi',
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
-    'rv': 'RealisticVision', 'cyber': 'CyberRealistic', 'real': 'RealVisXL',
+    'cyber': 'CyberRealistic', 'real': 'RealVisXL',
     'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',
-    'par': 'Paradox3', 'night': 'NightVisionXL', 'illsemi': 'CyberIllustrious-Semi',
-    'ill': 'CyberIllustrious', 'pony': 'CyberRealistic-Pony', 'ponyrealism': 'PonyRealism',
+    'night': 'NightVisionXL', 'illsemi': 'CyberIllustrious-Semi',
+    'ill': 'CyberIllustrious', 'pony': 'CyberRealistic-Pony', 
     'z': 'Z-Image-Turbo', 'zanime': 'Z-Anime', 'flux': 'FLUX.2-Klein-4B', 'schnell': 'FLUX.1-Schnell',
 }
 UPSCALER_NAMES = {

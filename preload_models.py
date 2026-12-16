@@ -36,6 +36,9 @@ IMAGE_GROUPS = (
     ('SD 1.5', alphabetical(SD15)),
     ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', alphabetical(FLUX_MODELS)),
+    ('Qwen-Image', ('qwen2512',)),
+    ('ERNIE', ('ernie',)),
+    ('Anima', ('anima',)),
 )
 EXTRAS = ('glasses','dmd')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
@@ -43,13 +46,15 @@ OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
+    'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0', 'ernie':'Apache 2.0',
+    'anima':'CircleStone Non-Commercial License 1.2',
     'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
     'zanime':'Apache 2.0', 'nickel':'GPL-3.0-only',
-    **dict.fromkeys(('alb','art','cyberxl','dreamxl','jug','night','par','real','zavy','glasses'),'Open RAIL++-M'),
-    **dict.fromkeys(('cyber','dream','photon','rv'),'Open RAIL-M'),
+    **dict.fromkeys(('alb','art','cyberxl','dreamxl','jug','night','real','glasses'),'Open RAIL++-M'),
+    **dict.fromkeys(('cyber','dream','photon'),'Open RAIL-M'),
     **dict.fromkeys(('ill','illsemi','perfect'),'FAIPL · Illustrious-Basis'),
-    **dict.fromkeys(('pony','ponysemi','ponyrealism'),'FAIPL · Pony-Basis'),
+    **dict.fromkeys(('pony','ponysemi'),'FAIPL · Pony-Basis'),
     'rev':'CC BY-NC-ND 4.0', 'dmd':'CC BY-NC-SA 4.0', 'nmkd8':'WTFPL (Archiv)',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esr4':'BSD 3-Clause',
@@ -61,38 +66,41 @@ NOTES = {
 
 
 LICENSE_TIPS = {
+    'flux3': 'FLUX Kommunity License v1.0; die Ladequelle ist der öffentlich abrufbare Mirror der Originalgewichte.',
+    'ernie': 'Apache 2.0. Das FP8-Gewicht ist eine Quantisierung des Originalmodells von Bedovyy.',
+    'anima': 'CircleStone Non-Commercial License 1.2. Die Nutzung des Modells ist auf nichtkommerzielle Zwecke beschränkt; für die Nutzung erzeugter Bilder gelten die Lizenzbedingungen.',
+    'qwen2512': 'Apache 2.0 für Qwen-Image-2512 und die Lightning-LoRA von LightX2V.',
     'jug': 'Civitai nennt Open RAIL++-M mit Zusatzbedingungen. Kandoos Modellkarte auf Hugging Face nennt OpenRAIL-M. Der Link öffnet die Bedingungen der Civitai-Version.',
     'cyber': 'Civitai nennt Open RAIL-M mit Zusatzbedingungen. Cyberdelias Modellkarte nennt im Text Open RAIL++-M.',
     'rev': 'Der Autor nennt in der Modellbeschreibung CC BY-NC-ND 4.0 und eigene Bedingungen. Die Civitai-Lizenzseite führt außerdem Open RAIL-M mit Anhang auf.',
     'perfect': 'Fair AI Public License 1.0-SD der Illustrious-Basis. Für den Checkpoint gelten zusätzlich die Angaben des Anbieters auf der verlinkten Modellseite.',
     'ill': 'Fair AI Public License 1.0-SD der Illustrious-Basis. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.',
     'illsemi': 'Fair AI Public License 1.0-SD der Illustrious-Basis. Cyberdelias Modellkarte führt für den Checkpoint OpenRAIL-M.',
-    'ponyrealism': 'Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Die Modellseite führt die zusätzlichen Berechtigungen für diesen Checkpoint auf.',
     **dict.fromkeys(('pony','ponysemi'), 'Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.'),
     'dmd': 'Im Lizenzabschnitt der Modellkarte und im Lizenztext des Projekts steht CC BY-NC-SA 4.0.',
     'nmkd8': 'Ein Modellarchiv nennt WTFPL für die Datei mit identischer SHA-256-Prüfsumme. Eine Bestätigung des Autors für dieses 8×-Gewicht fehlt.',
 }
 
 MODEL_PAGES = {
+    'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
+    'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
+    'ernie':'https://huggingface.co/baidu/ERNIE-Image-Turbo',
+    'anima':'https://huggingface.co/circlestone-labs/Anima',
     'dreamxl': 'https://civitai.com/models/license/126688',
-    'zavy': 'https://civitai.com/models/license/916744',
     'alb': 'https://civitai.com/models/license/1041855',
     'art': 'https://civitai.com/models/license/2653358',
     'cyberxl': 'https://civitai.com/models/license/2840768',
     'jug': 'https://civitai.com/models/license/1759168',
     'night': 'https://civitai.com/models/license/577919',
-    'par': 'https://civitai.com/models/license/472912',
     'real': 'https://civitai.com/models/license/789646',
     'ill': 'https://civitai.com/models/1125067?modelVersionId=2657063',
     'illsemi': 'https://civitai.com/models/1991867?modelVersionId=2382874',
     'perfect': 'https://civitai.com/models/24350?modelVersionId=3187704',
     'pony': 'https://civitai.com/models/443821?modelVersionId=2884631',
     'ponysemi': 'https://civitai.com/models/709404?modelVersionId=2833750',
-    'ponyrealism': 'https://civitai.com/models/372465?modelVersionId=1763661',
     'cyber': 'https://civitai.com/models/license/2681234',
     'dream': 'https://civitai.com/models/license/128713',
     'photon': 'https://civitai.com/models/license/90072',
-    'rv': 'https://civitai.com/models/license/130072',
     'rev': 'https://civitai.com/models/7371?modelVersionId=428862',
     'z': 'https://huggingface.co/Tongyi-MAI/Z-Image-Turbo',
     'schnell': 'https://huggingface.co/black-forest-labs/FLUX.1-schnell',
@@ -245,8 +253,8 @@ class PreloadDialog(tk.Toplevel):
         first, second = self.model_columns
         first.grid(row=0, column=0, sticky='nw', padx=(0,12))
         second.grid(row=0, column=1, sticky='nw')
-        groups(first, IMAGE_GROUPS[:3])
-        groups(second, IMAGE_GROUPS[3:])
+        groups(first, IMAGE_GROUPS[:4])
+        groups(second, IMAGE_GROUPS[4:])
         heading(self.upscalers,'Upscaler')
         options(self.upscalers,tuple(k for k in (*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS)
                                      if k in app.available_upscalers))

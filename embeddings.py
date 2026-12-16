@@ -11,7 +11,7 @@ from theme import BORDER, PANEL_BG, checkbox, set_control_state
 PAIR = ('BadDream', 'UnrealisticDream')
 ALTERNATIVES = {'cyber':'CyberRealistic_Negative_New', 'pony':'CyberRealistic_Negative_PONY',
                 'cyberxl':'sdxl_cyberrealistic_simpleneg'}
-OPTIONS = {'dream':PAIR, 'rv':PAIR, 'rev':('EasyNegative',),
+OPTIONS = {'dream':PAIR, 'rev':('EasyNegative',),
            **{key:(name,) for key,name in ALTERNATIVES.items()}}
 NAMES = tuple(dict.fromkeys(name for names in OPTIONS.values() for name in names))
 LABELS = {ALTERNATIVES['cyberxl']: 'CyberRealistic Negative SDXL v2.0'}

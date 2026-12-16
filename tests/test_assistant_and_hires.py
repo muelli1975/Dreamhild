@@ -84,12 +84,12 @@ class TestUpdates(unittest.TestCase):
 
     def test_checkpoint_guidance_and_echo(self):
         self.assertEqual(MODELS.keys(), PROMPT_STYLE.keys())
-        name = MODELS['ponyrealism']
+        name = MODELS['pony']
         body = 'score_9\nBREAK\nrain, wet platform'
-        for prefix in (name + ', ', 'Pony Realism: ', ''):
+        for prefix in (name + ', ', 'CyberRealistic Pony: ', ''):
             self.assertEqual(clean_draft(prefix + body, name), body)
         self.assertEqual(clean_draft('forest, '+name+', moonlight',name),'forest, moonlight')
-        self.assertEqual(clean_draft('A sign reads "Pony Realism".', name), 'A sign reads "Pony Realism".')
+        self.assertEqual(clean_draft('A sign reads "CyberRealistic Pony".', name), 'A sign reads "CyberRealistic Pony".')
 
     def test_live_text_and_prompt_language(self):
         self.assertEqual(live_text('{"message":"Hier ist der Entw'), 'Hier ist der Entw')
