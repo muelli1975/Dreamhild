@@ -704,8 +704,7 @@ class App:
         if not original.strip():
             self.status.set(tr('Bitte einen positiven Prompt eingeben.'))
             return
-        self.open_assistant()
-        self.assistant.translate_editor(original)
+        self.get_assistant().translate_editor(original)
 
     def change_model(self):
         model = identity(MODELS,self.model.get())
@@ -830,11 +829,17 @@ class App:
             self.settings['assistant_device']=choice
             self.persist()
 
-    def open_assistant(self):
+    def get_assistant(self):
         if self.assistant is None:
             self.assistant = PromptAssistant(self)
-        self.assistant.deiconify()
-        self.assistant.lift()
+        return self.assistant
+
+    def open_assistant(self):
+        assistant = self.get_assistant()
+        assistant.deiconify()
+        assistant.lift()
+        if assistant.focus_lastfor() is assistant:
+            assistant.entry.focus_set()
 
     def set_prompt_pair(self, positive, negative):
         self.put_text(self.prompt,positive)

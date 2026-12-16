@@ -275,31 +275,46 @@ def check_editor_translation(app, win):
     source = 'Nebel'
     app.set_prompt_pair(source, 'watermark')
     before = app.state()
-    app.open_assistant()
-    assistant = app.assistant
-    history = list(assistant.messages), list(assistant.drafts), list(assistant.turns)
+    assert app.assistant is None
+    mapped = []
+    binding = win.bind_all('<Map>', lambda event: mapped.append(event.widget), add='+')
     with (patch.object(app,'assistant_device','CPU'),
           patch('prompt_assistant.available_path',return_value=Path('cached')),
           patch.object(app.assistant_runtime,'running_server',return_value=Path('server')),
           patch('prompt_assistant.complete',return_value=['fog']) as completion,
           patch.object(app,'submit') as submit):
-        app.prompts_menu.invoke(tr('Prompt übersetzen'))
-        assert assistant.working and app.state() == before
-        deadline = time.monotonic() + 8
-        while assistant.working and time.monotonic() < deadline:
+        for state in ('first use', 'open', 'closed again'):
+            if state == 'open':
+                app.open_assistant()
+                win.update()
+                assert app.assistant.winfo_viewable()
+            if state == 'closed again':
+                app.assistant.close()
+                win.update()
+            app.set_prompt_pair(source, 'watermark')
+            mapped.clear()
+            app.prompts_menu.invoke(tr('Prompt übersetzen'))
+            assistant = app.assistant
+            assert assistant.working and app.state() == before
+            deadline = time.monotonic() + 8
+            while assistant.working and time.monotonic() < deadline:
+                win.update()
+                time.sleep(.01)
             win.update()
-            time.sleep(.01)
-        assert not assistant.working, assistant.status.get()
-        assert app.state() == dict(before, prompt='fog')
-        assert app.prompt_tab.get() == 'Positiv'
-        assert (assistant.messages, assistant.drafts, assistant.turns) == history
-        assert assistant.status.get() == tr('Prompt übersetzt.')
-        completion.assert_called_once()
+            assert not assistant.working, app.status.get()
+            assert assistant not in mapped, state
+            assert bool(assistant.winfo_viewable()) == (state == 'open'), state
+            assert app.state() == dict(before, prompt='fog')
+            assert app.prompt_tab.get() == 'Positiv'
+            assert not (assistant.messages or assistant.drafts or assistant.turns)
+            assert app.status.get() == tr('Prompt übersetzt.')
+        assert completion.call_count == 3
         assert completion.call_args.kwargs['translations'] == [source]
         assert completion.call_args.kwargs['force_translation'] is True
         assert completion.call_args.kwargs['system_prompt'] == ''
         assert completion.call_args.args[2] == []
         submit.assert_not_called()
+    win._unbind(('bind', 'all', '<Map>'), binding)
     assistant.shutdown()
     app.assistant = None
     app.restore(original_state)

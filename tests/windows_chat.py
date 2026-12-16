@@ -24,15 +24,16 @@ def check_translation(root, app):
     assistant = app.assistant
     history = list(assistant.messages), list(assistant.drafts), list(assistant.turns)
     app.prompts_menu.invoke(tr('Prompt übersetzen'))
-    assert assistant.working
+    assert assistant.working and not assistant.winfo_viewable()
     start = monotonic()
     while assistant.working:
         root.after(40, root.quit)
         root.mainloop()
-        assert monotonic() - start < 360, assistant.status.get()
+        assert not assistant.winfo_viewable()
+        assert monotonic() - start < 360, app.status.get()
     result = app.prompt.get('1.0','end-1c')
     print('Explicit translation:', ascii(result), flush=True)
-    assert assistant.status.get() == tr('Prompt übersetzt.'), assistant.status.get()
+    assert app.status.get() == tr('Prompt übersetzt.'), app.status.get()
     assert result != source and not german_prompt(result)
     lower = result.casefold()
     assert 'red' in lower and 'flower' in lower and '1.3' in result and 'Geschlossen' in result, result
@@ -119,11 +120,13 @@ def main():
         app.set_assistant_model(language_model)
         prepare_assistant(Store(lambda msg: None, Event()), app.assistant_bundle())
         with patch('prompt_assistant.ROOT', Path(temp)):
-            app.open_assistant()
+            app.get_assistant()
         app.assistant.geometry('480x420')
         root.update()
         try:
             check_translation(root, app)
+            app.open_assistant()
+            root.update()
             check_stream(root, app, 'qwen2512', short_brief=True)
             if language_model == 'qwen':
                 check_stream(root, app, 'jug')

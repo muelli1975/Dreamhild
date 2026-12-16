@@ -57,6 +57,7 @@ class EditorTranslation(NamedTuple):
 class PromptAssistant(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app.win, bg=APP_BG)
+        self.withdraw()
         self.app = app
         self.update_checkpoint(app.prompt_model)
         self.session_path = ROOT / 'chat.json'
@@ -201,7 +202,6 @@ class PromptAssistant(tk.Toplevel):
             for key in ('<Button-4>', '<Button-5>'):
                 self.bind(key,self.scroll_inline,add='+')
         self.update_send_state()
-        self.entry.focus_set()
         self.timer=self.after(70,self.poll)
 
     def scroll_entry(self, first, last):
@@ -691,18 +691,22 @@ class PromptAssistant(tk.Toplevel):
             return
         self.start_worker([], None, EditorTranslation(original))
 
+    def worker_status(self, transfer):
+        if isinstance(transfer, EditorTranslation) and not self.app.busy:
+            return self.app.status
+        return self.status
+
     def finish_editor_translation(self, original, value):
         # Do not let a late response overwrite newer user input or a cancellation.
         if self.cancel.is_set():
-            self.status.set(tr('Abgebrochen'))
-        elif self.app.prompt.get('1.0','end-1c') != original:
-            self.status.set(tr('Prompt inzwischen bearbeitet. Übersetzung erneut anfordern.'))
-        elif not (isinstance(value, list) and len(value) == 1 and
-                  isinstance(value[0], str) and value[0].strip()):
-            self.status.set(tr('Übersetzung unvollständig. Bitte erneut versuchen.'))
-        else:
-            self.apply_prompts(False, value)
-            self.status.set(tr('Prompt übersetzt.'))
+            return tr('Abgebrochen')
+        if self.app.prompt.get('1.0','end-1c') != original:
+            return tr('Prompt inzwischen bearbeitet. Übersetzung erneut anfordern.')
+        if not (isinstance(value, list) and len(value) == 1 and
+                isinstance(value[0], str) and value[0].strip()):
+            return tr('Übersetzung unvollständig. Bitte erneut versuchen.')
+        self.apply_prompts(False, value)
+        return tr('Prompt übersetzt.')
 
     def send(self, *, improve=False):
         if self.working:return
@@ -793,7 +797,7 @@ class PromptAssistant(tk.Toplevel):
             try:
                 custom=local_gguf(custom)
             except (OSError,ValueError) as exc:
-                self.status.set(str(exc))
+                self.worker_status(transfer).set(str(exc))
                 return False
         system_prompt = ''
         if self.app.use_system_prompt and transfer is None:
@@ -803,10 +807,11 @@ class PromptAssistant(tk.Toplevel):
                 self.status.set(str(exc))
                 return False
         missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec))
-        if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=self):
+        editor_translation = isinstance(transfer, EditorTranslation)
+        parent = self.app.win if editor_translation else self
+        if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=parent):
             return
         self.transfer = transfer
-        editor_translation = isinstance(transfer, EditorTranslation)
         translations = [transfer.original] if editor_translation else transfer[2] if transfer else None
         model_key = self.model_key
         self.request_checkpoint = model_key
@@ -860,16 +865,16 @@ class PromptAssistant(tk.Toplevel):
                 self.selection_changed()
                 transfer,self.transfer = self.transfer,None
                 if kind=='error':
-                    self.status.set(value)
+                    self.worker_status(transfer).set(value)
+                    continue
+                if transfer and self.request_checkpoint != self.model_key:
+                    self.worker_status(transfer).set(tr('Bildmodell gewechselt. Bitte die Auswahl erneut bestätigen.'))
+                    continue
+                if isinstance(transfer, EditorTranslation):
+                    self.worker_status(transfer).set(self.finish_editor_translation(transfer.original, value))
                     continue
                 self.commit_edit()
                 if transfer:
-                    if self.request_checkpoint != self.model_key:
-                        self.status.set(tr('Bildmodell gewechselt. Bitte die Auswahl erneut bestätigen.'))
-                        continue
-                    if isinstance(transfer, EditorTranslation):
-                        self.finish_editor_translation(transfer.original, value)
-                        continue
                     generate,indices,original=transfer
                     if original != [self.drafts[i][1] for i in indices]:
                         self.status.set(tr('Entwurf inzwischen bearbeitet. Anfrage erneut senden.'))
@@ -900,7 +905,7 @@ class PromptAssistant(tk.Toplevel):
                 self.save_session()
         except Empty:pass
         if self.working:
-            self.status.set(f'{self.phase} · {int(monotonic()-self.started_at)} s')
+            self.worker_status(self.transfer).set(f'{self.phase} · {int(monotonic()-self.started_at)} s')
         elif self.state()=='withdrawn':
             self.release_if_idle()
         self.timer=self.after(70,self.poll)

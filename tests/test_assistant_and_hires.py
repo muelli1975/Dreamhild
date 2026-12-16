@@ -137,13 +137,14 @@ class TestUpdates(unittest.TestCase):
         app = Mock()
         app.prompt.get.return_value = original
         App.translate_prompt(app)
-        app.open_assistant.assert_called_once_with()
-        app.assistant.translate_editor.assert_called_once_with(original)
+        app.open_assistant.assert_not_called()
+        app.get_assistant.assert_called_once_with()
+        app.get_assistant.return_value.translate_editor.assert_called_once_with(original)
         app.reset_mock()
         app.prompt.get.return_value = '  '
         App.translate_prompt(app)
         app.open_assistant.assert_not_called()
-        app.assistant.translate_editor.assert_not_called()
+        app.get_assistant.return_value.translate_editor.assert_not_called()
 
         assistant = Mock()
         assistant.working = False
