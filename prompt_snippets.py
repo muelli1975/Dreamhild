@@ -27,6 +27,8 @@ SOURCES = {
     'Black Forest Labs · Promptbeispiel': 'https://help.bfl.ai/articles/7592221790-how-do-i-generate-quickly-with-flux-2-klein',
     'Black Forest Labs · Promptleitfaden': 'https://github.com/black-forest-labs/skills/blob/master/skills/flux-image-best-practices/AGENTS.md',
     'Black Forest Labs · T2I-Leitfaden': 'https://github.com/black-forest-labs/skills/blob/master/skills/flux-image-best-practices/rules/t2i-prompting.md',
+    'Chroma · Promptleitfaden': 'https://github.com/easydiffusion/chromaforge/blob/main/levzzz_chroma_guide.md#prompting',
+    'Mage · Chroma-Promptleitfaden': 'https://www.mage.space/models/chroma/prompting-guide',
     'CircleStone Labs · Anima': 'https://huggingface.co/circlestone-labs/Anima',
     'CircleStone Labs · Anima Turbo 1.2': 'https://civitai.com/models/2458426?modelVersionId=3497765',
     'Dreamhild · Modellbeispiele': 'https://github.com/muelli1975/Dreamhild/blob/test/assets/examples.json',
@@ -38,8 +40,24 @@ PORTRAIT = Snippet(
     'poorly drawn hands, poorly drawn face, bad anatomy, missing fingers, crooked teeth, extra fingers, '
     'disfigured, error, abstract, 3d render, cgi, fused fingers',
     'Dreamhild · Projektbeispiel', label='weird eyes, mutated hands, ugly, …')
+# Compact, consciously selected medium prefixes adapted from the referenced
+# guides and templates. They are not claims of identical effects on every model.
 CATALOG = {
     'Allgemein': {
+        'Bildmedium': (
+            Snippet('A photograph of', 'Chroma · Promptleitfaden', 'medium'),
+            Snippet('A 35mm film photograph of', 'Black Forest Labs · T2I-Leitfaden', 'medium'),
+            Snippet('A cinematic film still showing', 'Fooocus · SAI-Stile', 'medium'),
+            Snippet('A black and white photograph of', 'Black Forest Labs · T2I-Leitfaden', 'medium'),
+            Snippet('An oil painting depicting', 'Black Forest Labs · T2I-Leitfaden', 'medium'),
+            Snippet('A watercolor painting of', 'Black Forest Labs · T2I-Leitfaden', 'medium'),
+            Snippet('A gouache illustration of', 'Mage · Chroma-Promptleitfaden', 'medium'),
+            Snippet('A digital illustration of', 'Black Forest Labs · T2I-Leitfaden', 'medium'),
+            Snippet('Concept art depicting', 'Mage · Chroma-Promptleitfaden', 'medium'),
+            Snippet('A comic book illustration of', 'Fooocus · SAI-Stile', 'medium'),
+            Snippet('An anime illustration of', 'Black Forest Labs · T2I-Leitfaden', 'medium'),
+            Snippet('A 3D render of', 'Fooocus · SAI-Stile', 'medium'),
+        ),
         'Positiv': (
             Snippet('sharp focus', 'Lykon · Modellkarte'),
             Snippet('highly detailed', 'Fooocus · SAI-Stile'),
@@ -112,6 +130,13 @@ CATALOG = {
 
 def insertion(text, cursor, item):
     """Return one insertion (offset, text), preserving every existing character."""
+    if item.kind == 'medium':
+        # The selected medium belongs at the very beginning of the positive
+        # prompt, not at the caret. Never rewrite the user's original text.
+        tail = text[len(item.text):]
+        if text.startswith(item.text) and (not tail or tail[0].isspace()):
+            return len(item.text), ''
+        return 0, item.text + (' ' if not text or not text[0].isspace() else '')
     if item.kind == 'prefix':
         start = len(text) - len(text.lstrip())
         # Reuse a matching leading chain, including hand-edited comma spacing.
