@@ -650,7 +650,14 @@ class App:
 
     def switch_prompt(self):
         field = self.negative if self.prompt_tab.get() == 'Negativ' else self.prompt
-        field.tkraise()
+        hidden = self.prompt if field is self.negative else self.negative
+        transfer_focus = self.win.focus_get() is hidden
+        # The inactive editor must not remain mapped below the visible one:
+        # it could still own keyboard focus or participate in Tab traversal.
+        hidden.grid_remove()
+        field.grid()
+        if transfer_focus:
+            field.focus_set()
 
     @staticmethod
     def put_text(field, value):

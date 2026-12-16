@@ -64,8 +64,15 @@ def prompt_editor(parent, *, height, width):
 
 def bind_editor_focus(window, editors):
     def leave_editor(event):
+        # A mouse click on an editor must acquire its focus, even if Windows
+        # has not yet delivered the focus change from the previous control.
+        # Never clear focus based on that previous control in this case.
+        if event.widget in editors:
+            if str(event.widget.cget('state')) != 'disabled':
+                event.widget.focus_set()
+            return
         focused = window.focus_get()
-        if focused in editors and event.widget is not focused:
+        if focused in editors:
             window.focus_set()
     window.bind('<Button-1>', leave_editor, add='+')
 

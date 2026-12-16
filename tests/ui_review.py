@@ -268,49 +268,76 @@ def check_factory_presets(app, win, sizes, folder, root):
 def check_cancel_prompt_focus(app, win):
     from storage import check
     from language import tr
-    gate=threading.Event()
-    def work(_store):
-        assert gate.wait(8)
-        check(app.cancel)
-    def click_and_type(field, tab):
-        app.prompt_tabs[tab].invoke()
-        win.focus_force()
-        win.update()
-        field.event_generate('<ButtonPress-1>',x=9,y=9)
-        field.event_generate('<ButtonRelease-1>',x=9,y=9)
-        win.update()
-        assert win.focus_get() is field, (tab,win.focus_get())
-        before=field.get('1.0','end-1c')
-        field.mark_set('insert','end-1c')
-        field.event_generate('<KeyPress>',keysym='a')
-        win.update()
-        assert field.get('1.0','end-1c')==before+'a'
+    user=ctypes.windll.user32
+    win.lift()
+    win.focus_force()  # Activate the test window once, never the individual editors.
+    win.update()
 
-    app.run(work)
-    try:
-        click_and_type(app.prompt,'Positiv')
-        app.start.invoke()
-        assert app.busy and app.cancel.is_set()
-        for _ in range(500):
-            app.events.put(('node_status',('stale status',50)))
-            app.events.put(('preview',(Image.new('RGB',(16,16)),(768,512))))
-        click_and_type(app.prompt,'Positiv')
+    def wait_for(condition, message):
+        deadline=time.monotonic()+3
+        while time.monotonic()<deadline:
+            win.update()
+            if condition():
+                return
+            time.sleep(.02)
+        raise AssertionError((message,win.focus_get(),win.grab_current()))
+
+    def click(widget):
+        win.update()
+        x=widget.winfo_rootx()+widget.winfo_width()//2
+        y=widget.winfo_rooty()+widget.winfo_height()//2
+        assert win.winfo_containing(x,y) is widget, (widget,win.winfo_containing(x,y))
+        assert user.SetCursorPos(x,y)
+        user.mouse_event(0x0002,0,0,0,0)  # left button down
+        win.update()
+        user.mouse_event(0x0004,0,0,0,0)  # left button up
+        # Pump native events rather than invoking a Tk button command.
+        until=time.monotonic()+.08
+        while time.monotonic()<until:
+            win.update()
+            time.sleep(.01)
+
+    def click_and_type(field, tab):
+        click(app.prompt_tabs[tab])
+        wait_for(lambda:app.prompt_tab.get()==tab,tab)
+        assert field.winfo_ismapped()
+        assert not (app.prompt if field is app.negative else app.negative).winfo_ismapped()
+        click(field)
+        wait_for(lambda:win.focus_get() is field, f'{tab}: editor focus')
+        before=field.get('1.0','end-1c')
+        field.tag_remove('sel','1.0','end')
+        field.mark_set('insert','end-1c')
+        user.keybd_event(0x41,0,0,0)
+        user.keybd_event(0x41,0,2,0)
+        wait_for(lambda:field.get('1.0','end-1c').lower()==before.lower()+'a', f'{tab}: keyboard input')
+
+    for iteration in range(3):
+        gate=threading.Event()
+        def work(_store):
+            assert gate.wait(30)
+            check(app.cancel)
+        app.run(work)
+        try:
+            click_and_type(app.prompt,'Positiv')
+            click(app.start)
+            wait_for(lambda:app.busy and app.cancel.is_set(),'Cancel button')
+            for _ in range(500):
+                app.events.put(('node_status',('stale status',50)))
+                app.events.put(('preview',(Image.new('RGB',(16,16)),(768,512))))
+            click_and_type(app.prompt,'Positiv')
+            click_and_type(app.negative,'Negativ')
+            assert app.status.get()==tr('Abbruch läuft …')
+        finally:
+            gate.set()
+        wait_for(lambda:not app.busy,'Cancellation completion')
+        assert app.status.get()==tr('Gestoppt')
+        # The first click after the stop must work; no forced window/field focus.
         click_and_type(app.negative,'Negativ')
-        assert app.status.get()==tr('Abbruch läuft …')
-    finally:
-        gate.set()
-        deadline=time.monotonic()+6
-        def finish():
-            if not app.busy or time.monotonic()>=deadline:
-                win.quit()
-            else:
-                win.after(10,finish)
-        win.after(0,finish)
-        win.mainloop()
-    assert not app.busy and app.status.get()==tr('Gestoppt')
-    click_and_type(app.prompt,'Positiv')
-    click_and_type(app.negative,'Negativ')
-    print('Both prompt editors remained clickable and editable before, during and after cancellation.')
+        click_and_type(app.prompt,'Positiv')
+        click(app.view_title)
+        wait_for(lambda:win.focus_get() is win,'Release focus outside prompt')
+        click_and_type(app.prompt,'Positiv')
+        print(f'Native mouse/keyboard cancellation cycle {iteration+1} passed.')
 
 
 def check_interface():
