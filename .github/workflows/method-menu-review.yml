@@ -13,7 +13,7 @@ permissions:
 jobs:
   native-menu:
     runs-on: windows-2022
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,9 +24,11 @@ jobs:
       - run: python -m pip install -r requirements-build.txt
       - run: python -m unittest discover -s tests -v
       - run: python tests/ui_review.py --method-menu-only
+      - run: python tests/ui_review.py --preset-menu-only
+      - run: python tests/device_review.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Dreamhild_MethodMenu_UI
-          path: work/ui/Dreamhild-method-*.png
+          name: Dreamhild_NativeMenu_UI
+          path: work/ui/Dreamhild-*.png
           retention-days: 7
