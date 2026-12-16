@@ -123,7 +123,11 @@ MODEL_PAGES = {
 }
 
 def amount(size):
-    return f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{size / 1e6:.1f} MB'
+    if size < 1000:
+        return f'{size} Byte'
+    if size < 1e6:
+        return f'{size / 1e3:.1f} kB'
+    return f'{size / 1e6:.1f} MB' if size < 1e9 else f'{size / 1e9:.1f} GB'
 
 
 def inspect_files(key, cancel):
