@@ -54,7 +54,7 @@ class Preloads(unittest.TestCase):
         files = App.prepare(None, store, ['schnell'])
         self.assertEqual(set(files), {'flux_model', 'flux_clip', 'flux_text', 'flux_vae'})
         self.assertEqual(checkpoint_key(files['flux_model'].name), 'schnell')
-        self.assertEqual(checkpoint_key('flux1-schnell-Q4_K_M.gguf'), 'schnell')
+        self.assertIsNone(checkpoint_key('flux1-schnell-Q4_K_M.gguf'))
         self.assertTrue(any(Path(s['path']).name.startswith('gguf-') for s in storage.CAT['kandinsky']))
 
     def test_shared_upscaler_order(self):
