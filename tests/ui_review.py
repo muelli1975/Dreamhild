@@ -119,10 +119,13 @@ def check_method_menu(app, win, sizes, folder):
                         check_menu_text(app.methodbox,METHOD_NAMES[method])
                         index += 1
                 assert menu.index('end') == index-1
-                if key in ('dream','jug','z') and name == sizes[-1][2]:
-                    # Native Win32 popup menus can enter a blocking message loop.
-                    # Verify their rows above; capture the actual selected field here.
-                    snapshot(win,folder/f'Dreamhild-method-{key}-{lang}.png')
+                if key in ('dream','jug','z'):
+                    # Let Windows process paint events after rapid programmatic model
+                    # changes; popup rows are checked above without posting a blocking menu.
+                    win.update()
+                    time.sleep(.15)
+                    win.update()
+                    snapshot(win,folder/f'Dreamhild-method-{key}-{lang}-{width}.png')
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
@@ -137,7 +140,19 @@ def main():
     with (TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)),
           patch('prompt_assistant.ROOT', Path(temp)),
           patch('tkinter.messagebox._show', side_effect=AssertionError('Unexpected modal dialog'))):
-        check_interface()
+        if '--method-menu-only' in sys.argv:
+            win = tk.Tk()
+            app = App(win)
+            win.update()
+            max_w,max_h = win.maxsize()
+            min_w,_ = win.minsize()
+            sizes=[(min(1280,max_w),min(860,max_h),'normal'),(min_w,555,'kompakt')]
+            folder=Path('work/ui')
+            folder.mkdir(parents=True,exist_ok=True)
+            check_method_menu(app,win,sizes,folder)
+            win.destroy()
+        else:
+            check_interface()
 
 
 def check_interface():
