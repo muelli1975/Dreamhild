@@ -68,12 +68,19 @@ def update(key, text, name, checked):
 
 
 class EmbeddingPicker:
+    LEAVE_DELAY_MS = 180
+
     def __init__(self,parent,app):
         self.app=app
         self.popup=None
+        self.leave_job=None
         self.button=ttk.Button(parent,style='Input.TButton',command=self.open)
         self.button.grid(row=1,column=0,sticky='ew',pady=(4,0))
         self.hint=ModelHints(self.button,lambda:app.prompt_model,lambda:app.language,picker_hint)
+        self.button.bind('<Enter>',self.cancel_leave,add='+')
+        self.button.bind('<Leave>',self.schedule_leave,add='+')
+        # A nonmodal picker must not consume the first click into an editor.
+        app.win.bind('<ButtonPress-1>',self.outside,add='+')
         self.item_hints={}
         self.variables={}
 
@@ -92,7 +99,10 @@ class EmbeddingPicker:
 
     def open(self):
         names=OPTIONS.get(self.app.prompt_model,())
-        if self.popup or not names:
+        if self.popup:
+            self.close(return_focus=True)
+            return
+        if not names:
             return
         self.hint.hide()
         win=self.popup=tk.Toplevel(self.app.win,bg=PANEL_BG,highlightthickness=1,highlightbackground=BORDER)
@@ -114,34 +124,60 @@ class EmbeddingPicker:
         if y+win.winfo_reqheight()>b.winfo_screenheight():
             y=b.winfo_rooty()-win.winfo_reqheight()
         win.geometry(f'{b.winfo_width()}x{win.winfo_reqheight()}+{x}+{y}')
-        win.bind('<Escape>',self.close)
-        win.bind('<ButtonPress>',self.outside)
-        win.bind('<FocusOut>',lambda e:win.after_idle(self.check_focus))
+        win.bind('<Escape>',lambda _:self.close(return_focus=True))
+        win.bind('<Enter>',self.cancel_leave,add='+')
+        win.bind('<Leave>',self.schedule_leave,add='+')
+        win.bind('<FocusOut>',lambda _:self.app.win.after_idle(self.check_focus,win))
         win.deiconify()
         win.lift()
-        win.grab_set()
         win.focus_set()
 
-    def check_focus(self):
-        if self.popup and self.popup.focus_displayof() is None:
+    @staticmethod
+    def contains(widget,x,y):
+        return (0<=x-widget.winfo_rootx()<widget.winfo_width()
+                and 0<=y-widget.winfo_rooty()<widget.winfo_height())
+
+    def in_picker(self,x,y):
+        return self.popup is not None and (self.contains(self.popup,x,y)
+                                           or self.contains(self.button,x,y))
+
+    def schedule_leave(self,_=None):
+        if self.popup:
+            self.cancel_leave()
+            self.leave_job=self.app.win.after(self.LEAVE_DELAY_MS,self.dismiss_if_outside)
+
+    def cancel_leave(self,_=None):
+        if self.leave_job is not None:
+            self.app.win.after_cancel(self.leave_job)
+            self.leave_job=None
+
+    def dismiss_if_outside(self):
+        self.leave_job=None
+        if self.popup and not self.in_picker(*self.popup.winfo_pointerxy()):
+            self.close()
+
+    def check_focus(self,win):
+        if self.popup is not win:
+            return
+        focused=win.focus_get()
+        if focused is not self.button and (focused is None or focused.winfo_toplevel() is not win):
             self.close()
 
     def outside(self,event):
-        w=self.popup
-        if w and not (0<=event.x_root-w.winfo_rootx()<w.winfo_width()
-                      and 0<=event.y_root-w.winfo_rooty()<w.winfo_height()):
+        if self.popup and not self.in_picker(event.x_root,event.y_root):
             self.close()
 
-    def close(self,_=None):
+    def close(self,*,return_focus=False):
         if self.popup:
+            self.cancel_leave()
             win,self.popup=self.popup,None
             for hint in self.item_hints.values():
                 hint.hide()
             self.item_hints.clear()
             self.variables.clear()
-            win.grab_release()
             win.destroy()
-            self.button.focus_set()
+            if return_focus:
+                self.button.focus_set()
 
     def change(self,name):
         app=self.app

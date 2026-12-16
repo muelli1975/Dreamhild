@@ -282,10 +282,10 @@ def check_cancel_prompt_focus(app, win):
             time.sleep(.02)
         raise AssertionError((message,win.focus_get(),win.grab_current()))
 
-    def click(widget):
+    def click(widget,point=None):
         win.update()
-        x=widget.winfo_rootx()+widget.winfo_width()//2
-        y=widget.winfo_rooty()+widget.winfo_height()//2
+        x,y=point or (widget.winfo_rootx()+widget.winfo_width()//2,
+                      widget.winfo_rooty()+widget.winfo_height()//2)
         assert win.winfo_containing(x,y) is widget, (widget,win.winfo_containing(x,y))
         assert user.SetCursorPos(x,y)
         user.mouse_event(0x0002,0,0,0,0)  # left button down
@@ -338,6 +338,49 @@ def check_cancel_prompt_focus(app, win):
         wait_for(lambda:win.focus_get() is win,'Release focus outside prompt')
         click_and_type(app.prompt,'Positiv')
         print(f'Native mouse/keyboard cancellation cycle {iteration+1} passed.')
+
+    # DreamShaper's embedding popup is the other potential source of lost
+    # prompt focus. Moving between its rows must not close it, but moving
+    # outside must dismiss it without requiring/consuming another click.
+    from dreamhild_workflows import MODELS
+    app.model.set(MODELS['dream'])
+    app.change_model()
+    win.geometry(f'{min(1280,win.maxsize()[0])}x{min(860,win.maxsize()[1])}+0+0')
+    win.update()
+    picker=app.embeddings
+    click(picker.button)
+    wait_for(lambda:picker.popup is not None,'Open embeddings')
+    assert win.grab_current() is None
+    popup=picker.popup
+    for hint in tuple(picker.item_hints.values()):
+        row=hint.control
+        user.SetCursorPos(row.winfo_rootx()+row.winfo_width()//2,row.winfo_rooty()+row.winfo_height()//2)
+        until=time.monotonic()+.30
+        while time.monotonic()<until:
+            win.update()
+            time.sleep(.01)
+        assert picker.popup is popup
+    user.SetCursorPos(app.view_title.winfo_rootx()+3,app.view_title.winfo_rooty()+3)
+    wait_for(lambda:picker.popup is None,'Embedding mouse-leave dismissal')
+    click(picker.button)
+    wait_for(lambda:picker.popup is not None,'Reopen embeddings')
+    assert win.grab_current() is None
+    # Click an unobscured part of the positive editor immediately, before
+    # the leave timer could run. The same click must acquire the editor focus.
+    field=app.prompt
+    points=[(field.winfo_rootx()+x,field.winfo_rooty()+y)
+            for x in (8,field.winfo_width()//2,field.winfo_width()-8)
+            for y in (8,field.winfo_height()//2,field.winfo_height()-8)]
+    point=next(p for p in points if win.winfo_containing(*p) is field)
+    click(field,point)
+    wait_for(lambda:picker.popup is None and win.focus_get() is field,'First click from embeddings into prompt')
+    before=field.get('1.0','end-1c')
+    field.tag_remove('sel','1.0','end')
+    field.mark_set('insert','end-1c')
+    user.keybd_event(0x41,0,0,0)
+    user.keybd_event(0x41,0,2,0)
+    wait_for(lambda:field.get('1.0','end-1c').lower()==before.lower()+'a','Typing after embedding dismissal')
+    print('Embedding popup native hover dismissal and first-click prompt input passed.')
 
 
 def check_interface():

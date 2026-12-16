@@ -2,17 +2,61 @@ import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
 from PIL import Image, PngImagePlugin
 
-from embeddings import ALTERNATIVES, NAMES, active, update
+from embeddings import ALTERNATIVES, NAMES, EmbeddingPicker, active, update
 from looks import Look, apply_look, catalog, export_variant
 from prompting import NEGATIVE
 from storage import CAT, RES, Cancelled
 
 
 class EmbeddingTests(unittest.TestCase):
+    def test_hover_leave_only_dismisses_outside_the_picker_and_button(self):
+        picker=EmbeddingPicker.__new__(EmbeddingPicker)
+        picker.app=Mock()
+        picker.popup=Mock()
+        picker.button=Mock()
+        picker.leave_job=None
+        for widget,y in ((picker.button,20),(picker.popup,50)):
+            widget.winfo_rootx.return_value=10
+            widget.winfo_rooty.return_value=y
+            widget.winfo_width.return_value=100
+            widget.winfo_height.return_value=30
+        picker.close=Mock()
+        picker.schedule_leave()
+        picker.app.win.after.assert_called_once_with(180,picker.dismiss_if_outside)
+        picker.cancel_leave()
+        picker.app.win.after_cancel.assert_called_once()
+        for point in ((20,30),(20,60)):
+            picker.popup.winfo_pointerxy.return_value=point
+            picker.dismiss_if_outside()
+            picker.close.assert_not_called()
+        picker.popup.winfo_pointerxy.return_value=(150,90)
+        picker.dismiss_if_outside()
+        picker.close.assert_called_once_with()
+        picker.close.reset_mock()
+        picker.outside(SimpleNamespace(x_root=150,y_root=90))
+        picker.close.assert_called_once_with()
+
+    def test_nonmodal_dismissal_does_not_steal_focus(self):
+        picker=EmbeddingPicker.__new__(EmbeddingPicker)
+        popup=picker.popup=Mock()
+        picker.button=Mock()
+        picker.leave_job=None
+        picker.item_hints={}
+        picker.variables={}
+        picker.close()
+        popup.destroy.assert_called_once_with()
+        popup.grab_release.assert_not_called()
+        picker.button.focus_set.assert_not_called()
+        picker.popup=Mock()
+        picker.close(return_focus=True)
+        picker.button.focus_set.assert_called_once_with()
+
     def test_cyberxl_v2(self):
         from preload_models import LABELS
         key = ALTERNATIVES['cyberxl']
