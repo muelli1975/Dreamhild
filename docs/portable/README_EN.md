@@ -15,7 +15,7 @@ Under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimental). Restar
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
 
-SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Latent** and **LCM · Hires Fix · Upscaler**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. Negative prompts have no effect at CFG 1. The conventional methods are unchanged.
+SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Latent** and **LCM · Hires Fix · Upscaler**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. Negative prompts have no effect. The conventional methods are unchanged.
 
 ## Prompts, presets and colour looks
 

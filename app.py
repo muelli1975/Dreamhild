@@ -1398,9 +1398,9 @@ class App:
     def method_hint(self, method):
         width, height = map(int, self.format.get().split(' × '))
         if method == LCM_BASE:
-            return tr('LCM generiert das Grundbild in 6 Schritten. Der Negativprompt bleibt bei CFG 1 wirkungslos.')
+            return tr('LCM generiert das Grundbild in 6 Schritten. Der Negativprompt hat keine Wirkung.')
         if method in LCM_HIRES:
-            return self.method_hint(ordinary_method(method)) + ' ' + tr('LCM: 6 + {} Schritte. Der Negativprompt bleibt bei CFG 1 wirkungslos.', LCM_REFINE_STEPS[ordinary_method(method)])
+            return self.method_hint(ordinary_method(method)) + ' ' + tr('LCM: 6 + {} Schritte. Der Negativprompt hat keine Wirkung.', LCM_REFINE_STEPS[ordinary_method(method)])
         if method == TURBO_BASE:
             return tr('DMD2 beschleunigt die Generierung. Das Grundbild entsteht in 8 Schritten.')
         if method == PROCEDURES[0]:

@@ -32,6 +32,28 @@ class LCMWorkflowTests(unittest.TestCase):
         self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                          (steps,1.0,'lcm','sgm_uniform',denoise))
 
+    def test_tooltips_describe_effect_without_cfg(self):
+        from app import App
+        from unittest.mock import Mock, patch
+        app = App.__new__(App)
+        app.format = Mock()
+        app.format.get.return_value = '768 × 512'
+        app.height = Mock()
+        app.height.get.return_value = WORK_SIZE
+        app.up = Mock()
+        app.final_up = Mock()
+        app.up.get.return_value = app.final_up.get.return_value = '4× UltraSharp'
+        for language, phrase in (('de', 'Der Negativprompt hat keine Wirkung.'),
+                                 ('en', 'The negative prompt has no effect.')):
+            with patch('language._current', language):
+                for method in LCM_METHODS:
+                    hint = app.method_hint(method)
+                    self.assertIn(phrase, hint)
+                    self.assertNotIn('CFG', hint)
+                    self.assertIn('6', hint)
+                    if method != LCM_BASE:
+                        self.assertIn('6 + 4', hint)
+
     def test_graphs_all_models_and_sizes(self):
         for key in MODELS:
             for method in LCM_METHODS:
