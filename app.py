@@ -181,7 +181,7 @@ class App:
         self.destination = tk.StringVar(value=str(self.output))
         win.bind('<Control-Key-0>', lambda _: self.fit_view())
         win.bind('<Control-Key-1>', lambda _: self.canvas.set_zoom(True))
-        win.bind('<Escape>', lambda _: self.fit_view())
+        win.bind('<Escape>', self.escape_pressed)
         win.bind('<Prior>', lambda event: self.browse(event,-1))
         win.bind('<Next>', lambda event: self.browse(event,1))
         win.bind('<F1>', lambda _: self.help())
@@ -658,6 +658,12 @@ class App:
         field.grid()
         if transfer_focus:
             field.focus_set()
+
+    def escape_pressed(self,_event=None):
+        if self.embeddings.popup is not None:
+            self.embeddings.close(return_focus=True)
+            return 'break'
+        return self.fit_view()
 
     @staticmethod
     def put_text(field, value):

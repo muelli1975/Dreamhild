@@ -352,6 +352,7 @@ def check_cancel_prompt_focus(app, win):
     wait_for(lambda:picker.popup is not None,'Open embeddings')
     assert win.grab_current() is None
     popup=picker.popup
+    assert popup.winfo_toplevel() is win
     for hint in tuple(picker.item_hints.values()):
         row=hint.control
         user.SetCursorPos(row.winfo_rootx()+row.winfo_width()//2,row.winfo_rooty()+row.winfo_height()//2)
@@ -380,6 +381,11 @@ def check_cancel_prompt_focus(app, win):
     user.keybd_event(0x41,0,0,0)
     user.keybd_event(0x41,0,2,0)
     wait_for(lambda:field.get('1.0','end-1c').lower()==before.lower()+'a','Typing after embedding dismissal')
+    click(picker.button)
+    wait_for(lambda:picker.popup is not None,'Open embeddings for Escape')
+    user.keybd_event(0x1b,0,0,0)
+    user.keybd_event(0x1b,0,2,0)
+    wait_for(lambda:picker.popup is None,'Embedding Escape dismissal')
     print('Embedding popup native hover dismissal and first-click prompt input passed.')
 
 

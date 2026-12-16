@@ -81,6 +81,8 @@ class EmbeddingPicker:
         self.button.bind('<Leave>',self.schedule_leave,add='+')
         # A nonmodal picker must not consume the first click into an editor.
         app.win.bind('<ButtonPress-1>',self.outside,add='+')
+        app.win.bind('<FocusOut>',self.focus_out,add='+')
+        app.win.bind('<Configure>',self.owner_configured,add='+')
         self.item_hints={}
         self.variables={}
 
@@ -105,10 +107,10 @@ class EmbeddingPicker:
         if not names:
             return
         self.hint.hide()
-        win=self.popup=tk.Toplevel(self.app.win,bg=PANEL_BG,highlightthickness=1,highlightbackground=BORDER)
-        win.withdraw()
-        win.overrideredirect(True)
-        win.transient(self.app.win)
+        # A floating child of the main window, not a second native window.
+        # Closing a separate Windows popup can deactivate its owner even
+        # without an explicit grab; an in-window overlay cannot do that.
+        win=self.popup=tk.Frame(self.app.win,bg=PANEL_BG,highlightthickness=1,highlightbackground=BORDER)
         for name in names:
             var=self.variables[name]=tk.BooleanVar(win)
             row=tk.Frame(win,bg=PANEL_BG)
@@ -120,17 +122,21 @@ class EmbeddingPicker:
         self.refresh()
         win.update_idletasks()
         b=self.button
-        x,y=b.winfo_rootx(),b.winfo_rooty()+b.winfo_height()
-        if y+win.winfo_reqheight()>b.winfo_screenheight():
-            y=b.winfo_rooty()-win.winfo_reqheight()
-        win.geometry(f'{b.winfo_width()}x{win.winfo_reqheight()}+{x}+{y}')
-        win.bind('<Escape>',lambda _:self.close(return_focus=True))
-        win.bind('<Enter>',self.cancel_leave,add='+')
-        win.bind('<Leave>',self.schedule_leave,add='+')
-        win.bind('<FocusOut>',lambda _:self.app.win.after_idle(self.check_focus,win))
-        win.deiconify()
+        owner=self.app.win
+        x=b.winfo_rootx()-owner.winfo_rootx()
+        y=b.winfo_rooty()-owner.winfo_rooty()+b.winfo_height()
+        height=win.winfo_reqheight()
+        if y+height>owner.winfo_height():
+            y=max(0,y-b.winfo_height()-height)
+        win.place(x=x,y=y,width=b.winfo_width(),height=height)
+        # Frame bindings alone do not see all descendant crossings.
+        def watch(widget):
+            widget.bind('<Enter>',self.cancel_leave,add='+')
+            widget.bind('<Leave>',self.schedule_leave,add='+')
+            for child in widget.winfo_children():
+                watch(child)
+        watch(win)
         win.lift()
-        win.focus_set()
 
     @staticmethod
     def contains(widget,x,y):
@@ -156,11 +162,19 @@ class EmbeddingPicker:
         if self.popup and not self.in_picker(*self.popup.winfo_pointerxy()):
             self.close()
 
+    def focus_out(self,_=None):
+        if self.popup is not None:
+            self.app.win.after_idle(self.check_focus,self.popup)
+
     def check_focus(self,win):
         if self.popup is not win:
             return
-        focused=win.focus_get()
-        if focused is not self.button and (focused is None or focused.winfo_toplevel() is not win):
+        focused=self.app.win.focus_get()
+        if focused is None or focused.winfo_toplevel() is not self.app.win:
+            self.close()
+
+    def owner_configured(self,event):
+        if self.popup and event.widget is self.app.win:
             self.close()
 
     def outside(self,event):
