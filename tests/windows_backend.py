@@ -186,6 +186,42 @@ def check_sd15_hires(store,event,report):
             engine.stop()
 
 
+def check_lcm(store,event,report):
+    """Small real CPU smoke test: LCM base, latent 2× and pixel 2×."""
+    from dreamhild_workflows import LCM_LATENT, LCM_PIXEL, MODELS
+    from app import App
+    from seeds import png_values
+    files=App.prepare(None,store,['dream_checkpoint','lcm','ultra'])
+    names={key:path.name for key,path in files.items()}
+    recipe=dict(model='dream',checkpoint=MODELS['dream'],width=192,height=128,seed=42,
+                positive='a lantern on a wooden table',negative='',base_pass='lcm')
+    engine=Engine(storage.CPU)
+    folder=storage.ROOT/'work/qa'
+    def render(graph,metadata,size):
+        path,_=engine.render(graph,metadata,folder,
+                            lambda msg,percent:report(msg),lambda im:None,event)
+        with Image.open(path) as image:
+            assert image.size==size and image.convert('L').getextrema()[0]<image.convert('L').getextrema()[1]
+            assert 'prompt' in image.text and 'workflow' in image.text
+            assert json.loads(image.text['prompt'])['81']['inputs']['sampling']=='lcm'
+        return path
+    try:
+        engine.start(files,report,event)
+        base=render(base_graph(recipe,names),recipe,(192,128))
+        with Image.open(base) as im:
+            assert png_values(im.info)['base_pass']=='lcm'
+        import shutil
+        shutil.copyfile(base,engine.input/'lcm.png')
+        for method,slot,denoise in ((LCM_LATENT,'16',.55),(LCM_PIXEL,'52',.35)):
+            graph=output_graph(recipe,'lcm.png',names,'ultra',256,True,method=method,fresh=True)
+            assert (graph[slot]['inputs']['steps'],graph[slot]['inputs']['denoise'])==(4,denoise)
+            render(graph,dict(recipe,source=base.name,method=method,
+                              upscaler='ultra' if method==LCM_PIXEL else None),(384,256))
+        print('Actual SD 1.5 LCM 6-step base and both 4-step Hires passes verified on Windows CPU.',flush=True)
+    finally:
+        engine.stop()
+
+
 def check_two_pass(store, event, report, key):
     """Render a small image with the actual checkpoint and verify the saved ComfyUI graphs on Windows."""
     from dreamhild_workflows import BASE, LATENT_TWO_PASS
@@ -253,6 +289,7 @@ def main():
         args = sys.argv[sys.argv.index("--two-pass")+1:]
         check_two_pass(store,event,report,args[0] if args else "illsemi")
         return
+    check_lcm(store,event,report)
     check_sd15_hires(store,event,report)
     from assistant_backend import complete, prepare_assistant
     import ctypes

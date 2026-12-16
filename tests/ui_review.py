@@ -752,7 +752,7 @@ def check_interface():
     from storage import CAT
     from hashlib import sha256
     assistants=[app.assistant_bundle(k) for k in ('qwen','gemma')]
-    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS,'glasses','dmd',*assistants]
+    expected_keys=[k for _,keys in IMAGE_GROUPS for k in keys]+[*BUNDLED_UPSCALERS,*OPTIONAL_UPSCALERS,'glasses','dmd','lcm',*assistants]
     # Exercise the actual background size check without downloading the package on the UI runner.
     with TemporaryDirectory() as test_root, patch('storage.ROOT',Path(test_root)), patch.dict(CAT):
         for key in BUNDLED_UPSCALERS:
@@ -1107,6 +1107,19 @@ def check_interface():
         assert output_box.instate(['!disabled'])
     from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS
     original = app.state()
+    from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
+    app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL,size='768 × 512',height='2160 px Höhe'))
+    for lang in ('de','en'):
+        app.change_language(lang)
+        for width,height,name in (sizes[0],sizes[-1]):
+            win.geometry(f'{width}x{height}+0+0')
+            for method in (LCM_BASE,LCM_LATENT,LCM_PIXEL):
+                app.method.set(method); win.update()
+                assert app.methodbox.get() == METHOD_NAMES[method]
+                x, _, glyph, _ = app.methodbox.bbox(len(app.methodbox.get())-1)
+                assert glyph > 0 and x+glyph <= app.methodbox.winfo_width()-12
+            snapshot(win,folder/(name+'-LCM-'+lang+'.png'))
+    app.change_language('de')
     app.restore(dict(model=MODELS['dream'],method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
     for menu,key in [(app.up_menu,'remacri'),(app.final_menu,'seedvr')]:
         option,index=menu.choices[UPSCALERS[key]]
@@ -1469,11 +1482,16 @@ def check_interface():
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
             assert f'{first} → Siax' in app.summary.get()
             assert 'UltraSharp' in app.method_hint(CLASSIC)
-            for method in (SD15_LATENT,SD15_PIXEL):
+            from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
+            for method in (SD15_LATENT,SD15_PIXEL,LCM_LATENT,LCM_PIXEL):
                 app.method.set(method)
                 app.refresh()
                 win.update()
                 assert app.scaling.winfo_ismapped() and app.up.get()==UPSCALERS['ultra']
+                assert bool(app.upbox.winfo_ismapped()) == (method in (SD15_PIXEL,LCM_PIXEL))
+                assert app.final_box.winfo_ismapped()
+            app.method.set(LCM_BASE);win.update()
+            assert not app.scaling.winfo_ismapped() and app.output_height()==0
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==2160 and app.scaling.winfo_ismapped()
             assert app.final_box.winfo_ismapped() and app.final_box.instate(['!disabled'])

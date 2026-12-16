@@ -41,6 +41,8 @@ STAGES = {
 
 def stage_label(node_id, node, recipe):
     kind = node['class_type']
+    if kind=='LoraLoaderModelOnly' and node_id=='80':
+        return tr('LCM-LoRA wird geladen')
     if kind=='LoraLoader' and node_id=='9':
         return tr('3D-Brillen-LoRA wird geladen')
     if kind in SAMPLERS:
@@ -99,7 +101,7 @@ class Engine:
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
-                               ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),
+                               ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),('lcm','loras'),
                                ('modern_model','diffusion_models'),('modern_text','text_encoders'),('modern_vae','vae'),
                                ('modern_enhancer','text_encoders'),('modern_lora','loras'),('seed_vae','vae'),('seed_model','diffusion_models'),('seed_model7','diffusion_models')]:
             if role in files:

@@ -29,7 +29,7 @@ from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, load_files
 from prompting import EXAMPLES, NEGATIVE, POSITIVE, START_PROMPT
@@ -164,7 +164,7 @@ class App:
             if preset.get('model') == 'CyberIllustrious Semi-Realistic · V1.5':
                 preset['model'] = MODELS['illsemi']
             # Latent already had an output choice. The other two used UltraSharp.
-            previous = preset.get('up') if preset.get('method')==SD15_LATENT else None
+            previous = preset.get('up') if ordinary_method(preset.get('method'))==SD15_LATENT else None
             preset.setdefault('final_up', previous or UPSCALERS['ultra'])
             preset.setdefault('glasses',False)
             if preset.get('method') == PROCEDURES[1] and preset.get('height') == SHORT_EDGE:
@@ -1119,7 +1119,7 @@ class App:
             recipe = base[1]
             total = recipe.get('variation_count', 1)
             prefix = f"Prompt {recipe['prompt_index']} · " if 'prompt_index' in recipe else ''
-            label = 'DMD2 · Base' if recipe.get('base_pass') == 'dmd' else 'Base'
+            label = {'dmd':'DMD2 · Base', 'lcm':'LCM · Base'}.get(recipe.get('base_pass'), 'Base')
             if total > 1:
                 label += f" {recipe['variation']}/{total} · Seed {recipe['seed']}"
             return prefix + label
@@ -1336,7 +1336,7 @@ class App:
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k.endswith('_hires'):
                 files['classic_first'],files['siax']=paths
-            elif k in ('dmd','glasses'):files[k]=paths[0]
+            elif k in ('dmd','glasses','lcm'):files[k]=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
             elif k=='vosr':
@@ -1397,6 +1397,10 @@ class App:
 
     def method_hint(self, method):
         width, height = map(int, self.format.get().split(' × '))
+        if method == LCM_BASE:
+            return tr('LCM generiert das Grundbild in 6 Schritten. Der Negativprompt bleibt bei CFG 1 wirkungslos.')
+        if method in LCM_HIRES:
+            return self.method_hint(ordinary_method(method)) + ' ' + tr('LCM: 6 + 4 Schritte. Der Negativprompt bleibt bei CFG 1 wirkungslos.')
         if method == TURBO_BASE:
             return tr('DMD2 beschleunigt die Generierung. Das Grundbild entsteht in 8 Schritten.')
         if method == PROCEDURES[0]:
@@ -1512,20 +1516,21 @@ class App:
         if not self.busy:
             self.start.configure(state='disabled' if error else 'normal')
         classic = method==CLASSIC
+        ordinary = ordinary_method(method)
         separate_output = method in (*SD15_HIRES,CLASSIC)
         if target or pure:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
-        self.up_label.configure(text=tr('Hires-Upscaler') if method==SD15_PIXEL else 'Upscaler')
+        self.up_label.configure(text=tr('Hires-Upscaler') if ordinary==SD15_PIXEL else 'Upscaler')
         for control in (self.up_label,self.upbox):
-            if method in (CLASSIC,SD15_LATENT):
+            if ordinary in (CLASSIC,SD15_LATENT):
                 control.grid_remove()
             else:
                 control.grid()
         for control in (self.final_label,self.final_box):
             if separate_output:
-                control.grid(pady=(4,0) if method==SD15_PIXEL else (0,0))
+                control.grid(pady=(4,0) if ordinary==SD15_PIXEL else (0,0))
             else:
                 control.grid_remove()
         for control in (self.height_label_widget,self.size_row):
@@ -1636,23 +1641,26 @@ class App:
         height=exact[1] if exact else self.output_height(source_size)
         refine=method in (PROCEDURES[2],CLASSIC,*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
-        up=identity(UPSCALERS,(self.final_up if method==SD15_LATENT else self.up).get())
+        if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
+        ordinary = ordinary_method(method)
+        up=identity(UPSCALERS,(self.final_up if ordinary==SD15_LATENT else self.up).get())
         keys=[self.runtime_key]
         if not reuse or refine:
             keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
             keys.extend(sorted(active_embeddings(recipe['negative'])))
             if use_glasses(recipe):keys.append('glasses')
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
+        if method in LCM_METHODS:keys.append('lcm')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
         elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height):keys.append(up)
         final_up = None
-        if method in (SD15_PIXEL,CLASSIC):
+        if ordinary in (SD15_PIXEL,CLASSIC):
             final_up = output_scaler(method,recipe['width'],recipe['height'],height,
                                      identity(UPSCALERS,self.final_up.get()))
             if final_up and final_up!='lanczos' and final_up not in keys:
                 keys.append(final_up)
         applied_up = None
-        if method!=CLASSIC and (up in keys or method==SD15_PIXEL):
+        if method!=CLASSIC and (up in keys or ordinary==SD15_PIXEL):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]

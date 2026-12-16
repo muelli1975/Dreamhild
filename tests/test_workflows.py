@@ -269,7 +269,7 @@ class Workflows(unittest.TestCase):
 
     def test_new_sd15_checkpoints_and_hires(self):
         from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
-                                         SD15_SIZES, methods_for, sizes_for)
+                                         SD15_SIZES, methods_for, sizes_for, LCM_METHODS)
         for key, steps, cfg, sampler in (
                 ('rev',30,8.5,'dpmpp_2m'), ('cyber',30,5,'dpmpp_sde')):
             spec, = storage.CAT[key]
@@ -277,7 +277,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
             files = dict(FILES, checkpoint=Path(spec['path']).name)
             self.assertEqual(sizes_for(key), SD15_SIZES)
-            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,CLASSIC))
+            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,*LCM_METHODS,CLASSIC))
             recipe = dict(RECIPE,model=key,width=768,height=512)
             for w,h in SD15_SIZES:
                 recipe.update(width=w, height=h)

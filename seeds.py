@@ -52,6 +52,8 @@ def _workflow_graph(workflow):
                 inputs['text']=widgets[0]
             elif kind in ('PrimitiveNode','PrimitiveInt','PrimitiveString','PrimitiveStringMultiline'):
                 inputs['value']=widgets[0]
+            elif kind=='LoraLoaderModelOnly' and len(widgets)>=2:
+                inputs.update(lora_name=widgets[0],strength_model=widgets[1])
             elif kind=='LoraLoader' and len(widgets)>=3:
                 inputs.update(lora_name=widgets[0],strength_model=widgets[1],strength_clip=widgets[2])
             elif kind in ('CheckpointLoaderSimple','UNETLoader','UnetLoaderGGUF'):
@@ -201,6 +203,8 @@ def _comfy_values(graph):
                 row['base']=True
                 if any(graph[n][0]=='LoraLoader' and 'dmd' in str(graph[n][1].get('lora_name','')).lower() for n in models):
                     row['base_pass']='dmd'
+                elif any(graph[n][0]=='LoraLoaderModelOnly' and graph[n][1].get('lora_name')=='LCM-LoRA-SD15.safetensors' for n in models):
+                    row['base_pass']='lcm'
         rows.append(row)
     if not rows:
         return {}

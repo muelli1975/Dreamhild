@@ -20,7 +20,7 @@ from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
 
 LABELS = {'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
-          **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
+          **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'lcm':'LCM · SD 1.5 (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
@@ -40,7 +40,7 @@ IMAGE_GROUPS = (
     ('ERNIE', ('ernie',)),
     ('Anima', ('anima',)),
 )
-EXTRAS = ('glasses','dmd')
+EXTRAS = ('glasses','dmd','lcm')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
@@ -55,7 +55,7 @@ NOTES = {
     **dict.fromkeys(('cyber','dream','photon'),'Open RAIL-M'),
     **dict.fromkeys(('ill','illsemi','perfect'),'FAIPL · Illustrious-Basis'),
     **dict.fromkeys(('pony','ponysemi'),'FAIPL · Pony-Basis'),
-    'rev':'CC BY-NC-ND 4.0', 'dmd':'CC BY-NC-SA 4.0', 'nmkd8':'WTFPL (Archiv)',
+    'rev':'CC BY-NC-ND 4.0', 'dmd':'CC BY-NC-SA 4.0', 'lcm':'Open RAIL++', 'nmkd8':'WTFPL (Archiv)',
     'supersp':'WTFPL', 'siax':'WTFPL', 'pure':'CC BY-SA 4.0',
     'esr4':'BSD 3-Clause',
     'esrplus':'BSD 3-Clause', 'animeplus':'BSD 3-Clause',
@@ -107,6 +107,7 @@ MODEL_PAGES = {
     'flux': 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B',
     'glasses': 'https://civitai.com/models/license/266148',
     'dmd': 'https://huggingface.co/tianweiy/DMD2#license',
+    'lcm': 'https://huggingface.co/latent-consistency/lcm-lora-sdv1-5',
     'assistant': 'https://huggingface.co/Qwen/Qwen3.5-4B',
     'pure': 'https://github.com/starinspace/StarinspaceUpscale',
     'animeplus': 'https://github.com/xinntao/Real-ESRGAN',
@@ -217,6 +218,8 @@ class PreloadDialog(tk.Toplevel):
                     attach_tooltip(control,lambda:tr('Optionale 3D-Brille für SDXL, Illustrious und Pony.'))
                 if key=='dmd':
                     attach_tooltip(control,lambda:tr('Für „DMD2 · Base“ und „DMD2 · Hires Fix“.'))
+                if key=='lcm':
+                    attach_tooltip(control,lambda:tr('Beschleunigt die drei LCM-Verfahren für SD 1.5.'))
                 note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=6)
                 if compact:note.configure(pady=0,bd=0)
                 note.pack(side='right')

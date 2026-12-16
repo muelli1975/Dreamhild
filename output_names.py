@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from language import lut_label
-from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO
+from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 
 MODEL_NAMES = {
     'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'ernie':'ERNIE-Image-Turbo', 'anima':'Anima-Turbo',
@@ -36,7 +36,7 @@ UPSCALER_NAMES = {
 }
 # Keep underscores as field separators. Localized LUT names can contain accents and &.
 LABEL = r'(?:[^\W_]|[.&-])+'
-BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2)?_[0-9]+x[0-9]+', re.I)
+BASE_STEM = re.compile(rf'([0-9]{{8}}_[0-9]{{3,}}_{LABEL})_00_Base(?:-DMD2|-LCM)?_[0-9]+x[0-9]+', re.I)
 
 
 def result_group(base):
@@ -65,6 +65,10 @@ def variant_label(recipe):
         return up
     if method == PROCEDURES[2]:
         return 'Refine-' + up
+    if method == LCM_PIXEL:
+        return 'LCM-Hires-Upscaler-' + up + suffix
+    if method == LCM_LATENT:
+        return 'LCM-Hires-Latent' + ('-' + up if recipe.get('upscaler') else '')
     if method == SD15_PIXEL:
         return 'Hires-' + up + suffix
     prefix = {LATENT: 'Hires', LATENT_TWO_PASS: 'Hires-2-Pass', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
@@ -87,7 +91,7 @@ def save_png(source, folder, recipe, size):
     else:
         group = date.today().strftime('%Y%m%d')
         pattern = re.compile(rf'{group}_([0-9]{{3,}})_{LABEL}_[0-9]{{2,}}_{LABEL}_[0-9]+x[0-9]+\.png', re.I)
-        label = 'Base-DMD2' if recipe.get('base_pass') == 'dmd' else 'Base'
+        label = {'dmd':'Base-DMD2','lcm':'Base-LCM'}.get(recipe.get('base_pass'),'Base')
 
     def next_number():
         with os.scandir(folder) as entries:

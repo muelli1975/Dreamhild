@@ -39,7 +39,7 @@ WORK_SIZE = '2× Grundgröße'  # Stable settings key. The menu displays the loc
 HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160, SHORT_EDGE: 2160}
 
 def selected_height(method, choice, width, height):
-    if method in (PROCEDURES[0], TURBO_BASE): return 0
+    if method in (PROCEDURES[0], TURBO_BASE, LCM_BASE): return 0
     if method == CLASSIC: return 2160
     if choice == WORK_SIZE and method in HIRES_SIZES: return hires_size(method, width, height)[1]
     if choice == SHORT_EDGE and height > width: return round(2160 * height / width)
@@ -59,8 +59,20 @@ CLASSIC = 'Hires Fix · Ultimate'
 TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
-SD15_HIRES = (SD15_LATENT, SD15_PIXEL)
-LATENT_METHODS = (LATENT, LATENT_TWO_PASS, TURBO, SD15_LATENT)
+LCM_BASE = 'LCM · Base'
+LCM_LATENT = 'LCM · Hires Fix · Latent'
+LCM_PIXEL = 'LCM · Hires Fix · Upscaler'
+LCM_METHODS = (LCM_BASE, LCM_LATENT, LCM_PIXEL)
+LCM_HIRES = (LCM_LATENT, LCM_PIXEL)
+SD15_HIRES = (SD15_LATENT, SD15_PIXEL, *LCM_HIRES)
+
+def ordinary_method(method):
+    return {LCM_BASE: PROCEDURES[0], LCM_LATENT: SD15_LATENT, LCM_PIXEL: SD15_PIXEL}.get(method, method)
+
+def use_lcm(recipe):
+    return recipe['model'] in SD15 and recipe.get('base_pass') == 'lcm'
+
+LATENT_METHODS = (LATENT, LATENT_TWO_PASS, TURBO, SD15_LATENT, LCM_LATENT)
 HIRES_SIZES = (*SD15_HIRES, LATENT, LATENT_TWO_PASS, TURBO)
 
 
@@ -116,6 +128,7 @@ METHOD_NAMES = {
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     CLASSIC: 'Hires Fix · Ultimate',
+    **{method: method for method in LCM_METHODS},
 }
 
 def sizes_for(key):
@@ -128,7 +141,7 @@ def methods_for(key):
     if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
-        return (*PROCEDURES[:2], *SD15_HIRES, CLASSIC)
+        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, CLASSIC)
     return (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
 
 
@@ -153,6 +166,10 @@ def conditioning(recipe, files, turbo=False):
         graph['9'] = node('LoraLoader',model=model,clip=clip,lora_name=files['glasses'],
                           strength_model=1.0,strength_clip=1.0)
         model,clip = ['9',0],['9',1]
+    if use_lcm(recipe):
+        graph['80'] = node('LoraLoaderModelOnly', model=model, lora_name=files['lcm'],
+                           strength_model=1.0)
+        graph['81'] = node('ModelSamplingDiscrete', model=['80',0], sampling='lcm', zsnr=False)
     if turbo:
         graph['10'] = node('LoraLoader',model=model,clip=clip,lora_name=files['dmd'],
                            strength_model=.5,strength_clip=.5)
@@ -184,7 +201,9 @@ def sample(recipe, latent, *, second_pass=None, turbo=False, pass_index=0):
             denoise=(.55, .45)[pass_index]
     if turbo:
         steps,cfg,sampler,scheduler,denoise = (4 if second_pass is not None else 8),1.5,'euler_ancestral','beta',(.6 if second_pass is not None else 1)
-    return node('KSampler',model=['10' if turbo or key in Z_MODELS else '9' if use_glasses(recipe) else '1',0],positive=['3',0],negative=['4',0],
+    if use_lcm(recipe):
+        steps,cfg,sampler,scheduler = (6 if second_pass is None else 4),1.0,'lcm','sgm_uniform'
+    return node('KSampler',model=['81' if use_lcm(recipe) else '10' if turbo or key in Z_MODELS else '9' if use_glasses(recipe) else '1',0],positive=['3',0],negative=['4',0],
                 latent_image=latent,seed=recipe['seed'],steps=steps,cfg=cfg,sampler_name=sampler,
                 scheduler=scheduler,denoise=denoise)
 
@@ -292,6 +311,7 @@ def hires_size(method, width, height):
 
 def uses_upscaler(method, width, height, output_height):
     """The SD 1.5 pixel pass uses the selected upscaler BEFORE refinement."""
+    method = ordinary_method(method)
     if method in (CLASSIC, PROCEDURES[0], TURBO_BASE):
         return False
     return method == SD15_PIXEL or output_height > hires_size(method, width, height)[1]
@@ -378,6 +398,15 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
+    if method in LCM_METHODS:
+        if recipe['model'] not in SD15 or method == LCM_BASE:
+            raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
+        recipe = dict(recipe, base_pass='lcm')
+    elif recipe.get('base_pass') == 'lcm':
+        # The selected procedure, not the source PNG, controls refinement.
+        recipe = dict(recipe)
+        recipe.pop('base_pass')
+    method = ordinary_method(method)
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):

@@ -15,6 +15,8 @@ Unter **Berechnung** stehen NVIDIA, CPU und AMD (ROCm, experimentell) zur Wahl. 
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
 
+Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Latent** und **LCM · Hires Fix · Upscaler** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung vier. Der Negativprompt bleibt bei CFG 1 wirkungslos. Die klassischen Verfahren sind unverändert.
+
 ## Prompts, Presets und Farblooks
 
 **Prompt → Textbausteine** ergänzt Text an der Einfügemarke. Die Bausteine aller Modellfamilien sind bei jedem Modell zugänglich. **Fooocus-Stile …** setzt den vorhandenen Bildprompt in die gewählte Stilvorlage ein. Die optionale **Prompt-Assistenz** erstellt lokal Entwürfe. Ausgewählte Entwürfe lassen sich in die Promptfelder übernehmen oder als Serie generieren.
