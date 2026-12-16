@@ -60,7 +60,6 @@ PROMPT_STYLE = {
 }
 PROMPT_STYLE.update({
     'flux3': 'Write a concrete natural-language visual request, preserving exact counts, composition, and any quoted lettering.',
-    'ernie': 'Describe the composition and intended visible text exactly, including placement and relationships.',
     'qwen2512': 'Describe the visible subject, style, materials, lighting and exact text in complete sentences.',
     'anima': 'Write a natural-language illustration description or concise lowercase tags. Specify medium and shading; omit generic quality tags by default.',
 })
