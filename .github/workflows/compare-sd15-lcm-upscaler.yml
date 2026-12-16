@@ -1,0 +1,123 @@
+name: SD 1.5 LCM Upscaler Hires step comparison
+on:
+  push:
+    branches: [test]
+    paths:
+      - '.github/workflows/compare-sd15-lcm-upscaler.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [dream, photon, rev, cyber]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Compare production LCM pixel workflow with only refinement steps changed
+        shell: python
+        env:
+          DREAMHILD_COMPARE_MODEL: ${{ matrix.model }}
+        run: |
+          import hashlib, json, os, shutil, sys, threading, time
+          from pathlib import Path
+          from PIL import Image, ImageStat
+          sys.path.insert(0,str(Path.cwd()))
+          from dreamhild_workflows import MODELS, LCM_PIXEL, base_graph, output_graph, sizes_for
+          from embeddings import active
+          from engine import Engine, stage_label
+          from prompting import EXAMPLES
+          from storage import CPU, ROOT, Store
+          key=os.environ['DREAMHILD_COMPARE_MODEL']
+          folder=ROOT/'work/lcm-pixel-comparison'/key
+          folder.mkdir(parents=True,exist_ok=True)
+          event=threading.Event()
+          def report(message,percent=None):
+              print(message,flush=True)
+          store=Store(report,event)
+          store.runtime()
+          checkpoint=store.ensure('dream_checkpoint' if key=='dream' else key)[0]
+          lora,=store.ensure('lcm')
+          ultra,=store.ensure('ultra')
+          example=EXAMPLES[key][0]
+          for name in sorted(active(example.get('negative',''))):
+              store.ensure(name)
+          w,h=sizes_for(key)[0]
+          assert (w,h)==(768,512)
+          recipe=dict(model=key,checkpoint=MODELS[key],width=w,height=h,seed=42,
+                      positive=example['prompt'],negative=example.get('negative',''),base_pass='lcm')
+          files=dict(checkpoint=checkpoint,lcm=lora,ultra=ultra)
+          names={k:p.name for k,p in files.items()}
+          engine=Engine(CPU)
+          rows=[]
+          def journal():
+              (folder/'timings.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf-8')
+          def check_image(path,size,graph,slot):
+              with Image.open(path) as im:
+                  assert im.size==size, (im.size,size)
+                  assert max(ImageStat.Stat(im.convert('RGB')).stddev)>2
+                  assert 'prompt' in im.text and 'workflow' in im.text
+                  native=json.loads(im.text['prompt'])
+                  assert native[slot]['inputs']==graph[slot]['inputs']
+          try:
+              engine.start(files,report,event)
+              graph=base_graph(recipe,names)
+              assert graph['6']['inputs']['steps']==6
+              path,elapsed=engine.render(graph,recipe,ROOT/'work/qa',report,lambda im:None,event)
+              base=folder/'base-6.png'
+              shutil.copyfile(path,base)
+              check_image(base,(w,h),graph,'6')
+              shutil.copyfile(base,engine.input/'comparison-base.png')
+              source_sha=hashlib.sha256(base.read_bytes()).hexdigest()
+              rows.append(dict(case='base',steps=6,seconds=round(elapsed,2),size=[w,h],
+                               seed=42,sha256=source_sha,sampler=graph['6']['inputs'],
+                               prompt=recipe['positive'],negative=recipe['negative'],cpu_threads=engine.cpu_threads))
+              journal()
+              print('Base complete:',elapsed,flush=True)
+              # Reuse the identical saved PNG and cacheable upstream nodes. Keep
+              # sampler times separate from the first graph's upscale/encode.
+              order={'dream':(4,3,2),'photon':(3,2,4),'rev':(2,4,3),'cyber':(4,2,3)}[key]
+              for count in order:
+                  graph=output_graph(recipe,'comparison-base.png',names,'ultra',h*2,True,
+                                     method=LCM_PIXEL,fresh=True)
+                  params=graph['52']['inputs']
+                  assert (params['steps'],params['denoise'],params['sampler_name'],params['scheduler'],params['cfg'])==(4,.35,'lcm','sgm_uniform',1.0)
+                  params['steps']=count
+                  label=stage_label('52',graph['52'],recipe)
+                  stamps={}
+                  def progress(message,percent=None):
+                      now=time.monotonic()
+                      if message==label and percent is None:
+                          stamps.setdefault('start',now)
+                      elif message.startswith(label) and percent==100:
+                          stamps['end']=now
+                      report(message,percent)
+                  meta=dict(recipe,source=path.name,method=LCM_PIXEL,upscaler='ultra')
+                  image,seconds=engine.render(graph,meta,ROOT/'work/qa',progress,lambda im:None,event)
+                  result=folder/f'pixel-{count}.png'
+                  shutil.copyfile(image,result)
+                  check_image(result,(w*2,h*2),graph,'52')
+                  assert hashlib.sha256((engine.input/'comparison-base.png').read_bytes()).hexdigest()==source_sha
+                  sampler_seconds=round(stamps['end']-stamps['start'],2) if {'start','end'}<=stamps.keys() else None
+                  rows.append(dict(case='pixel',steps=count,seconds=round(seconds,2),sampler_seconds=sampler_seconds,
+                                   size=[w*2,h*2],seed=42,source_sha256=source_sha,
+                                   sha256=hashlib.sha256(result.read_bytes()).hexdigest(),sampler=params))
+                  journal()
+                  print('Finished pixel',count,'steps:',seconds,'sampler seconds:',sampler_seconds,flush=True)
+          finally:
+              engine.stop()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SD15-LCM-pixel-${{ matrix.model }}
+          path: work/lcm-pixel-comparison/${{ matrix.model }}
+          retention-days: 3
+      - if: failure()
+        run: Get-Content logs/backend.log,logs/setup.log -Tail 100 -ErrorAction SilentlyContinue
