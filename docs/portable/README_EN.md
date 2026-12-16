@@ -21,7 +21,7 @@ SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Latent** and *
 
 **Prompt → Snippets** inserts text at the cursor. Every model can access snippets from every model family. **Fooocus styles …** applies a style template to the current prompt. The optional **Prompt Assistant** drafts descriptions locally. Selected drafts can be loaded into the prompt fields or generated as a series.
 
-Prompt templates store the text. Presets also store generation settings. To transfer a template or preset, copy its JSON file into `prompts` or `presets` respectively, then restart Dreamhild.
+Prompt templates store the text. Presets also store generation settings. The supplied templates are built in. To transfer a custom prompt template or preset, copy its JSON file into `prompts` or `presets` respectively, then restart Dreamhild.
 
 Choose a colour look and its strength below the preview. **Save LUT variant** saves a separate file. Press **F1** for preview, series navigation and LUT shortcuts.
 

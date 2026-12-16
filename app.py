@@ -32,7 +32,9 @@ from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, load_files
-from prompting import EXAMPLES, NEGATIVE, POSITIVE, START_PROMPT
+from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
+                             reserved_name, saved_preset_key, selected_preset)
+from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
 from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
 from embeddings import EmbeddingPicker, active as active_embeddings
@@ -41,6 +43,7 @@ from dreamhild_workflows import CLASSIC, LATENT_METHODS, LATENT_TWO_PASS, TURBO,
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
+EVENT_DRAIN_SECONDS = 0.015
 from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
@@ -170,8 +173,8 @@ class App:
             if preset.get('method') == PROCEDURES[1] and preset.get('height') == SHORT_EDGE:
                 preset.update(height=sizes.SHORT, side_pixels='2160')
         self.prompt_presets=saved_entries('prompts')
-        active=self.settings.get('preset_selection')
-        if isinstance(active,str) and active in self.presets:
+        active=saved_preset_key(self.settings.get('preset_selection'), self.presets)
+        if active is not None:
             self.profile.set(active)
         self.prompt_tab = tk.StringVar(value='Positiv')
         self.controls = []
@@ -528,7 +531,8 @@ class App:
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         last=self.settings['last'].copy()
         if not last:
-            last.update(prompt=START_PROMPT, height='2160 px Höhe')
+            last=dict(BUILTIN_PRESETS['Standard'])
+            self.profile.set(preset_key('Standard'))
         groups=processing_settings(self.settings)
         if groups:
             for key in OUTPUT_KEYS:
@@ -595,13 +599,6 @@ class App:
         menu.add_separator()
         menu.add_choice('Lanczos','Lanczos',self.refresh,menu=menu)
         menu.update_marks()
-
-    def preset_label(self, value):
-        if value in self.presets:
-            if value in (tr('Modellvorgabe'), tr('Eigene Einstellungen')):
-                return value + ' (Preset)'
-            return value
-        return tr(value)
 
     def update_compute_label(self):
         for index,label in enumerate(COMPUTE_DEVICES.values()):
@@ -865,7 +862,7 @@ class App:
         self.defaults_button.configure(state='disabled' if self.busy or defaults else 'normal')
         saved=self.profile.get()
         # Editing a setting must not silently activate a different named preset.
-        if saved in self.presets and self.presets[saved] == current:
+        if selected_preset(saved, self.presets) == current:
             return
         self.profile.set('Modellvorgabe' if defaults else 'Eigene Einstellungen')
 
@@ -875,8 +872,12 @@ class App:
         prompts=self.prompts_menu
         for sub in (self.delete_menu,prompts,self.delete_prompt_menu):
             sub.delete(0,'end')
-        for name in ('Modellvorgabe',*self.presets):
-            menu.add_choice(self.preset_label(name),name,self.apply_profile,menu=menu)
+        menu.add_choice(tr('Modellvorgabe'),'Modellvorgabe',self.apply_profile,menu=menu)
+        for name in BUILTIN_PRESETS:
+            menu.add_choice(tr(name),preset_key(name),self.apply_profile,menu=menu)
+        reserved = [tr('Modellvorgabe'), tr('Eigene Einstellungen'), *(tr(name) for name in BUILTIN_PRESETS)]
+        for name,label in custom_labels(self.presets, reserved):
+            menu.add_choice(label,preset_key(name,custom=True),self.apply_profile,menu=menu)
         menu.add_separator()
         menu.add_command(label=tr('Preset speichern …'),command=self.save_profile)
         if self.presets:
@@ -900,11 +901,12 @@ class App:
         prompts.add_cascade(label=tr('Beispiele'),menu=self.examples_menu,state='normal' if EXAMPLES[self.prompt_model] else 'disabled')
         self.examples_index=prompts.index('end')
         prompts.add_separator()
-        for name in self.prompt_presets:
-            prompts.add_command(label=name,command=lambda n=name:self.apply_prompt_pair(self.prompt_presets[n]))
+        for name,pair in BUILTIN_PROMPTS.items():
+            prompts.add_command(label=tr(name),command=lambda p=pair:self.apply_prompt_pair(p))
+        for name,label in custom_labels(self.prompt_presets, (tr(n) for n in BUILTIN_PROMPTS), prompt_only=True):
+            prompts.add_command(label=label,command=lambda n=name:self.apply_prompt_pair(self.prompt_presets[n]))
             self.delete_prompt_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n,True))
-        if self.prompt_presets:
-            prompts.add_separator()
+        prompts.add_separator()
         prompts.add_command(label=tr('Prompt speichern …'),command=lambda:self.save_profile(True))
         if self.prompt_presets:
             prompts.add_cascade(label=tr('Eigenen Prompt löschen'),menu=self.delete_prompt_menu)
@@ -913,7 +915,7 @@ class App:
     def persist(self):
         current=self.state()
         active=self.profile.get()
-        if active not in self.presets or self.presets[active]!=current:
+        if selected_preset(active,self.presets)!=current:
             active=''
         groups=processing_settings(self.settings)
         groups[self.processing_group]={k:current[k] for k in OUTPUT_KEYS if k in current}
@@ -954,18 +956,20 @@ class App:
         label='Name für den Prompt' if prompt_only else 'Name für das Preset'
         name=(simpledialog.askstring(title,tr(label),parent=self.win) or '').strip()
         if not name:return
-        if not prompt_only and name in ('Modellvorgabe','Eigene Einstellungen','Model defaults','Custom settings'):
+        entries=self.prompt_presets if prompt_only else self.presets
+        if name not in entries and reserved_name(name,prompt_only=prompt_only):
             messagebox.showinfo(title,tr('Bitte einen eigenen Namen verwenden.'),parent=self.win)
             return
-        entries=self.prompt_presets if prompt_only else self.presets
         if name in entries and not messagebox.askyesno(title,tr('„{}“ ersetzen?',name),parent=self.win):
             return
         self.change_saved(entries,name,state)
 
     def delete_profile(self,name,prompt_only=False):
         if self.busy and not prompt_only:return
+        entries=self.prompt_presets if prompt_only else self.presets
+        if name not in entries:return
         if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win):
-            self.change_saved(self.prompt_presets if prompt_only else self.presets,name,None)
+            self.change_saved(entries,name,None)
 
     def change_saved(self,entries,name,state):
         folder = ROOT / ('presets' if entries is self.presets else 'prompts')
@@ -977,12 +981,12 @@ class App:
         selected=self.profile.get()
         if state is None:
             del entries[name]
-            if entries is self.presets and selected==name:
+            if entries is self.presets and selected==preset_key(name,custom=True):
                 self.match_preset()
         else:
             entries[name]=state
             if entries is self.presets:
-                self.profile.set(name)
+                self.profile.set(preset_key(name,custom=True))
         self.fill_profile_menu()
         if not self.persist():
             return
@@ -1003,8 +1007,7 @@ class App:
         name=self.profile.get()
         if name=='Modellvorgabe':
             self.restore(self.model_defaults())
-        elif name in self.presets:
-            preset=self.presets[name]
+        elif (preset := selected_preset(name,self.presets)) is not None:
             if self.unavailable_choice(preset):
                 self.match_preset()
                 self.status.set(tr('Preset nicht geladen. Modell oder Upscaler nicht mehr verfügbar.'))
@@ -1332,6 +1335,8 @@ class App:
     def start_clicked(self):
         if self.busy:
             self.cancel.set()
+            self.pending_preview=None
+            self.preview_after=0.0
             self.start.state(['disabled'])
             self.soft_stop.state(['disabled'])
             self.status.set(tr('Abbruch läuft …'))
@@ -1784,8 +1789,14 @@ class App:
         if self.busy and self.started_at is not None:
             seconds=int(monotonic()-self.started_at)
             self.elapsed.set(f'{seconds//60:02d}:{seconds%60:02d}')
-        while not self.events.empty():
-            kind,value=self.events.get_nowait()
+        # A backlog of render events must not monopolize Tk's input loop,
+        # particularly when ComfyUI is winding down after a cancellation.
+        deadline=monotonic()+EVENT_DRAIN_SECONDS
+        while monotonic()<deadline:
+            try:kind,value=self.events.get_nowait()
+            except queue.Empty:break
+            if self.busy and self.cancel.is_set() and kind in ('status','node_status','progress','next_image','preview'):
+                continue
             if kind=='status':
                 self.status.set(tr(value))
                 self.progress.set(None)
@@ -1841,14 +1852,14 @@ class App:
                     self.after_work()
                 elif value=='Fertig' and self.play_on_finish and not self.cancel.is_set():
                     self.play_ready_sound()
-        if self.pending_preview is not None and monotonic()>=self.preview_after:
+        if self.pending_preview is not None and not self.cancel.is_set() and monotonic()>=self.preview_after:
             image, reference_size = self.pending_preview
             self.canvas.set_images(image, reference_size=reference_size)
             self.pending_preview=None
         if self.closing and not self.busy and not self.preloader.active:
             self.finish_close()
             return
-        self.win.after(70,self.drain)
+        self.win.after(1 if not self.events.empty() else 70,self.drain)
 
     def play_ready_sound(self):
         try:
@@ -1911,6 +1922,18 @@ def main():
             from looks import Look, apply_look
             assert len(catalog())==50
             assert EXAMPLES.keys()==MODELS.keys()
+            # The bundled presets and prompt pairs must be available in a fresh
+            # executable even though no JSON files are shipped in user folders.
+            for name,preset in BUILTIN_PRESETS.items():
+                menu,index=app.profile_menu.choices[preset_key(name)]
+                menu.invoke(index)
+                assert app.state()==preset
+            menu,index=app.profile_menu.choices[preset_key('Standard')]
+            menu.invoke(index)
+            for name,pair in BUILTIN_PROMPTS.items():
+                app.prompts_menu.invoke(tr(name))
+                assert app.state()['prompt']==pair['prompt'] and app.state()['negative']==pair['negative']
+            menu.invoke(index)
             assert app.examples_menu.index('end')==2
             with Image.new('RGB',(16,16),'gray') as pixels:
                 assert apply_look(pixels, Look(next(iter(catalog())),100)).size==pixels.size

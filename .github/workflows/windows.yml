@@ -118,6 +118,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check device changes and shared prompts across five Windows starts
         run: python tests/device_review.py
+      - name: Check built-in presets and prompt editing during cancellation
+        run: python tests/ui_review.py --preset-menu-only
       - name: Check both window sizes and capture the native interface
         run: python tests/ui_review.py
       - uses: actions/upload-artifact@v4
@@ -164,15 +166,10 @@ jobs:
           }
           $sr = 'smoke/Dreamhild/_internal/vendor/sr/DreamhildSR'
           if (-not (Test-Path "$sr/__init__.py") -or (Get-ChildItem "$sr/*.py").Count -ne 1) { throw 'Unexpected SR adapter set' }
-          $fairy = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/prompts/Fee im nächtlichen Wald.json' | ConvertFrom-Json
-          if (-not $fairy.prompt.StartsWith('A breathtakingly beautiful fairy,') -or $fairy.negative -ne '') { throw 'Saved fairy prompt missing' }
-          $standard = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/presets/Standard.json' | ConvertFrom-Json
-          if ($standard.prompt -ne $fairy.prompt -or $standard.negative -ne $fairy.negative -or $standard.model -ne 'Juggernaut XL · Ragnarok' -or $standard.method -ne 'Nur Grundbild' -or (Test-Path 'smoke/Dreamhild/prompts/Standard.json')) { throw 'Standard preset missing or incorrect' }
-          $base = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/presets/CPU · DreamShaper 8 · Base.json' | ConvertFrom-Json
-          $hires = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/presets/CPU · DreamShaper 8 · Hires Fix.json' | ConvertFrom-Json
-          if ($base.method -ne 'LCM · Base' -or $hires.method -ne 'LCM · Hires Fix · Latent' -or $base.prompt -ne $hires.prompt -or $hires.final_up -ne '4× ClearRealityV1') { throw 'CPU presets missing or incorrect' }
-          $fox = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/prompts/Fuchsfrau.json' | ConvertFrom-Json
-          if ($fox.prompt -ne $base.prompt -or $fox.negative -ne $base.negative -or $fox.negative -ne $hires.negative -or -not $fox.negative.Contains('human ears, visible ears')) { throw 'Fuchsfrau prompt pair missing or incorrect' }
+          foreach ($folder in 'prompts','presets') {
+            $path = "smoke/Dreamhild/$folder"
+            if ((Test-Path $path) -and (Get-ChildItem $path -File -Filter '*.json')) { throw "Factory templates must not be stored in user files: $folder" }
+          }
           $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
           $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }

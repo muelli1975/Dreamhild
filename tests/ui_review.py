@@ -15,6 +15,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
+from builtin_presets import preset_key
 from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
@@ -140,7 +141,7 @@ def main():
     with (TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)),
           patch('prompt_assistant.ROOT', Path(temp)),
           patch('tkinter.messagebox._show', side_effect=AssertionError('Unexpected modal dialog'))):
-        if '--method-menu-only' in sys.argv:
+        if '--method-menu-only' in sys.argv or '--preset-menu-only' in sys.argv:
             win = tk.Tk()
             app = App(win)
             win.update()
@@ -149,10 +150,167 @@ def main():
             sizes=[(min(1280,max_w),min(860,max_h),'normal'),(min_w,555,'kompakt')]
             folder=Path('work/ui')
             folder.mkdir(parents=True,exist_ok=True)
-            check_method_menu(app,win,sizes,folder)
+            if '--preset-menu-only' in sys.argv:
+                check_factory_presets(app,win,sizes,folder,Path(temp))
+                check_cancel_prompt_focus(app,win)
+            else:
+                check_method_menu(app,win,sizes,folder)
             win.destroy()
         else:
             check_interface()
+
+
+def check_factory_presets(app, win, sizes, folder, root):
+    from builtin_presets import BUILTIN_PRESETS, BUILTIN_PROMPTS
+    from language import tr
+    from preset_files import change_file, load_files
+
+    def select(name, *, custom=False):
+        key=preset_key(name,custom=custom)
+        menu,index=app.profile_menu.choices[key]
+        menu.invoke(index)
+        win.update()
+        assert app.profile.get()==key
+
+    assert app.profile.get()==preset_key('Standard')
+    assert not app.presets and not app.prompt_presets
+    assert app.state()==BUILTIN_PRESETS['Standard']
+    for lang in ('de','en'):
+        app.change_language(lang)
+        for width,height,layout in sizes:
+            win.geometry(f'{width}x{height}+0+0')
+            win.update()
+            check_menu_text(app.profilebox, 'Presets')
+            check_menu_text(app.prompts_button, 'Prompt')
+            assert tuple(app.profile_menu.choices)==('Modellvorgabe',*(preset_key(n) for n in BUILTIN_PRESETS))
+            for name,state in BUILTIN_PRESETS.items():
+                menu,index=app.profile_menu.choices[preset_key(name)]
+                assert menu.entrycget(index,'label')==tr(name)
+                select(name)
+                assert app.state()==state
+                assert json.loads((root/'settings.json').read_text(encoding='utf-8'))['preset_selection']==preset_key(name)
+            select('Standard')
+            for name,pair in BUILTIN_PROMPTS.items():
+                app.prompts_menu.invoke(tr(name))
+                win.update()
+                assert app.state()==dict(BUILTIN_PRESETS['Standard'],**pair)
+            assert app.delete_menu.index('end') is None
+            assert app.delete_prompt_menu.index('end') is None
+            assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+            snapshot(win,folder/f'Dreamhild-presets-{lang}-{layout}.png')
+
+    # Factory names cannot be created or removed through the custom-file actions.
+    select('Standard')
+    for prompt_only,name in ((False,'Standard'),(True,'Fuchsfrau')):
+        with patch('app.simpledialog.askstring',return_value=name), patch('app.messagebox.showinfo') as notice:
+            app.save_profile(prompt_only)
+            notice.assert_called_once()
+        app.delete_profile(name,prompt_only)
+    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+
+    # Copy an edited factory preset and prompt as ordinary user files.
+    select('Standard')
+    app.seed.set('42')
+    app.put_text(app.prompt,'my own prompt')
+    win.update()
+    assert app.profile.get()=='Eigene Einstellungen'
+    with patch('app.simpledialog.askstring',return_value='My copy'):
+        app.save_profile()
+        app.save_profile(True)
+    win.update()
+    assert app.profile.get()==preset_key('My copy',custom=True)
+    own=app.state()
+    assert load_files(root/'presets','.json')=={'My copy':own}
+    assert load_files(root/'prompts','.json')=={'My copy':{'prompt':'my own prompt','negative':''}}
+    select('Standard')
+    select('My copy',custom=True)
+    assert app.state()==own
+    with patch('app.messagebox.askyesno', return_value=True):
+        app.delete_menu.invoke('My copy')
+        app.delete_prompt_menu.invoke('My copy')
+    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+
+    # A same-named imported file is neither overwritten nor hidden.
+    imported=dict(BUILTIN_PRESETS['Standard'],seed='17',prompt='imported subject')
+    custom_prompt={'prompt':'imported fox prompt','negative':'imported negative'}
+    change_file(root/'presets','.json','Standard',imported,existing=False)
+    change_file(root/'prompts','.json','Fuchsfrau',custom_prompt,existing=False)
+    app.presets.update(load_files(root/'presets','.json'))
+    app.prompt_presets.update(load_files(root/'prompts','.json'))
+    for lang,preset_label in (
+        ('de','Standard (eigenes Preset)'),
+        ('en','Standard (custom preset)'),
+    ):
+        app.change_language(lang)
+        app.fill_profile_menu()
+        select('Standard')
+        assert app.state()==BUILTIN_PRESETS['Standard']
+        menu,index=app.profile_menu.choices[preset_key('Standard',custom=True)]
+        assert menu.entrycget(index,'label')==preset_label
+        select('Standard',custom=True)
+        assert app.state()==imported
+        # German filenames are not translated when they are user-owned.
+        actual_prompt_label='Fuchsfrau (eigener Prompt)' if lang=='de' else 'Fuchsfrau'
+        app.prompts_menu.invoke(actual_prompt_label)
+        assert app.state()==dict(imported,**custom_prompt)
+        app.prompts_menu.invoke(tr('Fuchsfrau'))
+        assert app.state()==dict(imported,**BUILTIN_PROMPTS['Fuchsfrau'])
+        assert load_files(root/'presets','.json')=={'Standard':imported}
+        assert load_files(root/'prompts','.json')=={'Fuchsfrau':custom_prompt}
+    with patch('app.messagebox.askyesno',return_value=True):
+        app.delete_menu.invoke('Standard')
+        app.delete_prompt_menu.invoke('Fuchsfrau')
+    select('Standard')
+    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    print('Factory and custom presets and prompts passed in both languages and sizes.')
+
+
+def check_cancel_prompt_focus(app, win):
+    from storage import check
+    from language import tr
+    gate=threading.Event()
+    def work(_store):
+        assert gate.wait(8)
+        check(app.cancel)
+    def click_and_type(field, tab):
+        app.prompt_tabs[tab].invoke()
+        win.focus_force()
+        win.update()
+        field.event_generate('<ButtonPress-1>',x=9,y=9)
+        field.event_generate('<ButtonRelease-1>',x=9,y=9)
+        win.update()
+        assert win.focus_get() is field, (tab,win.focus_get())
+        before=field.get('1.0','end-1c')
+        field.mark_set('insert','end-1c')
+        field.event_generate('<KeyPress>',keysym='a')
+        win.update()
+        assert field.get('1.0','end-1c')==before+'a'
+
+    app.run(work)
+    try:
+        click_and_type(app.prompt,'Positiv')
+        app.start.invoke()
+        assert app.busy and app.cancel.is_set()
+        for _ in range(500):
+            app.events.put(('node_status',('stale status',50)))
+            app.events.put(('preview',(Image.new('RGB',(16,16)),(768,512))))
+        click_and_type(app.prompt,'Positiv')
+        click_and_type(app.negative,'Negativ')
+        assert app.status.get()==tr('Abbruch läuft …')
+    finally:
+        gate.set()
+        deadline=time.monotonic()+6
+        def finish():
+            if not app.busy or time.monotonic()>=deadline:
+                win.quit()
+            else:
+                win.after(10,finish)
+        win.after(0,finish)
+        win.mainloop()
+    assert not app.busy and app.status.get()==tr('Gestoppt')
+    click_and_type(app.prompt,'Positiv')
+    click_and_type(app.negative,'Negativ')
+    print('Both prompt editors remained clickable and editable before, during and after cancellation.')
 
 
 def check_interface():
@@ -1198,7 +1356,7 @@ def check_interface():
         app.fill_profile_menu()
         app.profile_menu.invoke('Two stages')
         win.update()
-        assert app.state()==saved_pair and app.profile.get()=='Two stages'
+        assert app.state()==saved_pair and app.profile.get()==preset_key('Two stages',custom=True)
     app.fill_profile_menu()
     for lang,width,height in [('en',max(min_w,980),670),('de',min(1280,max_w),min(860,max_h)),('de',min_w,555)]:
         app.change_language(lang)
@@ -1513,7 +1671,7 @@ def check_interface():
             app.fill_profile_menu()
             app.profile_menu.invoke('Unavailable')
             win.update()
-            assert app.state()==before_examples and app.profile.get()!='Unavailable'
+            assert app.state()==before_examples and app.profile.get()!=preset_key('Unavailable',custom=True)
             assert 'nicht mehr verfügbar' in app.status.get()
     app.fill_profile_menu()
     for key,label in MODELS.items():
@@ -1648,15 +1806,15 @@ def check_interface():
         app.save_profile()
         app.save_profile(True)
     win.update()
-    assert app.profile.get()=='Test'
+    assert app.profile.get()==preset_key('Test',custom=True)
     app.seed.set('99')
     app.put_text(app.prompt,'temporary')
     app.prompts_menu.invoke('Test')
     win.update()
     assert app.seed.get()=='99' and app.state()['prompt']==app.presets['Test']['prompt']
-    app.profile_menu.invoke(1)
+    app.profile_menu.invoke('Test')
     win.update()
-    assert app.seed.get()=='321' and app.profile.get()=='Test'
+    assert app.seed.get()=='321' and app.profile.get()==preset_key('Test',custom=True)
     with patch('app.messagebox.askyesno',return_value=True):
         app.delete_prompt_menu.invoke(0)
         app.delete_menu.invoke(0)

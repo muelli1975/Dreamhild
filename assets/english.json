@@ -1,4 +1,11 @@
 {
+  "Standard": "Standard",
+  "Fee im nächtlichen Wald": "Fairy in the nocturnal forest",
+  "Fuchsfrau": "Fox woman",
+  "{0} (eigenes Preset)": "{0} (custom preset)",
+  "{0} (eigenes Preset {1})": "{0} (custom preset {1})",
+  "{0} (eigener Prompt)": "{0} (custom prompt)",
+  "{0} (eigener Prompt {1})": "{0} (custom prompt {1})",
   "Standardverfahren": "Standard methods",
   "Beschleunigte Verfahren": "Accelerated methods",
   "Kein eindeutiges Grundbild im Ordner · Nur Ansicht": "No unique base image in this folder · View only",

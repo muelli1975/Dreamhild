@@ -21,7 +21,7 @@ Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Latent** u
 
 **Prompt → Textbausteine** ergänzt Text an der Einfügemarke. Die Bausteine aller Modellfamilien sind bei jedem Modell zugänglich. **Fooocus-Stile …** setzt den vorhandenen Bildprompt in die gewählte Stilvorlage ein. Die optionale **Prompt-Assistenz** erstellt lokal Entwürfe. Ausgewählte Entwürfe lassen sich in die Promptfelder übernehmen oder als Serie generieren.
 
-Promptvorlagen speichern die Texte, Presets zusätzlich die Generierungseinstellungen. Zum Übertragen einer Vorlage oder eines Presets die betreffende JSON-Datei nach `prompts` beziehungsweise `presets` kopieren und Dreamhild neu starten.
+Promptvorlagen speichern die Texte, Presets zusätzlich die Generierungseinstellungen. Die mitgelieferten Vorlagen sind fest integriert. Zum Übertragen eigener Promptvorlagen oder Presets die betreffende JSON-Datei nach `prompts` beziehungsweise `presets` kopieren und Dreamhild neu starten.
 
 Unter der Vorschau einen Farblook und seine Stärke wählen. **Variante mit LUT speichern** legt das Ergebnis als zusätzliche Datei ab. **F1** zeigt die Tastenkürzel für Vorschau, Bildreihen und LUTs.
 

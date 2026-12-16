@@ -1,22 +1,9 @@
 """Portable, UTF-8 user presets. Each filename is its menu label."""
 import json
 import os
-import shutil
 from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 import unicodedata
-
-
-CPU_PRESETS = ('CPU · DreamShaper 8 · Base', 'CPU · DreamShaper 8 · Hires Fix')
-BUNDLED_PRESETS = (*CPU_PRESETS, 'Standard')
-
-
-def copy_bundled_presets(source, destination):
-    """Ship only the agreed factory files, never the developer's personal presets."""
-    destination.mkdir(parents=True, exist_ok=True)
-    for name in BUNDLED_PRESETS:
-        filename = name + '.json'
-        shutil.copyfile(source / filename, destination / filename)
 
 
 def valid_name(name):

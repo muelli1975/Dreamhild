@@ -9,7 +9,7 @@ import tkinter as tk
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App, MODELS, PROCEDURES, UPSCALERS
 from dreamhild_workflows import LATENT
-from preset_files import CPU_PRESETS, copy_bundled_presets
+from builtin_presets import BUILTIN_PRESETS, CPU_PRESETS, preset_key
 from prompting import START_PROMPT
 from storage import CPU, NVIDIA, AMD, COMPUTE_DEVICES, RUNTIMES
 
@@ -20,8 +20,6 @@ sequence=(NVIDIA, CPU, AMD, CPU, NVIDIA)
 
 def review(folder,index):
     current=sequence[index]
-    if index == 0:
-        copy_bundled_presets(Path(__file__).resolve().parents[1] / 'presets', folder / 'presets')
     with patch('app.ROOT',folder), patch('prompt_assistant.ROOT',folder):
         win=tk.Tk()
         app=App(win)
@@ -32,11 +30,11 @@ def review(folder,index):
         if index==0:
             assert app.state() == dict(app.model_defaults(), model=MODELS['jug'], size='1216 × 832',
                                        method=PROCEDURES[0], height='2160 px Höhe', seed='', prompt=START_PROMPT, negative='')
-            assert app.state() == app.presets['Standard']
-            menu, choice = app.profile_menu.choices['Standard']
+            assert app.state() == BUILTIN_PRESETS['Standard']
+            menu, choice = app.profile_menu.choices[preset_key('Standard')]
             menu.invoke(choice)
             win.update()
-            assert app.profile.get() == 'Standard' and app.state() == app.presets['Standard']
+            assert app.profile.get() == preset_key('Standard') and app.state() == BUILTIN_PRESETS['Standard']
             assert app.output_height() == 0
             app.method.set(LATENT)
             assert app.output_height() == 2160 and app.upbox.instate(['!disabled'])
@@ -52,11 +50,11 @@ def review(folder,index):
             app.up.set(UPSCALERS['ultra'])
             previous = app.state()
             for name, output_height in zip(CPU_PRESETS, (0, 2160)):
-                menu, choice = app.profile_menu.choices[name]
+                menu, choice = app.profile_menu.choices[preset_key(name)]
                 menu.invoke(choice)
                 win.update()
-                assert app.profile.get() == name
-                assert app.state() == app.presets[name]
+                assert app.profile.get() == preset_key(name)
+                assert app.state() == BUILTIN_PRESETS[name]
                 assert app.output_height() == output_height
                 assert app.active_compute == app.engine.compute == CPU
             app.restore(previous)
@@ -93,7 +91,7 @@ def review(folder,index):
             app.glasses_check.toggle()
             app.apply_prompt_pair(app.prompt_presets['3D'])
             assert not app.glasses.get()
-            app.profile.set('3D')
+            app.profile.set(preset_key('3D',custom=True))
             app.apply_profile()
             assert app.glasses.get()
             app.restore(current_settings)
