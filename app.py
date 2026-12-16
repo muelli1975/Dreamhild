@@ -329,6 +329,7 @@ class App:
             group = HeadingMenu(self.snippets_menu, **grouped_options)
             self.snippets_menu.add_cascade(label=tr(family), menu=group)
             self.snippet_groups[family] = group
+        self.medium_menu = tk.Menu(self.snippet_groups['Allgemein'], **options)
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
@@ -674,6 +675,11 @@ class App:
         return StyleDialog(self.win, self.prompt, self.negative, self.prompt_model not in DISTILLED)
 
     def add_prompt_snippet(self, item):
+        if item.kind == 'medium':
+            # Image media are always positive, even if the negative editor was
+            # active when the user selected the shared snippet.
+            self.prompt_tab.set('Positiv')
+            self.switch_prompt()
         field = self.negative if self.prompt_tab.get() == 'Negativ' else self.prompt
         insert_snippet(field, item)
 
@@ -913,6 +919,14 @@ class App:
             self.snippets_menu.entryconfigure(index, label=tr(family))
             group.delete(0, 'end')
             for polarity, items in SNIPPETS[family].items():
+                if polarity == 'Bildmedium':
+                    self.medium_menu.delete(0, 'end')
+                    for item in items:
+                        self.medium_menu.add_command(label=item.text,
+                                                     command=lambda snippet=item: self.add_prompt_snippet(snippet))
+                    group.add_cascade(label=tr(polarity), menu=self.medium_menu)
+                    group.add_separator()
+                    continue
                 if polarity == 'Negativ' and group.index('end') is not None:
                     group.add_separator()
                 group.add_heading(tr(polarity))

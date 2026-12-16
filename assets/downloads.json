@@ -809,25 +809,5 @@
       "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
       "source_path": "split_files/vae/qwen_image_vae.safetensors"
     }
-  ],
-  "chroma": [
-    {
-      "path": "models/diffusion_models/Chroma1-HD-fp8mixed.safetensors",
-      "size": 9193379316,
-      "sha256": "a2928ca6075f308f4d5e2182e2b96120fa8ad270ec6ea9b1b5c724c85c49a575",
-      "url": "https://huggingface.co/Comfy-Org/Chroma1-HD/resolve/cea654153d9c458bf50ebd1d658c2427ee85bbe5/split_files/diffusion_models/Chroma1-HD-fp8mixed.safetensors?download=true",
-      "repo": "Comfy-Org/Chroma1-HD",
-      "revision": "cea654153d9c458bf50ebd1d658c2427ee85bbe5",
-      "source_path": "split_files/diffusion_models/Chroma1-HD-fp8mixed.safetensors"
-    },
-    {
-      "path": "models/text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors",
-      "size": 5157348688,
-      "sha256": "a498f0485dc9536735258018417c3fd7758dc3bccc0a645feaa472b34955557a",
-      "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5/t5xxl_fp8_e4m3fn_scaled.safetensors?download=true",
-      "repo": "comfyanonymous/flux_text_encoders",
-      "revision": "6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5",
-      "source_path": "t5xxl_fp8_e4m3fn_scaled.safetensors"
-    }
   ]
 }

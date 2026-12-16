@@ -93,7 +93,7 @@ def main():
         app.assistant.geometry('480x420')
         root.update()
         try:
-            check_stream(root, app, 'chroma', short_brief=True)
+            check_stream(root, app, 'qwen2512', short_brief=True)
             if language_model == 'qwen':
                 check_stream(root, app, 'jug')
             project = Path(temp) / 'project.txt'

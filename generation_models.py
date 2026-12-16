@@ -1,23 +1,18 @@
 """Text-to-image presets from the model authors and ComfyUI templates.
 See docs/generation-models.md for the pinned download and workflow sources.
 """
-NEW_MODELS = {'flux3': 'FLUX.3 Image Klein · INT8', 'qwen2512': 'Qwen-Image-2512 · Lightning', 'anima': 'Anima Turbo · v1.2', 'chroma': 'Chroma1-HD · FP8'}
+NEW_MODELS = {'flux3': 'FLUX.3 Image Klein · INT8', 'qwen2512': 'Qwen-Image-2512 · Lightning', 'anima': 'Anima Turbo · v1.2'}
 NEW_SIZES = {
     # BFL and Anima: ComfyUI ResolutionSelector at one megapixel, divisible by 16.
     'flux3': [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
     'anima': [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
     # Explicit model-card sizes, with the agreed 3:2 landscape default.
     'qwen2512': [(1584,1056),(1056,1584),(1328,1328),(1472,1104),(1104,1472),(1664,928),(928,1664)],
-    # Chroma: one resolution tier around the author's 1152-square workflow.
-    # Agreed exact standard aspect ratios, all divisible by 16.
-    'chroma': [(1392,928),(928,1392),(1152,1152),
-               (1344,1008),(1008,1344),(1536,864),(864,1536)],
 }
 NEW_ROLES = {
     'flux3': ('modern_model','modern_text','modern_vae','modern_enhancer'),
     'qwen2512': ('modern_model','modern_text','modern_vae','modern_lora'),
     'anima': ('modern_model','modern_text','modern_vae'),
-    'chroma': ('modern_model','modern_text','modern_vae'),
 }
 
 # Unmodified system instructions from the respective ComfyUI template.
@@ -29,8 +24,6 @@ def node(kind, **inputs):
 def modern_graph(recipe, files):
     key = recipe['model']
     width, height, seed = (recipe[k] for k in ('width','height','seed'))
-    if key == 'chroma':
-        return chroma_graph(recipe,files)
     text = recipe['positive']
     clip_type = {'flux3':'flux3','qwen2512':'qwen_image','anima':'stable_diffusion'}[key]
     latent = {'flux3':'EmptyFlux2LatentImage',
@@ -65,27 +58,3 @@ def modern_graph(recipe, files):
     graph['6']=node('KSampler',model=model,positive=['3',0],negative=['4',0],latent_image=['5',0],
                     seed=seed,steps=16 if key=='flux3' else 8,cfg=1.0,sampler_name='euler',scheduler='simple',denoise=1.0)
     return graph
-
-
-def chroma_graph(recipe, files):
-    """Native Comfy-Org Chroma1-HD template (blob 2f33287b575671f05dbdae26aec39099814d164e)."""
-    width, height = recipe['width'], recipe['height']
-    if (width,height) not in NEW_SIZES['chroma']:
-        raise ValueError(f'Chroma1-HD: {width} × {height} is not a supported Dreamhild base format')
-    return {
-        '1':node('UNETLoader',unet_name=files['modern_model'],weight_dtype='default'),
-        '2':node('CLIPLoader',clip_name=files['modern_text'],type='chroma',device='default'),
-        '9':node('T5TokenizerOptions',clip=['2',0],min_padding=0,min_length=0),
-        '3':node('CLIPTextEncode',clip=['9',0],text=recipe['positive']),
-        '4':node('CLIPTextEncode',clip=['9',0],text=recipe['negative']),
-        '5':node('EmptySD3LatentImage',width=width,height=height,batch_size=1),
-        '10':node('ModelSamplingAuraFlow',model=['1',0],shift=1.0),
-        '11':node('VAELoader',vae_name=files['modern_vae']),
-        '12':node('RandomNoise',noise_seed=recipe['seed']),
-        '13':node('CFGGuider',model=['10',0],positive=['3',0],negative=['4',0],cfg=3.5),
-        '14':node('KSamplerSelect',sampler_name='euler'),
-        '15':node('BasicScheduler',model=['10',0],scheduler='beta',steps=26,denoise=1.0),
-        '6':node('SamplerCustomAdvanced',noise=['12',0],guider=['13',0],sampler=['14',0],sigmas=['15',0],latent_image=['5',0]),
-        '7':node('VAEDecode',samples=['6',0],vae=['11',0]),
-        '99':node('SaveImage',images=['7',0],filename_prefix='base'),
-    }

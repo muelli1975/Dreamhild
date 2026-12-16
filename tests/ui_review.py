@@ -1117,7 +1117,7 @@ def check_interface():
     assert [w.cget('text') for w in first.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
         'SDXL', 'Illustrious', 'Pony', 'SD 1.5']
     assert [w.cget('text') for w in second.winfo_children() if w.winfo_class() in ('TLabel','Label') and not w.cget('textvariable')] == [
-        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'Chroma', 'Zusatzmodelle', 'Prompt-Assistenz']
+        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'Zusatzmodelle', 'Prompt-Assistenz']
     model_names = [w.cget('text') for w in descendants(dialog.images) if isinstance(w, ctk.CTkCheckBox)]
     expected_names = [catalog[key] for _, keys in IMAGE_GROUPS for key in keys]
     assert model_names == expected_names + [LABELS[k] for k in (*EXTRAS,*ASSISTANTS)]
@@ -1667,6 +1667,13 @@ def check_interface():
             assert str(menu.cget('disabledforeground')) == str(app.model_menu.cget('disabledforeground'))
             for section, entries in fields.items():
                 heading = tr(section)
+                if section == 'Bildmedium':
+                    assert menu.type(heading) == 'cascade'
+                    assert menu.entrycget(heading, 'state') == 'normal'
+                    media = submenu(menu, heading)
+                    assert [media.entrycget(i, 'label') for i in range(media.index('end') + 1)] == [item.text for item in entries]
+                    expected.append(heading)
+                    continue
                 assert menu.entrycget(heading, 'state') == 'disabled'
                 assert menu.entrycget(heading, 'bitmap') or menu.entrycget(heading, 'image')
                 expected.append(heading)
@@ -1726,6 +1733,23 @@ def check_interface():
             win.tk.call('tk', 'scaling', previous_scaling)
         assert app.state()['prompt'] == positive.replace('{prompt}', 'a lake')
         assert app.state()['negative'] == ('rain' if key in DISTILLED else 'rain, ' + negative)
+    for code in ('de', 'en'):
+        app.change_language(code)
+        for key in MODELS:
+            app.restore(dict(model=MODELS[key], prompt='a forest at dusk', negative='rain'))
+            app.prompt_tab.set('Positiv' if key in DISTILLED else 'Negativ')
+            app.switch_prompt()
+            app.prompt.mark_set('insert', '1.8')
+            negative = app.negative.get('1.0', 'end-1c')
+            media = submenu(submenu(submenu(app.prompts_menu, tr('Textbausteine')), tr('Allgemein')), tr('Bildmedium'))
+            entry = CATALOG['Allgemein']['Bildmedium'][list(MODELS).index(key) % 12]
+            media.invoke(entry.text)
+            win.update()
+            assert app.prompt_tab.get() == 'Positiv', (code, key)
+            assert app.prompt.get('1.0','end-1c') == entry.text + ' a forest at dusk', (code, key)
+            assert app.negative.get('1.0','end-1c') == negative, (code, key)
+            app.prompt.edit_undo()
+            assert app.prompt.get('1.0','end-1c') == 'a forest at dusk', (code, key)
     app.change_language(snippet_language)
     app.restore(snippet_state)
     from prompting import EXAMPLES
@@ -1759,7 +1783,12 @@ def check_interface():
                 if key not in DISTILLED:
                     app.put_text(app.negative,'previous exclusion')
                     app.prompt_tabs['Negativ'].invoke()
-                expected=dict(app.state(),prompt=item['prompt'],negative=item.get('negative',app.state()['negative']))
+                # Distilled checkpoints may retain source negatives as provenance only.
+                # They must not overwrite the inactive editor when applying an example.
+                negative = app.state()['negative']
+                if key not in DISTILLED:
+                    negative = item.get('negative', negative)
+                expected=dict(app.state(),prompt=item['prompt'],negative=negative)
                 app.examples_menu.invoke(i)
                 win.update()
                 assert app.state()==expected and app.prompt_tab.get()=='Positiv',(lang,key,i)

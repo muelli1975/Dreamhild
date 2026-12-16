@@ -1,4 +1,7 @@
 import unittest
+from unittest.mock import Mock, patch
+
+from app import App
 
 from language import ENGLISH
 from preload_models import IMAGE_GROUPS
@@ -7,11 +10,13 @@ from prompt_snippets import CATALOG, SOURCES, insertion
 
 class Snippets(unittest.TestCase):
     def test_family_catalog_and_provenance(self):
-        self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image', 'Chroma'} | {'Allgemein'})
+        self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image'} | {'Allgemein'})
         self.assertEqual(next(iter(CATALOG)), 'Allgemein')
         self.assertEqual(ENGLISH['Allgemein'], 'General')
         for family, fields in CATALOG.items():
             expected = {'Positiv'} if family == 'Anima' else {'Negativ'} if family == 'SD 1.5' else {'Positiv', 'Negativ'}
+            if family == 'Allgemein':
+                expected.add('Bildmedium')
             self.assertEqual(set(fields), expected)
             self.assertTrue(all(fields.values()))
             for items in fields.values():
@@ -47,3 +52,40 @@ class Snippets(unittest.TestCase):
         for old in ('portrait', 'score_9, portrait', item.text + ', portrait'):
             start, addition = insertion(old, len(old), item)
             self.assertEqual(old[:start] + addition + old[start:], item.text + ', portrait')
+
+    def test_exact_shared_image_media(self):
+        items = CATALOG['Allgemein']['Bildmedium']
+        self.assertEqual(ENGLISH['Bildmedium'], 'Image medium')
+        self.assertEqual(tuple(item.text for item in items), (
+            'A photograph of', 'A 35mm film photograph of',
+            'A cinematic film still showing', 'A black and white photograph of',
+            'An oil painting depicting', 'A watercolor painting of',
+            'A gouache illustration of', 'A digital illustration of',
+            'Concept art depicting', 'A comic book illustration of',
+            'An anime illustration of', 'A 3D render of'))
+        for item in items:
+            self.assertEqual(item.kind, 'medium')
+            for original in ('', 'a woman in a café', '  a woman', 'rain\nforest', '🌲 a forest'):
+                for cursor in range(len(original) + 1):
+                    offset, addition = insertion(original, cursor, item)
+                    self.assertEqual(offset, 0)
+                    self.assertEqual(addition + original, item.text + (' ' if not original or not original[0].isspace() else '') + original)
+            existing = item.text + ' a woman'
+            self.assertEqual(insertion(existing, len(existing), item)[1], '')
+        # A different previously typed prefix is user text, not something to
+        # delete or reinterpret; selecting a new one remains an insertion.
+        self.assertEqual(insertion('A photograph of a lake', 15, items[4]),
+                         (0, 'An oil painting depicting '))
+
+    def test_media_always_target_positive_editor(self):
+        app = Mock()
+        item = CATALOG['Allgemein']['Bildmedium'][0]
+        for tab in ('Positiv', 'Negativ'):
+            app.reset_mock()
+            app.prompt_tab.get.return_value = tab
+            app.prompt_tab.set.side_effect = lambda value: setattr(app.prompt_tab.get, 'return_value', value)
+            with patch('app.insert_snippet') as insert:
+                App.add_prompt_snippet(app, item)
+                app.prompt_tab.set.assert_called_once_with('Positiv')
+                app.switch_prompt.assert_called_once()
+                insert.assert_called_once_with(app.prompt, item)

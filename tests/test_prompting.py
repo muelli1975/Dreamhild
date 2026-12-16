@@ -78,19 +78,9 @@ class Prompts(unittest.TestCase):
             'flux3': ['Fuchs im Laternenlicht', 'Sneaker – Produktfotografie', 'Glaspavillon im Nebelwald'],
             'qwen2512': ['Schlucht im Regenwald', 'Leuchtturm im Morgennebel', 'Golden Retriever – Detailporträt'],
             'anima': ['Hexenbibliothek', 'Quallenaquarium', 'Verschneiter Schrein'],
-            'chroma': ['Frau am Caféfenster', 'Reisterrassen im Morgennebel', 'Schwebende Baumstadt'],
         }
         for key, titles in expected_titles.items():
             self.assertEqual([item['title']['de'] for item in EXAMPLES[key]], titles)
-        chroma = EXAMPLES['chroma']
-        self.assertEqual([item['prompt'] for item in chroma], [
-            'Photorealistic portrait of a young woman in a cream knit sweater sitting by a cafe window on a rainy afternoon, soft natural light, shallow depth of field, 85mm lens, film grain, candid expression',
-            'Photorealistic landscape of terraced rice fields in the Japanese countryside at sunrise, morning mist in the valleys, golden light on the water, a small wooden farmhouse, wide angle, highly detailed',
-            'Fantasy digital painting of a giant ancient tree city floating above the clouds, wooden bridges and glowing lanterns between the branches, small airships flying around, epic scale, rich colors, painterly brushwork',
-        ])
-        for item in chroma:
-            self.assertTrue(item['source'].startswith('https://vram16.ullu-egg.com/en/models/chroma1-hd/#:~:text='))
-            self.assertEqual(item['negative'], 'This greyscale unfinished sketch has bad proportions, is featureless and disfigured. It is a blurry ugly mess and with excessive gaussian blur. It is riddled with watermarks and signatures. Everything is smudged with leaking colors and nonsensical orientation of objects. Messy and abstract image filled with artifacts disrupt the coherency of the overall composition. The image has extreme chromatic abberations and inconsistent lighting. Dull, monochrome colors and countless artistic errors. ')
         self.assertTrue(EXAMPLES['qwen2512'][2]['prompt'].startswith('An ultra-realistic close-up of a golden retriever'))
         for item in EXAMPLES['anima']:
             self.assertTrue(item['prompt'].startswith('anime illustration,'))

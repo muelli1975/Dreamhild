@@ -30,7 +30,6 @@ GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
 DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
-BASE_UPSCALE_ONLY = (*DISTILLED, 'chroma')
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1024, 1024), (1152, 896), (896, 1152),
@@ -142,7 +141,7 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in BASE_UPSCALE_ONLY:
+    if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, CLASSIC)

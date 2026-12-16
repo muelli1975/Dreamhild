@@ -1,10 +1,10 @@
 # Festlegung der Bildmodelle für Dreamhild 1.0 (Teststand)
 
-24 Bildmodelle in neun Familien: SDXL 7, Illustrious 3, Pony 2, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1, Chroma 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
+23 Bildmodelle in acht Familien: SDXL 7, Illustrious 3, Pony 2, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
 
 ## Quellen und Workflows
 
-Die Schritte sind die tatsächlichen Inferenzschritte. Die destillierten neuen Modelle verwenden CFG 1; ein negativer Prompt wäre wirkungslos. Chroma1-HD verwendet dagegen CFG 3,5 und beide Promptfelder. Das Menü bietet für diese Modelle Grundbild und anschließend unabhängiges Hochskalieren an. Die exakten Dateinamen, Byte-Größen, SHA-256-Prüfsummen und festgeschriebenen Quellrevisionen befinden sich in `assets/downloads.json`.
+Die Schritte sind die tatsächlichen Inferenzschritte. Die destillierten neuen Modelle verwenden CFG 1; ein negativer Prompt wäre wirkungslos. Das Menü bietet für diese Modelle Grundbild und anschließend unabhängiges Hochskalieren an. Die exakten Dateinamen, Byte-Größen, SHA-256-Prüfsummen und festgeschriebenen Quellrevisionen befinden sich in `assets/downloads.json`.
 
 | Modell | Modell-/Downloadquelle | ComfyUI / Sampling | Basisgröße |
 |---|---|---|---|
@@ -22,14 +22,6 @@ FLUX.3 verwendet die vom offiziellen Comfy-Template vorgesehene W4A8-Variante de
 Der Systemtext des modellinternen FLUX.3-Prompt-Erweiterers stammt unverändert aus der verlinkten ComfyUI-Vorlage. Der vom Nutzer eingegebene Ausgangsprompt wird in den nativen Comfy-Knoten beibehalten, nicht durch erfundene Metadaten ergänzt.
 
 Lizenz: Qwen Apache 2.0; FLUX.3 FLUX Kommunity License v1.0; Anima CircleStone Non-Commercial License 1.2. Verbindlich sind die Lizenztexte der verlinkten Modellseiten. Die verifizierten Beispielprompts stehen in `assets/examples.json` (drei pro Modell).
-
-## Chroma1-HD FP8
-
-Quelle: [lodestones/Chroma1-HD](https://huggingface.co/lodestones/Chroma1-HD), [native ComfyUI-Vorlage](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_chroma_text_to_image.json) (Blob `2f33287b575671f05dbdae26aec39099814d164e`), [Comfy-Org FP8 Mixed](https://huggingface.co/Comfy-Org/Chroma1-HD). Lizenz Apache 2.0. Kein GGUF, keine Flash-Variante. 26 Schritte, CFG 3,5, Euler/beta, Shift 1, Denoise 1; T5TokenizerOptions 0/0. Positive und negative Prompts wirken. Der kurze negative Standardtext stammt aus dem Diffusers-Beispiel des Autors. Base und Upscale, keine zusätzliche Hires-Verfeinerung.
-
-FP8 Mixed 9.193.379.316 Byte, separater offizieller FP8-Scaled-T5-XXL 5.157.348.688 Byte, identischer FLUX-VAE (SHA-256 geprüft; kein weiterer Download bei vorhandener Datei). FLUX.1 Schnell behält den bisherigen T5-Encoder. Die Comfy-Org-Vorlage startet bei 1024×1024; der [Autorenworkflow](https://huggingface.co/lodestones/Chroma1-HD/blob/main/ComfyUI_Chroma1-HD_T2I-workflow.json) enthält 1152×1152. Christoph hat am 16.12.2026 eine einzige Auflösungsstufe um 1,3 MP auf Basis des Autorenworkflows freigegeben: 1392×928 (Standard, exaktes 3:2), 928×1392, 1152×1152, 1344×1008, 1008×1344, 1536×864 und 864×1536. Alle Abmessungen sind Vielfache von 16; die niedrigere Auflösungsstufe entfällt ohne Legacy-Pfad. Keine vom Hersteller veröffentlichte vollständige Auflösungsliste. Volle GPU-Generierung auf der RTX 3060 noch nicht geprüft.
-
-Christoph hat am 16.12.2026 die drei Beispiele aus dem [VRAM16 Chroma1-HD-Modelltest](https://vram16.ullu-egg.com/en/models/chroma1-hd/) in dieser Reihenfolge gewählt: Frau am Caféfenster, japanische Reisterrassen im Morgennebel, schwebende Baumstadt. Die Quelle erlaubt die freie Nutzung der Prompts; die veröffentlichten Positivtexte und der gemeinsame Negativtext aus dem [veröffentlichten Referenzworkflow](https://vram16.ullu-egg.com/workflows/ui/chroma1-hd_bf16_1024.json) werden unverändert übernommen. Die Quellbilder wurden mit BF16, T5 FP16, 1024×1024, 26 Schritten, CFG 3,8, Euler/Beta und Seed 20261001 generiert; Dreamhild behält seine eigenen Modellvorgaben (FP8, 1392×928, CFG 3,5). Die Beispiele sind reine Texte; es werden keine Bilder mitgeliefert.
 
 ## Auflösungsreihenfolge
 
