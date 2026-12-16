@@ -9,9 +9,15 @@ from dreamhild_workflows import (
     MODELS, UPSCALERS, LCM_BASE, LCM_LATENT, base_graph, output_graph,
     methods_for, selected_height, target_size, uses_upscaler,
 )
+from prompting import START_PROMPT
 
 
 class PresetFilesTest(unittest.TestCase):
+    def test_standard_prompt(self):
+        root = Path(__file__).resolve().parents[1]
+        entries = load_files(root / 'prompts', '.json')
+        self.assertEqual(entries['Standard'], {'prompt': START_PROMPT, 'negative': ''})
+
     def test_bundled_cpu_presets(self):
         source = Path(__file__).resolve().parents[1] / 'presets'
         with TemporaryDirectory() as tmp:

@@ -164,8 +164,8 @@ jobs:
           }
           $sr = 'smoke/Dreamhild/_internal/vendor/sr/DreamhildSR'
           if (-not (Test-Path "$sr/__init__.py") -or (Get-ChildItem "$sr/*.py").Count -ne 1) { throw 'Unexpected SR adapter set' }
-          $fairy = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/prompts/Fee im nächtlichen Wald.json' | ConvertFrom-Json
-          if (-not $fairy.prompt.StartsWith('A breathtakingly beautiful fairy,') -or $fairy.negative -ne '') { throw 'Saved fairy prompt missing' }
+          $standard = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/prompts/Standard.json' | ConvertFrom-Json
+          if (-not $standard.prompt.StartsWith('A breathtakingly beautiful fairy,') -or $standard.negative -ne '') { throw 'Saved standard prompt missing' }
           $base = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/presets/CPU · DreamShaper 8 · Base.json' | ConvertFrom-Json
           $hires = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/presets/CPU · DreamShaper 8 · Hires Fix.json' | ConvertFrom-Json
           if ($base.method -ne 'LCM · Base' -or $hires.method -ne 'LCM · Hires Fix · Latent' -or $base.prompt -ne $hires.prompt -or $hires.final_up -ne '4× ClearRealityV1') { throw 'CPU presets missing or incorrect' }
