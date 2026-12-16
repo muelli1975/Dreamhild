@@ -21,6 +21,8 @@ for name in ('README_EN.md', 'README_DE.md'):
     shutil.copyfile(root / 'docs' / 'portable' / name, dist / 'Dreamhild' / name)
 change_file(dist / 'Dreamhild' / 'prompts', '.json', 'Fee im nächtlichen Wald',
             {'prompt': START_PROMPT, 'negative': ''}, existing=False)
+shutil.copyfile(root / 'prompts' / 'Fuchsfrau.json',
+                dist / 'Dreamhild' / 'prompts' / 'Fuchsfrau.json')
 copy_bundled_presets(root / 'presets', dist / 'Dreamhild' / 'presets')
 for relative, source in bundled_upscalers(Store(print, Event())).items():
     destination = dist / 'Dreamhild' / relative

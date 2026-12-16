@@ -51,6 +51,24 @@ class PresetFilesTest(unittest.TestCase):
             change_file(destination, '.json', BUNDLED_PRESETS[0], None, existing=True)
             self.assertNotIn(BUNDLED_PRESETS[0], load_files(destination, '.json'))
 
+    def test_fox_woman_prompt_pair(self):
+        root = Path(__file__).resolve().parents[1]
+        pair = load_files(root / 'prompts', '.json')['Fuchsfrau']
+        self.assertEqual(set(pair), {'prompt', 'negative'})
+        cpu_presets = load_files(root / 'presets', '.json')
+        for name in BUNDLED_PRESETS:
+            self.assertEqual(pair['prompt'], cpu_presets[name]['prompt'])
+            self.assertEqual(cpu_presets[name]['negative'], '')
+        negative = set(pair['negative'].split(', '))
+        self.assertIn('human ears', negative)
+        self.assertIn('extra ears', negative)
+        self.assertNotIn('visible ears', negative)
+        self.assertNotIn('cropped', negative)
+        with TemporaryDirectory() as tmp:
+            destination = Path(tmp)
+            shutil.copyfile(root / 'prompts' / 'Fuchsfrau.json', destination / 'Fuchsfrau.json')
+            self.assertEqual(load_files(destination, '.json'), {'Fuchsfrau': pair})
+
     def test_share_replace_and_delete(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
