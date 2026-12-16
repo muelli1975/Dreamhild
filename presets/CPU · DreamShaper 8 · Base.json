@@ -1,0 +1,13 @@
+{
+  "model": "DreamShaper 8 · SD 1.5",
+  "size": "768 × 512",
+  "glasses": false,
+  "height": "2160 px Höhe",
+  "up": "4× ClearRealityV1",
+  "final_up": "4× ClearRealityV1",
+  "seed": "",
+  "variants": 1,
+  "prompt": "Cinematic photograph of a solitary weathered lighthouse on a remote rocky coast at blue hour, a warm beam of golden light cutting through drifting sea fog, dark ocean waves breaking against wet black rocks, windswept grasses in the foreground, distant storm clouds, muted blue and amber tones, atmospheric perspective, intricate natural textures, dramatic soft lighting",
+  "negative": "",
+  "method": "LCM · Base"
+}

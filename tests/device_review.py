@@ -9,6 +9,7 @@ import tkinter as tk
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App, MODELS, PROCEDURES, UPSCALERS
 from dreamhild_workflows import LATENT
+from preset_files import BUNDLED_PRESETS, copy_bundled_presets
 from prompting import START_PROMPT
 from storage import CPU, NVIDIA, AMD, COMPUTE_DEVICES, RUNTIMES
 
@@ -19,6 +20,8 @@ sequence=(NVIDIA, CPU, AMD, CPU, NVIDIA)
 
 def review(folder,index):
     current=sequence[index]
+    if index == 0:
+        copy_bundled_presets(Path(__file__).resolve().parents[1] / 'presets', folder / 'presets')
     with patch('app.ROOT',folder), patch('prompt_assistant.ROOT',folder):
         win=tk.Tk()
         app=App(win)
@@ -42,6 +45,17 @@ def review(folder,index):
             assert app.method.get()==PROCEDURES[0]
             app.height.set('2160 px Höhe')
             app.up.set(UPSCALERS['ultra'])
+            previous = app.state()
+            for name, output_height in zip(BUNDLED_PRESETS, (0, 2160)):
+                menu, choice = app.profile_menu.choices[name]
+                menu.invoke(choice)
+                win.update()
+                assert app.profile.get() == name
+                assert app.state() == app.presets[name]
+                assert app.output_height() == output_height
+                assert app.active_compute == app.engine.compute == CPU
+            app.restore(previous)
+            win.update()
         elif current==CPU:
             assert app.method.get()==PROCEDURES[0] and app.up.get()==UPSCALERS['ultra']
         else:
