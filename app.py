@@ -1368,7 +1368,7 @@ class App:
                 continue
             paths=store.ensure(k)
             if k == 'schnell':
-                roles = ('flux_model', 'flux_clip', 'flux_text', 'flux_vae', 'gguf_wheel')
+                roles = ('flux_model', 'flux_clip', 'flux_text', 'flux_vae')
                 files.update(zip(roles, paths, strict=True))
             elif k in NEW_ROLES:
                 files.update(zip(NEW_ROLES[k],paths,strict=True))

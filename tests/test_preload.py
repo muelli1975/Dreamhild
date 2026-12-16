@@ -38,6 +38,25 @@ class Preloads(unittest.TestCase):
         self.assertTrue(set(all_keys) <= LABELS.keys())
         self.assertFalse(any(s['path'].startswith('models/upscale_models/') for k in all_keys for s in storage.CAT[k]))
 
+    def test_schnell_fp8_without_gguf_dependency(self):
+        from app import App
+        from results import checkpoint_key
+        from unittest.mock import Mock
+        specs = storage.CAT['schnell']
+        self.assertEqual(len(specs), 4)
+        self.assertEqual(specs[0]['path'], 'models/diffusion_models/flux1-schnell-fp8-e4m3fn.safetensors')
+        self.assertEqual(specs[0]['size'], 11891329784)
+        self.assertEqual(specs[0]['sha256'], 'bbdfba27fed8ff3be237523fb37b83821a6c4bbaa1db43ef9288767d0e4042fb')
+        self.assertTrue(all(s['path'].endswith('.safetensors') for s in specs))
+        self.assertEqual(specs[-1], storage.CAT['z'][2])
+        store = Mock()
+        store.ensure.side_effect = lambda key: [Path(s['path']) for s in storage.CAT[key]]
+        files = App.prepare(None, store, ['schnell'])
+        self.assertEqual(set(files), {'flux_model', 'flux_clip', 'flux_text', 'flux_vae'})
+        self.assertEqual(checkpoint_key(files['flux_model'].name), 'schnell')
+        self.assertEqual(checkpoint_key('flux1-schnell-Q4_K_M.gguf'), 'schnell')
+        self.assertTrue(any(Path(s['path']).name.startswith('gguf-') for s in storage.CAT['kandinsky']))
+
     def test_shared_upscaler_order(self):
         from upscalers import GROUPS, UPSCALERS
         self.assertEqual([heading for heading, _ in GROUPS], [

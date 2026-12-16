@@ -15,6 +15,8 @@ def checkpoint_key(filename):
     name = filename.casefold()
     if name == 'z_image_turbo_bf16.safetensors':
         return 'z'  # PNGs saved before the switch to FP8.
+    if name == 'flux1-schnell-q4_k_m.gguf':
+        return 'schnell'  # Read existing PNGs; new generation always uses FP8.
     return next((key for key in MODELS if Path(CAT[key][0]['path']).name.casefold()==name),None)
 
 

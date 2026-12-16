@@ -443,10 +443,13 @@
   ],
   "schnell": [
     {
-      "path": "models/diffusion_models/flux1-schnell-Q4_K_M.gguf",
-      "size": 7441597472,
-      "sha256": "d467bf8de2486dba276d0962363983424ca860a5161491e229ee42e897aeab1e",
-      "url": "https://huggingface.co/unsloth/FLUX.1-schnell-GGUF/resolve/8c90c328734d443a0d7bbc2978611f4a2f90d37f/flux1-schnell-Q4_K_M.gguf"
+      "path": "models/diffusion_models/flux1-schnell-fp8-e4m3fn.safetensors",
+      "size": 11891329784,
+      "sha256": "bbdfba27fed8ff3be237523fb37b83821a6c4bbaa1db43ef9288767d0e4042fb",
+      "url": "https://huggingface.co/Kijai/flux-fp8/resolve/2ef6f85f9f4b94634f995ba0bfa84fd3ab865c1d/flux1-schnell-fp8-e4m3fn.safetensors",
+      "repo": "Kijai/flux-fp8",
+      "revision": "2ef6f85f9f4b94634f995ba0bfa84fd3ab865c1d",
+      "source_path": "flux1-schnell-fp8-e4m3fn.safetensors"
     },
     {
       "path": "models/text_encoders/clip_l.safetensors",

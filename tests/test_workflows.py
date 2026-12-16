@@ -198,6 +198,8 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(graph['15']['inputs']['steps'],4)
                 self.assertEqual(graph['13']['inputs']['cfg'],1.0)
             elif key == 'schnell':
+                self.assertEqual(graph['1'], dict(class_type='UNETLoader', inputs=dict(unet_name='flux', weight_dtype='default')))
+                self.assertEqual(sizes_for(key)[0], (1536, 1024))
                 params = graph['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                                  (4,1,'euler','simple',1))

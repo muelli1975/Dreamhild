@@ -26,12 +26,11 @@ CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))
 CAT['dream_checkpoint'] = CAT['dream'][:1]
 for embedding in CAT['dream'][1:]:
     CAT[Path(embedding['path']).stem] = [embedding]
-# Share the text encoder and VAE, and keep the GGUF separate from the device runtime.
+# Share the text encoder and VAE between the catalogued models.
 CAT['zanime'].extend(CAT['z'][1:])
 CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
-# Both models use the same validated GGUF wheel. Z-Image uses the FLUX.1 VAE.
-gguf_wheel, = (spec for spec in CAT['kandinsky'] if Path(spec['path']).name.startswith('gguf-'))
-CAT['schnell'].extend((CAT['z'][2], gguf_wheel))
+# Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
+CAT['schnell'].append(CAT['z'][2])
 CAT['kandinsky'].extend(CAT['sr_tools'])
 # Only the fixed Ultimate passes belong in these bundles.
 CAT['photon_hires'] = CAT['esr4'] + CAT['siax']

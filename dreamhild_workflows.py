@@ -228,7 +228,7 @@ def base_graph(recipe, files):
         return modern_graph(recipe, files)
     if recipe['model'] == 'schnell':
         return {
-            '1': node('UnetLoaderGGUF', unet_name=files['flux_model']),
+            '1': node('UNETLoader', unet_name=files['flux_model'], weight_dtype='default'),
             '2': node('DualCLIPLoader', clip_name1=files['flux_clip'], clip_name2=files['flux_text'],
                       type='flux', device='default'),
             '3': node('CLIPTextEncode', clip=['2', 0], text=recipe['positive']),
