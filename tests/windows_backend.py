@@ -324,7 +324,7 @@ def main():
             if name not in info:raise AssertionError('Knoten fehlt: '+name)
         # Verify the graph schema on the pinned backend, without downloading
         # GPU-sized Chroma weights for the Windows CPU runtime smoke test.
-        chroma_graph=base_graph(dict(model='chroma',width=1248,height=832,seed=42,positive='a forest',negative='blur'),
+        chroma_graph=base_graph(dict(model='chroma',width=1392,height=928,seed=42,positive='a forest',negative='blur'),
                                 dict(modern_model='Chroma1-HD-fp8mixed.safetensors',
                                      modern_text='t5xxl_fp8_e4m3fn_scaled.safetensors',modern_vae='ae.safetensors'))
         for kind in set(node['class_type'] for node in chroma_graph.values()):

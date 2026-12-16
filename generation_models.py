@@ -8,10 +8,10 @@ NEW_SIZES = {
     'anima': [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),(1360,768),(768,1360),(1568,672)],
     # Explicit model-card sizes, with the agreed 3:2 landscape default.
     'qwen2512': [(1584,1056),(1056,1584),(1328,1328),(1472,1104),(1104,1472),(1664,928),(928,1664)],
-    # Chroma: 1 MP base template, plus the author's 1152-square example.
-    # Exact 16-aligned landscape/portrait pairs around the 1 MP reference.
-    'chroma': [(1248,832),(832,1248),(1024,1024),(1152,1152),
-               (1152,864),(864,1152),(1280,720),(720,1280)],
+    # Chroma: one resolution tier around the author's 1152-square workflow.
+    # Agreed exact standard aspect ratios, all divisible by 16.
+    'chroma': [(1392,928),(928,1392),(1152,1152),
+               (1344,1008),(1008,1344),(1536,864),(864,1536)],
 }
 NEW_ROLES = {
     'flux3': ('modern_model','modern_text','modern_vae','modern_enhancer'),

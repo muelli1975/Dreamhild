@@ -58,7 +58,7 @@ class GenerationModels(TestCase):
             'dream': (768, 512), 'photon': (768, 512), 'rev': (768, 512),
             'cyber': (768, 512), 'z': (1536, 1024), 'zanime': (1536, 1024),
             'flux': (1536, 1024), 'schnell': (1536, 1024), 'flux3': (1248, 832),
-            'qwen2512': (1584, 1056), 'anima': (1248, 832), 'chroma': (1248, 832),
+            'qwen2512': (1584, 1056), 'anima': (1248, 832), 'chroma': (1392, 928),
         }
         self.assertEqual(set(expected), set(MODELS))
         for key, size in expected.items():
@@ -135,8 +135,8 @@ class GenerationModels(TestCase):
         one_mp = [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),
                   (1360,768),(768,1360),(1568,672)]
         qwen = [(1584,1056),(1056,1584),(1328,1328),(1472,1104),(1104,1472),(1664,928),(928,1664)]
-        chroma = [(1248,832),(832,1248),(1024,1024),(1152,1152),
-                  (1152,864),(864,1152),(1280,720),(720,1280)]
+        chroma = [(1392,928),(928,1392),(1152,1152),
+                  (1344,1008),(1008,1344),(1536,864),(864,1536)]
         families = {'SDXL':sdxl, 'Illustrious':sdxl,'Pony':sdxl,'SD 1.5':sd15,
                     'Z-Image':z,'FLUX':flux,'Qwen-Image':qwen,'Anima':one_mp,'Chroma':chroma}
         for family,keys in IMAGE_GROUPS:
@@ -151,6 +151,8 @@ class GenerationModels(TestCase):
                         if w>h and (h,w) in expected:
                             self.assertEqual(expected[index+1],(h,w))
         files = {role:Path(spec['path']).name for role,spec in zip(NEW_ROLES['chroma'],CAT['chroma'],strict=True)}
-        for w,h in ((1024,768),(2056,1024),(1249,832),(2048,2048)):
+        for w,h in ((1024,768),(2056,1024),(1249,832),(2048,2048),
+                    (1248,832),(832,1248),(1024,1024),(1152,864),(864,1152),
+                    (1280,720),(720,1280)):
             with self.assertRaises(ValueError):
                 base_graph(dict(model='chroma',width=w,height=h,seed=1,positive='forest',negative=''),files)
