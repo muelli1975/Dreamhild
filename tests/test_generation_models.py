@@ -34,7 +34,7 @@ class GenerationModels(TestCase):
                     self.assertGreater(spec['size'],0)
                     self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
                     self.assertRegex(spec['url'],r'/resolve/[0-9a-f]{40}/')
-                self.assertEqual(EXAMPLES[key],[])
+                self.assertEqual(len(EXAMPLES[key]), 3)
         self.assertEqual(CAT['qwen2512'][2],CAT['anima'][2])
         self.assertEqual(CAT['flux3'][2],CAT['flux'][2])
 

@@ -50,7 +50,7 @@ Use the existing gold grouped selection menu for output methods. Only when a mod
 
 Christoph confirmed the SD 1.5 LCM defaults on 2026-12-16 after his own tests: six steps for Base, and four refinement steps for both Hires Fix methods (Latent denoise 0.55, Upscaler denoise 0.35). Do not differentiate refinement step counts without a new agreement.
 
-Follow RestoRenate's factory/custom preset separation: the three supplied processing presets and the two supplied prompt pairs are defined in the program, not shipped as JSON in the user folders on any platform. Only custom presets and prompt pairs are saved as separate files. Never overwrite or delete an imported user file merely because its name matches a factory entry. Factory settings can be applied and saved under a custom name; only custom files appear in the deletion menus. Keep the agreed factory texts and settings unchanged unless Christoph explicitly requests an update.
+Follow RestoRenate's factory/custom preset separation: the four supplied processing presets (including StereoFine) and the two supplied prompt pairs are defined in the program, not shipped as JSON in the user folders on any platform. Only custom presets and prompt pairs are saved as separate files. Never overwrite or delete an imported user file merely because its name matches a factory entry. Factory settings can be applied and saved under a custom name; only custom files appear in the deletion menus. Keep the agreed factory texts and settings unchanged unless Christoph explicitly requests an update. Christoph approved the StereoFine factory preset on 2026-12-16; preserve the supplied StereoFine.json settings and both prompts verbatim, not as a bundled file in the user folder.
 
 ## Model-specific initial image sizes
 

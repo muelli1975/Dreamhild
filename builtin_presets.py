@@ -1,7 +1,7 @@
 """Factory presets and prompt pairs. User files never define or replace these entries."""
 from unicodedata import normalize
 
-from dreamhild_workflows import LCM_BASE, LCM_LATENT, MODELS, PROCEDURES, UPSCALERS
+from dreamhild_workflows import LCM_BASE, LCM_LATENT, LATENT_TWO_PASS, MODELS, PROCEDURES, UPSCALERS
 from language import ENGLISH, tr
 from prompting import START_PROMPT
 
@@ -26,6 +26,11 @@ BUILTIN_PRESETS = {
     'Standard': _STANDARD,
     CPU_PRESETS[0]: dict(_CPU, method=LCM_BASE),
     CPU_PRESETS[1]: dict(_CPU, method=LCM_LATENT),
+    'StereoFine': dict(model=MODELS['illsemi'], size='1216 × 832', method=LATENT_TWO_PASS,
+                       glasses=True, height='2160 px Höhe', up=UPSCALERS['ultra'],
+                       final_up=UPSCALERS['ultra'], seed='', variants=1,
+                       prompt="1girl, looking at viewer, flirty expression, smiling, curly red hair, freckles, decent makeup, chubby, big breasts, big ass, red-white-striped sweater, blue latex leggings, short white gloves, 3dglasses, red lens over right eye, blue lens over left eye), from the top of a hill, meadow, deep valley, colorful flowers, hilly terrain, trees, lake, hills in the background, cowboy shot, sunset, few scattered clouds, layers of depth, sharp background, ray tracing",
+                       negative="depth of field, blur, blurry, unsharp, unsharpness, bokeh, deformed, deformed face, low quality, bad quality, bad eyes, bad hands, worst quality, (drawn, furry, illustration, cartoon, anime, comic:1.5), 3d, cgi, extra fingers, deformed teeth, watermark, logo, railing, houses, mountains"),
 }
 
 

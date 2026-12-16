@@ -2,7 +2,6 @@ import unittest
 from urllib.parse import urlsplit
 from prompting import NEGATIVE, POSITIVE
 from dreamhild_workflows import DISTILLED, MODELS, base_graph
-from generation_models import NEW_MODELS
 from seeds import png_values
 import json
 
@@ -72,6 +71,20 @@ class Prompts(unittest.TestCase):
         for item in examples:
             self.assertNotRegex(item['negative'], r'(?i)BadDream|FastNegativeV2')
 
+    def test_selected_new_examples(self):
+        from prompting import EXAMPLES
+        expected_titles = {
+            'flux3': ['Fuchs im Laternenlicht', 'Sneaker – Produktfotografie', 'Glaspavillon im Nebelwald'],
+            'qwen2512': ['Schlucht im Regenwald', 'Leuchtturm im Morgennebel', 'Golden Retriever – Detailporträt'],
+            'anima': ['Hexenbibliothek', 'Quallenaquarium', 'Verschneiter Schrein'],
+        }
+        for key, titles in expected_titles.items():
+            self.assertEqual([item['title']['de'] for item in EXAMPLES[key]], titles)
+        self.assertTrue(EXAMPLES['qwen2512'][2]['prompt'].startswith('An ultra-realistic close-up of a golden retriever'))
+        for item in EXAMPLES['anima']:
+            self.assertTrue(item['prompt'].startswith('anime illustration,'))
+            self.assertNotRegex(item['prompt'], r'(?i)masterpiece|best quality|score_\d')
+
     def test_examples_are_complete_and_reach_the_graph(self):
         from prompting import EXAMPLES
         from embeddings import OPTIONS, active
@@ -82,7 +95,7 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         sources=set()
         for key,items in EXAMPLES.items():
-            self.assertEqual(len(items),0 if key in NEW_MODELS else 3)
+            self.assertEqual(len(items), 3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}
                 self.assertEqual(len(titles),len(items))
@@ -104,8 +117,16 @@ class Prompts(unittest.TestCase):
                     self.assertLessEqual(active(neg),CAT.keys())
                     width,height=sizes_for(key)[0]
                     graph=base_graph(dict(width=width,height=height,model=key,seed=12,positive=pos,negative=neg),files)
-                    self.assertEqual(graph['3']['inputs']['text'],pos)
-                    if key in DISTILLED:
-                        self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
+                    if key == 'flux3':
+                        self.assertEqual(graph['13']['inputs']['value'], pos)
+                        self.assertEqual(graph['15']['class_type'], 'TextGenerateV2')
+                        self.assertEqual(graph['3']['inputs']['text'], ['15', 0])
                     else:
-                        self.assertEqual(graph['4']['inputs']['text'],neg)
+                        self.assertEqual(graph['3']['inputs']['text'], pos)
+                    if key in ('flux3', 'anima'):
+                        self.assertEqual(graph['4']['class_type'], 'CLIPTextEncode')
+                        self.assertEqual(graph['4']['inputs']['text'], neg)
+                    elif key in DISTILLED:
+                        self.assertEqual(graph['4']['class_type'], 'ConditioningZeroOut')
+                    else:
+                        self.assertEqual(graph['4']['inputs']['text'], neg)

@@ -634,7 +634,7 @@
         "en": "Fox by Lantern Light"
       },
       "author": "Wispvue",
-      "source": "https://flux3klein.org/gallery/",
+      "source": "https://flux3klein.org/gallery/#:~:text=Children%E2%80%99s%20book%20illustration%20of%20a%20fox%20reading",
       "prompt": "Children’s book illustration of a fox reading a map under a lantern in a forest, warm gouache texture"
     },
     {
@@ -643,7 +643,7 @@
         "en": "Sneakers – Product Photography"
       },
       "author": "Wispvue",
-      "source": "https://flux3klein.org/gallery/",
+      "source": "https://flux3klein.org/gallery/#:~:text=Studio%20product%20photo%20of%20modern%20white%20sneakers",
       "prompt": "Studio product photo of modern white sneakers on raw concrete, soft side light, sharp detail, clean commercial look"
     },
     {
@@ -652,7 +652,7 @@
         "en": "Glass Pavilion in a Misty Forest"
       },
       "author": "Wispvue",
-      "source": "https://flux3klein.org/gallery/",
+      "source": "https://flux3klein.org/gallery/#:~:text=Architectural%20photo%20of%20a%20glass%20pavilion%20in",
       "prompt": "Architectural photo of a glass pavilion in a misty pine forest at blue hour, warm interior light, wide angle, photoreal"
     }
   ],
@@ -663,7 +663,7 @@
         "en": "Rainforest Canyon"
       },
       "author": "Qwen Team",
-      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#finer-natural-detail",
+      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#:~:text=A%20turquoise%20river%20winds%20through%20a%20lush",
       "prompt": "A turquoise river winds through a lush canyon. Thick moss and dense ferns blanket the rocky walls; multiple waterfalls cascade from above, enveloped in mist. At noon, sunlight filters through the dense canopy, dappling the river surface with shimmering light. The atmosphere is humid and fresh, pulsing with primal jungle vitality. No humans, text, or artificial traces present."
     },
     {
@@ -672,7 +672,7 @@
         "en": "Lighthouse in Morning Mist"
       },
       "author": "Qwen Team",
-      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#finer-natural-detail",
+      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#:~:text=At%20dawn%2C%20a%20thin%20mist%20veils%20the",
       "prompt": "At dawn, a thin mist veils the sea. An ancient stone lighthouse stands at the cliff’s edge, its beacon faintly visible through the fog. Black rocks are pounded by waves, sending up bursts of white spray. The sky glows in soft blue-purple hues under cool, hazy light—evoking solitude and solemn grandeur."
     },
     {
@@ -681,7 +681,7 @@
         "en": "Golden Retriever – Close-up Portrait"
       },
       "author": "Qwen Team",
-      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#finer-natural-detail",
+      "source": "https://huggingface.co/Qwen/Qwen-Image-2512#:~:text=An%20ultra-realistic%20close-up%20of%20a%20golden%20retriever",
       "prompt": "An ultra-realistic close-up of a golden retriever outdoors under soft daylight. Hair is exquisitely detailed: strands distinct, color transitioning naturally from warm gold to light cream, light glinting delicately at the tips; a gentle breeze adds subtle volume. Undercoat is soft and dense; guard hairs are long and well-defined, with visible layering. Eyes are moist, expressive; nose is slightly damp with fine specular highlights. Background is softly blurred to emphasize the dog’s tangible texture and vivid expression."
     }
   ],

@@ -1,4 +1,5 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -9,7 +10,7 @@ from preset_files import change_file, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, CPU_PRESETS, custom_labels,
                              preset_key, reserved_name, saved_preset_key, selected_preset)
 from dreamhild_workflows import (
-    MODELS, UPSCALERS, PROCEDURES, LCM_BASE, LCM_LATENT, base_graph, output_graph,
+    MODELS, UPSCALERS, PROCEDURES, LCM_BASE, LCM_LATENT, LATENT_TWO_PASS, base_graph, output_graph,
     methods_for, selected_height, target_size, uses_upscaler,
 )
 from prompting import START_PROMPT
@@ -19,12 +20,27 @@ class PresetFilesTest(unittest.TestCase):
     def test_standard_preset_and_saved_fairy_prompt(self):
         self.assertEqual(tuple(BUILTIN_PROMPTS), ('Fee im nächtlichen Wald', 'Fuchsfrau'))
         self.assertEqual(BUILTIN_PROMPTS['Fee im nächtlichen Wald'], {'prompt': START_PROMPT, 'negative': ''})
-        self.assertEqual(tuple(BUILTIN_PRESETS), ('Standard', *CPU_PRESETS))
+        self.assertEqual(tuple(BUILTIN_PRESETS), ('Standard', *CPU_PRESETS, 'StereoFine'))
         standard = BUILTIN_PRESETS['Standard']
         self.assertEqual(standard, dict(model=MODELS['jug'], size='1216 × 832', method=PROCEDURES[0],
                                         glasses=False, height='2160 px Höhe', up=UPSCALERS['ultra'],
                                         final_up=UPSCALERS['ultra'], seed='', variants=1,
                                         prompt=START_PROMPT, negative=''))
+
+    def test_stereofine_factory_preset(self):
+        preset = BUILTIN_PRESETS['StereoFine']
+        self.assertEqual(preset, dict(model=MODELS['illsemi'], size='1216 × 832',
+                                      method=LATENT_TWO_PASS, glasses=True,
+                                      height='2160 px Höhe', up=UPSCALERS['ultra'],
+                                      final_up=UPSCALERS['ultra'], seed='', variants=1,
+                                      prompt=preset['prompt'], negative=preset['negative']))
+        self.assertIn(preset['method'], methods_for('illsemi'))
+        self.assertEqual(sha256(preset['prompt'].encode('utf-8')).hexdigest(),
+                         '33e4a457d94454976e957d63fcdccf925b1f0a6217162fde5f0ef88a4b27d6b4')
+        self.assertEqual(sha256(preset['negative'].encode('utf-8')).hexdigest(),
+                         '90178aebcb705748ac99cc5b1a21cee752b30b3dad6efa1e143e698177194172')
+        self.assertTrue(reserved_name('StereoFine'))
+        self.assertEqual(selected_preset(preset_key('StereoFine'), {}), preset)
 
     def test_bundled_cpu_presets(self):
         base, hires = (BUILTIN_PRESETS[name] for name in CPU_PRESETS)
