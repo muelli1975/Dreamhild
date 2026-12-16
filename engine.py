@@ -228,7 +228,9 @@ class Engine:
                     kind = notice.get('type')
                     if data.get('prompt_id') == task:
                         if kind == 'executing':
-                            active_node = data.get('display_node') or data.get('node')
+                            active_node = str(data.get('display_node') or data.get('node'))
+                            if active_node not in titles:
+                                active_node = str(data.get('node'))
                             if active_node in titles:
                                 status(titles[active_node], None)
                         elif kind == 'restorenate_vosr_phase':
@@ -237,8 +239,10 @@ class Engine:
                             if label and node.get('class_type') == 'VOSR2Upscale':
                                 status(tr(label), None)
                         elif kind == 'progress':
-                            node_id = data.get('node')
-                            if node_id not in titles:
+                            node_id = str(data.get('node'))
+                            if node_id in titles:
+                                active_node = node_id
+                            else:
                                 node_id = active_node
                             title = titles.get(node_id)
                             value, total = data.get('value'), data.get('max')
@@ -261,7 +265,17 @@ class Engine:
                         finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)
                 if finished or (msg is None and time.monotonic()-last_poll>=1):
                     last_poll=time.monotonic()
-                    result=self.api('/history/'+task).get(task)
+                    # While sampling, a slow HTTP history lookup must not
+                    # hold up the WebSocket carrying progress and preview frames.
+                    try:
+                        result=self.api('/history/'+task, timeout=12 if finished else 0.4).get(task)
+                    except (TimeoutError, error.URLError) as exc:
+                        if finished or (isinstance(exc, error.URLError)
+                                        and not isinstance(exc.reason, TimeoutError)):
+                            raise
+                        # The running backend may be briefly busy. Continue
+                        # receiving events and retry the fallback on the next poll.
+                        continue
             if result['status']['status_str']!='success':
                 raise RuntimeError(tr('Berechnung fehlgeschlagen. Details: logs/backend.log'))
             desc=result['outputs']['99']['images'][0]

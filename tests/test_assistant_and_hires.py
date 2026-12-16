@@ -73,14 +73,17 @@ class TestUpdates(unittest.TestCase):
         from unittest.mock import patch
         # Short German tags can be missed by language detection. Explicit
         # translation must not silently return the source text in that case.
-        for source, translated in [('Nebel', 'fog'),
+        for source, masked, response, translated in [
+                ('Nebel', 'Nebel', 'fog', 'fog'),
                 ('Eine Frau im Regen, (weiches Licht:1.3), <lora:foo:0.7>, "Geschlossen"',
+                 'Eine Frau im Regen, (weiches Licht:1.3), "DREAMHILDLITERAL0", "DREAMHILDLITERAL1"',
+                 'A woman in the rain, (soft lighting:1.3), "DREAMHILDLITERAL0", "DREAMHILDLITERAL1"',
                  'A woman in the rain, (soft lighting:1.3), <lora:foo:0.7>, "Geschlossen"')]:
             with self.subTest(source=source):
                 runtime = Mock()
                 runtime.start.return_value = (Mock(), 'http://localhost', 'test')
                 runtime.start.return_value[0].poll.return_value = None
-                chunk = dict(choices=[dict(delta=dict(content=json.dumps(dict(english_prompt=translated))))])
+                chunk = dict(choices=[dict(delta=dict(content=json.dumps(dict(english_prompt=response))))])
                 with patch('assistant_backend.request.build_opener') as opener:
                     send = opener.return_value.open
                     send.side_effect = [io.BytesIO(b'{"status":"ok"}'), io.BytesIO(b'{}'),
@@ -94,9 +97,26 @@ class TestUpdates(unittest.TestCase):
                 self.assertEqual(request['temperature'], 0)
                 self.assertEqual(request['messages'], [
                     dict(role='system', content='Translate the image prompt into English. Preserve all visual details, syntax, weights, artist names, and quoted image lettering. Return only the translation in english_prompt.'),
-                    dict(role='user', content=source)])
+                    dict(role='user', content=masked)])
                 self.assertNotIn(SYSTEM, request['messages'][0]['content'])
                 self.assertEqual(request['response_format']['json_schema']['name'], 'translation')
+
+    def test_explicit_translation_protects_literal_content(self):
+        from assistant_backend import protect_prompt_literals, restore_prompt_literals
+        source = 'Schilder: „Bitte warten“, "Geschlossen", <lora:name:0.5>'
+        masked, literals = protect_prompt_literals(source)
+        self.assertNotIn('Geschlossen', masked)
+        self.assertNotIn('Bitte warten', masked)
+        self.assertNotIn('<lora:', masked)
+        self.assertEqual(restore_prompt_literals(
+            'Signs: "DREAMHILDLITERAL0", DREAMHILDLITERAL1, "DREAMHILDLITERAL2"', literals),
+            'Signs: „Bitte warten“, "Geschlossen", <lora:name:0.5>')
+        for damaged in [
+            'Signs: "DREAMHILDLITERAL0", "Closed", "DREAMHILDLITERAL2"',
+            'Signs: "DREAMHILDLITERAL0", "DREAMHILDLITERAL1", "DREAMHILDLITERAL1", "DREAMHILDLITERAL2"',
+        ]:
+            with self.assertRaises(ValueError):
+                restore_prompt_literals(damaged, literals)
 
     def test_automatic_translation_still_skips_english_drafts(self):
         runtime = Mock()

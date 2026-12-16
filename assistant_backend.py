@@ -437,6 +437,29 @@ def install_server(archive, event, cuda_archive=None):
 DetectorFactory.seed = 0
 
 
+def protect_prompt_literals(text):
+    """Hide exact lettering and resource tags from explicit translation."""
+    prefix = 'DREAMHILDLITERAL'
+    while prefix.lower() in text.lower():
+        prefix += 'X'
+    literals = {}
+    def mask(match):
+        marker = prefix + str(len(literals))
+        literals[marker] = match.group()
+        return '"' + marker + '"'
+    return re.sub(r'"(?:[^"\\]|\\.)*"|„[^“]*“|“[^”]*”|«[^»]*»|<[^<>]*>', mask, text), literals
+
+
+def restore_prompt_literals(text, literals):
+    for marker, literal in literals.items():
+        quoted = rf'"{marker}"|„{marker}“|“{marker}”|«{marker}»'
+        pattern = rf'{quoted}|(?<!\w){marker}(?!\w)'
+        text, count = re.subn(pattern, lambda _: literal, text)
+        if count != 1:
+            raise ValueError(tr('Die Übersetzung hat einen geschützten Promptbestandteil verändert. Bitte erneut versuchen.'))
+    return text
+
+
 @lru_cache(maxsize=256)
 def german_prompt(text):
     # Exclude literal image lettering, resource tags and proper names in quotes.
@@ -572,12 +595,15 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
     def translate(text):
         schema = {'type':'object','properties':{'english_prompt':{'type':'string'}},
                   'required':['english_prompt'],'additionalProperties':False}
+        # Keep the automatic draft translation unchanged.
+        source, literals = protect_prompt_literals(text) if force_translation else (text, {})
         task = [{'role':'system','content':'Translate the image prompt into English. Preserve all visual details, syntax, weights, artist names, and quoted image lettering. Return only the translation in english_prompt.'},
-                {'role':'user','content':text}]
+                {'role':'user','content':source}]
         context, limit = fit_chat(task, fetch, window)
         data = dict(messages=context,temperature=0,max_tokens=limit,
                     response_format={'type':'json_schema','json_schema':{'name':'translation','schema':schema}})
         result = completion(data,None)['english_prompt'].strip()
+        result = restore_prompt_literals(result, literals)
         if not result or german_prompt(result):
             raise ValueError(tr('Der Bildprompt enthält noch deutschen Text. Bitte erneut versuchen.'))
         return result
