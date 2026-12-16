@@ -170,7 +170,7 @@ jobs:
           $hires = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/presets/CPU · DreamShaper 8 · Hires Fix.json' | ConvertFrom-Json
           if ($base.method -ne 'LCM · Base' -or $hires.method -ne 'LCM · Hires Fix · Latent' -or $base.prompt -ne $hires.prompt -or $hires.final_up -ne '4× ClearRealityV1') { throw 'CPU presets missing or incorrect' }
           $fox = Get-Content -Raw -Encoding utf8 -LiteralPath 'smoke/Dreamhild/prompts/Fuchsfrau.json' | ConvertFrom-Json
-          if ($fox.prompt -ne $base.prompt -or -not $fox.negative.Contains('human ears')) { throw 'Fuchsfrau prompt pair missing or incorrect' }
+          if ($fox.prompt -ne $base.prompt -or $fox.negative -ne $base.negative -or $fox.negative -ne $hires.negative -or -not $fox.negative.Contains('human ears, visible ears')) { throw 'Fuchsfrau prompt pair missing or incorrect' }
           $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
           $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }

@@ -28,10 +28,10 @@ class PresetFilesTest(unittest.TestCase):
             self.assertEqual(hires['method'], LCM_LATENT)
             self.assertEqual(base, dict(model=MODELS['dream'], size='768 × 512', glasses=False,
                                         height='2160 px Höhe', up=UPSCALERS['clear'], final_up=UPSCALERS['clear'],
-                                        seed='', variants=1, prompt=base['prompt'], negative='', method=LCM_BASE))
+                                        seed='', variants=1, prompt=base['prompt'], negative=base['negative'], method=LCM_BASE))
             self.assertTrue(base['prompt'].strip())
             recipe = dict(model='dream', width=768, height=512, positive=base['prompt'],
-                          negative='', seed=42, base_pass='lcm')
+                          negative=base['negative'], seed=42, base_pass='lcm')
             files = {'checkpoint': 'dream.safetensors', 'lcm': 'lcm.safetensors', 'clear': 'clear.pth'}
             graph = base_graph(recipe, files)
             self.assertEqual(graph['6']['inputs']['steps'], 6)
@@ -58,12 +58,13 @@ class PresetFilesTest(unittest.TestCase):
         cpu_presets = load_files(root / 'presets', '.json')
         for name in BUNDLED_PRESETS:
             self.assertEqual(pair['prompt'], cpu_presets[name]['prompt'])
-            self.assertEqual(cpu_presets[name]['negative'], '')
+            self.assertEqual(cpu_presets[name]['negative'], pair['negative'])
         negative = set(pair['negative'].split(', '))
         self.assertIn('human ears', negative)
         self.assertIn('extra ears', negative)
-        self.assertNotIn('visible ears', negative)
-        self.assertNotIn('cropped', negative)
+        self.assertIn('visible ears', negative)
+        self.assertIn('cropped', negative)
+        self.assertIn('fox ears instead of human ears, only fox ears visible above the hair', pair['prompt'])
         with TemporaryDirectory() as tmp:
             destination = Path(tmp)
             shutil.copyfile(root / 'prompts' / 'Fuchsfrau.json', destination / 'Fuchsfrau.json')
