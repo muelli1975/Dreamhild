@@ -8,13 +8,11 @@ from seeds import png_values, _json_object
 from storage import CAT
 from pathlib import Path
 from PIL import Image
-from dreamhild_workflows import sizes_for, MODELS, GLASSES_MODELS
+from dreamhild_workflows import sizes_for, MODELS, GLASSES_MODELS, methods_for
 
 
 def checkpoint_key(filename):
     name = filename.casefold()
-    if name == 'z_image_turbo_bf16.safetensors':
-        return 'z'  # PNGs saved before the switch to FP8.
     return next((key for key in MODELS if Path(CAT[key][0]['path']).name.casefold()==name),None)
 
 
@@ -65,7 +63,7 @@ def saved_variant(base, number, label, *, latent=False):
             if (strength.isdecimal() and 0 <= int(strength) <= 100 and
                     name in ('-'.join(entry[field].split()) for field in ('name', 'name_en'))):
                 return dict(recipe, method='lut', lut={'id':key, 'strength':int(strength)})
-        return dict(recipe, method='lut', saved_label=label)
+        return dict(method='view', file_number=number, saved_label=label)
     sd15 = base['model'] in SD15
     method = PROCEDURES[1]
     rest = label
@@ -79,15 +77,15 @@ def saved_variant(base, number, label, *, latent=False):
     for _ in range(2):
         if not rest:
             break
-        match = next(((key, name) for key, name in UPSCALER_NAMES.items()
+        match = next(((key, name) for key, name in sorted(UPSCALER_NAMES.items(), key=lambda item: -len(item[1]))
                       if rest == name or rest.startswith(name+'-')), None)
         if not match:
             break
         keys.append(match[0])
         rest = rest[len(match[1]):].lstrip('-')
-    if rest or (method == CLASSIC and not sd15):
-        # Keep older, no longer selectable methods viewable by their file label.
-        return dict(recipe, method=method, saved_label=label)
+    if rest or method not in methods_for(base['model']):
+        # Unrecognized file labels are view-only, never mapped to a current operation.
+        return dict(method='view', file_number=number, saved_label=label)
     if method == SD15_LATENT and keys and not latent:
         method = SD15_PIXEL
     if keys and method != CLASSIC:
@@ -130,7 +128,7 @@ def read_group(path):
             with Image.open(item) as source:
                 if source.format != 'PNG' or source.size != size:
                     raise ValueError(tr('Die Bildgröße stimmt nicht mit dem Dateinamen überein.'))
-                # SD 1.5 pixel and latent passes share the old Hires-<upscaler> label.
+                # SD 1.5 pixel and latent passes share the Hires-<upscaler> label.
                 latent = (base and base[1]['model'] in SD15 and label.startswith('Hires-') and
                           any(isinstance(node,dict) and node.get('class_type') in ('LatentUpscaleBy','LatentUpscale')
                               for node in _json_object(source.info.get('prompt')).values()))

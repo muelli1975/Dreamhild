@@ -59,6 +59,24 @@ class GenerationModels(TestCase):
                 app.model.get.return_value = MODELS[key]
                 self.assertEqual(App.model_defaults(app)['size'], f'{size[0]} × {size[1]}')
 
+    def test_model_switch_respects_automatic_and_explicit_sizes(self):
+        for previous in MODELS:
+            for model in MODELS:
+                if previous == model:
+                    continue
+                default = sizes_for(previous)[0]
+                for explicit in (False, True):
+                    with self.subTest(previous=previous, model=model, explicit=explicit):
+                        app = Mock()
+                        app.size_explicit = explicit
+                        app.format.get.return_value = '{} × {}'.format(*default)
+                        app.format.set.side_effect = lambda value: setattr(app.format.get, 'return_value', value)
+                        retain = explicit and default in sizes_for(model)
+                        expected = default if retain else sizes_for(model)[0]
+                        App.switch_model_size(app, previous, model)
+                        self.assertEqual(app.format.get(), '{} × {}'.format(*expected))
+                        self.assertEqual(app.size_explicit, retain)
+
     def test_graph_and_metadata_each_supported_size(self):
         expected={'flux3':(16,'flux3','EmptyFlux2LatentImage'),
                   'qwen2512':(8,'qwen_image','EmptySD3LatentImage'),

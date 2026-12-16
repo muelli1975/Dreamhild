@@ -1343,6 +1343,27 @@ def check_interface():
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
     assert len(glasses_models)==12
+    # The model's own default wins over the previous automatic size.
+    previous_state, previous_explicit = app.state(), app.size_explicit
+    app.restore(dict(model=MODELS['jug'], size='1216 × 832', method=PROCEDURES[0]))
+    def select_checkpoint(key):
+        menu, index = app.model_menu.choices[MODELS[key]]
+        menu.invoke(index)
+        win.update()
+    select_checkpoint('z')
+    assert app.format.get() == '1536 × 1024' and not app.size_explicit
+    select_checkpoint('jug')
+    assert app.format.get() == '1216 × 832' and not app.size_explicit
+    app.formatbox.current(0)
+    app.formatbox.event_generate('<<ComboboxSelected>>')
+    win.update()
+    assert app.size_explicit
+    select_checkpoint('z')
+    assert app.format.get() == '1216 × 832' and app.size_explicit
+    select_checkpoint('qwen2512')
+    assert app.format.get() == '1584 × 1056' and not app.size_explicit
+    app.restore(previous_state, size_explicit=previous_explicit)
+    win.update()
     # No rewriting: preserve even a blank editor, manual weights and whitespace.
     for text in ('', '  (score_8_up:0.7), score_9\nBREAK\nSea cliffs  \n', 'A lighthouse'):
         app.put_text(app.prompt,text)

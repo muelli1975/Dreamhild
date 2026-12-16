@@ -9,7 +9,7 @@ from PIL import Image, PngImagePlugin
 from dreamhild_workflows import (base_graph, CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
                                  SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
-from results import read_base, read_group
+from results import read_base, read_group, SettingsOnly
 from storage import CAT
 
 
@@ -57,11 +57,14 @@ class ResultGroups(unittest.TestCase):
             if index:
                 self.assertEqual(group.selected_image.getpixel((0,0)),(255,0,0))
 
-    def test_reopen_z_image_bf16_base(self):
+    def test_retired_z_image_bf16_is_not_mapped_to_fp8(self):
         path = make_base(self.folder, 'z', filename='z_image_turbo_bf16.safetensors')
-        self.assertEqual(read_group(path).base[1]['model'], 'z')
+        with self.assertRaises(SettingsOnly) as exc:
+            read_group(path)
+        self.assertEqual(exc.exception.values['positive'], 'a blue glass apple')
+        self.assertEqual(exc.exception.values['seed'], 11)
 
-    def test_numeric_order_gaps_invalid_files_and_older_label(self):
+    def test_numeric_order_gaps_invalid_files_and_unknown_label(self):
         base = make_base(self.folder)
         prefix = result_group(base)
         bad = self.folder/(prefix+'_01_Lanczos_10x10.png')
@@ -71,7 +74,7 @@ class ResultGroups(unittest.TestCase):
         Image.new('RGB',(20,10)).save(self.folder/f'{prefix}_05_Lanczos_10x10.png')
         group = read_group(base)
         self.assertEqual([v[1]['file_number'] for v,_ in group.variants],[2,12,100])
-        self.assertEqual(group.variants[0][0][1]['saved_label'],'Old-Model')
+        self.assertEqual(group.variants[0][0][1], dict(method='view', file_number=2, saved_label='Old-Model'))
         with self.assertRaises(OSError):
             read_group(bad)
 

@@ -48,16 +48,7 @@ def selected_preset(key, custom):
 
 
 def saved_preset_key(value, custom):
-    if not isinstance(value, str):
-        return None
-    if selected_preset(value, custom) is not None:
-        return value
-    # Previous versions saved the filename as the selection, without a scope.
-    if value in custom:
-        return preset_key(value, custom=True)
-    if value in BUILTIN_PRESETS:
-        return preset_key(value)
-    return None
+    return value if isinstance(value, str) and selected_preset(value, custom) is not None else None
 
 
 def _name_key(name):

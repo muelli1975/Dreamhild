@@ -114,6 +114,12 @@ jobs:
           python-version: '3.12'
       - name: Install build dependencies
         run: python -m pip install -r requirements-build.txt
+      - name: Determine package identity
+        shell: pwsh
+        run: |
+          $version = (python -c "from storage import VERSION; print(VERSION)").Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Unexpected Dreamhild VERSION' }
+          "DREAMHILD_ARCHIVE=Dreamhild_${version}_Windows_x64" >> $env:GITHUB_ENV
       - name: Test workflows and local job handling
         run: python -m unittest discover -s tests -v
       - name: Check device changes and shared prompts across five Windows starts
@@ -132,7 +138,7 @@ jobs:
       - name: Record package identity and check with Defender if available
         shell: pwsh
         run: |
-          Get-FileHash dist/Dreamhild_0.5.74_Windows_x64.zip, dist/Dreamhild/Dreamhild.exe -Algorithm SHA256 | Format-List
+          Get-FileHash "dist/${env:DREAMHILD_ARCHIVE}.zip", dist/Dreamhild/Dreamhild.exe -Algorithm SHA256 | Format-List
           Get-AuthenticodeSignature dist/Dreamhild/Dreamhild.exe | Format-List Status,StatusMessage
           $status = $null
           if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
@@ -156,7 +162,7 @@ jobs:
       - name: Verify the actual portable archive
         shell: pwsh
         run: |
-          Expand-Archive dist/Dreamhild_0.5.74_Windows_x64.zip -DestinationPath smoke
+          Expand-Archive "dist/${env:DREAMHILD_ARCHIVE}.zip" -DestinationPath smoke
           if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/embeddings.md)) { throw 'Embedding guide missing' }
           if (-not (Test-Path smoke/Dreamhild/_internal/docs/generation-models.md)) { throw 'Generation model guide missing' }
@@ -175,11 +181,11 @@ jobs:
           $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
-          Get-FileHash dist/Dreamhild_0.5.74_Windows_x64.zip -Algorithm SHA256
+          Get-FileHash "dist/${env:DREAMHILD_ARCHIVE}.zip" -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: Dreamhild_0.5.74_Windows_x64
-          path: dist/Dreamhild_0.5.74_Windows_x64.zip
+          name: ${{ env.DREAMHILD_ARCHIVE }}
+          path: dist/${{ env.DREAMHILD_ARCHIVE }}.zip
           retention-days: 7
           compression-level: 0
       - name: Verify the optional 3D Glasses LoRA and CyberRealistic Negative SDXL v2

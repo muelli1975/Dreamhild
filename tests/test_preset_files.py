@@ -97,8 +97,8 @@ class PresetFilesTest(unittest.TestCase):
             custom=load_files(folder, '.json')
             self.assertEqual(selected_preset(preset_key('Standard'), custom), BUILTIN_PRESETS['Standard'])
             self.assertEqual(selected_preset(preset_key('Standard', custom=True), custom), imported)
-            self.assertEqual(saved_preset_key('Standard', custom), preset_key('Standard', custom=True))
-            self.assertEqual(saved_preset_key('Standard', {}), preset_key('Standard'))
+            self.assertIsNone(saved_preset_key('Standard', custom))
+            self.assertIsNone(saved_preset_key('Standard', {}))
             for key in (preset_key('Standard'), preset_key('Standard', custom=True)):
                 self.assertEqual(saved_preset_key(key, custom), key)
             change_file(folder, '.json', 'Standard', None, existing=True)

@@ -147,6 +147,7 @@ class App:
         self.prompt_model = 'jug'
         self.model=tk.StringVar(value=MODELS[self.prompt_model])
         self.format=tk.StringVar(value='1216 × 832')
+        self.size_explicit=False
         self.method=tk.StringVar(value=PROCEDURES[0])
         self.height=tk.StringVar(value=sizes.UHD)
         self.side_pixels=tk.StringVar(value='2160')
@@ -161,17 +162,6 @@ class App:
             return {k:v for k,v in entries.items() if isinstance(v,dict)
                     and all(isinstance(v.get(field,''),str) for field in ('prompt','negative'))}
         self.presets=saved_entries('presets')
-        for preset in [self.settings['last'], *self.presets.values()]:
-            if not preset:
-                continue
-            if preset.get('model') == 'CyberIllustrious Semi-Realistic · V1.5':
-                preset['model'] = MODELS['illsemi']
-            # Latent already had an output choice. The other two used UltraSharp.
-            previous = preset.get('up') if ordinary_method(preset.get('method'))==SD15_LATENT else None
-            preset.setdefault('final_up', previous or UPSCALERS['ultra'])
-            preset.setdefault('glasses',False)
-            if preset.get('method') == PROCEDURES[1] and preset.get('height') == SHORT_EDGE:
-                preset.update(height=sizes.SHORT, side_pixels='2160')
         self.prompt_presets=saved_entries('prompts')
         active=saved_preset_key(self.settings.get('preset_selection'), self.presets)
         if active is not None:
@@ -538,7 +528,7 @@ class App:
             for key in OUTPUT_KEYS:
                 last.pop(key,None)
             last.update(groups.get(self.processing_group,{}))
-        self.restore(last)
+        self.restore(last, size_explicit=self.settings.get('size_explicit'))
         if self.unavailable_choice(last):
             self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
         self.refresh()
@@ -708,9 +698,23 @@ class App:
         if model==self.prompt_model:
             return
         self.profile.set('Modellvorgabe')
+        previous = self.prompt_model
         self.prompt_model = model
+        self.switch_model_size(previous, model)
         self.sync_model()
         self.refresh()
+
+    def switch_model_size(self, previous, model):
+        # Do not let an automatic default drift between compatible model families.
+        # A manually selected supported size, even the previous default, is retained.
+        current = self.format.get()
+        old_default = '{} × {}'.format(*sizes_for(previous)[0])
+        options = ['{} × {}'.format(*size) for size in sizes_for(model)]
+        if current not in options or (not self.size_explicit and current == old_default):
+            self.size_explicit = False
+            self.format.set(options[0])
+        else:
+            self.size_explicit = True
 
     def sync_model(self):
         key=identity(MODELS,self.model.get())
@@ -733,6 +737,7 @@ class App:
         options=[f'{w} × {h}' for w,h in sizes]
         self.formatbox.configure(values=[SIZE_LABELS[size] for size in options])
         if self.format.get() not in options:
+            self.size_explicit=False
             self.format.set(options[0])
         self.populate_methods(key)
         negative_tab=self.prompt_tabs['Negativ']
@@ -833,9 +838,8 @@ class App:
         return (('model' in state and state['model'] not in MODELS.values()) or
                 any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up')))
 
-    def restore(self, d):
-        if d.get('height') == SHORT_EDGE and d.get('method') == PROCEDURES[1]:
-            d = dict(d,height=sizes.SHORT,side_pixels='2160')
+    def restore(self, d, *, size_explicit=None):
+        previous = self.prompt_model
         self.side_pixels.set(str(d.get('side_pixels','2160')))
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
@@ -844,6 +848,11 @@ class App:
                                 ('final_up',self.final_up,self.available_upscalers.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
+        if d.get('size') in SIZE_LABELS:
+            default = '{} × {}'.format(*sizes_for(self.prompt_model)[0])
+            self.size_explicit = bool(size_explicit) if size_explicit is not None else self.format.get() != default
+        elif previous != self.prompt_model:
+            self.switch_model_size(previous, self.prompt_model)
         self.glasses.set(d.get("glasses") is True)
         self.sync_model()
         self.put_text(self.negative,d.get('negative',NEGATIVE[self.prompt_model]))
@@ -939,7 +948,7 @@ class App:
                       assistant_gguf=self.gguf_path, assistant_system_prompt=self.system_prompt_path,
                       use_system_prompt=self.use_system_prompt,
                       last=current,output=str(self.output),
-                      preset_selection=active)
+                      preset_selection=active,size_explicit=self.size_explicit)
         for key in ('input_folder','assistant_device'):
             if key in self.settings:
                 settings[key]=self.settings[key]
@@ -1088,6 +1097,7 @@ class App:
         self.prompt_model = recipe['model']
         self.glasses.set(use_glasses(recipe))
         self.sync_model()
+        self.size_explicit=True
         self.format.set(f"{recipe['width']} × {recipe['height']}")
         self.seed.set(str(recipe['seed']))
         self.put_text(self.prompt,recipe['positive'])
@@ -1313,12 +1323,16 @@ class App:
             selected={key for key,var in checks.items() if var.get()}
             if not selected:return
             if 'model' in selected:
+                previous = self.prompt_model
                 self.model.set(MODELS[model])
                 self.prompt_model=model
+                if 'size' not in selected and previous != model:
+                    self.switch_model_size(previous,model)
                 self.sync_model()
             if 'glasses' in selected and self.prompt_model in GLASSES_MODELS:
                 self.glasses.set(True)
             if 'size' in selected:
+                self.size_explicit=True
                 self.format.set(f'{size[0]} × {size[1]}')
             if 'seed' in selected:
                 self.seed.set(str(values['seed']))
@@ -1497,6 +1511,7 @@ class App:
 
     def select_size(self, _event):
         w, h = sizes_for(identity(MODELS,self.model.get()))[self.formatbox.current()]
+        self.size_explicit=True
         self.format.set(f'{w} × {h}')
 
     def output_height(self, size=None):
