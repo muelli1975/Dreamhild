@@ -26,5 +26,4 @@ Stand 13. Dezember 2026. Die Links führen zu den geprüften Modellversionen. Di
 | FLUX | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | FLUX | [FLUX.3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) | CFG 1, kein eigenes Negativpromptfeld. |
 | Qwen-Image | [Qwen-Image-2512 Lightning](https://huggingface.co/lightx2v/Qwen-Image-2512-Lightning) | CFG 1, kein eigenes Negativpromptfeld. |
-| ERNIE | [ERNIE-Image-Turbo](https://huggingface.co/baidu/ERNIE-Image-Turbo) | CFG 1, kein eigenes Negativpromptfeld. |
 | Anima | [Anima Turbo 1.2](https://huggingface.co/circlestone-labs/Anima) | CFG 1, kein eigenes Negativpromptfeld. |

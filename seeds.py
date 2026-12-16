@@ -100,13 +100,13 @@ def _comfy_values(graph):
         return None
 
     def prompt_input(edge):
-        # The published FLUX.3 and ERNIE workflows expand the user's input with
+        # Some published workflows expand the user's input with
         # TextGenerateV2. Recover that input, never pretend it is the expanded text.
         kind, params = graph.get(source(edge), ('', {}))
         if kind != 'TextGenerateV2':
             return value(edge)
         prompt = params.get('prompt')
-        # ERNIE inserts user text and dimensions into its authored template.
+        # Some templates insert user text and dimensions through StringReplace.
         for marker in ('{height}', '{width}', '{prompt}'):
             kind, fields = graph.get(source(prompt), ('', {}))
             if kind != 'StringReplace' or fields.get('find') != marker:

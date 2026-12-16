@@ -1,4 +1,4 @@
-"""Contract checks for the four new native ComfyUI workflows."""
+"""Contract checks for the three new native ComfyUI workflows."""
 import json
 from pathlib import Path
 from unittest import TestCase
@@ -16,9 +16,9 @@ from storage import CAT
 
 class GenerationModels(TestCase):
     def test_exact_catalog_and_pinned_bundles(self):
-        self.assertEqual(len(MODELS),24)
-        self.assertEqual(len(IMAGE_GROUPS),9)
-        self.assertFalse({'par','zavy','rv','ponyrealism','rv_hires'} & CAT.keys())
+        self.assertEqual(len(MODELS),23)
+        self.assertEqual(len(IMAGE_GROUPS),8)
+        self.assertFalse({'par','zavy','rv','ponyrealism','rv_hires','ernie'} & CAT.keys())
         store = Mock()
         store.ensure.side_effect=lambda key:[Path(spec['path']) for spec in CAT[key]]
         for key in NEW_MODELS:
@@ -34,11 +34,9 @@ class GenerationModels(TestCase):
                 self.assertEqual(EXAMPLES[key],[])
         self.assertEqual(CAT['qwen2512'][2],CAT['anima'][2])
         self.assertEqual(CAT['flux3'][2],CAT['flux'][2])
-        self.assertNotEqual(CAT['ernie'][2]['path'],CAT['flux'][2]['path'])
 
     def test_graph_and_metadata_each_supported_size(self):
         expected={'flux3':(16,'flux3','EmptyFlux2LatentImage'),
-                  'ernie':(8,'flux2','EmptyFlux2LatentImage'),
                   'qwen2512':(8,'qwen_image','EmptySD3LatentImage'),
                   'anima':(8,'stable_diffusion','EmptyLatentImage')}
         for key,(steps,clip,latent) in expected.items():
@@ -56,7 +54,7 @@ class GenerationModels(TestCase):
                     if key=='qwen2512':
                         self.assertEqual(graph['10']['inputs']['shift'],3)
                         self.assertEqual(graph['9']['inputs']['strength_model'],1)
-                    if key in ('flux3','ernie'):
+                    if key == 'flux3':
                         self.assertEqual(graph['15']['class_type'],'TextGenerateV2')
                         self.assertEqual(graph['3']['inputs']['text'],['15',0])
                         self.assertEqual(graph['13']['inputs']['value'],recipe['positive'])
