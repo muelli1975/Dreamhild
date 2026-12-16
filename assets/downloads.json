@@ -482,14 +482,6 @@
       "source_path": "split_files/vae/flux2-vae.safetensors"
     }
   ],
-  "ponyrealism": [
-    {
-      "path": "models/checkpoints/ponyRealism_V23.safetensors",
-      "url": "https://huggingface.co/minaiosu/ZyloO/resolve/2e6b90b07b62b507ef84ad8efdffdb7a88a1f333/ponyRealism_V23.safetensors?download=true",
-      "sha256": "b4d6dee26ff8ca183983e42e174eac919b047c0a26b3490da67ccc3b708782f2",
-      "size": 6938040706
-    }
-  ],
   "assistant_cuda": [
     {
       "path": "tools/llama-b13171-bin-win-cuda-12.4-x64.zip",
@@ -520,14 +512,6 @@
       "sha256": "c97348d6306bb2a3be63a50dc83fdf89b2c3cf24c8ccfa9bbbd10d71d62933c6"
     }
   ],
-  "par": [
-    {
-      "path": "models/checkpoints/Paradox_3_SD_XL_1.0.safetensors",
-      "url": "https://civitai.com/api/download/models/472912",
-      "size": 6938041130,
-      "sha256": "a32d1921a6770d1263ff8c2599a31c84095adb7f182ce885c5f2208c5f714467"
-    }
-  ],
   "night": [
     {
       "path": "models/checkpoints/NightVisionXL_0.9.0.0.fp16.safetensors",
@@ -542,14 +526,6 @@
       "sha256": "7ca4bba71f903be109c33dffa800c6c816f135bac411bf748d5effff6f3208cf",
       "url": "https://huggingface.co/gpt3eth/revAnimated_v2RebirthVAE/resolve/e299cc3be640e5af126073f5e997012ab4ea8ba3/revAnimated_v2RebirthVAE.safetensors",
       "size": 4244098718
-    }
-  ],
-  "rv": [
-    {
-      "path": "models/checkpoints/Realistic_Vision_V5.1_fp16-no-ema.safetensors",
-      "sha256": "15012c538f503ce2ebfc2c8547b268c75ccdaff7a281db55399940ff1d70e21d",
-      "url": "https://civitai.com/api/download/models/130072?fileId=94298",
-      "size": 2132625894
     }
   ],
   "zanime": [
@@ -718,12 +694,147 @@
       "size": 6938068556
     }
   ],
-  "zavy": [
+  "flux3": [
     {
-      "path": "models/checkpoints/zavychromaxl_v100.safetensors",
-      "url": "https://huggingface.co/misri/zavychromaxl_v100/resolve/d4533917f15dd868ef82a48e3037b2a68866e552/zavychromaxl_v100.safetensors?download=true",
-      "sha256": "ff5b69c9a197ee7e577d72e0e73c826c8dd8b83d88289f93bb78b53a258acc7c",
-      "size": 6938040682
+      "path": "models/diffusion_models/flux3-image-klein-int8-convrot.safetensors",
+      "size": 5827874779,
+      "sha256": "847d8933548afd93df4af2cac2498e70891bf28d9dae06d695f536992e168fe2",
+      "url": "https://huggingface.co/KoalaNation/FLUX-3-KLEIN-MODELS/resolve/f291e17070a0894d238901fcf2a9b7cd68193014/diffusion_models/flux3_image_klein_sd_int8_convrot.safetensors?download=true",
+      "repo": "KoalaNation/FLUX-3-KLEIN-MODELS",
+      "revision": "f291e17070a0894d238901fcf2a9b7cd68193014",
+      "source_path": "diffusion_models/flux3_image_klein_sd_int8_convrot.safetensors"
+    },
+    {
+      "path": "models/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+      "size": 4858559240,
+      "sha256": "32de113cbf8282b02cbff0794b637b9d6676da09314a1db5a30bcea9bf4ee01c",
+      "url": "https://huggingface.co/KoalaNation/FLUX-3-KLEIN-MODELS/resolve/f291e17070a0894d238901fcf2a9b7cd68193014/text_encoders/qwen3vl_4b_int8_convrot.safetensors?download=true",
+      "repo": "KoalaNation/FLUX-3-KLEIN-MODELS",
+      "revision": "f291e17070a0894d238901fcf2a9b7cd68193014",
+      "source_path": "text_encoders/qwen3vl_4b_int8_convrot.safetensors"
+    },
+    {
+      "path": "models/vae/flux2-vae.safetensors",
+      "size": 336211292,
+      "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors?download=true",
+      "repo": "Comfy-Org/Flux-2-Klein-4B",
+      "revision": "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+      "source_path": "split_files/vae/flux2-vae.safetensors"
+    },
+    {
+      "path": "models/text_encoders/qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors",
+      "size": 6724090780,
+      "sha256": "e5d85a7421d197bf5a12474511936ecabce19a833252f16e9310a983194a4458",
+      "url": "https://huggingface.co/KoalaNation/FLUX-3-KLEIN-MODELS/resolve/f291e17070a0894d238901fcf2a9b7cd68193014/text_encoders/qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors?download=true",
+      "repo": "KoalaNation/FLUX-3-KLEIN-MODELS",
+      "revision": "f291e17070a0894d238901fcf2a9b7cd68193014",
+      "source_path": "text_encoders/qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors"
+    }
+  ],
+  "qwen2512": [
+    {
+      "path": "models/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors",
+      "size": 20430679144,
+      "sha256": "5dc80554d5d83390046a2f4a94ece06afb7700bf7b0aaf8bde9769793875876b",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors?download=true",
+      "repo": "Comfy-Org/Qwen-Image_ComfyUI",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "source_path": "split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors"
+    },
+    {
+      "path": "models/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "size": 9384670680,
+      "sha256": "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors?download=true",
+      "repo": "Comfy-Org/Qwen-Image_ComfyUI",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "source_path": "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"
+    },
+    {
+      "path": "models/vae/qwen_image_vae.safetensors",
+      "size": 253806246,
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/vae/qwen_image_vae.safetensors?download=true",
+      "repo": "Comfy-Org/Qwen-Image_ComfyUI",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "source_path": "split_files/vae/qwen_image_vae.safetensors"
+    },
+    {
+      "path": "models/loras/Qwen-Image-2512-Lightning-8steps-V1.0-bf16.safetensors",
+      "size": 849608296,
+      "sha256": "b48fb1a8edd939354579c1cf0b403c92f28879b32dddbaaa91b9d424bfc72081",
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-2512-Lightning/resolve/4609161e308ce82018a42c2a0c9b107e865bb751/Qwen-Image-2512-Lightning-8steps-V1.0-bf16.safetensors?download=true",
+      "repo": "lightx2v/Qwen-Image-2512-Lightning",
+      "revision": "4609161e308ce82018a42c2a0c9b107e865bb751",
+      "source_path": "Qwen-Image-2512-Lightning-8steps-V1.0-bf16.safetensors"
+    }
+  ],
+  "ernie": [
+    {
+      "path": "models/diffusion_models/ernie-image-turbo-fp8.safetensors",
+      "size": 8215329928,
+      "sha256": "9cc5c947f934cb1948e1afd9bdda3e9e8efac98306a3e0ca9feb0cb3b2cc93a5",
+      "url": "https://huggingface.co/Bedovyy/ERNIE-Image-Quantized/resolve/3153fa8a70ee654c6810803b578577f3c8ce3205/ernie-image-turbo-fp8.safetensors?download=true",
+      "repo": "Bedovyy/ERNIE-Image-Quantized",
+      "revision": "3153fa8a70ee654c6810803b578577f3c8ce3205",
+      "source_path": "ernie-image-turbo-fp8.safetensors"
+    },
+    {
+      "path": "models/text_encoders/ministral-3-3b.safetensors",
+      "size": 7717637511,
+      "sha256": "49a750a128863854eac7d85e1a277a7b44bf6ec3646405b84686dfeeca3708ca",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/text_encoders/ministral-3-3b.safetensors?download=true",
+      "repo": "Comfy-Org/ERNIE-Image",
+      "revision": "50509a88bc4fb9e89583a98605f4c81dc221eb8c",
+      "source_path": "text_encoders/ministral-3-3b.safetensors"
+    },
+    {
+      "path": "models/vae/ernie-flux2-vae.safetensors",
+      "size": 336213556,
+      "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/vae/flux2-vae.safetensors?download=true",
+      "repo": "Comfy-Org/ERNIE-Image",
+      "revision": "50509a88bc4fb9e89583a98605f4c81dc221eb8c",
+      "source_path": "vae/flux2-vae.safetensors"
+    },
+    {
+      "path": "models/text_encoders/ernie-image-prompt-enhancer.safetensors",
+      "size": 6877439999,
+      "sha256": "e823e002626858be92e6600609f72fde33c5f21d3c6574721ce9f41bf1c50771",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/text_encoders/ernie-image-prompt-enhancer.safetensors?download=true",
+      "repo": "Comfy-Org/ERNIE-Image",
+      "revision": "50509a88bc4fb9e89583a98605f4c81dc221eb8c",
+      "source_path": "text_encoders/ernie-image-prompt-enhancer.safetensors"
+    }
+  ],
+  "anima": [
+    {
+      "path": "models/diffusion_models/anima-turbo-v1.2.safetensors",
+      "size": 4182230656,
+      "sha256": "61399914175858db09b03f329a93193277a8e682077695b5ee006c12fb22be21",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101/split_files/diffusion_models/anima-turbo-v1.2.safetensors?download=true",
+      "repo": "circlestone-labs/Anima",
+      "revision": "1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101",
+      "source_path": "split_files/diffusion_models/anima-turbo-v1.2.safetensors"
+    },
+    {
+      "path": "models/text_encoders/qwen_3_06b_base.safetensors",
+      "size": 1192135096,
+      "sha256": "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101/split_files/text_encoders/qwen_3_06b_base.safetensors?download=true",
+      "repo": "circlestone-labs/Anima",
+      "revision": "1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101",
+      "source_path": "split_files/text_encoders/qwen_3_06b_base.safetensors"
+    },
+    {
+      "path": "models/vae/qwen_image_vae.safetensors",
+      "size": 253806246,
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/1f12b17be14c89b026c51a91d67c32f84bb047bc/split_files/vae/qwen_image_vae.safetensors?download=true",
+      "repo": "Comfy-Org/Qwen-Image_ComfyUI",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "source_path": "split_files/vae/qwen_image_vae.safetensors"
     }
   ]
 }

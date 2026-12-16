@@ -39,12 +39,10 @@ and return only the changed indices. Keep commentary out of the prompts. When re
 
 # Writing guidance for Dreamhild, informed by the editable model presets.
 PROMPT_STYLE = {
-    'zavy': 'Describe the subject, medium, lighting and composition. Use camera terms when the user requests photography.',
     'perfect': 'Name the intended medium, including anime, semi-realism or 3D illustration when requested. Use precise visual tags for characters. For landscapes or complex interactions, describe the scene and spatial relationships in sentences. Avoid score tags.',
     'cyberxl': 'Describe a photograph in vivid detail. Establish the subject, viewpoint and surroundings, then describe how light reveals textures and creates the atmosphere. Avoid score tags.',
     'ponysemi': 'Use Danbooru-style tags for the subject, expression, pose, clothing, action, setting and lighting. Preserve existing Pony score tags and the requested level of stylization.',
     'pony': 'Use descriptive tags for the subject, action, pose, expression and surroundings. Include the framing and lighting that make the action readable. Keep the existing Pony score prefix if present.',
-    'ponyrealism': 'Use photographic Danbooru-style tags for the subject, pose, setting, framing and light. Copy existing score tags exactly. Preserve an existing BREAK on a separate line between prefix and subject.',
     'illsemi': 'Use Danbooru-style tags with underscores. Depict expression, gaze, pose, clothing, surroundings and lighting with specific visual details. Preserve the active quality prefix.',
     'ill': 'Group descriptive visual tags by subject, appearance, action, clothing, surroundings, viewpoint and light. Make the pose and spatial relationships clear. Keep existing weighted tags.',
     'real': 'Use a compact photographic description of a visible subject, viewpoint and light, unless the user requests another medium.',
@@ -52,16 +50,20 @@ PROMPT_STYLE = {
     'dream': 'Lead with the subject and use expressive descriptive phrases. Develop the idea through the requested medium, composition, setting, palette, texture and light. Keep the artistic style distinctive.',
     'rev': 'Order the prompt by image type, subject and action, artistic style, then composition. Use specific phrases for the palette and lighting. Keep spatial relationships clear.',
     'cyber': 'Begin with the subject and scene. Develop a detailed photographic description of the action, camera position, surroundings, light and visible textures. Avoid score tags and external embeddings.',
-    'rv': 'Describe a plausible photograph in compact English. Preserve the subject and action, then give viewpoint, light direction and visible textures. Avoid generic camera settings.',
     'photon': 'Write one natural English sentence describing a photograph of the subject, what is happening, the framing and the visible light.',
     'alb': 'Write a detailed scene in connected, complete sentences. Describe the composition, spatial relationships, materials and how light falls across them from the chosen viewpoint.',
     'art': 'Give a visual art direction with a clear subject, palette, composition and medium.',
-    'par': 'Give creative visual direction around a clear central idea. Describe the medium, palette and composition. Make unusual connections between subjects and their surroundings visible.',
     'night': 'Describe the scene in full sentences as you would to another person. Show the action in its surroundings, the viewpoint and what the light reveals or hides.',
     'zanime': 'Write a detailed anime illustration in flowing natural sentences. Show the expression, gesture and pose within the setting. Describe line work, color, shading and background in relation to the subject.',
     'z': 'Write a detailed visual description in connected English sentences. Show who does what and where, foreground and background, lighting, surface textures, color and atmosphere. Specify placement and appearance of any requested lettering.',
     'flux': 'Write narrative prose with the main subject first. Show its relationship to the setting and describe how light interacts with materials to create the atmosphere. Keep quoted lettering exact.',
 }
+PROMPT_STYLE.update({
+    'flux3': 'Write a concrete natural-language visual request, preserving exact counts, composition, and any quoted lettering.',
+    'ernie': 'Describe the composition and intended visible text exactly, including placement and relationships.',
+    'qwen2512': 'Describe the visible subject, style, materials, lighting and exact text in complete sentences.',
+    'anima': 'Write a natural-language illustration description or concise lowercase tags. Specify medium and shading; omit generic quality tags by default.',
+})
 PROMPT_STYLE['schnell'] = PROMPT_STYLE['flux']
 PROMPT_STYLE['dreamxl'] = PROMPT_STYLE['dream']
 

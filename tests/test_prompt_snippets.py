@@ -7,7 +7,7 @@ from prompt_snippets import CATALOG, SOURCES, insertion
 
 class Snippets(unittest.TestCase):
     def test_family_catalog_and_provenance(self):
-        self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS})
+        self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image','ERNIE','Anima'})
         for family, fields in CATALOG.items():
             self.assertEqual(set(fields), {'Positiv'} if family in ('FLUX', 'Z-Image') else {'Positiv', 'Negativ'})
             for items in fields.values():

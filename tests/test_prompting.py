@@ -2,13 +2,16 @@ import unittest
 from urllib.parse import urlsplit
 from prompting import NEGATIVE, POSITIVE
 from dreamhild_workflows import DISTILLED, MODELS, base_graph
+from generation_models import NEW_MODELS
+from seeds import png_values
+import json
 
 
 class Prompts(unittest.TestCase):
     def test_defaults_cover_all_checkpoints(self):
         self.assertEqual(set(POSITIVE),set(MODELS))
         self.assertEqual(set(NEGATIVE),set(MODELS))
-        for key in ('dreamxl', 'zavy'):
+        for key in ('dreamxl', 'anima'):
             self.assertEqual((POSITIVE[key], NEGATIVE[key]), ('', ''))
         for key in DISTILLED:
             self.assertEqual(NEGATIVE[key],'')
@@ -29,21 +32,10 @@ class Prompts(unittest.TestCase):
             self.assertNotIn('lazyneg',text.lower())
             self.assertEqual(set(re.findall(r'embedding:(\w+)',text)),{'BadDream'} if key=='dream' else set())
         self.assertEqual(NEGATIVE['dream'],'embedding:BadDream')
-        self.assertTrue(NEGATIVE['rv'].startswith('(deformed iris, deformed pupils'))
         self.assertTrue(NEGATIVE['real'].endswith('open mouth)'))
         self.assertTrue(NEGATIVE['pony'].startswith('score_6, score_5, score_4,'))
         self.assertEqual(NEGATIVE['jug'],'')
         self.assertEqual(NEGATIVE['alb'],'')
-
-    def test_pony_realism_default_separates_scores(self):
-        positive=POSITIVE['ponyrealism']+'a clock'
-        graph=base_graph(dict(model='ponyrealism',width=1216,height=832,positive=positive,
-                              negative='',seed=1),'local.safetensors')
-        self.assertEqual(graph['3']['class_type'],'ConditioningConcat')
-        sections=[graph[graph['3']['inputs'][name][0]]['inputs']['text']
-                  for name in ('conditioning_to','conditioning_from')]
-        self.assertEqual(sections,[part.strip() for part in positive.split('BREAK')])
-        self.assertEqual(graph['2']['inputs']['stop_at_clip_layer'],-2)
 
     def test_model_defaults(self):
         self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))
@@ -53,19 +45,21 @@ class Prompts(unittest.TestCase):
         self.assertEqual(NEGATIVE['ponysemi'], 'score_6, score_5, score_4, lowres, worst quality, low quality, bad anatomy, bad hands, jpeg artifacts, extra digits, censored')
         self.assertTrue(NEGATIVE['cyberxl'].startswith('cartoon, illustration, anime, painting'))
         for key in MODELS:
-            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponyrealism', 'ponysemi'))
+            self.assertEqual('score_' in POSITIVE[key], key in ('pony', 'ponysemi'))
 
     def test_sampler_receives_exact_pair_even_for_empty_negative(self):
         files=dict(flux_clip='clip',flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
-                   z_model='z',z_text='qwen',z_vae='ae')
+                   z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         for model in MODELS:
             for negative in (NEGATIVE[model], 'blur, (text:1.2)', ''):
                 with self.subTest(model=model,negative=negative):
                     pos='a clock,\n(wooden table:1.2)'
                     recipe=dict(width=1216,height=832,model=model,seed=12,positive=pos,negative=negative)
                     graph=base_graph(recipe,files)
-                    self.assertEqual(graph['3']['inputs']['text'],pos)
-                    if model in DISTILLED:
+                    self.assertEqual(png_values({'prompt': json.dumps(graph)})['positive'],pos)
+                    if model in ('flux3','anima'):
+                        self.assertEqual(graph['4']['inputs']['text'],'')
+                    elif model in DISTILLED:
                         self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
                     else:
                         self.assertEqual(graph['4']['inputs']['text'],negative)
@@ -85,13 +79,13 @@ class Prompts(unittest.TestCase):
         from dreamhild_workflows import sizes_for
         self.assertEqual(EXAMPLES.keys(),MODELS.keys())
         files=dict(flux_clip='clip',flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
-                   z_model='z',z_text='qwen',z_vae='ae')
+                   z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         sources=set()
         for key,items in EXAMPLES.items():
-            self.assertEqual(len(items),3)
+            self.assertEqual(len(items),0 if key in NEW_MODELS else 3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}
-                self.assertEqual(len(titles),3)
+                self.assertEqual(len(titles),len(items))
                 self.assertTrue(all(title.strip() and '\n' not in title for title in titles))
             for item in items:
                 with self.subTest(model=key,source=item['source']):

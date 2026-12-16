@@ -99,6 +99,23 @@ def _comfy_values(graph):
                     return value(inputs[k],depth+1)
         return None
 
+    def prompt_input(edge):
+        # The published FLUX.3 and ERNIE workflows expand the user's input with
+        # TextGenerateV2. Recover that input, never pretend it is the expanded text.
+        kind, params = graph.get(source(edge), ('', {}))
+        if kind != 'TextGenerateV2':
+            return value(edge)
+        prompt = params.get('prompt')
+        # ERNIE inserts user text and dimensions into its authored template.
+        for marker in ('{height}', '{width}', '{prompt}'):
+            kind, fields = graph.get(source(prompt), ('', {}))
+            if kind != 'StringReplace' or fields.get('find') != marker:
+                break
+            if marker == '{prompt}':
+                return value(fields.get('replace'))
+            prompt = fields.get('string')
+        return value(params.get('prompt'))
+
     def text(edge):
         # Limit the total work even for cyclic or highly branched metadata.
         pending=[edge]
@@ -115,7 +132,7 @@ def _comfy_values(graph):
             elif kind in ('CLIPTextEncode','smZ CLIPTextEncode','CLIPTextEncodeSDXL','CLIPTextEncodeFlux'):
                 fields=[value(inputs[k]) for k in ('text','text_g','text_l','clip_l','t5xxl') if k in inputs]
                 if 'text' in inputs:
-                    fields=[value(inputs['text'])]
+                    fields=[prompt_input(inputs['text'])]
                 if not fields or not all(isinstance(t,str) and t==fields[0] for t in fields):
                     return None
                 parts.append(fields[0])

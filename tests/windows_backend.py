@@ -100,7 +100,7 @@ def check_classic_hires(store,event,report):
     from dreamhild_workflows import CLASSIC
     from app import App
     for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
-                                          ('rev',128,72,3840),('rv',72,128,1215),
+                                          ('rev',128,72,3840),
                                           ('cyber',72,128,1215)]:
         checkpoint=store.ensure(key)[0]
         final = 'remacri' if key=='dream' else 'ultra'
@@ -116,7 +116,7 @@ def check_classic_hires(store,event,report):
             recipe=dict(model=key,width=width,height=height,seed=12,positive='a red apple',negative='')
             graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC,final_upscaler=final)
             graph['41']['inputs']['height']=64
-            if key not in ('rev','rv','cyber'):
+            if key not in ('rev','cyber'):
                 graph['10']['inputs']['steps']=2
             hires_steps = graph['10']['inputs']['steps']
             graph['47']['inputs'].update(steps=2,tile_width=96,tile_height=96,tile_padding=8)
@@ -146,7 +146,7 @@ def check_sd15_hires(store,event,report):
     from dreamhild_workflows import SD15_LATENT, SD15_PIXEL, MODELS
     from app import App
     from prompting import NEGATIVE
-    for key in ('rev','rv','cyber'):
+    for key in ('rev','cyber'):
         checkpoint, = store.ensure(key)
         engine = Engine(storage.CPU)
         final = 'remacri' if key=='rev' else 'ultra'
@@ -303,15 +303,15 @@ def main():
     generate_during_download()
     check_classic_hires(store,event,report)
     from prompting import NEGATIVE, POSITIVE
-    checkpoint, = store.ensure('ponyrealism')
+    checkpoint, = store.ensure('pony')
     glasses, = store.ensure('glasses')
-    positive = POSITIVE['ponyrealism'] + 'a clock on a wooden table'
-    negative = NEGATIVE['ponyrealism']
-    recipe = dict(model='ponyrealism', glasses=True, seed=12, width=128, height=128, positive=positive, negative=negative)
+    positive = POSITIVE['pony'] + 'a clock on a wooden table'
+    negative = NEGATIVE['pony']
+    recipe = dict(model='pony', glasses=True, seed=12, width=128, height=128, positive=positive, negative=negative)
     try:
         engine.start({'checkpoint': checkpoint, 'glasses': glasses}, report, event)
         graph = base_graph(recipe, dict(checkpoint=checkpoint.name,glasses=glasses.name))
-        assert graph['6']['inputs']['steps'] == 30 and graph['6']['inputs']['cfg'] == 6.5
+        assert graph['6']['inputs']['steps'] == 30 and graph['6']['inputs']['cfg'] == 5
         graph['6']['inputs']['steps'] = 2
         result, _ = engine.render(graph, recipe, storage.ROOT/'work/qa',
                                   lambda msg, percent: report(msg), lambda im: None, event)
@@ -323,7 +323,7 @@ def main():
                 assert values['positive'].split()==(positive+', 3dglasses').split(), (field,values)
             low, high = image.convert('L').getextrema()
             assert image.size == (128, 128) and low < high
-        print('Pony Realism v2.3 Main: real checkpoint and 3D Glasses LoRA, two separately encoded sections, two sampling steps.', flush=True)
+        print('CyberRealistic Pony: real checkpoint and 3D Glasses LoRA, two sampling steps.', flush=True)
     finally:
         engine.stop()
 

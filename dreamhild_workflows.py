@@ -3,32 +3,33 @@ from language import tr
 from math import ceil
 from typing import NamedTuple
 import re
+from generation_models import NEW_MODELS, NEW_SIZES, NEW_ROLES, modern_graph
 
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponysemi': 'CyberRealistic Pony Semi-Realistic · v5',
           'cyberxl': 'CyberRealistic XL · v10.0',
           'perfect': 'PerfectDeliberate · v10',
-          'ponyrealism': 'Pony Realism · v2.3 Main',
+
           'illsemi': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok',
           'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
-          'par': 'Paradox 3 · SDXL', 'night': 'NightVision XL · V900',
+          'night': 'NightVision XL · V900',
           'dream': 'DreamShaper 8 · SD 1.5', 'photon': 'Photon V1 · SD 1.5',
           'rev': 'ReV Animated V2 Rebirth · SD 1.5',
-          'rv': 'Realistic Vision V5.1 · SD 1.5',
           'cyber': 'CyberRealistic Final · SD 1.5',
           'dreamxl': 'DreamShaper XL · 1.0 Alpha 2',
-          'zavy': 'ZavyChromaXL · v10', 'z': 'Z-Image Turbo',
+          'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B',
-          'schnell': 'FLUX.1 [schnell]'}
-SDXL_MODELS = ('real','jug','alb','art','par','night','cyberxl','dreamxl','zavy')
+          'schnell': 'FLUX.1 [schnell]',
+          **NEW_MODELS}
+SDXL_MODELS = ('real','jug','alb','art','night','cyberxl','dreamxl')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
-PONY_MODELS = ('pony','ponyrealism','ponysemi')
+PONY_MODELS = ('pony','ponysemi')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
-FLUX_MODELS = ('schnell', 'flux')
-DISTILLED = (*Z_MODELS, *FLUX_MODELS)
+FLUX_MODELS = ('schnell', 'flux', 'flux3')
+DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'ernie', 'anima')
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1152, 896), (896, 1152), (1024, 1024),
@@ -78,7 +79,7 @@ ORIGINAL_HIRES = {
     'dream': OriginalHires('NMKD 8×', 15, .50),
     'photon': OriginalHires('RealESRGAN 4×', 10, .45),
     'rev': OriginalHires('Remacri 4×', 36, .55),
-    'rv': OriginalHires('UltraSharp 4×', 15, .35),
+
     'cyber': OriginalHires('NickelbackFS 4×', 12, .30),
 }
 SD15 = tuple(ORIGINAL_HIRES)
@@ -92,19 +93,19 @@ FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248),
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
     'dreamxl': (30,8,'dpmpp_2s_ancestral','normal',1),
-    'zavy': (25,6,'dpmpp_3m_sde','exponential',1),
+
     'perfect': (30,6,'euler_ancestral','normal',1),
     'cyberxl': (30,4.5,'dpmpp_2m_sde','karras',1),
     'ponysemi': (24,7,'euler_ancestral','normal',1),
-    'ponyrealism': (30,6.5,'dpmpp_2m_sde','karras',1),
+
     'pony': (30,5,'dpmpp_2m_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_2m_sde','exponential',1), 'z': (9,1,'euler_ancestral','beta',1),
     'alb': (40,7,'dpmpp_2m_sde_heun','exponential',1), 'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
-    'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1), 'par': (30,4,'dpmpp_3m_sde','exponential',1),
+    'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
     'cyber': (30,5,'dpmpp_sde','karras',1),
-    'rev': (30,8.5,'dpmpp_2m','karras',1), 'rv': (25,7,'dpmpp_sde','karras',1),
+    'rev': (30,8.5,'dpmpp_2m','karras',1),
     'dream': (30,9,'dpmpp_2m_sde','karras',1), 'photon': (20,6,'dpmpp_2m','karras',1),
 }
 REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
@@ -119,6 +120,7 @@ METHOD_NAMES = {
 
 def sizes_for(key):
     """The first size is the family default and fallback for incompatible sizes."""
+    if key in NEW_SIZES: return NEW_SIZES[key]
     if key in FLUX_MODELS: return FLUX_SIZES
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
@@ -162,20 +164,7 @@ def conditioning(recipe, files, turbo=False):
     if use_glasses(recipe) and not re.search(r'(?i)\b3dglasses\b',text):
         # Keep Pony's score tags and any initial BREAK section in place.
         text = text + ', 3dglasses' if key in PONY_MODELS else '3dglasses, ' + text
-    if key == 'ponyrealism' and re.search(r'\bBREAK\b', text):
-        sections = [chunk.strip() for chunk in re.split(r'\bBREAK\b', text) if chunk.strip()] or ['']
-        parts = []
-        for i, section in enumerate(sections):
-            part = f'positive_{i}' if len(sections) > 1 else '3'
-            graph[part] = node('CLIPTextEncode', clip=clip, text=section)
-            parts.append(part)
-        previous = parts[0]
-        for i, part in enumerate(parts[1:], 1):
-            combined = '3' if i == len(parts) - 1 else f'concat_{i}'
-            graph[combined] = node('ConditioningConcat', conditioning_to=[previous, 0], conditioning_from=[part, 0])
-            previous = combined
-    else:
-        graph['3'] = node('CLIPTextEncode', clip=clip, text=text)
+    graph['3'] = node('CLIPTextEncode', clip=clip, text=text)
     graph['4'] = node('CLIPTextEncode', clip=clip, text=recipe['negative'])
     return graph
 
@@ -205,6 +194,8 @@ def save(image, prefix):
 def base_graph(recipe, files):
     if isinstance(files,str):
         files={'checkpoint':files}
+    if recipe['model'] in NEW_MODELS:
+        return modern_graph(recipe, files)
     if recipe['model'] == 'schnell':
         return {
             '1': node('UnetLoaderGGUF', unet_name=files['flux_model']),

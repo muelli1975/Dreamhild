@@ -536,10 +536,10 @@ def check_interface():
         assistant.send()
         worker.assert_not_called()
         assistant.entry.insert('1.0','Neue Perspektive')
-    app.model.set(MODELS['ponyrealism'])
+    app.model.set(MODELS['pony'])
     app.change_model()
     app.open_assistant()
-    assert assistant is app.assistant and assistant.title().endswith(MODELS['ponyrealism'])
+    assert assistant is app.assistant and assistant.title().endswith(MODELS['pony'])
     assert assistant.entry.get('1.0','end-1c') == 'Neue Perspektive'
     assert app.state()['prompt']=='Shared scene'
     tagged = '(score_8_up:0.7), score_9\nBREAK\nShared scene  '
@@ -820,9 +820,9 @@ def check_interface():
     first, second = dialog.model_columns
     assert first.winfo_rootx() < second.winfo_rootx() < dialog.upscalers.winfo_rootx()
     assert [w.cget('text') for w in first.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
-        'SDXL', 'Illustrious', 'Pony']
+        'SDXL', 'Illustrious', 'Pony', 'SD 1.5']
     assert [w.cget('text') for w in second.winfo_children() if w.winfo_class() in ('TLabel','Label') and not w.cget('textvariable')] == [
-        'SD 1.5', 'Z-Image', 'FLUX', 'Zusatzmodelle', 'Prompt-Assistenz']
+        'Z-Image', 'FLUX', 'Qwen-Image', 'ERNIE', 'Anima', 'Zusatzmodelle', 'Prompt-Assistenz']
     model_names = [w.cget('text') for w in descendants(dialog.images) if isinstance(w, ctk.CTkCheckBox)]
     expected_names = [catalog[key] for _, keys in IMAGE_GROUPS for key in keys]
     assert model_names[:len(expected_names)] == expected_names
@@ -1048,7 +1048,7 @@ def check_interface():
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
-    assert len(glasses_models)==15
+    assert len(glasses_models)==12
     # No rewriting: preserve even a blank editor, manual weights and whitespace.
     for text in ('', '  (score_8_up:0.7), score_9\nBREAK\nSea cliffs  \n', 'A lighthouse'):
         app.put_text(app.prompt,text)
@@ -1066,7 +1066,7 @@ def check_interface():
             assert app.state()['prompt']==text and app.state()['negative']==negative, key
             assert app.negative.index('insert')=='1.0'
             assert app.prompt.index('insert')=='1.0'
-    app.restore({'model':MODELS['ponyrealism'], 'prompt':'old camera', 'negative':''})
+    app.restore({'model':MODELS['pony'], 'prompt':'old camera', 'negative':''})
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
     assert app.state()['negative']==''
@@ -1310,7 +1310,7 @@ def check_interface():
     from prompt_snippets import CATALOG
     snippet_state = app.state()
     snippet_language = app.language
-    for code, key, family, polarity in (('de', 'rv', 'SD 1.5', 'Negativ'),
+    for code, key, family, polarity in (('de', 'cyber', 'SD 1.5', 'Negativ'),
                                          ('en', 'flux', 'SDXL', 'Positiv'),
                                          ('de', 'real', 'Pony', 'Positiv')):
         app.change_language(code)
@@ -1372,7 +1372,7 @@ def check_interface():
                 if isinstance(column_heading, tk.Label):
                     assert column_heading.winfo_width() >= column_heading.winfo_reqwidth()
             assert dialog.apply_button.winfo_rootx() + dialog.apply_button.winfo_width() <= dialog.winfo_rootx() + size[0]
-        if key == 'rv':
+        if key == 'cyber':
             dialog.names.selection_clear(0, 'end')
             dialog.names.selection_set(widest)
             dialog.show_selected()
@@ -1418,8 +1418,8 @@ def check_interface():
             app.up.set(UPSCALERS['remacri'])
             app.height.set('1080 px Höhe')
             win.update()
-            assert app.examples_menu.index('end')==2
-            assert app.prompts_menu.entrycget(tr('Beispiele'),'state')=='normal'
+            assert app.examples_menu.index('end')==(len(EXAMPLES[key])-1 if EXAMPLES[key] else None)
+            assert app.prompts_menu.entrycget(tr('Beispiele'),'state')==('normal' if EXAMPLES[key] else 'disabled')
             for i,item in enumerate(EXAMPLES[key]):
                 assert app.examples_menu.entrycget(i,'label')==item['title'][lang]
                 app.put_text(app.prompt,'previous subject')
@@ -1449,8 +1449,7 @@ def check_interface():
         win.update()
         app.profile_menu.invoke(0)
         win.update()
-        default_size=('768 × 512' if key in SD15 else '1920 × 1080' if key in Z_MODELS
-                      else '1536 × 1024' if key in ('flux','schnell') else '1216 × 832')
+        default_size='{} × {}'.format(*sizes_for(key)[0])
         assert app.format.get()==default_size and app.profile.get()=='Modellvorgabe',key
         assert tuple(app.methodbox['values'])==tuple(METHOD_NAMES[m] for m in methods_for(key))
         assert len(app.formatbox['values'])==len(sizes_for(key))
@@ -1464,7 +1463,7 @@ def check_interface():
             assert CLASSIC in app.method_choices.values
             app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
             assert app.method.get() == CLASSIC
-            first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',rv='UltraSharp 4×',cyber='NickelbackFS 4×')[key]
+            first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',cyber='NickelbackFS 4×')[key]
             assert app.methodbox['values'][-1] == 'Hires Fix · Ultimate'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
@@ -1589,7 +1588,7 @@ def check_interface():
     next(w for w in descendants(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
     win.update()
     assert app.seed.get()=='0' and app.model.get()==MODELS['rev'] and app.state()['prompt']=='a red scarf'
-    app.model.set(MODELS['ponyrealism'])
+    app.model.set(MODELS['pony'])
     app.change_model()
     app.put_text(app.prompt,'')
     app.put_text(app.negative,'a temporary exclusion')

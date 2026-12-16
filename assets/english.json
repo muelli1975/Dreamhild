@@ -390,5 +390,11 @@
   "Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Die Modellseite führt die zusätzlichen Berechtigungen für diesen Checkpoint auf.": "The Pony base uses a modified Fair AI Public License 1.0-SD. The model page lists the additional permissions for this checkpoint.",
   "Die Pony-Basis verwendet eine modifizierte Fair AI Public License 1.0-SD. Cyberdelias Modellkarte nennt für den Checkpoint außerdem Open RAIL++-M.": "The Pony base uses a modified Fair AI Public License 1.0-SD. Cyberdelia’s model card also names Open RAIL++-M for the checkpoint.",
   "Im Lizenzabschnitt der Modellkarte und im Lizenztext des Projekts steht CC BY-NC-SA 4.0.": "The license section of the model card and the project license specify CC BY-NC-SA 4.0.",
-  "Ein Modellarchiv nennt WTFPL für die Datei mit identischer SHA-256-Prüfsumme. Eine Bestätigung des Autors für dieses 8×-Gewicht fehlt.": "A model archive lists WTFPL for the file with the same SHA-256 checksum. Author confirmation for these 8× weights is unavailable."
+  "Ein Modellarchiv nennt WTFPL für die Datei mit identischer SHA-256-Prüfsumme. Eine Bestätigung des Autors für dieses 8×-Gewicht fehlt.": "A model archive lists WTFPL for the file with the same SHA-256 checksum. Author confirmation for these 8× weights is unavailable.",
+  "Prompt wird erweitert": "Expanding prompt",
+  "Lightning-LoRA wird geladen": "Loading Lightning LoRA",
+  "FLUX Kommunity License v1.0; die Ladequelle ist der öffentlich abrufbare Mirror der Originalgewichte.": "FLUX Kommunity License v1.0; downloads use the publicly accessible mirror of the original weights.",
+  "Apache 2.0. Das FP8-Gewicht ist eine Quantisierung des Originalmodells von Bedovyy.": "Apache 2.0. FP8 weights are Bedovyy’s quantization of the original model.",
+  "CircleStone Non-Commercial License 1.2. Die Nutzung des Modells ist auf nichtkommerzielle Zwecke beschränkt; für die Nutzung erzeugter Bilder gelten die Lizenzbedingungen.": "CircleStone Non-Commercial License 1.2. Model use is limited to non-commercial purposes; use of generated images is subject to the license terms.",
+  "Apache 2.0 für Qwen-Image-2512 und die Lightning-LoRA von LightX2V.": "Apache 2.0 for Qwen-Image-2512 and the LightX2V Lightning LoRA."
 }

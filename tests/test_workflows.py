@@ -57,15 +57,14 @@ class Workflows(unittest.TestCase):
         for key, group, sampler, scheduler, cfg in (
                 ('ill', 'Illustrious', 'dpmpp_2m_sde', 'exponential', 5),
                 ('pony', 'Pony', 'dpmpp_2m_sde', 'karras', 5),
-                ('ponyrealism', 'Pony', 'dpmpp_2m_sde', 'karras', 6.5),
+
                 ('perfect', 'Illustrious', 'euler_ancestral', 'normal', 6),
                 ('illsemi', 'Illustrious', 'dpmpp_sde', 'karras', 5),
                 ('cyberxl', 'SDXL', 'dpmpp_2m_sde', 'karras', 4.5),
                 ('ponysemi', 'Pony', 'euler_ancestral', 'normal', 7),
                 ('dreamxl', 'SDXL', 'dpmpp_2s_ancestral', 'normal', 8),
                 ('alb', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 7),
-                ('art', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 5),
-                ('zavy', 'SDXL', 'dpmpp_3m_sde', 'exponential', 6)):
+                ('art', 'SDXL', 'dpmpp_2m_sde_heun', 'exponential', 5)):
             with self.subTest(key=key):
                 self.assertIn(key, groups[group])
                 self.assertEqual(sizes_for(key)[0], (1216, 832))
@@ -77,7 +76,7 @@ class Workflows(unittest.TestCase):
                 recipe = dict(RECIPE, model=key)
                 def settings(node):
                     return tuple(node['inputs'][k] for k in ('steps','cfg','sampler_name','scheduler','denoise'))
-                steps = {'alb':40, 'ponysemi':24, 'art':28, 'zavy':25}.get(key,30)
+                steps = {'alb':40, 'ponysemi':24, 'art':28}.get(key,30)
                 base = base_graph(recipe,files)
                 self.assertEqual(settings(base['6']), (steps,cfg,sampler,scheduler,1))
                 self.assertEqual('2' in base, group=='Pony')
@@ -190,7 +189,7 @@ class Workflows(unittest.TestCase):
 
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE
-        files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd')
+        files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         for key in MODELS:
             recipe=dict(RECIPE,model=key)
             graph=base_graph(recipe,files)
@@ -202,6 +201,9 @@ class Workflows(unittest.TestCase):
                 params = graph['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                                  (4,1,'euler','simple',1))
+            elif key in ('anima','qwen2512','ernie','flux3'):
+                self.assertEqual(graph['6']['inputs']['steps'],16 if key=='flux3' else 8)
+                self.assertEqual(graph['6']['inputs']['cfg'],1.0)
             else:self.assertEqual(graph['6']['inputs']['steps'],BASE[key][0])
             if key=='z':
                 graph=base_graph(dict(recipe,width=1920,height=1080),files)
@@ -269,7 +271,7 @@ class Workflows(unittest.TestCase):
         from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
                                          SD15_SIZES, methods_for, sizes_for)
         for key, steps, cfg, sampler in (
-                ('rev',30,8.5,'dpmpp_2m'), ('rv',25,7,'dpmpp_sde'), ('cyber',30,5,'dpmpp_sde')):
+                ('rev',30,8.5,'dpmpp_2m'), ('cyber',30,5,'dpmpp_sde')):
             spec, = storage.CAT[key]
             self.assertTrue(spec['path'].endswith('.safetensors'))
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
@@ -320,7 +322,7 @@ class Workflows(unittest.TestCase):
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
         for model,steps,cfg,sampler,strength,tile_steps,tile_strength in [
                 ('dream',15,9,'dpmpp_2m_sde',.5,15,.20), ('photon',10,6,'dpmpp_2m',.45,10,.20),
-                ('rev',36,8.5,'dpmpp_2m',.55,15,.20), ('rv',15,7,'dpmpp_sde',.35,15,.20),
+                ('rev',36,8.5,'dpmpp_2m',.55,15,.20),
                 ('cyber',12,5,'dpmpp_sde',.30,12,.20)]:
             recipe=dict(RECIPE,model=model,width=768,height=512)
             self.assertIn(CLASSIC,methods_for(model))
@@ -357,7 +359,7 @@ class Workflows(unittest.TestCase):
     def test_sd15_aspect_ratios(self):
         from dreamhild_workflows import CLASSIC, sizes_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
-        for model in ('dream','photon','rev','rv','cyber'):
+        for model in ('dream','photon','rev','cyber'):
             self.assertEqual(sizes_for(model)[0],(768,512))
             for w,h,output_w in [(768,512,3240),(768,432,3840),(432,768,1215)]:
                 self.assertIn((w,h),sizes_for(model))

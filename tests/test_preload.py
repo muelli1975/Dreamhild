@@ -16,12 +16,13 @@ class Preloads(unittest.TestCase):
         from dreamhild_workflows import MODELS
         images=[k for _,keys in IMAGE_GROUPS for k in keys]
         self.assertCountEqual(images,list(MODELS))
-        self.assertEqual([title for title,_ in IMAGE_GROUPS],['SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX'])
+        self.assertEqual(len(images),24)
+        self.assertEqual([title for title,_ in IMAGE_GROUPS],['SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX','Qwen-Image','ERNIE','Anima'])
         for title,keys in IMAGE_GROUPS:
             names=[MODELS[k].split(' · ')[0].casefold() for k in keys]
             self.assertEqual(names,sorted(names),title)
         self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
-        self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('schnell','flux'))
+        self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('schnell','flux','flux3'))
         self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr','seedvr7','kandinsky'))
         self.assertEqual(EXTRAS,('glasses','dmd'))
         all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(EXTRAS)
@@ -81,7 +82,7 @@ class Preloads(unittest.TestCase):
         from unittest.mock import Mock
         store = Mock()
         store.ensure.side_effect = lambda key: [Path(spec['path']) for spec in storage.CAT[key]]
-        for key,first in [('rev','remacri'),('rv','ultra'),('cyber','nickel')]:
+        for key,first in [('rev','remacri'),('cyber','nickel')]:
             bundle = key+'_hires'
             self.assertIn(bundle,LABELS)
             paths = App.prepare(None,store,[key,bundle])
@@ -92,7 +93,7 @@ class Preloads(unittest.TestCase):
             paths = App.prepare(None,store,[key,bundle,'ultra'])
             recipe=dict(model=key,seed=1,width=768,height=512,positive='sunset',negative='')
             graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=CLASSIC)
-            self.assertEqual(graph['49']['inputs']['upscale_model'],['45' if key=='rv' else '50',0])
+            self.assertEqual(graph['49']['inputs']['upscale_model'],['50',0])
             self.assertEqual(sum(n['class_type']=='UpscaleModelLoader' for n in graph.values()),len(set(paths.values())-{paths['checkpoint']}))
 
     def test_partial_bytes_resume_and_verified_local(self):

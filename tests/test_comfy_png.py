@@ -7,7 +7,7 @@ from unittest.mock import patch, Mock
 
 from PIL import Image, PngImagePlugin
 
-from dreamhild_workflows import MODELS, PROCEDURES, base_graph, sizes_for
+from dreamhild_workflows import MODELS, DISTILLED, PROCEDURES, base_graph, sizes_for
 from engine import Engine
 from export_metadata import editable_workflow
 from results import read_base, SettingsOnly
@@ -28,8 +28,8 @@ class ComfyPNG(unittest.TestCase):
                     width,height=(1920,1080) if key=='z' else sizes_for(key)[0]
                     filename=Path(CAT[key][0]['path']).name
                     files=dict(checkpoint=filename,z_model=filename,z_text='t',z_vae='v',
-                               flux_model=filename,flux_clip='clip',flux_text='t',flux_vae='v')
-                    positive='sky\nBREAK\nsea' if key=='ponyrealism' else 'sea'
+                               flux_model=filename,flux_clip='clip',flux_text='t',flux_vae='v',modern_model=filename,modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
+                    positive='sea'
                     graph=base_graph(dict(model=key,seed=MAX_SEED,width=width,height=height,
                                          positive=positive,negative='blur'),files)
                     info=PngImagePlugin.PngInfo()
@@ -37,7 +37,7 @@ class ComfyPNG(unittest.TestCase):
                     Image.new('RGB',(width,height)).save(path,pnginfo=info)
                     recipe,_=read_base(path)
                     self.assertEqual((recipe['model'],recipe['seed'],recipe['positive']),(key,MAX_SEED,positive))
-                    self.assertEqual(recipe['negative'],'' if key in ('z','zanime','flux','schnell') else 'blur')
+                    self.assertEqual(recipe['negative'],'' if key in DISTILLED else 'blur')
 
     def test_linked_inputs_and_second_pass(self):
         graph={'seed':node('Seed (rgthree)',seed=MAX_SEED),'p':node('CLIPTextEncode',text='yes'),

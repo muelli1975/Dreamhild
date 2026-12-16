@@ -15,11 +15,9 @@ class Snippet:
 
 SOURCES = {
     'Lykon · Modellkarte': 'https://huggingface.co/Lykon/dreamshaper-8',
-    'SG161222 · Modellkarte': 'https://huggingface.co/SG161222/Realistic_Vision_V5.1_noVAE',
     'Fooocus · SAI-Stile': 'https://github.com/lllyasviel/Fooocus/blob/main/sdxl_styles/sdxl_styles_sai.json',
     'Community · Promptgalerie': 'https://stablediffusion.fr/prompts',
     'Onoma AI · Modellkarte': 'https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0',
-    'ZyloO · Pony Realism': 'https://civitai.com/images/75043946',
     'Community · PonyXL-Leitfaden': 'https://docs.moescape.ai/image-and-video-generation-guide/ponyxl-model-guide',
     'Black Forest Labs · Promptbeispiel': 'https://help.bfl.ai/articles/7592221790-how-do-i-generate-quickly-with-flux-2-klein',
     'Black Forest Labs · Promptleitfaden': 'https://github.com/black-forest-labs/skills/blob/master/skills/flux-image-best-practices/AGENTS.md',
@@ -40,11 +38,6 @@ CATALOG = {
         ),
         'Negativ': (
             WATERMARK,
-            Snippet('cropped, out of frame', 'SG161222 · Modellkarte'),
-            Snippet('blurry, jpeg artifacts', 'SG161222 · Modellkarte'),
-            Snippet('bad anatomy, bad proportions, extra limbs', 'SG161222 · Modellkarte'),
-            Snippet('worst quality, low quality', 'SG161222 · Modellkarte'),
-            Snippet('extra fingers, mutated hands, poorly drawn hands', 'SG161222 · Modellkarte'),
             PORTRAIT,
         ),
     },
@@ -71,7 +64,7 @@ CATALOG = {
     },
     'Pony': {
         'Positiv': (
-            Snippet(PONY_SCORES, 'ZyloO · Pony Realism', 'prefix'),
+            Snippet(PONY_SCORES, 'Dreamhild · Projektbeispiel', 'prefix'),
         ),
         'Negativ': (
             Snippet('score_4, score_5, score_6', 'Community · PonyXL-Leitfaden'),
