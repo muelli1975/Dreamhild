@@ -12,7 +12,7 @@
   "Handdetektor wird geladen": "Loading hand detector",
   "Fußdetektor wird geladen": "Loading foot detector",
   "Bild wird mit SeedVR2 hochskaliert": "Upscaling with SeedVR2",
-  "Bilddetails werden verfeinert · Durchgang {} von 2": "Latent refinement · Pass {} of 2",
+  "Verfeinerung im Latentraum · Durchgang {} von 2": "Latent refinement · Pass {} of 2",
   "ComfyUI wird gestartet …": "Starting ComfyUI …",
   "Gesichter und Hände verfeinern": "Refine faces and hands",
   "Füße verfeinern": "Refine feet",

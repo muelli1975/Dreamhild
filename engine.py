@@ -61,7 +61,7 @@ def stage_label(node_id, node, recipe, graph=None):
         if graph and positive and graph.get(positive[0], {}).get('class_type') == 'SeedVR2Conditioning':
             return tr('Bild wird mit SeedVR2 hochskaliert')
         if graph and node_id in ('16', '19') and graph.get('18', {}).get('class_type') == 'LatentUpscale' and graph.get('19', {}).get('class_type') == 'KSampler':
-            return tr('Bilddetails werden verfeinert · Durchgang {} von 2', 1 if node_id == '16' else 2)
+            return tr('Verfeinerung im Latentraum · Durchgang {} von 2', 1 if node_id == '16' else 2)
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
         name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
