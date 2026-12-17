@@ -39,6 +39,7 @@ class Detailer(TestCase):
                         self.assertEqual(set(graph),ancestors('99'))
                         for part, strength in [('face',.35),('hand',.50)]:
                             params = graph['redraw-'+part]['inputs']
+                            self.assertEqual(params['steps'], 20)
                             self.assertEqual(params['denoise'], strength)
                             self.assertEqual(graph['detect-'+part]['inputs']['model_name'],'bbox/'+FILES['detail_'+part])
                             self.assertEqual(params['seed'],17)

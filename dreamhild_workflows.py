@@ -310,7 +310,7 @@ def detail_regions(graph, image, recipe, files, *regions):
                              model=['detail-9' if use_glasses(original) else 'detail-1', 0],
                              clip=graph['detail-3']['inputs']['clip'], vae=['detail-1', 2],
                              positive=['detail-3', 0], negative=['detail-4', 0],
-                             bbox_detector=[detector, 0], seed=recipe['seed'], steps=15, cfg=cfg,
+                             bbox_detector=[detector, 0], seed=recipe['seed'], steps=20, cfg=cfg,
                              sampler_name=sampler, scheduler=scheduler, denoise=.35 if region=='face' else .50,
                              guide_size=guide, guide_size_for=region=='face', max_size=guide,
                              feather=8, noise_mask=True, force_inpaint=region=='hand',
