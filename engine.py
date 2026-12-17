@@ -31,6 +31,10 @@ STAGES = {
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
+    'TiledDiffusion': 'Gekachelte Verfeinerung wird vorbereitet',
+    'SAMLoader': 'SAM für die Gesichtsmaske wird geladen',
+    'ControlNetLoader': 'ControlNet Tile wird geladen',
+    'ControlNetApplyAdvanced': 'Bildvorlage für ControlNet Tile wird vorbereitet',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
@@ -41,8 +45,13 @@ STAGES = {
 }
 
 
-def stage_label(node_id, node, recipe):
+def stage_label(node_id, node, recipe, graph=None):
     kind = node['class_type']
+    if kind == 'UltralyticsDetectorProvider':
+        label = {'detect-face': 'Gesichtsdetektor wird geladen', 'detect-hand': 'Handdetektor wird geladen',
+                 'detect-foot': 'Fußdetektor wird geladen'}.get(node_id)
+        if label:
+            return tr(label)
     if kind=='FaceDetailer':
         return tr({'redraw-hand':'Hände werden verfeinert', 'redraw-foot':'Füße werden verfeinert'}.get(
             node_id, 'Gesichter werden verfeinert'))
@@ -51,6 +60,11 @@ def stage_label(node_id, node, recipe):
     if kind=='LoraLoader' and node_id=='9':
         return tr('3D-Brillen-LoRA wird geladen')
     if kind in SAMPLERS:
+        positive = node.get('inputs', {}).get('positive')
+        if graph and positive and graph.get(positive[0], {}).get('class_type') == 'SeedVR2Conditioning':
+            return tr('Bild wird mit SeedVR2 hochskaliert')
+        if graph and node_id in ('16', '19') and graph.get('18', {}).get('class_type') == 'LatentUpscale' and graph.get('19', {}).get('class_type') == 'KSampler':
+            return tr('Latente Verfeinerung · Durchgang {} von 2', 1 if node_id == '16' else 2)
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
         name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
@@ -103,7 +117,7 @@ class Engine:
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
-        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),
+        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),('tile_control','controlnet'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),('lcm','loras'),
@@ -117,7 +131,7 @@ class Engine:
         if 'detail_runtime' in files:
             config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
             config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
-        if 'classic_first' in files:
+        if 'classic_first' in files or 'tile_control' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
@@ -127,7 +141,6 @@ class Engine:
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
-        status(tr('Bildgenerierung wird vorbereitet …'))
         work = ROOT/'work'
         static = work/'frontend'
         for path in (static,self.input,self.tempout,work/'temp',work/'user',ROOT/'models'):
@@ -150,6 +163,8 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
+        if 'tile_control' in files:
+            custom_nodes.append('ComfyUI-TiledDiffusion')
         if 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if 'detail_runtime' in files:
@@ -178,6 +193,7 @@ class Engine:
             check(event)
             if threads is not None:
                 env.update(dict.fromkeys(THREAD_VARIABLES, str(threads)))
+        status(tr('ComfyUI wird gestartet …'))
         self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],
                                     cwd=main.parent, env=env, creationflags=NO_WINDOW)
         deadline = time.monotonic()+240
@@ -198,6 +214,8 @@ class Engine:
                                 for kind in ('FaceDetailer', 'UltralyticsDetectorProvider', 'SAMLoader'):
                                     if kind not in self.api('/object_info/'+kind):
                                         raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', kind))
+                            if 'tile_control' in files and 'TiledDiffusion' not in self.api('/object_info/TiledDiffusion'):
+                                raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', 'Tiled Diffusion'))
                             self.signature=signature
                             return
                 except (OSError,ValueError):
@@ -209,7 +227,7 @@ class Engine:
             raise
 
     def render(self, graph, recipe, outdir, status, preview, event):
-        titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
+        titles = {n:stage_label(n,node,recipe,graph) for n,node in graph.items()}
         redraw_tiles = {}
         active_node = None
         client = uuid.uuid4().hex

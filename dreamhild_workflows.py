@@ -55,6 +55,8 @@ LATENT = 'Latent verfeinern und hochskalieren'
 LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
 CLASSIC = 'Hires Fix · Ultimate'
+TILED = 'Hires Fix · Gekachelt'
+UPSCALE_TARGET_METHODS = (PROCEDURES[1], TILED)
 TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
@@ -130,7 +132,7 @@ METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
-    CLASSIC: 'Hires Fix · Ultimate',
+    CLASSIC: 'Hires Fix · Ultimate', TILED: TILED,
     **{method: method for method in LCM_METHODS},
 }
 
@@ -144,8 +146,8 @@ def methods_for(key):
     if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
-        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, CLASSIC)
-    return (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
+        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, TILED, *LCM_METHODS, CLASSIC)
+    return (*PROCEDURES, TILED, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
 
 
 def method_groups(key):
@@ -158,7 +160,7 @@ def method_groups(key):
     # Place pixel-space refinement before latent refinement in every family.
     # Keep methods_for() and all canonical workflow keys unchanged.
     if key in SD15:
-        ordinary = (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, CLASSIC)
+        ordinary = (*PROCEDURES[:2], SD15_PIXEL, TILED, SD15_LATENT, CLASSIC)
         accelerated = (LCM_BASE, LCM_PIXEL, LCM_LATENT)
     return (('Standardverfahren', ordinary), ('Beschleunigte Verfahren', accelerated))
 
@@ -459,6 +461,31 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
     return [operation, 0]
 
 
+def tile_control_key(model):
+    return 'tile_control_sd15' if model in SD15 else 'tile_control_sdxl'
+
+
+def tiled_refinement(graph, recipe, files, image):
+    original = dict(recipe, base_pass=None)
+    graph.update(conditioning(original, files))
+    tile = 512 if recipe['model'] in SD15 else 1024
+    vae_tiles = dict(vae=['1', 2], tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+    graph['51'] = node('VAEEncodeTiled', pixels=image, **vae_tiles)
+    sampler = sample(original, ['51', 0], second_pass=TILED)
+    graph['55'] = node('TiledDiffusion', model=sampler['inputs']['model'], method='MultiDiffusion',
+                       tile_width=tile, tile_height=tile, tile_overlap=128, tile_batch_size=1)
+    graph['56'] = node('ControlNetLoader', control_net_name=files['tile_control'])
+    graph['57'] = node('ControlNetApplyAdvanced', positive=sampler['inputs']['positive'],
+                       negative=sampler['inputs']['negative'], control_net=['56', 0], image=image,
+                       strength=1.0, start_percent=0.0, end_percent=1.0)
+    sampler['inputs']['positive'] = ['57', 0]
+    sampler['inputs']['negative'] = ['57', 1]
+    sampler['inputs']['model'] = ['55', 0]
+    graph['52'] = sampler
+    graph['53'] = node('VAEDecodeTiled', samples=['52', 0], **vae_tiles)
+    return ['53', 0]
+
+
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
     if method in BASE_METHODS and (recipe.get('detail') or recipe.get('feet')):
@@ -477,14 +504,16 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     method = ordinary_method(method)
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler)
-    if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
+    if recipe.get('model') in SD15 and method not in (*UPSCALE_TARGET_METHODS, *SD15_HIRES):
         raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
-    if method == PROCEDURES[1]:
+    if method == TILED and TILED not in methods_for(recipe['model']):
+        raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
+    if method in UPSCALE_TARGET_METHODS:
         image = detail_regions(graph, image, recipe, files)
     input_width, input_height = recipe['width'], recipe['height']
-    w, h = upscale_target if method == PROCEDURES[1] and upscale_target else target_size(input_width, input_height, height)
+    w, h = upscale_target if method in UPSCALE_TARGET_METHODS and upscale_target else target_size(input_width, input_height, height)
     if method in LATENT_METHODS:
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):
@@ -530,9 +559,18 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     if method in (SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
         graph['99'] = save(image, 'variant')
         return graph
-    graph['50'] = resize(image, w, h)
+    if method == TILED:
+        # Keep the entire composition even when the exact output is off the VAE grid.
+        grid = 8
+        graph['50'] = resize(image, max(1, round(w/grid))*grid, max(1, round(h/grid))*grid)
+    else:
+        graph['50'] = resize(image, w, h)
     image = ['50', 0]
-    if refine and method not in LATENT_METHODS:
+    if method == TILED:
+        refined = tiled_refinement(graph, recipe, files, image)
+        graph['54'] = resize(refined, w, h)
+        image = ['54', 0]
+    elif refine and method not in LATENT_METHODS:
         graph.update(conditioning(recipe, files))
         graph['51'] = node('VAEEncode', pixels=image, vae=['1', 2])
         graph['52'] = sample(recipe, ['51', 0], second_pass=PROCEDURES[2])

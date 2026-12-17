@@ -49,6 +49,7 @@ class RenderProgress(TestCase):
             status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
             status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
             status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
+
     def test_slow_history_does_not_stop_sampler_events_or_preview(self):
         task = 'render-task'
         def notice(kind, **data):

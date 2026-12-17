@@ -1,4 +1,4 @@
-"""Output choices for Upscale. Preserve the requested edge exactly."""
+"""Shared output choices for Upscale and tiled refinement. Preserve the requested edge exactly."""
 from language import tr
 
 DOUBLE, QUADRUPLE = '2×', '4×'

@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import storage
-from dreamhild_workflows import base_graph, output_graph, target_size
+from dreamhild_workflows import TILED, base_graph, output_graph, target_size
 
 RECIPE = dict(model='pony', seed=0, positive='watchmaker', negative='watermark', width=1216, height=832)
 FILES = dict(checkpoint='Pony.safetensors',ultra='4x-UltraSharp.pth',seed_model='seed.safetensors',seed_vae='vae.safetensors')
@@ -188,6 +188,57 @@ class Workflows(unittest.TestCase):
         self.assertEqual(target_size(832,1216,2160),(1478,2160))
         self.assertEqual(target_size(1216,832,0),(1216,832))
 
+    def test_tiled_graph_preserves_native_conditioning_and_exact_target(self):
+        from dreamhild_workflows import MODELS, SD15, sizes_for
+        from results import saved_variant
+        from output_names import variant_label
+        files = dict(FILES, tile_control='tile.safetensors', flux_clip='clip', flux_model='flux', flux_text='text', flux_vae='vae',
+                     z_model='z', z_text='text', z_vae='vae', modern_model='model', modern_text='text',
+                     modern_vae='vae', modern_enhancer='enhancer', modern_lora='lightning', glasses='glasses')
+        for key in MODELS:
+            width, height = sizes_for(key)[0]
+            recipe = dict(RECIPE, width=width, height=height, model=key, glasses=True)
+            if key in ('z', 'zanime', 'qwen2512', 'anima', 'flux3', 'flux', 'schnell'):
+                with self.assertRaises(ValueError):
+                    output_graph(recipe, 'base.png', files, 'ultra', 4320, True, method=TILED)
+                continue
+            base = base_graph(recipe, files)
+            for up in ('ultra', 'seedvr', 'lanczos'):
+                with self.subTest(model=key, upscaler=up):
+                    graph = output_graph(recipe, 'base.png', files, up, 4320, True,
+                                         method=TILED, upscale_target=(round(width*4320/height), 4320))
+                    self.assert_connected(graph)
+                    self.assertEqual(graph['55']['class_type'], 'TiledDiffusion')
+                    tile = graph['55']['inputs']
+                    self.assertEqual(tile['tile_width'], 512 if key in SD15 else 1024)
+                    self.assertEqual(tile['tile_height'], tile['tile_width'])
+                    self.assertEqual((tile['method'], tile['tile_overlap'], tile['tile_batch_size']), ('MultiDiffusion',128,1))
+                    self.assertEqual(graph['51']['class_type'], 'VAEEncodeTiled')
+                    self.assertEqual(graph['53']['class_type'], 'VAEDecodeTiled')
+                    self.assertEqual(graph['51']['inputs']['vae'], base['7']['inputs']['vae'])
+                    self.assertEqual(graph['53']['inputs']['vae'], base['7']['inputs']['vae'])
+                    sampler = graph['52']['inputs']
+                    self.assertEqual(sampler['latent_image'], ['51', 0])
+                    source = base['6']['inputs']
+                    self.assertEqual(tile['model'], source['model'])
+                    self.assertEqual(sampler['model'], ['55', 0])
+                    control = graph['57']['inputs']
+                    self.assertEqual(graph['56']['class_type'], 'ControlNetLoader')
+                    self.assertEqual(graph['57']['class_type'], 'ControlNetApplyAdvanced')
+                    self.assertEqual(control['control_net'], ['56', 0])
+                    self.assertEqual(control['image'], graph['51']['inputs']['pixels'])
+                    for index, field in enumerate(('positive', 'negative')):
+                        self.assertEqual(control[field], source[field])
+                        self.assertEqual(sampler[field], ['57', index])
+                    for field in ('cfg', 'sampler_name', 'scheduler'):
+                        self.assertEqual(sampler[field], source[field])
+                    self.assertEqual(sampler['steps'], 15)
+                    self.assertEqual(sampler['denoise'], .30)
+                    self.assertEqual(graph['54']['inputs']['width'], round(width*4320/height))
+                    self.assertEqual(graph['99']['inputs']['images'], ['54',0])
+                    label = variant_label(dict(recipe,method=TILED,upscaler=up))
+                    self.assertEqual(saved_variant(recipe,1,label)['method'], TILED)
+
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE, Z_MODELS, sizes_for
         files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
@@ -288,7 +339,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
             files = dict(FILES, checkpoint=Path(spec['path']).name)
             self.assertEqual(sizes_for(key), SD15_SIZES)
-            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,*LCM_METHODS,CLASSIC))
+            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,TILED,*LCM_METHODS,CLASSIC))
             recipe = dict(RECIPE,model=key,width=768,height=512)
             for w,h in SD15_SIZES:
                 recipe.update(width=w, height=h)

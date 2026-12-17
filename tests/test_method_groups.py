@@ -2,7 +2,7 @@
 import unittest
 from dreamhild_workflows import (
     CLASSIC, DISTILLED, LATENT, LATENT_TWO_PASS, LCM_BASE, LCM_LATENT, LCM_PIXEL,
-    METHOD_NAMES, MODELS, PROCEDURES,
+    TILED, METHOD_NAMES, MODELS, PROCEDURES,
     SD15, SD15_LATENT, SD15_PIXEL, TURBO, TURBO_BASE, method_groups, methods_for,
 )
 from language import ENGLISH
@@ -17,12 +17,12 @@ class MethodGroups(unittest.TestCase):
                     self.assertEqual(groups, ((None, PROCEDURES[:2]),))
                 elif key in SD15:
                     self.assertEqual(groups, (
-                        ('Standardverfahren', (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, CLASSIC)),
+                        ('Standardverfahren', (*PROCEDURES[:2], SD15_PIXEL, TILED, SD15_LATENT, CLASSIC)),
                         ('Beschleunigte Verfahren', (LCM_BASE, LCM_PIXEL, LCM_LATENT)),
                     ))
                 else:
                     self.assertEqual(groups, (
-                        ('Standardverfahren', (*PROCEDURES, LATENT, LATENT_TWO_PASS)),
+                        ('Standardverfahren', (*PROCEDURES, TILED, LATENT, LATENT_TWO_PASS)),
                         ('Beschleunigte Verfahren', (TURBO_BASE, TURBO)),
                     ))
                 flattened = [method for _, methods in groups for method in methods]
@@ -33,11 +33,11 @@ class MethodGroups(unittest.TestCase):
                 if key in DISTILLED:
                     expected = ['Base', 'Upscale']
                 elif key in SD15:
-                    expected = ['Base', 'Upscale', 'Hires Fix · Upscaler',
+                    expected = ['Base', 'Upscale', 'Hires Fix · Upscaler', TILED,
                                 'Hires Fix · Latent', 'Hires Fix · Ultimate',
                                 'LCM · Base', 'LCM · Hires Fix · Upscaler', 'LCM · Hires Fix · Latent']
                 else:
-                    expected = ['Base', 'Upscale', 'Hires Fix · Upscaler',
+                    expected = ['Base', 'Upscale', 'Hires Fix · Upscaler', TILED,
                                 'Hires Fix · Latent', 'Hires Fix · Latent 2-Pass',
                                 'DMD2 · Base', 'DMD2 · Hires Fix']
                 self.assertEqual(labels, expected)

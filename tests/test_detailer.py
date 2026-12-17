@@ -1,11 +1,11 @@
 from unittest import TestCase
 from dreamhild_workflows import (BASE_METHODS, CLASSIC, DETAIL_MODELS, LATENT_METHODS, LCM_METHODS,
-                                 PROCEDURES, SD15_PIXEL, methods_for, output_graph,
+                                 PROCEDURES, SD15_PIXEL, TILED, methods_for, output_graph,
                                  ordinary_method, sizes_for)
 from output_names import variant_label
 from results import saved_variant
 
-FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', classic_first='first',
+FILES = dict(tile_control='tile.safetensors',checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', classic_first='first',
              dmd='dmd', lcm='lcm', detail_face='face_yolov8m.pt', detail_hand='hand_yolov8s.pt',
              detail_sam='sam_vit_b_01ec64.pth', detail_foot='foot_yolov8x_v2.pt')
 
@@ -54,12 +54,14 @@ class Detailer(TestCase):
                         self.assertEqual(graph['redraw-foot']['inputs']['image'], ['redraw-face',0])
                         self.assertNotIn('sam_model_opt', graph['redraw-foot']['inputs'])
                         self.assertEqual(sum(n['class_type']=='FaceDetailer' for n in graph.values()),3)
-                        if method in (*BASE_METHODS, PROCEDURES[1]):
+                        if method in (*BASE_METHODS, PROCEDURES[1], TILED):
                             self.assertEqual(graph['redraw-hand']['inputs']['image'],['8',0])
-                        if method == CLASSIC:
-                            self.assertIn('redraw-hand',ancestors('47'))
-                            self.assertIn('redraw-foot',ancestors('47'))
-                            self.assertEqual(graph['redraw-hand']['inputs']['image'], ['20', 0])
+                        if method == TILED or method == CLASSIC:
+                            tiled = '53' if method == TILED else '47'
+                            self.assertIn('redraw-hand',ancestors(tiled))
+                            self.assertIn('redraw-foot',ancestors(tiled))
+                            if method == CLASSIC:
+                                self.assertEqual(graph['redraw-hand']['inputs']['image'], ['20', 0])
                         elif method in LATENT_METHODS:
                             self.assertEqual(graph['redraw-hand']['inputs']['image'], ['17',0])
                         elif method == PROCEDURES[2] or ordinary_method(method)==SD15_PIXEL:
