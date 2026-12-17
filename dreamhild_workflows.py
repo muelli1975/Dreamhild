@@ -1,5 +1,6 @@
 """Comfy API graphs for the original workflows and the RestoRenate upscalers."""
 from language import tr
+from platform_runtime import CPU
 from math import ceil
 from typing import NamedTuple
 import re
@@ -286,8 +287,11 @@ BASE_METHODS = (PROCEDURES[0], LCM_BASE, TURBO_BASE)
 DETAIL_MODELS = frozenset((*SD15, *GLASSES_MODELS))
 
 
-def detail_regions(graph, image, recipe, files, *regions):
-    if not recipe.get('detail'):
+def detail_regions(graph, image, recipe, files):
+    regions = ['hand', 'face'] if recipe.get('detail') else []
+    if recipe.get('feet'):
+        regions.append('foot')
+    if not regions:
         return image
     key = recipe['model']
     if key not in DETAIL_MODELS:
@@ -302,6 +306,7 @@ def detail_regions(graph, image, recipe, files, *regions):
             graph['detail-' + slot] = node(spec['class_type'], **inputs)
     _, cfg, sampler, scheduler, _ = BASE[key]
     guide = 512 if key in SD15 else 1024
+    steps = 15 if key in SD15 and recipe.get('compute') == CPU else 20
     for region in regions:
         detector = 'detect-' + region
         output = 'redraw-' + region
@@ -310,11 +315,11 @@ def detail_regions(graph, image, recipe, files, *regions):
                              model=['detail-9' if use_glasses(original) else 'detail-1', 0],
                              clip=graph['detail-3']['inputs']['clip'], vae=['detail-1', 2],
                              positive=['detail-3', 0], negative=['detail-4', 0],
-                             bbox_detector=[detector, 0], seed=recipe['seed'], steps=20, cfg=cfg,
-                             sampler_name=sampler, scheduler=scheduler, denoise=.35 if region=='face' else .50,
+                             bbox_detector=[detector, 0], seed=recipe['seed'], steps=steps, cfg=cfg,
+                             sampler_name=sampler, scheduler=scheduler, denoise={'hand':.50, 'face':.35, 'foot':.40}[region],
                              guide_size=guide, guide_size_for=region=='face', max_size=guide,
-                             feather=8, noise_mask=True, force_inpaint=region=='hand',
-                             bbox_threshold=.5, bbox_dilation=10, bbox_crop_factor=2.5 if region=='hand' else 1.5,
+                             feather=8, noise_mask=True, force_inpaint=region!='face',
+                             bbox_threshold=.5, bbox_dilation=10, bbox_crop_factor=1.5 if region=='face' else 2.5,
                              sam_detection_hint='center-1', sam_dilation=0, sam_threshold=.93,
                              sam_bbox_expansion=0, sam_mask_hint_threshold=.7, sam_mask_hint_use_negative='False',
                              drop_size=10, wildcard='', cycle=1)
@@ -347,14 +352,14 @@ def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra"):
     graph['40']=node('UpscaleModelLoader',model_name=files['siax'])
     preset=ORIGINAL_HIRES[key]
     _,cfg,sampler,scheduler,_=BASE[key]
-    image = detail_regions(graph, ['20',0], recipe, files, 'hand')
+    image = detail_regions(graph, ['20',0], recipe, files)
     graph['47']=node('UltimateSDUpscale',image=image,model=['1',0],positive=['3',0],negative=['4',0],
                      vae=['1',2],upscale_model=['40',0],upscale_by=1.5,seed=recipe['seed'],steps=preset.tile_steps,cfg=cfg,
                      sampler_name=sampler,scheduler=scheduler,denoise=.20,mode_type='Linear',tile_width=768,
                      tile_height=768,mask_blur=8,tile_padding=32,seam_fix_mode='None',seam_fix_denoise=1.,
                      seam_fix_width=64,seam_fix_mask_blur=8,seam_fix_padding=16,force_uniform_tiles=True,
                      tiled_decode=False,batch_size=1)
-    image = detail_regions(graph, ['47',0], recipe, files, 'face')
+    image = ['47',0]
     return finish_sd15(graph, image, recipe, files, CLASSIC, 2160, final_upscaler)
 
 def sdxl_hires_size(width, height):
@@ -493,9 +498,9 @@ def tiled_refinement(graph, recipe, files, image):
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
-    if method in BASE_METHODS and recipe.get('detail'):
+    if method in BASE_METHODS and (recipe.get('detail') or recipe.get('feet')):
         graph = {'8': node('LoadImage', image=filename)}
-        image = detail_regions(graph, ['8', 0], recipe, files, 'hand', 'face')
+        image = detail_regions(graph, ['8', 0], recipe, files)
         graph['99'] = save(image, 'variant')
         return graph
     if method in LCM_METHODS:
@@ -513,12 +518,10 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
-    if method == TILED:
-        if TILED not in methods_for(recipe['model']):
-            raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
-        image = detail_regions(graph, image, recipe, files, 'hand')
-    elif method == PROCEDURES[1]:
-        image = detail_regions(graph, image, recipe, files, 'hand', 'face')
+    if method == TILED and TILED not in methods_for(recipe['model']):
+        raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
+    if method in UPSCALE_TARGET_METHODS:
+        image = detail_regions(graph, image, recipe, files)
     input_width, input_height = recipe['width'], recipe['height']
     w, h = upscale_target if method in UPSCALE_TARGET_METHODS and upscale_target else target_size(input_width, input_height, height)
     if method in LATENT_METHODS:
@@ -548,7 +551,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
             graph['16']=sample(recipe,['15',0],second_pass=method,turbo=turbo)
             latent=['16',0]
         graph['17']=node('VAEDecode',samples=latent,vae=['1',2])
-        image = detail_regions(graph, ['17',0], recipe, files, 'hand', 'face')
+        image = detail_regions(graph, ['17',0], recipe, files)
         input_width, input_height = hires_size(method, input_width, input_height)
     if method == SD15_PIXEL:
         working = (input_width * 2, input_height * 2)
@@ -559,7 +562,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['51'] = node('VAEEncode', pixels=['50',0], vae=['1',2])
         graph['52'] = sample(recipe, ['51',0], second_pass=SD15_PIXEL)
         graph['53'] = node('VAEDecode', samples=['52',0], vae=['1',2])
-        image = detail_regions(graph, ['53',0], recipe, files, 'hand', 'face')
+        image = detail_regions(graph, ['53',0], recipe, files)
         return finish_sd15(graph, image, recipe, files, method, height, final_upscaler)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
                           upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h))
@@ -575,7 +578,6 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     image = ['50', 0]
     if method == TILED:
         refined = tiled_refinement(graph, recipe, files, image)
-        refined = detail_regions(graph, refined, recipe, files, 'face')
         graph['54'] = resize(refined, w, h)
         image = ['54', 0]
     elif refine and method not in LATENT_METHODS:
@@ -583,7 +585,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['51'] = node('VAEEncode', pixels=image, vae=['1', 2])
         graph['52'] = sample(recipe, ['51', 0], second_pass=PROCEDURES[2])
         graph['53'] = node('VAEDecode', samples=['52', 0], vae=['1', 2])
-        image = detail_regions(graph, ['53', 0], recipe, files, 'hand', 'face')
+        image = detail_regions(graph, ['53', 0], recipe, files)
         graph['54'] = resize(image, w, h)
         image = ['54', 0]
     graph['99'] = save(image, 'variant')

@@ -308,7 +308,7 @@ class Store:
         # Resolve optional dependencies against exactly the installed portable Python.
         # Publish nodes and packages together, so cancellation can safely be retried.
         script = RES/'assets/detail_backend.py'
-        version = hashlib.sha256(script.read_bytes() + ''.join(s['sha256'] for s in CAT['detailer']).encode()).hexdigest()[:16]
+        version = hashlib.sha256(script.read_bytes() + ''.join(s['sha256'] for s in (*CAT['detail_face_hand'], *CAT['detailer'])).encode()).hexdigest()[:16]
         target = runtime_root(key)/'dreamhild-detailer'/version
         with exclusive('setup-detailer-'+key, self.event):
             if target.is_dir():

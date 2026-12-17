@@ -818,7 +818,7 @@
       "source_path": "split_files/vae/qwen_image_vae.safetensors"
     }
   ],
-  "detailer": [
+  "detail_face_hand": [
     {
       "path": "models/ultralytics/bbox/face_yolov8m.pt",
       "url": "https://huggingface.co/Bingsu/adetailer/resolve/53cc19de382014514d9d4038601d261a7faa9b7b/face_yolov8m.pt",
@@ -830,7 +830,9 @@
       "url": "https://huggingface.co/Bingsu/adetailer/resolve/53cc19de382014514d9d4038601d261a7faa9b7b/hand_yolov8s.pt",
       "size": 22507643,
       "sha256": "70b540063fbc385736d8258970744a4afbc4cbf7932134bae3b24cdadeadec06"
-    },
+    }
+  ],
+  "detailer": [
     {
       "path": "downloads/ComfyUI-Impact-Pack-cefd6ec120317b39b02d7ee441dca09b431014a7.zip",
       "url": "https://codeload.github.com/ltdrdata/ComfyUI-Impact-Pack/zip/cefd6ec120317b39b02d7ee441dca09b431014a7",
@@ -842,6 +844,14 @@
       "url": "https://codeload.github.com/ltdrdata/ComfyUI-Impact-Subpack/zip/b4bf952cde06df01eb3deff27d6dc6a9fc9d464a",
       "size": 27610,
       "sha256": "08afbbe5c76c928fc7b0240087eaa1e3538c09d3ee8f64f5a79553fc7b55bd5e"
+    }
+  ],
+  "detail_foot": [
+    {
+      "path": "models/ultralytics/bbox/foot_yolov8x_v2.pt",
+      "url": "https://huggingface.co/MonetEinsley/ADetailer_CM/resolve/f412457a0e30eddfc5570bd8104cdb53605bfc59/foot_yolov8x_v2.pt",
+      "size": 136712062,
+      "sha256": "9f39f32ab83b43002ca466605603b6c6dcff124ecfb23dab1c74c36ecb95cb4b"
     }
   ],
   "detail_sam": [

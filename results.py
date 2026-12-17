@@ -64,12 +64,14 @@ def saved_variant(base, number, label, *, latent=False):
                     name in ('-'.join(entry[field].split()) for field in ('name', 'name_en'))):
                 return dict(recipe, method='lut', lut={'id':key, 'strength':int(strength)})
         return dict(method='view', file_number=number, saved_label=label)
-    if label.startswith('Detail-') and base['model'] in DETAIL_MODELS:
-        base_method = dict(zip(('Base', 'Base-LCM', 'Base-DMD2'), BASE_METHODS)).get(label[7:])
+    if base['model'] in DETAIL_MODELS and label.startswith(('Detail-', 'Feet-')):
+        for prefix, field in (('Detail-', 'detail'), ('Feet-', 'feet')):
+            if label.startswith(prefix):
+                recipe[field] = True
+                label = label[len(prefix):]
+        base_method = dict(zip(('Base', 'Base-LCM', 'Base-DMD2'), BASE_METHODS)).get(label)
         if base_method in methods_for(base['model']):
-            return dict(recipe, method=base_method, detail=True)
-        label = label[7:]
-        recipe['detail'] = True
+            return dict(recipe, method=base_method)
     sd15 = base['model'] in SD15
     method = PROCEDURES[1]
     rest = label

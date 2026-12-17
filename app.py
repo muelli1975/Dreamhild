@@ -68,14 +68,14 @@ SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES,
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
 
-OUTPUT_KEYS = ('detail', 'method', 'height', 'side_pixels', 'up', 'final_up')
+OUTPUT_KEYS = ('detail', 'feet', 'method', 'height', 'side_pixels', 'up', 'final_up')
 
 
 def processing_settings(settings):
     saved = settings.get('processing_by_compute')
     if not isinstance(saved, dict):
         return {}
-    return {group: {k: options[k] for k in OUTPUT_KEYS if isinstance(options.get(k), bool if k=='detail' else str)}
+    return {group: {k: options[k] for k in OUTPUT_KEYS if isinstance(options.get(k), bool if k in ('detail','feet') else str)}
             for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
 
 
@@ -154,6 +154,7 @@ class App:
         self.side_pixels=tk.StringVar(value='2160')
         self.up=tk.StringVar(value=UPSCALERS['ultra'])
         self.detail=tk.BooleanVar(value=False)
+        self.feet=tk.BooleanVar(value=False)
         self.glasses=tk.BooleanVar(value=False)
         self.final_up=tk.StringVar(value=UPSCALERS['ultra'])
         self.seed=tk.StringVar()
@@ -408,9 +409,11 @@ class App:
         self.method_hints.bind_menu(self.method_menu)
         self.detail_check = checkbox(method_row,tr('Gesichter und Hände verfeinern'),self.detail)
         self.detail_check.grid(row=1,column=1,sticky='w',pady=(4,0))
-        self.controls.append((self.detail_check,'normal'))
-        self.detail_hint = ModelHints(self.detail_check, lambda:'detail', lambda:self.language,
-                                     lambda _:tr('Erkannte Hände und Gesichter mit dem ursprünglichen Bildmodell lokal nachbearbeiten. Bei Base entsteht eine eigene Variante.'))
+        self.feet_check = checkbox(method_row,tr('Füße verfeinern'),self.feet)
+        self.feet_check.grid(row=2,column=1,sticky='w',pady=(2,0))
+        self.controls.extend(((self.detail_check,'normal'), (self.feet_check,'normal')))
+        self.detail_hint = ModelHints(self.detail_check, lambda:'detail', lambda:self.language, self.detail_tooltip)
+        self.feet_hint = ModelHints(self.feet_check, lambda:'feet', lambda:self.language, self.detail_tooltip)
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(5,0))
         scaling.columnconfigure(0,minsize=label_width)
@@ -526,7 +529,7 @@ class App:
         button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(4,0))
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
-        for v in (self.height,self.side_pixels,self.method,self.format,self.detail):v.trace_add('write',lambda *_:self.refresh())
+        for v in (self.height,self.side_pixels,self.method,self.format,self.detail,self.feet):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
         last=self.settings['last'].copy()
@@ -543,7 +546,7 @@ class App:
             self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
         self.refresh()
         self.preset_update=None
-        for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.side_pixels,self.seed,self.count,self.glasses,self.detail):
+        for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.side_pixels,self.seed,self.count,self.glasses,self.detail,self.feet):
             variable.trace_add('write',self.schedule_preset_update)
         for field in (self.prompt,self.negative):
             field.edit_modified(False)
@@ -623,7 +626,7 @@ class App:
             return
         self.language = configure_language(code)
         self.language_button.configure(text=LANGUAGES[self.language])
-        for hint in (self.glasses_hint, self.detail_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.size_hints):
+        for hint in (self.glasses_hint, self.detail_hint, self.feet_hint, self.embeddings.hint, self.up_hints, self.final_hints, self.model_hints, self.method_hints, self.size_hints):
             hint.hide()
         self.fill_upscale_menu()
         relabel_controls(self.win)
@@ -742,10 +745,15 @@ class App:
     def sync_model(self):
         key=identity(MODELS,self.model.get())
         self.detail_check.configure(text=tr('Gesichter und Hände verfeinern'))
+        self.feet_check.configure(text=tr('Füße verfeinern'))
         if key in DETAIL_MODELS and not UNIX_RUNTIME:
             self.detail_check.grid()
+            self.feet_check.grid()
         else:
             self.detail_check.grid_remove()
+            self.feet_check.grid_remove()
+            if self.feet.get():
+                self.feet.set(False)
             if self.detail.get():
                 self.detail.set(False)
         self.glasses_check.configure(text=tr('3D-Brille'))
@@ -867,7 +875,7 @@ class App:
 
     def state(self):
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),glasses=self.glasses.get(),
-                    **({'detail': True} if self.detail.get() else {}),height=self.height.get(),**({'side_pixels':self.side_pixels.get()} if self.height.get() in sizes.CUSTOM else {}),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
+                    **({'detail': True} if self.detail.get() else {}), **({'feet': True} if self.feet.get() else {}),height=self.height.get(),**({'side_pixels':self.side_pixels.get()} if self.height.get() in sizes.CUSTOM else {}),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
     def unavailable_choice(self,state):
@@ -889,6 +897,7 @@ class App:
             self.size_explicit = bool(size_explicit) if size_explicit is not None else self.format.get() != default
         elif previous != self.prompt_model:
             self.switch_model_size(previous, self.prompt_model)
+        self.feet.set(d.get("feet") is True and self.prompt_model in DETAIL_MODELS and not UNIX_RUNTIME)
         self.detail.set(d.get("detail") is True and self.prompt_model in DETAIL_MODELS and not UNIX_RUNTIME)
         self.glasses.set(d.get("glasses") is True)
         self.sync_model()
@@ -1242,6 +1251,8 @@ class App:
                 label += ' · Lanczos'
         if recipe.get('detail'):
             label += ' · ' + tr('Gesichter und Hände')
+        if recipe.get('feet'):
+            label += ' · ' + tr('Füße')
         if recipe.get('final_upscaler'):
             label += ' → ' + UPSCALERS[recipe['final_upscaler']]
         prefix=tr('Bild {} · ', recipe.get('variation', 1)) if recipe.get('variation_count',1)>1 else ''
@@ -1448,12 +1459,13 @@ class App:
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k.endswith('_hires'):
                 files['classic_first'],files['siax']=paths
-            elif k in ('dmd','glasses','lcm','detail_sam'):files[k]=paths[0]
+            elif k in ('dmd','glasses','lcm','detail_sam','detail_foot'):files[k]=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
+            elif k=='detail_face_hand':
+                files['detail_face'],files['detail_hand'] = paths
             elif k=='detailer':
-                files['detail_face'],files['detail_hand'] = paths[:2]
-                files['detail_runtime'] = store.detail_runtime(self.runtime_key, paths[2:])
+                files['detail_runtime'] = store.detail_runtime(self.runtime_key, paths)
             elif k=='vosr':
                 # Store resolves individual files. Keep the upstream bundle together.
                 root=paths[0].parents[2]
@@ -1580,10 +1592,25 @@ class App:
             return self.upscale_size((width,height))[1]
         return selected_height(self.method.get(),self.height.get(),width,height)
 
+    def detail_tooltip(self, region):
+        action = tr('Erkannte Füße lokal nachzeichnen (Denoise 0,40).') if region == 'feet' else tr(
+            'Erkannte Gesichter (Denoise 0,35) und Hände (0,50) lokal nachzeichnen.')
+        method = self.method.get()
+        if method in BASE_METHODS:
+            return action + ' ' + tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.')
+        if method in UPSCALE_TARGET_METHODS:
+            timing = tr('Die Korrektur erfolgt vor dem Hochskalieren.')
+        elif method == CLASSIC:
+            timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Ultimate-Kacheldurchgang.')
+        else:
+            timing = tr('Die Korrektur erfolgt nach dem letzten Hires-Samplerschritt.')
+        return ' '.join((action, timing, tr('Die fertige Variante enthält die Korrektur. Das Grundbild bleibt zum Vergleich erhalten.')))
+
     def scale_variant(self):
         return (self.method.get()==PROCEDURES[1] and self.variant is not None
                 and (self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,TILED,PROCEDURES[2]) or
-                     (self.variant[1].get('detail') and self.variant[1]['method'] in BASE_METHODS and not self.detail.get())))
+                     ((self.variant[1].get('detail') or self.variant[1].get('feet')) and self.variant[1]['method'] in BASE_METHODS
+                      and not (self.detail.get() or self.feet.get()))))
 
     def variant_hint(self):
         if not self.base:
@@ -1663,7 +1690,7 @@ class App:
         if classic and preset:
             summary+=f' · {preset.first} → Siax'
         self.summary.set(summary)
-        can_apply = bool(self.base and self.base[1]['model'] in self.available_models and (target or shared_targets or (self.detail.get() and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
+        can_apply = bool(self.base and self.base[1]['model'] in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
                          and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
         needs_output = separate_output and target > hires_size(method,w,h)[1]
@@ -1756,17 +1783,22 @@ class App:
             self.status.set(str(exc))
             return
         height=exact[1] if exact else self.output_height(source_size)
-        detail = self.detail.get() and recipe['model'] in DETAIL_MODELS and not UNIX_RUNTIME
-        has_variant = bool(height or detail)
+        supported = recipe['model'] in DETAIL_MODELS and not UNIX_RUNTIME
+        detail, feet = self.detail.get() and supported, self.feet.get() and supported
+        has_variant = bool(height or detail or feet)
         refine=method in (PROCEDURES[2],TILED,CLASSIC,*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
         ordinary = ordinary_method(method)
         up=identity(UPSCALERS,(self.final_up if ordinary==SD15_LATENT else self.up).get())
         keys=[self.runtime_key]
+        if detail or feet:
+            keys.append('detailer')
         if detail:
-            keys.extend(('detailer', 'detail_sam'))
-        if not reuse or refine or detail:
+            keys.extend(('detail_face_hand', 'detail_sam'))
+        if feet:
+            keys.append('detail_foot')
+        if not reuse or refine or detail or feet:
             keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
             keys.extend(sorted(active_embeddings(recipe['negative'])))
             if use_glasses(recipe):keys.append('glasses')
@@ -1830,11 +1862,13 @@ class App:
                         if reuse or method not in (CLASSIC,*LATENT_METHODS):
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', tr(METHOD_NAMES[method])))
-                        graph=output_graph(dict(current,detail=detail),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
+                        graph=output_graph(dict(current,detail=detail,feet=feet,compute=self.active_compute),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
                                            final_upscaler=final_up,upscale_target=exact)
                         variant=dict(current,source=base.name,method=method,upscaler=applied_up,height_output=height)
                         if detail:
                             variant['detail']=True
+                        if feet:
+                            variant['feet']=True
                         if final_up:
                             variant['final_upscaler']=final_up
                         preview_size=exact or target_size(current['width'],current['height'],height)

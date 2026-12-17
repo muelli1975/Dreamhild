@@ -57,9 +57,10 @@ def variant_label(recipe):
         from looks import catalog
         name = lut_label(catalog()[recipe['lut']['id']])
         return f"LUT-{'-'.join(name.split())}-{recipe['lut']['strength']}"
-    if recipe.get('detail'):
+    if recipe.get('detail') or recipe.get('feet'):
         name = {BASE_METHODS[0]: 'Base', BASE_METHODS[1]: 'Base-LCM', BASE_METHODS[2]: 'Base-DMD2'}.get(method)
-        return 'Detail-' + (name or variant_label(dict(recipe, detail=False)))
+        prefix = ('Detail-' if recipe.get('detail') else '') + ('Feet-' if recipe.get('feet') else '')
+        return prefix + (name or variant_label(dict(recipe, detail=False, feet=False)))
     final = recipe.get('final_upscaler')
     suffix = '-' + UPSCALER_NAMES[final] if final else ''
     if method == CLASSIC:

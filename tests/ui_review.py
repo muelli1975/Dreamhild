@@ -104,6 +104,7 @@ def check_method_menu(app, win, sizes, folder):
                 menu = app.method_menu
                 available = key not in DISTILLED
                 assert bool(app.detail_check.winfo_ismapped()) == available
+                assert bool(app.feet_check.winfo_ismapped()) == available
                 if available:
                     assert app.detail_check.cget('text') == tr('Gesichter und Hände verfeinern')
                     assert not app.detail.get()
@@ -111,6 +112,12 @@ def check_method_menu(app, win, sizes, folder):
                     assert app.state()['detail'] is True
                     app.detail_check.toggle()
                     assert 'detail' not in app.state()
+                    assert app.feet_check.cget('text') == tr('Füße verfeinern')
+                    app.feet_check.toggle()
+                    assert app.state()['feet'] and 'detail' not in app.state()
+                    assert tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.') in app.detail_tooltip('feet')
+                    app.feet_check.toggle()
+                    assert 'feet' not in app.state()
                 assert str(menu.cget('disabledforeground')) == GOLD
                 index = 0
                 for heading, choices in method_groups(key):

@@ -45,7 +45,8 @@ STAGES = {
 def stage_label(node_id, node, recipe):
     kind = node['class_type']
     if kind=='FaceDetailer':
-        return tr('Hände werden verfeinert' if node_id=='redraw-hand' else 'Gesichter werden verfeinert')
+        return tr({'redraw-hand':'Hände werden verfeinert', 'redraw-foot':'Füße werden verfeinert'}.get(
+            node_id, 'Gesichter werden verfeinert'))
     if kind=='LoraLoaderModelOnly' and node_id=='80':
         return tr('LCM-LoRA wird geladen')
     if kind=='LoraLoader' and node_id=='9':
@@ -116,7 +117,7 @@ class Engine:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
         if 'detail_runtime' in files:
             config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
-            config['detail_bbox'] = {'base_path':str(files['detail_face'].parent), 'ultralytics_bbox':'.'}
+            config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
         if tiled_refine or 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in

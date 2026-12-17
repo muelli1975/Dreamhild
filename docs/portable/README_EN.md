@@ -21,7 +21,9 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 
 **Hires Fix · Tiled** uses the selected upscaler and the same output sizes as **Upscale**, including a fixed height of 4320 px. MultiDiffusion refines the upscaled image at 0.30 denoise. At each step it averages the original model’s predictions where tiles overlap. SD 1.5 uses 512 px tiles. SDXL, Illustrious, Pony, FLUX.1 Schnell and FLUX.2 Klein use 1024 px tiles.
 
-**Refine faces and hands** redraws detected hands (denoise 0.50) and faces (0.35) with the original image model. The option is available for SD 1.5, SDXL, Illustrious and Pony. The first use downloads the detectors, ComfyUI extensions and SAM ViT-B weights (375 MB). SAM refines the face mask. Hands use a rectangular mask with feathered edges. Base keeps the original image for comparison with the refined variant.
+**Refine faces and hands** and **Refine feet** are independent options on Windows for SD 1.5, SDXL, Illustrious and Pony. The original image model redraws detected faces at denoise 0.35, hands at 0.50 and feet at 0.40. Each processed region uses 15 steps for SD 1.5 on CPU and 20 otherwise. SAM ViT-B refines the face mask. Hands and feet use a rectangular mask with feathered edges. First use downloads the required detectors and extensions. Only foot refinement needs the foot detector (137 MB).
+
+The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Upscale** and **Hires Fix · Tiled** refine before upscaling. **Hires Fix · Ultimate** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
 
 **Hires Fix · Upscaler** refines the upscaled image with the selected image model: at the target size for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. **Hires Fix · Latent** refines in latent space.
 
