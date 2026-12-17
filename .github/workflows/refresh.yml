@@ -1,116 +1,16 @@
-name: Refresh Dreamhild 1.0 release packages
+name: Publish verified Hires menu update
 on:
   push:
-    branches: [release/refresh-1.0]
+    branches: [release/publish-hires-1.0]
 permissions:
   contents: read
 jobs:
-  native:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            filename: Dreamhild_1.0_Linux_x64.tar.gz
-            compute: cpu
-          - os: macos-15
-            filename: Dreamhild_1.0_macOS_AppleSilicon.zip
-            compute: mps
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
-    env:
-      ARCHIVE: ${{ matrix.filename }}
-      COMPUTE: ${{ matrix.compute }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install virtual display for Ubuntu
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
-      - name: Build native portable package
-        run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
-      - name: Test source contracts with the packaged interpreter
-        run: package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
-      - name: Archive and extract into a fresh path with spaces
-        run: |
-          set -eu
-          mkdir -p dist extracted
-          if [[ $RUNNER_OS == Linux ]]; then
-            tar -C package -czf "dist/$ARCHIVE" Dreamhild
-            tar -C extracted -xzf "dist/$ARCHIVE"
-          else
-            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
-            ditto -x -k "dist/$ARCHIVE" extracted
-            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
-          fi
-          rm -rf package/Dreamhild
-          mv extracted/Dreamhild 'extracted/Dreamhild portable'
-          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
-          root="$PWD/extracted/Dreamhild portable"
-          echo "PACKAGE=$root" >> "$GITHUB_ENV"
-          cmp LICENSE "$root/LICENSE"
-          while IFS= read -r -d '' file; do
-            cmp "$file" "$root/_internal/$file"
-          done < <(find notices -type f -print0)
-          test -s "$root/_internal/notices/runtime/INDEX.md"
-          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
-          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
-          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
-          test ! -e "$root/presets" && test ! -e "$root/prompts"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.filename }}
-          path: dist/*
-          if-no-files-found: error
-      - name: Launch the extracted application and check its controls
-        timeout-minutes: 5
-        run: |
-          if [[ $RUNNER_OS == Linux ]]; then
-            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
-          else
-            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
-          fi
-          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.0
-      - name: Render base images and both LCM refinements on the native device
-        run: |
-          "$PACKAGE/runtime/python/bin/python3.12" tests/unix_smoke.py "$PACKAGE" --compute "$COMPUTE"
-          if [[ $RUNNER_OS == macOS ]]; then
-            "$PACKAGE/runtime/python/bin/python3.12" tests/unix_smoke.py "$PACKAGE" --compute cpu
-          fi
-      - name: Check native controls, cancellation and real Qwen and Gemma translation
-        run: |
-          gui=()
-          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a); fi
-          ${gui[@]:+"${gui[@]}"} "$PACKAGE/runtime/python/bin/python3.12" tests/unix_gui.py "$PACKAGE"
-      - name: Verify that the initialized application can move
-        run: |
-          mv "$PACKAGE" 'extracted/Dreamhild moved'
-          root="$PWD/extracted/Dreamhild moved"
-          "$root/runtime/python/bin/python3.12" -I - "$root" <<'PYTHON'
-          import subprocess, sys
-          from pathlib import Path
-          root = Path(sys.argv[1])
-          sys.path.insert(0, str(root / '_internal'))
-          import storage
-          from platform_runtime import compute_probe
-          for device, key in storage.RUNTIMES.items():
-              assert storage.runtime_ready(key), key
-              probe = 'import sys; from pathlib import Path; assert Path(sys.base_prefix) == Path(sys.argv[1]); '
-              subprocess.run([storage.runtime_python(key), '-I', '-c', probe + compute_probe(device),
-                              root / 'runtime/python'], check=True)
-          PYTHON
-      - name: Show diagnostics
-        if: failure()
-        run: tail -n 65 extracted/Dreamhild*/logs/*.log || true
   publish:
-    needs: native
     runs-on: ubuntu-24.04
-    timeout-minutes: 80
+    timeout-minutes: 160
     permissions:
       contents: write
-      actions: read
+      actions: write
     concurrency: dreamhild-v1-0-release-assets
     env:
       GH_TOKEN: ${{ github.token }}
@@ -118,6 +18,21 @@ jobs:
       SOURCE_SHA: eb0b95dd63ea63b3113035bbf7e0d0c939fe1ed2
       WINDOWS_RUN: '50013699098'
     steps:
+      - name: Verify the tested native artifacts
+        run: |
+          set -eu
+          id=50013851539
+          test "$(gh api "repos/$GH_REPO/actions/runs/$id" --jq .head_sha)" = 5fa704d6603c97ad373cb8c6380a6194c7a47e49
+          for i in {1..150}; do
+            done_count=$(gh api "repos/$GH_REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name | startswith("native (")) | select(.conclusion=="success")] | length')
+            test "$done_count" != 2 || break
+            gh api "repos/$GH_REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name | startswith("native (")) | select(.conclusion!=null and .conclusion!="success")] | length' | grep -qx 0
+            sleep 40
+          done
+          test "$done_count" = 2
+          if [[ $(gh api "repos/$GH_REPO/actions/runs/$id" --jq .status) != completed ]]; then
+            gh api --method POST "repos/$GH_REPO/actions/runs/$id/cancel"
+          fi
       - name: Confirm the matching Windows release build passed
         run: |
           set -eu
@@ -131,10 +46,14 @@ jobs:
           path: release
       - uses: actions/download-artifact@v4
         with:
+          run-id: 50013851539
+          github-token: ${{ github.token }}
           name: Dreamhild_1.0_macOS_AppleSilicon.zip
           path: mac
       - uses: actions/download-artifact@v4
         with:
+          run-id: 50013851539
+          github-token: ${{ github.token }}
           name: Dreamhild_1.0_Linux_x64.tar.gz
           path: linux
       - name: Verify and replace public packages
@@ -154,26 +73,27 @@ jobs:
           note = json.loads(Path('/tmp/original-release.json').read_text())
           assert not note['isDraft']
           files = sorted(Path('.').iterdir())
-          old = {a['name']: a for a in note['assets']}
+          suffix = '.stage-50013851539'
+          old = {a['name']: a for a in note['assets'] if not a['name'].endswith(suffix)}
           assert set(old) == {p.name for p in files}
           def gh(*args):
               return subprocess.check_output(['gh', *args], text=True)
           def rename(asset, name):
-              gh('api', '-X','PATCH', f"repos/{repo}/releases/assets/{asset['id']}", '-f', f'name={name}')
+              gh('api', '-X','PATCH', asset['apiUrl'], '-f', f'name={name}')
           def assets():
               return {v['name']: v for v in json.loads(gh('release','view','v1.0','--json','assets'))['assets']}
           def digest(p):
               with p.open('rb') as f:
                   return 'sha256:' + hashlib.file_digest(f,'sha256').hexdigest()
           digests = {p.name: digest(p) for p in files}
-          suffix = '.stage-' + os.environ['GITHUB_RUN_ID']
           staged = {}
           moved, installed = [], []
           try:
               for p in files:
                   tmp = p.with_name(p.name + suffix)
                   os.link(p, tmp)
-                  gh('release','upload','v1.0',str(tmp))
+                  if tmp.name not in assets():
+                      gh('release','upload','v1.0',str(tmp))
                   staged[p.name] = assets()[tmp.name]
                   assert staged[p.name]['digest'] == digests[p.name]
               for p in files:
@@ -195,10 +115,10 @@ jobs:
               for n in reversed(moved):
                   rename(old[n], n)
               for n, asset in staged.items():
-                  gh('api','-X','DELETE',f"repos/{repo}/releases/assets/{asset['id']}")
+                  gh('api','-X','DELETE',asset['apiUrl'])
               raise
           for p in files:
-              gh('api','-X','DELETE',f"repos/{repo}/releases/assets/{old[p.name]['id']}")
+              gh('api','-X','DELETE',old[p.name]['apiUrl'])
           assert {n:a['digest'] for n,a in assets().items()} == digests
           print(Path('SHA256SUMS.txt').read_text())
           PY
