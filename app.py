@@ -1613,7 +1613,13 @@ class App:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
-        self.up_label.configure(text=tr('Hires-Upscaler') if ordinary==SD15_PIXEL else 'Upscaler')
+        output_only = method in (LATENT, LATENT_TWO_PASS, TURBO)
+        up_label = 'Upscaler'
+        if ordinary==SD15_PIXEL:
+            up_label = 'Hires-Upscaler'
+        elif output_only:
+            up_label = 'Ausgabe-Upscaler'
+        self.up_label.configure(text=tr(up_label))
         for control in (self.up_label,self.upbox):
             if ordinary in (CLASSIC,SD15_LATENT):
                 control.grid_remove()
@@ -1645,7 +1651,7 @@ class App:
             else:
                 bw,bh=self.upscale_size(source_size,variant=extend) if pure else target_size(*source_size,self.output_height(source_size))
                 needs_up |= uses_upscaler(method,*source_size,bh)
-                needs_output |= separate_output and bh > hires_size(method,w,h)[1]
+                needs_output |= separate_output and bh > hires_size(method,*source_size)[1]
                 label='Variante berechnen · {} × {}'
                 if extend:
                     label='Variante verkleinern · {} × {}' if bh<source_size[1] else 'Variante vergrößern · {} × {}'
@@ -1654,7 +1660,8 @@ class App:
         self.apply.configure(text=variant_text,
                              state='normal' if can_apply and not self.busy else 'disabled')
         self.inactive_output.set(tr('Direkt speichern') if target==hires_size(method,w,h)[1] else 'Lanczos')
-        self.upbox.configure(state='normal' if needs_up and not self.busy else 'disabled')
+        self.upbox.configure(textvariable=self.inactive_output if output_only and not needs_up else self.up,
+                             state='normal' if needs_up and not self.busy else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
                                  state='normal' if needs_output and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.last_seed is not None else 'disabled')

@@ -91,6 +91,7 @@ def check_method_menu(app, win, sizes, folder):
     from dreamhild_workflows import MODELS, LCM_PIXEL, TURBO_BASE, LCM_BASE, target_size
     from language import tr
     from theme import GOLD
+    from dreamhild_workflows import LATENT, TURBO, WORK_SIZE, SD15_LATENT, hires_size
     original = app.state()
     original_lang = app.language
     original_geometry = win.geometry()
@@ -121,6 +122,16 @@ def check_method_menu(app, win, sizes, folder):
                         base_size = tuple(map(int,app.format.get().split(' × ')))
                         output = base_size if method in (PROCEDURES[0], LCM_BASE, TURBO_BASE) else target_size(*base_size,2160)
                         assert app.summary.get() == tr('Ausgabe  {} × {} px',*output), (key,method,lang)
+                        if method in (LATENT,LATENT_TWO_PASS,TURBO):
+                            assert app.up_label.cget('text') == tr('Ausgabe-Upscaler')
+                            selected = app.up.get()
+                            app.height.set(WORK_SIZE)
+                            assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == tr('Direkt speichern')
+                            app.height.set('2160 px Höhe')
+                            working_height = hires_size(method,*base_size)[1]
+                            if working_height < 2160:
+                                assert app.upbox.instate(['!disabled']) and app.upbox.cget('text') == selected
+                            assert app.up.get() == selected
                         check_menu_text(app.methodbox,METHOD_NAMES[method])
                         index += 1
                 assert menu.index('end') == index-1
@@ -135,6 +146,14 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+    app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
+    assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == 'Lanczos'
+    # Only the smaller source needs an output upscaler at the same target height.
+    app.restore(dict(model=MODELS['dream'],size='512 × 768',method=SD15_LATENT,height='1080 px Höhe'))
+    assert app.final_box.instate(['disabled'])
+    with patch.object(app,'base',(None,dict(model='dream'),0)), patch.object(app,'base_image',Image.new('RGB',(768,512))):
+        app.refresh()
+        assert app.final_box.instate(['!disabled']) and app.final_box.cget('text') == app.final_up.get()
     app.change_language(original_lang)
     app.restore(original)
     win.geometry(original_geometry)
