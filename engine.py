@@ -19,7 +19,7 @@ from PIL import Image
 import websocket
 from upscalers import UPSCALERS
 from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
-from platform_runtime import device_type
+from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
@@ -150,6 +150,9 @@ class Engine:
         if custom_nodes:
             args.extend(['--whitelist-custom-nodes', *custom_nodes])
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
+        if self.compute == MPS:
+            # Apple's MPS decoder can abort the server at full SDXL resolution.
+            args.append('--cpu-vae')
         if self.compute == CPU:
             args.append('--cpu')
             log = TechnicalLog(ROOT/'logs/backend.log')

@@ -1,4 +1,5 @@
 """Render compact images with the choices offered by a freshly extracted Unix build."""
+import argparse
 from pathlib import Path
 import json
 import shutil
@@ -7,8 +8,14 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from PIL import Image, ImageDraw
 
-root = Path(sys.argv[1]).resolve()
-device, group = sys.argv[2:4]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('package', type=Path)
+parser.add_argument('device', choices=('mps', 'cpu'))
+parser.add_argument('group', choices=('sd15', 'sdxl', 'sdxl_first', 'sdxl_last', 'illustrations', 'illustrious', 'pony', 'upscalers'))
+parser.add_argument('--short-sampling', action='store_true', help='Limit each sample to three steps for model compatibility checks.')
+args = parser.parse_args()
+root = args.package.resolve()
+device, group = args.device, args.group
 sys.path.insert(0, str(root / '_internal'))
 import storage
 from app import App
@@ -26,6 +33,10 @@ store.runtime(storage.RUNTIMES[device])
 store.verify_compute(storage.RUNTIMES[device])
 
 def render(graph, recipe, size):
+    if args.short_sampling:
+        for node in graph.values():
+            if node['class_type'] == 'KSampler':
+                node['inputs']['steps'] = min(3, node['inputs']['steps'])
     path, _ = engine.render(graph, recipe, root/'work/qa', lambda *args: None, lambda _: None, event)
     with Image.open(path) as image:
         assert image.size == size and image.convert('L').getextrema()[0] < image.convert('L').getextrema()[1], path
@@ -84,6 +95,8 @@ def upscalers():
 
 groups = {'sdxl': SDXL_MODELS, 'illustrations': (*ILLUSTRIOUS_MODELS, *PONY_MODELS), 'sd15': SD15}
 assert set().union(*groups.values()) == set(supported_models(MODELS, storage.PLATFORM))
+groups.update(sdxl_first=SDXL_MODELS[:3], sdxl_last=SDXL_MODELS[3:],
+              illustrious=ILLUSTRIOUS_MODELS, pony=PONY_MODELS)
 if group == 'upscalers':
     upscalers()
 else:

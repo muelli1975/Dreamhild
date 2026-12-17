@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import tkinter as tk
 from threading import Event
-from time import monotonic, sleep
+from time import monotonic
 
 root = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(root / '_internal'))
@@ -16,16 +16,21 @@ from storage import DEFAULT_COMPUTE, ROOT, Store, check
 assert ROOT == root and Path(sys.executable).is_relative_to(root / 'runtime/python')
 win = tk.Tk()
 errors = []
+sys.unraisablehook = lambda event: errors.append(event.exc_value)
 win.report_callback_exception = lambda kind, exc, tb: errors.append(exc)
 app = App(win)
 
 def until(done, seconds):
     deadline = monotonic() + seconds
-    while not done() and monotonic() < deadline:
-        win.update()
-        if errors:
-            raise errors[0]
-        sleep(.025)
+    def poll():
+        if errors or done() or monotonic() >= deadline:
+            win.quit()
+        else:
+            win.after(25, poll)
+    win.after(0, poll)
+    win.mainloop()
+    if errors:
+        raise errors[0]
     assert done(), app.status.get()
 
 try:

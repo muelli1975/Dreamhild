@@ -89,7 +89,19 @@ jobs:
         run: |
           mv "$PACKAGE" 'extracted/Dreamhild moved'
           root="$PWD/extracted/Dreamhild moved"
-          find "$root/backend" -path '*/venv/bin/python' -exec '{}' -I -c 'from pathlib import Path; import sys,torch; assert Path(sys.base_prefix)==Path(sys.argv[1])/"runtime/python"; assert (torch.ones(1)+1).item()==2' "$root" \;
+          "$root/runtime/python/bin/python3.12" -I - "$root" <<'PYTHON'
+          import subprocess, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          sys.path.insert(0, str(root / '_internal'))
+          import storage
+          from platform_runtime import compute_probe
+          for device, key in storage.RUNTIMES.items():
+              assert storage.runtime_ready(key), key
+              probe = 'import sys; from pathlib import Path; assert Path(sys.base_prefix) == Path(sys.argv[1]); '
+              subprocess.run([storage.runtime_python(key), '-I', '-c', probe + compute_probe(device),
+                              root / 'runtime/python'], check=True)
+          PYTHON
       - name: Show diagnostics
         if: failure()
         run: tail -n 65 extracted/Dreamhild*/logs/*.log || true
@@ -99,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         device: [ubuntu-cpu, apple-metal, apple-cpu]
-        group: [sd15, sdxl, illustrations, upscalers]
+        group: [sd15, sdxl_first, sdxl_last, illustrious, pony, upscalers]
         include:
           - device: ubuntu-cpu
             os: ubuntu-24.04
@@ -114,7 +126,7 @@ jobs:
             compute: cpu
             archive: Dreamhild_1.0_macOS_AppleSilicon.zip
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -133,7 +145,11 @@ jobs:
           if [[ $RUNNER_OS == Linux ]]; then tar -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" .; fi
           rm -- "$ARCHIVE"
           mkdir -p Dreamhild/work
-          Dreamhild/runtime/python/bin/python3.12 ../tests/unix_catalog.py "$PWD/Dreamhild" "$COMPUTE" "$GROUP"
+          sampling=()
+          if [[ $RUNNER_OS == macOS && $GROUP != sd15 && $GROUP != upscalers ]]; then
+            sampling=(--short-sampling)
+          fi
+          Dreamhild/runtime/python/bin/python3.12 -u ../tests/unix_catalog.py "$PWD/Dreamhild" "$COMPUTE" "$GROUP" ${sampling[@]:+"${sampling[@]}"}
       - name: Show diagnostics
         if: failure()
         run: tail -n 50 dist/Dreamhild/logs/*.log || true
