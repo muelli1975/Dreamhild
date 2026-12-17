@@ -1,0 +1,101 @@
+name: Attach verified native packages to Dreamhild 1.0
+on:
+  push:
+    branches: [release/publish-native-1.0]
+permissions:
+  contents: write
+  actions: read
+concurrency: dreamhild-v1-0-release-assets
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      WINDOWS_SHA: 0af915dff86ee5b0199d4b082ad8fb64a30ce3e2a00a9c2637277a4ac2b565af
+      LINUX: Dreamhild_1.0_Linux_x64.tar.gz
+      MAC: Dreamhild_1.0_macOS_AppleSilicon.zip
+      WINDOWS: Dreamhild_1.0_Windows_x64.zip
+    steps:
+      - name: Wait for the full-size preset test on the final macOS archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          while true; do
+            result=$(gh api "repos/$GH_REPO/actions/runs/49990473153" --jq 'if .status == "completed" then .conclusion else .status end')
+            case "$result" in
+              success) break ;;
+              in_progress|queued|pending|waiting|requested) sleep 45 ;;
+              *) echo "Native verification ended with $result"; exit 1 ;;
+            esac
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.0_Linux_x64.tar.gz
+          run-id: 49969618890
+          github-token: ${{ github.token }}
+          path: ubuntu
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.0_macOS_AppleSilicon.zip
+          run-id: 49990473153
+          github-token: ${{ github.token }}
+          path: mac
+      - name: Verify the pinned tag, installed archives and digest baseline
+        run: |
+          set -euo pipefail
+          for id in 49990473153 49986175070 49975234218 49980398514; do
+            test "$(gh api "repos/$GH_REPO/actions/runs/$id" --jq .conclusion)" = success
+          done
+          test "$(gh api "repos/$GH_REPO/commits/v1.0" --jq .sha)" = 4190e1bccd7c08c707bdb54b3019654950ba0be2
+          gh release view v1.0 --json body,assets,isDraft > before.json
+          jq -e --arg windows "$WINDOWS" --arg digest "sha256:$WINDOWS_SHA" \
+            '.isDraft == false and any(.assets[]; .name == $windows and .digest == $digest)' before.json
+          gh release download v1.0 --pattern SHA256SUMS.txt --dir previous
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          lines = dict(reversed(line.split()) for line in Path('previous/SHA256SUMS.txt').read_text(encoding='utf-8-sig').splitlines() if line.strip())
+          assert lines[os.environ['WINDOWS']] == os.environ['WINDOWS_SHA']
+          assert set(lines) <= {os.environ[k] for k in ('WINDOWS', 'LINUX', 'MAC')}, lines
+          PY
+          (cd ubuntu && sha256sum -c SHA256SUMS.txt && test -s "$LINUX")
+          (cd mac && sha256sum -c SHA256SUMS.txt && test -s "$MAC")
+          printf '%s  %s\n' "$WINDOWS_SHA" "$WINDOWS" > SHA256SUMS.txt
+          (cd ubuntu && sha256sum "$LINUX") >> SHA256SUMS.txt
+          (cd mac && sha256sum "$MAC") >> SHA256SUMS.txt
+      - name: Register both archives and check GitHub's uploaded asset digests
+        run: |
+          set -euo pipefail
+          for path in "ubuntu/$LINUX" "mac/$MAC"; do
+            name=${path#*/}
+            sha=$(sha256sum "$path" | cut -d' ' -f1)
+            existing=$(jq -r --arg n "$name" '.assets[] | select(.name==$n) | .digest' before.json)
+            if [[ -z "$existing" ]]; then gh release upload v1.0 "$path"; else test "$existing" = "sha256:$sha"; fi
+            gh release view v1.0 --json assets | jq -e --arg n "$name" --arg d "sha256:$sha" 'any(.assets[]; .name==$n and .digest==$d)'
+          done
+          if ! cmp -s previous/SHA256SUMS.txt SHA256SUMS.txt; then gh release upload v1.0 SHA256SUMS.txt --clobber; fi
+          gh release download v1.0 --pattern SHA256SUMS.txt --dir verified
+          cmp SHA256SUMS.txt verified/SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Add native platform and start instructions to the bilingual release
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          note = json.loads(pathlib.Path('before.json').read_text())['body']
+          pairs = [
+              ('Erste öffentliche Version / First public release · Windows x64', 'Dreamhild 1.0 · Windows x64 · macOS 15+ (Apple Silicon) · Ubuntu 24.04 x86-64'),
+              ('**Windows x64.** macOS (Apple Silicon) und Ubuntu folgen nach separater Prüfung. SHA256SUMS.txt enthält die Prüfsumme des Windows-Archivs.', '**macOS und Ubuntu.** Das gesamte Archiv in einen beschreibbaren Ordner entpacken. Auf dem Mac Dreamhild.app öffnen (Apple Metal oder CPU), unter Ubuntu ./Start.sh starten (CPU). Bei Apple Metal übernimmt die CPU die VAE-Kodierung und -Dekodierung. Die Mac-App ist ad hoc signiert. Beide Pakete bieten 17 Bildmodelle aus SD 1.5, SDXL, Illustrious und Pony, 21 klassische Upscaler und Lanczos. Die lokale Prompt-Assistenz verwendet die CPU. SHA256SUMS.txt enthält die Prüfsummen aller drei Pakete.'),
+              ('**Windows x64.** macOS (Apple Silicon) and Ubuntu will follow after separate verification. SHA256SUMS.txt contains the Windows archive checksum.', '**macOS and Ubuntu.** Extract the entire archive into a writable folder. Open Dreamhild.app on macOS (Apple Metal or CPU), or run ./Start.sh on Ubuntu (CPU). Apple Metal uses the CPU for VAE encoding and decoding. The Mac app is ad hoc signed. Both packages offer 17 image models across SD 1.5, SDXL, Illustrious and Pony, 21 classic upscalers and Lanczos. The local prompt assistant uses the CPU. SHA256SUMS.txt contains checksums for all three packages.')]
+          ubuntu_lines = ['Dreamhild 1.0 · Windows x64 · Ubuntu 24.04 x86-64', '**Ubuntu 24.04 x86-64.** Das TAR.GZ vollständig in einen beschreibbaren Ordner entpacken und ./Start.sh starten. Die Bildgenerierung auf der CPU bietet 17 Modelle aus SD 1.5, SDXL, Illustrious und Pony, 21 klassische Upscaler und Lanczos. SHA256SUMS.txt enthält die Prüfsummen für Windows und Ubuntu.', '**Ubuntu 24.04 x86-64.** Extract the whole TAR.GZ into a writable folder and run ./Start.sh. CPU generation offers 17 models from SD 1.5, SDXL, Illustrious and Pony, 21 classic upscalers and Lanczos. SHA256SUMS.txt includes the Windows and Ubuntu checksums.']
+          for (source, target), ubuntu_line in zip(pairs, ubuntu_lines):
+              note = note.replace(ubuntu_line, target)
+              assert note.count(source) == 1 or target in note, source
+              note = note.replace(source, target)
+          source = '[Ubuntu source](https://github.com/muelli1975/Dreamhild/tree/6a0a0d797bf327d6838305d938501b69a91bc0af) · [macOS source](https://github.com/muelli1975/Dreamhild/tree/db52650dbe495800ebc81f341e4d9188525b7deb)'
+          if source not in note:
+              note = note.rstrip() + '\n\n' + source + '\n'
+          pathlib.Path('notes.md').write_text(note)
+          PY
+          gh release edit v1.0 --notes-file notes.md
