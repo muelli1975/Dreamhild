@@ -1,0 +1,50 @@
+name: Complete Apple Silicon model compatibility tests on 1.0 archives
+on:
+  push:
+    branches: [checks/native-1.0-catalog]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: mps, models: "art night cyberxl dreamxl" }
+          - { device: cpu, models: "real illsemi" }
+          - { device: cpu, models: "jug" }
+          - { device: cpu, models: "alb art" }
+          - { device: cpu, models: "night cyberxl dreamxl" }
+          - { device: cpu, models: "ill perfect" }
+          - { device: cpu, models: "pony ponysemi ponyultra" }
+    runs-on: macos-15
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.0_macOS_AppleSilicon.zip
+          run-id: 49969618890
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Render compact 3-step samples with real weights
+        shell: bash
+        env:
+          DEVICE: ${{ matrix.device }}
+          MODELS: ${{ matrix.models }}
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          ditto -x -k Dreamhild_1.0_macOS_AppleSilicon.zip .
+          rm Dreamhild_1.0_macOS_AppleSilicon.zip
+          mkdir -p Dreamhild/work
+          sysctl hw.memsize machdep.cpu.brand_string
+          (
+            while sleep 90; do
+              if [[ -f Dreamhild/logs/backend.log ]]; then tail -c 1000 Dreamhild/logs/backend.log; fi
+            done
+          ) &
+          watchpid=$!
+          trap 'kill "$watchpid" 2>/dev/null || true' EXIT
+          Dreamhild/runtime/python/bin/python3.12 -u ../tests/unix_catalog.py "$PWD/Dreamhild" "$DEVICE" quick $MODELS

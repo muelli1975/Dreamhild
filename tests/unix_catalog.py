@@ -9,6 +9,9 @@ from PIL import Image, ImageDraw
 
 root = Path(sys.argv[1]).resolve()
 device, group = sys.argv[2:4]
+selected = sys.argv[4:]
+quick = group == 'quick'
+
 sys.path.insert(0, str(root / '_internal'))
 import storage
 from app import App
@@ -26,7 +29,11 @@ store.runtime(storage.RUNTIMES[device])
 store.verify_compute(storage.RUNTIMES[device])
 
 def render(graph, recipe, size):
-    path, _ = engine.render(graph, recipe, root/'work/qa', lambda *args: None, lambda _: None, event)
+    if quick:
+        for node in graph.values():
+            if node['class_type'] == 'KSampler':
+                node['inputs']['steps'] = min(3, node['inputs']['steps'])
+    path, _ = engine.render(graph, recipe, root/'work/qa', lambda message, pct: print(message, pct, flush=True), lambda _: None, event)
     with Image.open(path) as image:
         assert image.size == size and image.convert('L').getextrema()[0] < image.convert('L').getextrema()[1], path
         assert 'nodes' in json.loads(image.text['workflow'])
@@ -84,6 +91,9 @@ def upscalers():
 
 groups = {'sdxl': SDXL_MODELS, 'illustrations': (*ILLUSTRIOUS_MODELS, *PONY_MODELS), 'sd15': SD15}
 assert set().union(*groups.values()) == set(supported_models(MODELS, storage.PLATFORM))
+if quick:
+    assert selected and set(selected) <= set(supported_models(MODELS, storage.PLATFORM))
+    groups['quick'] = selected
 if group == 'upscalers':
     upscalers()
 else:
