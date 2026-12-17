@@ -1,10 +1,14 @@
-# Dreamhild für Windows
+# Dreamhild 1.0
 
 ## Einrichtung
 
-Das ZIP vollständig in einen kurzen, beschreibbaren Ordner entpacken, etwa `D:\Dreamhild`. Dort `Dreamhild.exe` starten und einen Ausgabeordner wählen. Die Sprache lässt sich oben rechts wechseln.
+**Ubuntu 24.04 x86-64** · Das TAR.GZ vollständig in einen beschreibbaren Ordner entpacken und im grafischen Desktop `./Start.sh` starten. Die Bildgenerierung verwendet die CPU.
 
-Unter **Berechnung** stehen NVIDIA, CPU und AMD (ROCm, experimentell) zur Wahl. Ein Gerätewechsel wird beim nächsten Programmstart wirksam. CPU und GPU merken sich Verfahren und Ausgabegröße getrennt.
+**macOS 15+ auf Apple Silicon** · Das ZIP vollständig entpacken und `Dreamhild.app` im entpackten Ordner öffnen. Die Bildgenerierung verwendet standardmäßig Apple Metal.
+
+**Windows x64** · Das ZIP vollständig in einen kurzen, beschreibbaren Ordner entpacken, etwa `D:\Dreamhild`. Dort `Dreamhild.exe` starten und einen Ausgabeordner wählen. Die Sprache lässt sich oben rechts wechseln.
+
+Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experimentell) zur Wahl. Ein Gerätewechsel wird beim nächsten Programmstart wirksam. CPU und GPU merken sich Verfahren und Ausgabegröße getrennt.
 
 **Modelle vorab laden …** zeigt den verbleibenden Downloadumfang. Das Fenster lässt sich während der Übertragung ausblenden. Sobald die Laufzeit und das gewählte Bildmodell bereitstehen, ist die Berechnung auch offline möglich. Die verwalteten Modelle liegen im Unterordner `models`.
 

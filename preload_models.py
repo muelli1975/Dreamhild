@@ -24,6 +24,9 @@ LABELS = {'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI ·
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
+LABELS.update({'runtime_linux_cpu':'ComfyUI · Linux CPU', 'runtime_linux_cuda':'ComfyUI · Linux CUDA',
+               'runtime_linux_rocm':'ComfyUI · Linux ROCm', 'runtime_macos_mps':'ComfyUI · Apple Metal',
+               'runtime_macos_cpu':'ComfyUI · macOS CPU'})
 
 
 def alphabetical(keys):
@@ -253,6 +256,8 @@ class PreloadDialog(tk.Toplevel):
 
         def groups(panel,sections):
             for idx,(title,keys) in enumerate(sections):
+                keys = tuple(k for k in keys if k in app.available_models)
+                if not keys: continue
                 tk.Label(panel,text=tr(title),bg=PANEL_BG,fg=GOLD_LIGHT,padx=0,pady=0).pack(
                     anchor='w',pady=((2 if compact else 5) if idx else 0,1))
                 options(panel,keys)
@@ -509,6 +514,10 @@ class ModelDownloads:
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
             failures=[]
             try:
+                if storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
+                    self.events.put(('name',LABELS[self.app.runtime_key]))
+                    store.runtime(self.app.runtime_key)
+                    store.verify_compute(self.app.runtime_key)
                 for k in keys:
                     check(self.cancel)
                     if k.endswith('_custom'):
@@ -524,7 +533,7 @@ class ModelDownloads:
                     except (OSError,ValueError,RuntimeError) as exc:
                         failures.append(f'{label} · {exc}')
                 check(self.cancel)
-                if any(not k.startswith('assistant') for k in keys):
+                if not storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
                     self.events.put(('name',LABELS[self.app.runtime_key]))
                     store.runtime(self.app.runtime_key)
             except Cancelled:

@@ -1,4 +1,4 @@
-"""Portable platform contracts. Unix targets are an isolated engineering preview."""
+"""Portable runtime and device contracts."""
 from pathlib import Path
 import os
 import sys
@@ -23,8 +23,7 @@ def device_config(platform):
         return ({NVIDIA: 'NVIDIA', AMD: 'AMD (ROCm) · experimentell', CPU: 'CPU'},
                 NVIDIA, {NVIDIA: 'runtime', CPU: 'runtime', AMD: 'runtime_amd'})
     if platform == 'linux':
-        return ({CPU: 'CPU', NVIDIA: 'NVIDIA (CUDA) · experimentell', AMD: 'AMD (ROCm) · experimentell'},
-                CPU, {CPU: 'runtime_linux_cpu', NVIDIA: 'runtime_linux_cuda', AMD: 'runtime_linux_rocm'})
+        return ({CPU: 'CPU'}, CPU, {CPU: 'runtime_linux_cpu'})
     if platform == 'macos':
         return ({MPS: 'Apple Metal (MPS)', CPU: 'CPU'}, MPS,
                 {MPS: 'runtime_macos_mps', CPU: 'runtime_macos_cpu'})

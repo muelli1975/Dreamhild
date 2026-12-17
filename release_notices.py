@@ -63,11 +63,11 @@ def collect_installed_notices(destination, *, distributions=RUNTIME_DISTRIBUTION
     python_folder = destination / 'Python'
     python_folder.mkdir(exist_ok=True)
     python_licenses = []
-    for filename in ('LICENSE.txt', 'LICENSE'):
+    for filename in ('LICENSE.txt', 'LICENSE', f'lib/python{sys.version_info.major}.{sys.version_info.minor}/LICENSE.txt'):
         source = prefix / filename
         if source.is_file():
-            shutil.copyfile(source, python_folder / filename)
-            python_licenses.append(f'Python/{filename}')
+            shutil.copyfile(source, python_folder / source.name)
+            python_licenses.append(f'Python/{source.name}')
     # python-build-standalone also carries dependency notices in share/licenses.
     for source in sorted((prefix / 'share' / 'licenses').rglob('*')):
         if source.is_file():

@@ -1,0 +1,93 @@
+name: Dreamhild 1.0 native packages
+on:
+  push:
+    branches: [release/native-1.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filename: Dreamhild_1.0_Linux_x64.tar.gz
+            compute: cpu
+          - os: macos-15
+            filename: Dreamhild_1.0_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Build native portable package
+        run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
+      - name: Test source contracts with the packaged interpreter
+        run: package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp LICENSE "$root/LICENSE"
+          diff -qr notices "$root/_internal/notices" | awk '/^Files .* differ|^Only in notices/ {print; bad=1} END {exit bad}'
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.0
+      - name: Render base images and both LCM refinements on the native device
+        run: |
+          "$PACKAGE/runtime/python/bin/python3.12" tests/unix_smoke.py "$PACKAGE" --compute "$COMPUTE"
+          if [[ $RUNNER_OS == macOS ]]; then
+            "$PACKAGE/runtime/python/bin/python3.12" tests/unix_smoke.py "$PACKAGE" --compute cpu
+          fi
+      - name: Check native controls, cancellation and real Qwen and Gemma translation
+        run: |
+          gui=()
+          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a); fi
+          ${gui[@]:+"${gui[@]}"} "$PACKAGE/runtime/python/bin/python3.12" tests/unix_gui.py "$PACKAGE"
+      - name: Verify that the initialized application can move
+        run: |
+          mv "$PACKAGE" 'extracted/Dreamhild moved'
+          root="$PWD/extracted/Dreamhild moved"
+          find "$root/backend" -path '*/venv/bin/python' -exec '{}' -I -c 'from pathlib import Path; import sys,torch; assert Path(sys.base_prefix)==Path(sys.argv[1])/"runtime/python"; assert (torch.ones(1)+1).item()==2' "$root" \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Show diagnostics
+        if: failure()
+        run: tail -n 65 extracted/Dreamhild*/logs/*.log || true

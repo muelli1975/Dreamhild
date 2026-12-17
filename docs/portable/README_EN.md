@@ -1,10 +1,14 @@
-# Dreamhild for Windows
+# Dreamhild 1.0
 
 ## Setup
 
-Extract the entire ZIP into a short, writable folder such as `D:\Dreamhild`. Open `Dreamhild.exe` and choose an output folder. The language selector is in the upper right.
+**Ubuntu 24.04 x86-64** · Extract the entire TAR.GZ to a writable folder and run `./Start.sh` from a graphical desktop session. Image generation uses the CPU.
 
-Under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimental). Restart Dreamhild to apply a device change. CPU and GPU keep separate processing and output size settings.
+**macOS 15+ on Apple Silicon** · Extract the entire ZIP and open `Dreamhild.app` inside the extracted folder. Image generation uses Apple Metal by default.
+
+**Windows x64** · Extract the entire ZIP into a short, writable folder such as `D:\Dreamhild`. Open `Dreamhild.exe` and choose an output folder. The language selector is in the upper right.
+
+On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimental). Restart Dreamhild to apply a device change. CPU and GPU keep separate processing and output size settings.
 
 **Download models …** shows the remaining download size. You can hide the window while files download. Once the runtime and selected image model are ready, generation works offline. Managed model files are stored in the `models` subfolder.
 

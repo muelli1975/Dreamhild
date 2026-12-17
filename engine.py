@@ -18,7 +18,8 @@ import uuid
 from PIL import Image
 import websocket
 from upscalers import UPSCALERS
-from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, NO_WINDOW, Cancelled, check
+from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
+from platform_runtime import device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
@@ -135,17 +136,19 @@ class Engine:
         self.wsurl = f'ws://127.0.0.1:{port}/ws'
         root = runtime_root(RUNTIMES[self.compute])
         main = root/'ComfyUI/main.py'
-        args = [root/'python_embeded/python.exe','-E','-s','-X','utf8','-u',main,'--listen','127.0.0.1','--port',str(port),
+        args = [runtime_python(RUNTIMES[self.compute]),'-E','-s','-X','utf8','-u',main,'--listen','127.0.0.1','--port',str(port),
                 '--disable-auto-launch','--offline','--disable-assets','--front-end-root',static,
                 '--preview-method','latent2rgb','--models-directory',model_root,
                 '--input-directory',self.input,'--output-directory',self.tempout,
                 '--temp-directory',work/'temp','--user-directory',work/'user',
-                '--extra-model-paths-config',config_file,'--disable-all-custom-nodes',
-                '--whitelist-custom-nodes','ComfyUI-VOSR2']
+                '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
+        custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
         if 'classic_first' in files:
-            args.append('ComfyUI_UltimateSDUpscale')
+            custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if sr_env:
-            args.append('DreamhildSR')
+            custom_nodes.append('DreamhildSR')
+        if custom_nodes:
+            args.extend(['--whitelist-custom-nodes', *custom_nodes])
         env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
         if self.compute == CPU:
             args.append('--cpu')
@@ -174,7 +177,7 @@ class Engine:
                     with self.http.open(self.url+'/',timeout=2) as reply:
                         if reply.read(1024).decode() == token:
                             devices = self.api('/system_stats').get('devices', [])
-                            expected = 'cpu' if self.compute == CPU else 'cuda'
+                            expected = device_type(self.compute)
                             if not devices or devices[0].get('type') != expected:
                                 raise RuntimeError(tr('ComfyUI verwendet ein anderes Gerät als ausgewählt. Details in logs/backend.log.'))
                             self.signature=signature

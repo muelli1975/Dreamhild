@@ -19,7 +19,7 @@ import zipfile
 
 from dreamhild_workflows import MODELS
 from prompting import POSITIVE
-from storage import CAT, ROOT, NO_WINDOW, check, exclusive
+from storage import CAT, ROOT, RES, UNIX_RUNTIME, NO_WINDOW, check, exclusive
 from release_notices import notice_file
 
 SYSTEM = """You are Dreamhild's local creative prompt assistant. Converse in the user's language.
@@ -401,6 +401,12 @@ def repeated_scenes(rows, prefix=''):
 
 
 def prepare_assistant(store, key):
+    if UNIX_RUNTIME:
+        executable = RES/'tools/llama-server'
+        if not executable.is_file():
+            raise RuntimeError(tr('Die native Prompt-Assistenz fehlt.'))
+        files = store.ensure(key)
+        return executable, None if key.endswith('_custom') else files[0]
     files = store.ensure(key)
     archives = files if key.endswith('_custom') else files[1:]
     store.status(tr('Sprachmodell-Laufzeit wird eingerichtet …'))

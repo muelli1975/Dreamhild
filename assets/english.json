@@ -416,5 +416,11 @@
   "LCM generiert das Grundbild in 6 Schritten. Der Negativprompt hat keine Wirkung.": "LCM generates the base image in 6 steps. The negative prompt has no effect.",
   "LCM: 6 + {} Schritte. Der Negativprompt hat keine Wirkung.": "LCM: 6 + {} steps. The negative prompt has no effect.",
   "LCM-LoRA wird geladen": "Loading LCM LoRA",
-  "Beschleunigt die drei LCM-Verfahren für SD 1.5.": "Accelerates the three LCM workflows for SD 1.5."
+  "Beschleunigt die drei LCM-Verfahren für SD 1.5.": "Accelerates the three LCM workflows for SD 1.5.",
+  "Berechnungsgerät wird geprüft …": "Checking compute device …",
+  "Das gewählte Berechnungsgerät ist nicht verfügbar. Details in logs/setup.log.": "The selected compute device is unavailable. See logs/setup.log.",
+  "Das native ComfyUI-Paket fehlt.": "The native ComfyUI package is missing.",
+  "Dieses Modell ist auf dieser Plattform noch nicht freigegeben.": "This model is not yet enabled on this platform.",
+  "Die native Prompt-Assistenz fehlt.": "The native prompt assistant is missing.",
+  "NVIDIA (CUDA) · experimentell": "NVIDIA (CUDA) · experimental"
 }

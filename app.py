@@ -36,7 +36,8 @@ from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, pr
                              reserved_name, saved_preset_key, selected_preset)
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
 from engine import Engine
-from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES
+from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE, UNIX_RUNTIME, PLATFORM
+from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
 from dreamhild_workflows import CLASSIC, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
@@ -88,14 +89,14 @@ class App:
             self.settings['last']={}
         self.language = configure_language(self.settings.get('language'))
         selected = self.settings.get('compute')
-        self.active_compute = selected if isinstance(selected,str) and selected in COMPUTE_DEVICES else NVIDIA
-        # The Q8 bundle's precomputed modulation requires CUDA BF16 autocast.
-        self.available_upscalers = {k:v for k,v in UPSCALERS.items()
-                                    if k != 'kandinsky' or self.active_compute == NVIDIA}
+        self.active_compute = selected if isinstance(selected,str) and selected in COMPUTE_DEVICES else DEFAULT_COMPUTE
+        self.available_models = supported_models(MODELS, PLATFORM)
+        self.available_upscalers = supported_upscalers(UPSCALERS, PLATFORM, self.active_compute)
         self.compute = tk.StringVar(win,value=self.active_compute)
         self.processing_group = CPU if self.active_compute == CPU else 'gpu'
         self.runtime_key = RUNTIMES[self.active_compute]
         self.amd_verified = False
+        self.native_verified = False
         self.engine=Engine(self.active_compute)
         self.events=queue.Queue()
         self.preview_after=0.0
@@ -305,6 +306,8 @@ class App:
         self.model_menu = SelectionMenu(self.modelbox,self.model,**grouped_options)
         self.modelbox.configure(menu=self.model_menu)
         for group,keys in IMAGE_GROUPS:
+            keys = tuple(k for k in keys if k in self.available_models)
+            if not keys: continue
             self.model_menu.add_heading(group)
             for key in keys:
                 name=MODELS[key]
@@ -854,7 +857,7 @@ class App:
                     negative=self.negative.get('1.0','end-1c'))
 
     def unavailable_choice(self,state):
-        return (('model' in state and state['model'] not in MODELS.values()) or
+        return (('model' in state and state['model'] not in self.available_models.values()) or
                 any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up')))
 
     def restore(self, d, *, size_explicit=None):
@@ -862,7 +865,7 @@ class App:
         self.side_pixels.set(str(d.get('side_pixels','2160')))
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
-        for key,var,allowed in [('model',self.model,MODELS.values()),('size',self.format,SIZE_LABELS),
+        for key,var,allowed in [('model',self.model,self.available_models.values()),('size',self.format,SIZE_LABELS),
                                 ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE,*sizes.CHOICES)),('up',self.up,self.available_upscalers.values()),
                                 ('final_up',self.final_up,self.available_upscalers.values())]:
             if d.get(key) in allowed:var.set(d[key])
@@ -1121,6 +1124,10 @@ class App:
             return
         recipe = group.base[1]
         self.last_seed = recipe['seed']
+        if recipe['model'] not in self.available_models:
+            self.status.set(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
+            self.refresh()
+            return
         self.model.set(MODELS[recipe['model']])
         self.prompt_model = recipe['model']
         self.glasses.set(use_glasses(recipe))
@@ -1309,6 +1316,8 @@ class App:
             box=checkbox(panel,label,var)
             box.pack(anchor='w',pady=3)
             return box
+        if model and model not in self.available_models:
+            model = None
         if model:
             option('model',MODELS[model])
         elif filename:
@@ -1404,7 +1413,10 @@ class App:
         for k in keys:
             if k in RUNTIMES.values():
                 store.runtime(k)
-                if k==RUNTIMES[AMD] and not self.amd_verified:
+                if UNIX_RUNTIME and not self.native_verified:
+                    store.verify_compute(k)
+                    self.native_verified=True
+                elif not UNIX_RUNTIME and k==RUNTIMES[AMD] and not self.amd_verified:
                     store.verify_amd()
                     self.amd_verified=True
                 continue
@@ -1633,7 +1645,7 @@ class App:
         if classic and preset:
             summary+=f' · {preset.first} → Siax'
         self.summary.set(summary)
-        can_apply = bool(self.base and (target or pure) and method in methods_for(self.base[1]['model'])
+        can_apply = bool(self.base and self.base[1]['model'] in self.available_models and (target or pure) and method in methods_for(self.base[1]['model'])
                          and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
         needs_output = separate_output and target > hires_size(method,w,h)[1]
@@ -1715,6 +1727,9 @@ class App:
         subjects=tuple(prompts or [recipe['positive']])
         jobs=[(i,subject,current_seed) for i,subject in enumerate(subjects,1) for current_seed in (variation_seeds(None,self.variant_count) if prompts and seed is None else seeds)]
         method=self.method.get()
+        if recipe['model'] not in self.available_models:
+            self.status.set(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
+            return
         if method not in methods_for(recipe['model']):return
         source_size=recipe['width'],recipe['height']
         try:
@@ -1966,13 +1981,18 @@ class App:
 
 def main():
     win=tk.Tk()
-    if sys.platform=='win32':
-        import msvcrt
-        (ROOT/'work').mkdir(exist_ok=True)
-        lock=(ROOT/'work/app.lock').open('a+b');lock.seek(0)
-        try:msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-        except OSError:
-            win.withdraw();messagebox.showinfo('Dreamhild',tr('Dreamhild ist bereits geöffnet.'));win.destroy();return
+    (ROOT/'work').mkdir(exist_ok=True)
+    lock=(ROOT/'work/app.lock').open('a+b');lock.seek(0)
+    try:
+        if sys.platform=='win32':
+            import msvcrt
+            msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(lock.fileno(),fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.close()
+        win.withdraw();messagebox.showinfo('Dreamhild',tr('Dreamhild ist bereits geöffnet.'));win.destroy();return
     app=App(win)
     if '--smoke-test' in sys.argv:
         def smoke():
