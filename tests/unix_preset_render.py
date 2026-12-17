@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import sys
 import tkinter as tk
+from tkinter import messagebox
+from unittest.mock import patch
 
 from PIL import Image, ImageStat
 
@@ -30,10 +32,14 @@ def progress():
     else:
         win.after(15000, progress)
 try:
-    app.start.invoke()
+    # A fresh portable installation asks to fetch the selected model and runtime.
+    with patch.object(messagebox, 'askyesno', return_value=True) as approve_download:
+        app.start.invoke()
+    approve_download.assert_called_once()
     assert app.busy
     win.after(100, progress)
-    win.mainloop()
+    with patch.object(messagebox, 'showerror', side_effect=lambda title, message, **_: exception(None, RuntimeError(message), None)):
+        win.mainloop()
     if errors:
         raise errors[0]
     assert app.base is not None, app.status.get()
