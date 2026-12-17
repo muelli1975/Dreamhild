@@ -1,0 +1,47 @@
+name: Firefox Windows download verdict for the current 1.1 test
+on:
+  push:
+    branches: [checks/seedvr-test-download]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  firefox:
+    name: Firefox – Build ${{ matrix.build }}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [current]
+    runs-on: windows-2022
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install selenium
+      - name: Prepare the official German Windows release of Firefox
+        shell: pwsh
+        run: |
+          $uri = 'https://archive.mozilla.org/pub/firefox/releases/162.0.1/win64/de/Firefox%20Setup%20162.0.1.exe'
+          $installer = Join-Path $env:RUNNER_TEMP firefox-setup.exe
+          curl.exe -fsSL --retry 2 -o $installer $uri
+          if ($LASTEXITCODE) { throw 'Firefox download failed' }
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Mozilla') { throw 'Mozilla installer signature not verified' }
+          7z x $installer "-o$env:RUNNER_TEMP\fx-files" 'core/*' -y | Out-Null
+          if ($LASTEXITCODE) { throw 'Firefox extraction failed' }
+          Move-Item "$env:RUNNER_TEMP\fx-files\core" "$env:RUNNER_TEMP\mozilla"
+          Get-Item "$env:RUNNER_TEMP\mozilla\firefox.exe" | ForEach-Object {$_.VersionInfo.ProductVersion}
+      - name: Observe the normal Firefox download decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -u tests/firefox_build_verdict.py ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Firefox-verdict-${{ matrix.build }}
+          path: result/report.json
+          retention-days: 7

@@ -1,0 +1,70 @@
+name: Compare verified portable packages before and after the SeedVR2 adjustment
+on:
+  push:
+    branches: [checks/seedvr-test-download]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PyInstaller==6.22.2 pefile
+      - name: Compare files, executable and embedded modules without executing either build
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib, os, shutil, urllib.request, zipfile, struct
+          from pathlib import Path
+          from PyInstaller.archive.readers import CArchiveReader
+          import pefile
+          class Redirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, *args):
+                  result=super().redirect_request(req,*args)
+                  if result: result.remove_header('Authorization')
+                  return result
+          def digest(stream):
+              return hashlib.file_digest(stream,'sha256').hexdigest()
+          def difference(label, a, b):
+              added, removed = b.keys()-a.keys(), a.keys()-b.keys()
+              changed = sorted(k for k in a.keys() & b.keys() if a[k]!=b[k])
+              print(label,'counts',len(a),len(b),'added',sorted(added),'removed',sorted(removed),'changed',changed,flush=True)
+          import io
+          libs=[]
+          manifests, contents, modules, sections = [],[],[],[]
+          for run,aid,sha in [('previous',17171822736,'2633329752b8e8963bdb58be200d7bce137a56aca7ca3f79b86c946298b87058'),
+                               ('current',17172268799,'4548f75a85031c7954ce2bcc6f2757f1c939ef14681e8aaff572c88c7e369863')]:
+              url=f'https://api.github.com/repos/muelli1975/Dreamhild/actions/artifacts/{aid}/zip'
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'User-Agent':'Dreamhild-archive-check'})
+              with urllib.request.build_opener(Redirect()).open(req,timeout=120) as r, open('download.zip','wb') as f: shutil.copyfileobj(r,f)
+              with open('download.zip','rb') as f: assert digest(f)==sha
+              with zipfile.ZipFile('download.zip') as z:
+                  assert sorted(z.namelist())==['Dreamhild_1.1_Test_Windows_x64.zip', 'SHA256SUMS.txt']
+                  package=z.extract('Dreamhild_1.1_Test_Windows_x64.zip')
+                  with open(package,'rb') as inner: assert digest(inner)==z.read('SHA256SUMS.txt').decode('ascii').split()[0]
+              manifests.append({})
+              with zipfile.ZipFile(package) as z:
+                  for name in z.namelist():
+                      assert name not in manifests[-1]
+                      with z.open(name) as f: manifests[-1][name]=digest(f)
+                  with zipfile.ZipFile(io.BytesIO(z.read('Dreamhild/_internal/base_library.zip'))) as lib:
+                      libs.append({n:lib.read(n) for n in lib.namelist()})
+
+                  exe=z.extract('Dreamhild/Dreamhild.exe',str(run))
+              pe=pefile.PE(exe,fast_load=True)
+              sections.append({s.Name.rstrip(b'\0').decode():hashlib.sha256(s.get_data()).hexdigest() for s in pe.sections})
+              archive=CArchiveReader(exe)
+              contents.append({name:hashlib.sha256(archive.extract(name)).hexdigest() for name,entry in archive.toc.items() if entry[-1]!='o'})
+              key=next(k for k in archive.toc if k.endswith('.pyz'))
+              pyz=archive.open_embedded_archive(key)
+              modules.append({name:hashlib.sha256(pyz.extract(name,raw=True) or b'').hexdigest() for name in pyz.toc})
+          difference('Archive files',*manifests)
+          difference('Executable PE sections',*sections)
+          difference('Executable CArchive',*contents)
+          difference('Executable PYZ',*modules)
+          difference('base_library uncompressed members',*libs)
