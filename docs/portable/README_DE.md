@@ -1,4 +1,4 @@
-# Dreamhild 1.0
+# Dreamhild 1.1
 
 ## Einrichtung
 
@@ -18,6 +18,8 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
+
+**Hires Fix · Gekachelt** skaliert das Grundbild mit dem gewählten Upscaler und verfeinert es anschließend Kachel für Kachel mit dem ursprünglichen Bildmodell. Zur Auswahl stehen dieselben Ausgabegrößen wie bei **Upscale**, einschließlich 4320 px Höhe. SD 1.5 verwendet 512 px große Kacheln, alle anderen Modellfamilien 1024 px.
 
 **Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf der Zielgröße, bei SD 1.5 auf der doppelten Grundgröße. **Hires Fix · Latent** verfeinert im Latentraum.
 

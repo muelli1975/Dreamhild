@@ -55,6 +55,8 @@ LATENT = 'Latent verfeinern und hochskalieren'
 LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
 CLASSIC = 'Hires Fix · Ultimate'
+TILED = 'Hires Fix · Gekachelt'
+UPSCALE_TARGET_METHODS = (PROCEDURES[1], TILED)
 TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
 SD15_PIXEL = 'Bild vergrößern und verfeinern'
@@ -130,7 +132,7 @@ METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
-    CLASSIC: 'Hires Fix · Ultimate',
+    CLASSIC: 'Hires Fix · Ultimate', TILED: TILED,
     **{method: method for method in LCM_METHODS},
 }
 
@@ -142,10 +144,10 @@ def sizes_for(key):
 
 def methods_for(key):
     if key in DISTILLED:
-        return PROCEDURES[:2]
+        return (*PROCEDURES[:2], TILED)
     if key in SD15:
-        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, CLASSIC)
-    return (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
+        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, TILED, *LCM_METHODS, CLASSIC)
+    return (*PROCEDURES, TILED, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
 
 
 def method_groups(key):
@@ -158,7 +160,7 @@ def method_groups(key):
     # Place pixel-space refinement before latent refinement in every family.
     # Keep methods_for() and all canonical workflow keys unchanged.
     if key in SD15:
-        ordinary = (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, CLASSIC)
+        ordinary = (*PROCEDURES[:2], SD15_PIXEL, TILED, SD15_LATENT, CLASSIC)
         accelerated = (LCM_BASE, LCM_PIXEL, LCM_LATENT)
     return (('Standardverfahren', ordinary), ('Beschleunigte Verfahren', accelerated))
 
@@ -411,6 +413,43 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
     return [operation, 0]
 
 
+def tiled_refinement(graph, recipe, files, image):
+    # Recover the exact conditioning, model patches and VAE used by this checkpoint.
+    base = base_graph(dict(recipe, base_pass=None), files)
+    vae = base.pop('7')['inputs']['vae']
+    native = base.pop('6')['inputs']
+    del base['5'], base['99']
+    key = recipe['model']
+    tile = 512 if key in SD15 else 1024
+    padding = 32
+    denoise = .20
+    if key == 'flux':
+        # The Klein workflow uses a resolution-dependent schedule. Take its low-noise tail
+        # at the padded tile resolution, just as KSampler does for a partial denoise pass.
+        steps = base['15']['inputs']['steps']
+        full_steps = round(steps / denoise)
+        base['15']['inputs'].update(steps=full_steps, width=tile+padding, height=tile+padding)
+        base['16'] = node('SplitSigmas', sigmas=['15', 0], step=full_steps-steps)
+        guide = base.pop('13')['inputs']
+        del base['12']
+        inputs = dict(**guide, sampler_name=base['14']['inputs']['sampler_name'], scheduler='simple',
+                      image=image, upscale_by=1.0, custom_sampler=['14', 0], custom_sigmas=['16', 1])
+        kind = 'UltimateSDUpscaleCustomSample'
+    else:
+        steps = 5 if key == 'z' else native['steps'] if key in DISTILLED else REFINE[key][0]
+        inputs = {field: native[field] for field in
+                  ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
+        inputs['upscaled_image'] = image
+        kind = 'UltimateSDUpscaleNoUpscale'
+    graph.update(base)
+    graph['53'] = node(kind, **inputs, vae=vae, seed=recipe['seed'], steps=steps, denoise=denoise,
+                       mode_type='Linear', tile_width=tile, tile_height=tile, tile_padding=padding,
+                       mask_blur=8, seam_fix_mode='None', seam_fix_denoise=1., seam_fix_width=64,
+                       seam_fix_mask_blur=8, seam_fix_padding=16, force_uniform_tiles=True,
+                       tiled_decode=False, batch_size=1)
+    return ['53', 0]
+
+
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
     if method in LCM_METHODS:
@@ -424,12 +463,12 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     method = ordinary_method(method)
     if method==CLASSIC:
         return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler)
-    if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
+    if recipe.get('model') in SD15 and method not in (*UPSCALE_TARGET_METHODS, *SD15_HIRES):
         raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     input_width, input_height = recipe['width'], recipe['height']
-    w, h = upscale_target if method == PROCEDURES[1] and upscale_target else target_size(input_width, input_height, height)
+    w, h = upscale_target if method in UPSCALE_TARGET_METHODS and upscale_target else target_size(input_width, input_height, height)
     if method in LATENT_METHODS:
         turbo=method==TURBO
         if method not in methods_for(recipe['model']):
@@ -476,7 +515,11 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         return graph
     graph['50'] = resize(image, w, h)
     image = ['50', 0]
-    if refine and method not in LATENT_METHODS:
+    if method == TILED:
+        refined = tiled_refinement(graph, recipe, files, image)
+        graph['54'] = resize(refined, w, h)
+        image = ['54', 0]
+    elif refine and method not in LATENT_METHODS:
         graph.update(conditioning(recipe, files))
         graph['51'] = node('VAEEncode', pixels=image, vae=['1', 2])
         graph['52'] = sample(recipe, ['51', 0], second_pass=PROCEDURES[2])

@@ -1,4 +1,4 @@
-# Dreamhild 1.0
+# Dreamhild 1.1
 
 ## Setup
 
@@ -18,6 +18,8 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
+
+**Hires Fix · Tiled** scales the base image with the selected upscaler and refines it tile by tile with the original image model. It shares all output sizes with **Upscale**, including a fixed height of 4320 px. SD 1.5 uses 512 px tiles and the other families use 1024 px tiles.
 
 **Hires Fix · Upscaler** refines the upscaled image with the selected image model: at the target size for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. **Hires Fix · Latent** refines in latent space.
 

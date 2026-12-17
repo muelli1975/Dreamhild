@@ -22,6 +22,7 @@ from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_pyth
 from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
+TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale', 'UltimateSDUpscaleCustomSample')
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
@@ -29,7 +30,7 @@ STAGES = {
     'LoraLoaderModelOnly': 'Lightning-LoRA wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageUpscaleWithModel': 'Bild wird hochskaliert',
-    'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
+    **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert',
@@ -254,7 +255,7 @@ class Engine:
                             value, total = data.get('value'), data.get('max')
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
                                 stage = graph[node_id]['class_type']
-                                if stage=='UltimateSDUpscale':
+                                if stage in TILED_STAGES:
                                     if last_tile_step is None or value<=last_tile_step:
                                         tile_number+=1
                                     last_tile_step=value

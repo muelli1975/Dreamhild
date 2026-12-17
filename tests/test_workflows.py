@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import storage
-from dreamhild_workflows import base_graph, output_graph, target_size
+from dreamhild_workflows import TILED, base_graph, output_graph, target_size
 
 RECIPE = dict(model='pony', seed=0, positive='watchmaker', negative='watermark', width=1216, height=832)
 FILES = dict(checkpoint='Pony.safetensors',ultra='4x-UltraSharp.pth',seed_model='seed.safetensors',seed_vae='vae.safetensors')
@@ -28,7 +28,7 @@ class Workflows(unittest.TestCase):
             base = base_graph(dict(RECIPE,model=model), files)
             self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5}[model])
             self.assertEqual(base['6']['inputs']['model'], ['10',0])
-            self.assertEqual(methods_for(model), PROCEDURES[:2])
+            self.assertEqual(methods_for(model), (*PROCEDURES[:2], TILED))
             for w,h in Z_SIZES:
                 recipe = dict(RECIPE,model=model,width=w,height=h)
                 for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
@@ -188,6 +188,44 @@ class Workflows(unittest.TestCase):
         self.assertEqual(target_size(832,1216,2160),(1478,2160))
         self.assertEqual(target_size(1216,832,0),(1216,832))
 
+    def test_tiled_graph_preserves_native_conditioning_and_exact_target(self):
+        from dreamhild_workflows import MODELS, SD15, sizes_for
+        from results import saved_variant
+        from output_names import variant_label
+        files = dict(FILES, flux_clip='clip', flux_model='flux', flux_text='text', flux_vae='vae',
+                     z_model='z', z_text='text', z_vae='vae', modern_model='model', modern_text='text',
+                     modern_vae='vae', modern_enhancer='enhancer', modern_lora='lightning', glasses='glasses')
+        for key in MODELS:
+            width, height = sizes_for(key)[0]
+            recipe = dict(RECIPE, width=width, height=height, model=key, glasses=True)
+            base = base_graph(recipe, files)
+            for up in ('ultra', 'seedvr', 'lanczos'):
+                with self.subTest(model=key, upscaler=up):
+                    graph = output_graph(recipe, 'base.png', files, up, 4320, True,
+                                         method=TILED, upscale_target=(round(width*4320/height), 4320))
+                    self.assert_connected(graph)
+                    tile = graph['53']['inputs']
+                    self.assertEqual(tile['tile_width'], 512 if key in SD15 else 1024)
+                    self.assertEqual(tile['tile_width'], tile['tile_height'])
+                    self.assertEqual(tile['denoise'], .20)
+                    self.assertEqual(tile['steps'], dict(z=5, zanime=8, schnell=4, flux=4,
+                                                         flux3=16, qwen2512=8, anima=8).get(key,15))
+                    self.assertEqual(tile['vae'], base['7']['inputs']['vae'])
+                    source = base['13' if key == 'flux' else '6']['inputs']
+                    for field in ('model', 'positive', 'negative', 'cfg'):
+                        self.assertEqual(tile[field], source[field])
+                    if key == 'flux':
+                        self.assertEqual(tile['custom_sigmas'], ['16',1])
+                        self.assertEqual(graph['15']['inputs'], dict(steps=20,width=1056,height=1056))
+                        self.assertEqual(graph['16']['inputs']['step'], 16)
+                    else:
+                        self.assertEqual(tile['sampler_name'], source['sampler_name'])
+                        self.assertEqual(tile['scheduler'], source['scheduler'])
+                    self.assertEqual(graph['54']['inputs']['width'], round(width*4320/height))
+                    self.assertEqual(graph['99']['inputs']['images'], ['54',0])
+                    label = variant_label(dict(recipe,method=TILED,upscaler=up))
+                    self.assertEqual(saved_variant(recipe,1,label)['method'], TILED)
+
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE, Z_MODELS, sizes_for
         files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
@@ -288,7 +326,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
             files = dict(FILES, checkpoint=Path(spec['path']).name)
             self.assertEqual(sizes_for(key), SD15_SIZES)
-            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,*LCM_METHODS,CLASSIC))
+            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,TILED,*LCM_METHODS,CLASSIC))
             recipe = dict(RECIPE,model=key,width=768,height=512)
             for w,h in SD15_SIZES:
                 recipe.update(width=w, height=h)

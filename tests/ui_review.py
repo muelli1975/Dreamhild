@@ -16,7 +16,7 @@ from PIL import Image, ImageGrab, ImageStat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
 from builtin_presets import preset_key
-from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
+from dreamhild_workflows import TILED, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -112,12 +112,18 @@ def check_method_menu(app, win, sizes, folder):
                         index += 1
                     for method in choices:
                         assert menu.type(index) == 'radiobutton'
-                        assert menu.entrycget(index,'label') == METHOD_NAMES[method]
+                        assert menu.entrycget(index,'label') == tr(METHOD_NAMES[method])
                         assert menu.entrycget(index,'value') == method
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
-                        check_menu_text(app.methodbox,METHOD_NAMES[method])
+                        check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
+                        if method == TILED:
+                            import upscale_sizes
+                            assert tuple(app.size_menu.choices) == upscale_sizes.CHOICES
+                            app.height.set(upscale_sizes.UHD_8K)
+                            win.update_idletasks()
+                            assert app.output_height() == 4320
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z'):
@@ -130,7 +136,7 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
-            assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+            assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], TILED)
     app.change_language(original_lang)
     app.restore(original)
     win.geometry(original_geometry)
@@ -1632,7 +1638,7 @@ def check_interface():
     win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+    assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], TILED)
     assert app.method_menu.index('end') == 1
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'

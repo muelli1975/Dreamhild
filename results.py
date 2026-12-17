@@ -3,7 +3,7 @@ import re
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
-from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import CLASSIC, TILED, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 from seeds import png_values, _json_object
 from storage import CAT
 from pathlib import Path
@@ -67,7 +67,7 @@ def saved_variant(base, number, label, *, latent=False):
     sd15 = base['model'] in SD15
     method = PROCEDURES[1]
     rest = label
-    for prefix, operation in [('LCM-Hires-Latent',LCM_LATENT), ('LCM-Hires-Upscaler',LCM_PIXEL), ('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
+    for prefix, operation in [('Hires-Tiled',TILED), ('LCM-Hires-Latent',LCM_LATENT), ('LCM-Hires-Upscaler',LCM_PIXEL), ('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
                               ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
         if label == prefix or label.startswith(prefix+'-'):
             method, rest = operation, label[len(prefix):].lstrip('-')
