@@ -1,0 +1,14 @@
+name: Stop the active tile size study
+on:
+  push:
+    branches: [checks/tile-size-study]
+jobs:
+  cancel:
+    if: github.event.head_commit.message == 'Stop the active comparison and make future study runs manual'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/muelli1975/Dreamhild/actions/runs/50023250961/cancel

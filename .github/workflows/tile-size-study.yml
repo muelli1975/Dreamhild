@@ -1,7 +1,6 @@
 name: Compare tiled and full-frame refinement on matched images
 on:
-  push:
-    branches: [checks/tile-size-study]
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
