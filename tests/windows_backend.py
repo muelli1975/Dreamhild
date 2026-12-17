@@ -306,7 +306,8 @@ def check_seedvr_tiles(store, event, report):
                 seen.append((message, percent))
                 print(message, percent, flush=True)
 
-        engine.render(graph, {}, storage.ROOT / 'work/qa', status, lambda image: None, event)
+        recipe = dict(source='seedvr-progress.png', upscaler='seedvr', method=PROCEDURES[1])
+        engine.render(graph, recipe, storage.ROOT / 'work/qa', status, lambda image: None, event)
         expected = [(f'Bild wird kachelweise {phase} · Kachel {i} von 2', 50 * i)
                     for phase in ('kodiert', 'dekodiert') for i in (1, 2)]
         assert seen == expected, seen
