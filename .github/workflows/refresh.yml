@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d24be818f601db46853e1205dfacda51f343afdd
+          ref: 50a3210d89a6700b88007894ab514477ca2364cb
           persist-credentials: false
       - name: Install virtual display for Ubuntu
         if: runner.os == 'Linux'
@@ -118,8 +118,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_SHA: d24be818f601db46853e1205dfacda51f343afdd
-      WINDOWS_RUN: '50163427758'
+      SOURCE_SHA: 50a3210d89a6700b88007894ab514477ca2364cb
+      WINDOWS_RUN: '50163771400'
     steps:
       - name: Confirm the matching Windows release build passed
         run: |
@@ -128,7 +128,7 @@ jobs:
           gh run watch "$WINDOWS_RUN" --repo "$GH_REPO" --interval 45 --exit-status > /tmp/windows-status || { tail -30 /tmp/windows-status; exit 1; }
       - uses: actions/download-artifact@v4
         with:
-          run-id: 50163427758
+          run-id: 50163771400
           github-token: ${{ github.token }}
           name: Dreamhild_1.0_Windows_x64
           path: release
