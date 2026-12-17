@@ -15,10 +15,10 @@ class Detailer(TestCase):
         files = dict(FILES, seed_vae='seed-vae', seed_model='3b', seed_model7='7b')
         for choice in ('seedvr', 'seedvr7'):
             for fresh in (False, True):
-                for feet, height, width, encoder in (
-                    (True, 4320, 6314, 'VAEEncodeTiled'),
-                    (False, 4320, 6314, 'VAEEncodeTiled'),
-                    (True, 2160, 3157, 'VAEEncode'),
+                for feet, height, width in (
+                    (True, 4320, 6314),
+                    (False, 4320, 6314),
+                    (True, 2160, 3157),
                 ):
                     with self.subTest(choice=choice, fresh=fresh, feet=feet, height=height):
                         recipe = dict(model='art', seed=17, width=1216, height=832,
@@ -29,11 +29,11 @@ class Detailer(TestCase):
                         self.assertEqual(resize['image'], ['redraw-foot' if feet else 'redraw-face', 0])
                         self.assertEqual((resize['width'], resize['height'], resize['upscale_method']),
                                          (width + width % 2, height, 'lanczos'))
-                        self.assertEqual(graph['44']['class_type'], encoder)
+                        self.assertEqual(graph['44']['class_type'], 'VAEEncodeTiled')
                         self.assertEqual(graph['44']['inputs']['pixels'], ['41', 0])
                         self.assertEqual(graph['45']['inputs']['vae_conditioning'], ['44', 0])
                         self.assertEqual(graph['46']['inputs']['latent_image'], ['44', 0])
-                        self.assertEqual(graph['47']['class_type'], 'VAEDecode')
+                        self.assertEqual(graph['47']['class_type'], 'VAEDecodeTiled')
                         self.assertEqual(graph['50']['inputs']['width'], width)
 
     def test_graph_order_and_result_labels_for_all_supported_procedures(self):

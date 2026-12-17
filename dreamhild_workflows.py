@@ -60,7 +60,7 @@ def node(kind, **inputs):
     return {'class_type': kind, 'inputs': inputs}
 
 SDXL_HIRES_SCALE = 1.5
-VAE_TILES = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+SDXL_HIRES_VAE_TILES = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
 LATENT = 'Latent verfeinern und hochskalieren'
 LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
@@ -453,16 +453,13 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
         vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
         model = load(model_id, 'UNETLoader', unet_name=files['seed_model7' if upscaler=='seedvr7' else 'seed_model'], weight_dtype='default')
-        # Above UHD area, avoid the regular encoder's full-frame attempt before OOM fallback.
-        if w * h > 3840 * 2160:
-            graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], **VAE_TILES)
-        else:
-            graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
+        tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
+        graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], **tiles)
         graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
         graph[sampler] = node('KSampler', model=model, positive=[cond, 0], negative=[cond, 1],
                               latent_image=[encode, 0], seed=recipe['seed'], steps=1, cfg=1,
                               sampler_name='euler', scheduler='simple', denoise=1)
-        graph[decode] = node('VAEDecode', vae=vae, samples=[sampler, 0])
+        graph[decode] = node('VAEDecodeTiled', vae=vae, samples=[sampler, 0], **tiles)
         graph[post] = node('SeedVR2PostProcessing', images=[decode, 0],
                            original_resized_images=[resized, 0], color_correction_method='none')
         return [post, 0]
@@ -544,7 +541,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
                               *working, recipe, upscale_needed=working[1] > input_height)
         graph['50'] = resize(image, *working)
         graph.update(conditioning(recipe, files))
-        tiles = VAE_TILES if recipe['model'] in SDXL_MODELS else {}
+        tiles = SDXL_HIRES_VAE_TILES if recipe['model'] in SDXL_MODELS else {}
         graph['51'] = node('VAEEncodeTiled' if tiles else 'VAEEncode', pixels=['50',0], vae=['1',2], **tiles)
         graph['52'] = sample(recipe, ['51',0], second_pass=method)
         graph['53'] = node('VAEDecodeTiled' if tiles else 'VAEDecode', samples=['52',0], vae=['1',2], **tiles)

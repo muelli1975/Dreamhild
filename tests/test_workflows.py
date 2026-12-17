@@ -177,8 +177,9 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(g['50']['inputs']['width'],3157)
                 self.assertEqual(g['50']['inputs']['height'],2160)
                 if up=='seedvr':
-                    self.assertEqual(g['44'],dict(class_type='VAEEncode',inputs=dict(vae=['42',0],pixels=['41',0])))
-                    self.assertEqual(g['47'],dict(class_type='VAEDecode',inputs=dict(vae=['42',0],samples=['46',0])))
+                    tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
+                    self.assertEqual(g['44'],dict(class_type='VAEEncodeTiled',inputs=dict(vae=['42',0],pixels=['41',0],**tiles)))
+                    self.assertEqual(g['47'],dict(class_type='VAEDecodeTiled',inputs=dict(vae=['42',0],samples=['46',0],**tiles)))
                 if refine:
                     self.assertEqual(g['51'],dict(class_type='VAEEncode',inputs=dict(vae=['1',2],pixels=['50',0])))
                     self.assertEqual(g['53'],dict(class_type='VAEDecode',inputs=dict(vae=['1',2],samples=['52',0])))
@@ -209,15 +210,14 @@ class Workflows(unittest.TestCase):
                     else:
                         self.assertEqual(graph['56']['class_type'], 'ImageUpscaleWithModel')
 
-    def test_seedvr_standalone_encode_uses_pixel_area_in_both_orientations(self):
+    def test_seedvr_tiles_both_stages_in_both_orientations(self):
         from dreamhild_workflows import PROCEDURES
         for size in ((3840, 2160), (2160, 3840), (7680, 4320), (4320, 7680)):
             with self.subTest(size=size):
                 graph = output_graph(RECIPE, 'source.png', FILES, 'seedvr', size[1], False,
                                      method=PROCEDURES[1], upscale_target=size)
-                expected = 'VAEEncodeTiled' if max(size) == 7680 else 'VAEEncode'
-                self.assertEqual(graph['44']['class_type'], expected)
-                self.assertEqual(graph['47']['class_type'], 'VAEDecode')
+                self.assertEqual(graph['44']['class_type'], 'VAEEncodeTiled')
+                self.assertEqual(graph['47']['class_type'], 'VAEDecodeTiled')
 
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE, Z_MODELS, sizes_for
