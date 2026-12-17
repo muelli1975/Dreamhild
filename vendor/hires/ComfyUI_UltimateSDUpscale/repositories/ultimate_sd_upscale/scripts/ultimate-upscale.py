@@ -1,4 +1,7 @@
+# Dreamhild: report linear redraw tile positions to the active client (2026-12-17).
 import math
+from comfy_execution.utils import get_executing_context
+from server import PromptServer
 import gradio as gr
 from PIL import Image, ImageDraw, ImageOps
 from modules import processing, shared, images, devices, scripts
@@ -170,10 +173,17 @@ class USDURedraw():
 
     def linear_process(self, p, image, rows, cols):
         mask, draw = self.init_draw(p, image.width, image.height)
+        context = get_executing_context()
+        server = getattr(PromptServer, 'instance', None)
         for yi in range(rows):
             for xi in range(cols):
                 if state.interrupted:
                     break
+                if context is not None and server is not None and server.client_id is not None:
+                    server.send_sync('dreamhild_redraw_tile', {
+                        'prompt_id': context.prompt_id, 'node': context.node_id,
+                        'tile': yi * cols + xi + 1, 'tiles': rows * cols,
+                    }, server.client_id)
                 draw.rectangle(self.calc_rectangle(xi, yi), fill="white")
                 p.init_images = [image]
                 p.image_mask = mask

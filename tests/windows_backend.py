@@ -127,11 +127,13 @@ def check_classic_hires(store,event,report):
                 if nodes:
                     latest=nodes[-1][0]
                     assert latest != tr('Bilddetails werden kachelweise verfeinert')
-                    assert not latest.startswith(tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',1,1,1).split('1')[0])
+                    assert not latest.startswith(tr('Kachel {} von {} wird verfeinert',1,1).split('1')[0])
             result,duration=engine.render(graph,dict(recipe,source='classic.png',method=CLASSIC,final_upscaler=final),storage.ROOT/'work/qa',node_status,preview,event)
             first_step = tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,hires_steps)
             assert (first_step,100/hires_steps) in nodes,nodes
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
+            assert any(title.startswith(tr('Kachel {} von {} · Schritt {:g} von {:g}',1,1,1,1).split('1')[0])
+                       and percent == 100 for title,percent in nodes),nodes
             assert any(title.startswith(tr('Bild wird hochskaliert')) and percent is not None for title,percent in nodes),nodes
             assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')

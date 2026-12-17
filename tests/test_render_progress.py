@@ -16,6 +16,41 @@ from engine import Engine
 
 
 class RenderProgress(TestCase):
+    def test_tile_progress_uses_backend_grid_and_resets_between_nodes(self):
+        def event(kind, node, **fields):
+            return json.dumps(dict(type=kind, data=dict(prompt_id='task', node=node, **fields)))
+
+        graph = {key: {'class_type': kind, 'inputs': {}} for key, kind in
+                 [('47', 'UltimateSDUpscale'), ('53', 'UltimateSDUpscaleCustomSample'), ('99', 'SaveImage')]}
+        engine = Engine()
+        engine.process = Mock()
+        engine.process.poll.return_value = None
+        engine.wsurl = 'ws://localhost/ws'
+        engine.definitions = {n['class_type']: {} for n in graph.values()}
+        socket = Mock()
+        socket.recv.side_effect = [
+            event('executing', '47'), event('progress', '47', value=1, max=3),
+            event('dreamhild_redraw_tile', '47', tile=1, tiles=2),
+            event('progress', '47', value=2, max=2),
+            event('dreamhild_redraw_tile', '47', tile=2, tiles=2),
+            event('progress', '47', value=1, max=2), event('progress', '47', value=1, max=2),
+            event('executing', '53'), event('dreamhild_redraw_tile', '53', tile=1, tiles=40),
+            event('progress', '53', value=1, max=4), event('execution_success', '99'),
+        ]
+        history = {'task': {'status': {'status_str': 'success'},
+                            'outputs': {'99': {'images': [{'filename': 'sample.png'}]}}}}
+        with TemporaryDirectory() as folder, patch('engine.websocket.create_connection', return_value=socket), \
+                patch('engine.editable_workflow', return_value={}), patch('engine.save_png'), \
+                patch.object(engine, 'api', side_effect=[{'prompt_id': 'task'}, history]), patch('language._current', 'de'):
+            engine.tempout = Path(folder)
+            Image.new('RGB', (8, 8)).save(engine.tempout/'sample.png')
+            status = Mock()
+            engine.render(graph, {}, folder, status, Mock(), Event())
+            status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
+            status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
+            status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
+            status.assert_any_call('Kachel 1 von 40 · Schritt 1 von 4', 0.625)
+
     def test_slow_history_does_not_stop_sampler_events_or_preview(self):
         task = 'render-task'
         def notice(kind, **data):

@@ -209,7 +209,7 @@ class Engine:
 
     def render(self, graph, recipe, outdir, status, preview, event):
         titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
-        tile_number, last_tile_step = 0, None
+        redraw_tiles = {}
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
@@ -253,6 +253,13 @@ class Engine:
                                 active_node = str(data.get('node'))
                             if active_node in titles:
                                 status(titles[active_node], None)
+                        elif kind == 'dreamhild_redraw_tile':
+                            node_id = str(data.get('node'))
+                            tile, tiles = data.get('tile'), data.get('tiles')
+                            if (graph.get(node_id, {}).get('class_type') in TILED_STAGES
+                                    and isinstance(tile, int) and isinstance(tiles, int) and 1 <= tile <= tiles):
+                                redraw_tiles[node_id] = (tile, tiles)
+                                status(tr('Kachel {} von {} wird verfeinert', tile, tiles), 100 * (tile - 1) / tiles)
                         elif kind == 'restorenate_vosr_phase':
                             node = graph.get(str(data.get('node')), {})
                             label = VOSR_PHASES.get(data.get('phase'))
@@ -268,18 +275,21 @@ class Engine:
                             value, total = data.get('value'), data.get('max')
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
                                 stage = graph[node_id]['class_type']
-                                if stage in TILED_STAGES:
-                                    if last_tile_step is None or value<=last_tile_step:
-                                        tile_number+=1
-                                    last_tile_step=value
-                                    message=tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',tile_number,value,total)
+                                percent = 100 * value / total
+                                if stage in TILED_STAGES and node_id in redraw_tiles:
+                                    tile, tiles = redraw_tiles[node_id]
+                                    message = tr('Kachel {} von {} · Schritt {:g} von {:g}', tile, tiles, value, total)
+                                    percent = 100 * (tile - 1 + value / total) / tiles
+                                elif stage in TILED_STAGES:
+                                    # Ultimate's built-in model upscaler reports tiles before redraw starts.
+                                    message = tr('{} · Kachel {:g} von {:g}', tr('Bild wird hochskaliert'), value, total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
                                 elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR'):
                                     message=tr('{} · Kachel {:g} von {:g}',title,value,total)
                                 else:
                                     message=tr('{} · {:g} von {:g}',title,value,total)
-                                status(message, 100 * value / total)
+                                status(message, percent)
                         elif kind == 'execution_error':
                             raise RuntimeError(str(data.get('exception_message',tr('Fehler bei der Berechnung'))))
                         finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)
