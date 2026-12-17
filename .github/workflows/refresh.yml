@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 583595d6a456f9d07ddd1f001c07b7648fedb514
+          ref: d24be818f601db46853e1205dfacda51f343afdd
           persist-credentials: false
       - name: Install virtual display for Ubuntu
         if: runner.os == 'Linux'
@@ -118,8 +118,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_SHA: 583595d6a456f9d07ddd1f001c07b7648fedb514
-      WINDOWS_RUN: '50161040613'
+      SOURCE_SHA: d24be818f601db46853e1205dfacda51f343afdd
+      WINDOWS_RUN: '50163427758'
     steps:
       - name: Confirm the matching Windows release build passed
         run: |
@@ -128,7 +128,7 @@ jobs:
           gh run watch "$WINDOWS_RUN" --repo "$GH_REPO" --interval 45 --exit-status > /tmp/windows-status || { tail -30 /tmp/windows-status; exit 1; }
       - uses: actions/download-artifact@v4
         with:
-          run-id: 50161040613
+          run-id: 50163427758
           github-token: ${{ github.token }}
           name: Dreamhild_1.0_Windows_x64
           path: release
@@ -191,8 +191,8 @@ jobs:
               source_marker = '[Quellstand aller drei Pakete / Source for all three packages]'
               before, marker, source_link = note['body'].rpartition(source_marker)
               assert marker and source_link.strip() == '(https://github.com/' + repo + '/tree/eb0b95dd63ea63b3113035bbf7e0d0c939fe1ed2)'
-              body = (before.rstrip() + '\n\nDie Ausgabezeile zeigt bei allen Verfahren die Bildgröße. / '
-                      'The output line shows the image dimensions for every procedure.\n\n'
+              body = (before.rstrip() + '\n\nDie Ausgabezeile zeigt bei allen Verfahren die Bildgröße. Bei latenter Verfeinerung zeigt der Ausgabe-Upscaler auch die automatische Verkleinerung oder das direkte Speichern an. / '
+                      'The output line shows the image dimensions for every procedure. The output upscaler for latent refinement also indicates automatic downscaling or saving at the working size.\n\n'
                       + marker + f'(https://github.com/{repo}/tree/{sha})\n')
               Path('/tmp/release-notes.md').write_text(body)
               gh('release','edit','v1.0','--notes-file','/tmp/release-notes.md')
