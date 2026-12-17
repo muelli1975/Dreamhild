@@ -1,19 +1,15 @@
-# Plattformen · Entwicklungsstand vor 1.0
+# Dreamhild 1.0 · Plattformen
 
-Dreamhild 1.0 wird zunächst für Windows x64 veröffentlicht. macOS 15+ (Apple Silicon) und Ubuntu 24.04 x86-64 folgen separat nach der nativen Plattformprüfung. Eine vorhandene Paketstruktur oder ein erfolgreich ausgeführtes Startprogramm ist noch kein Nachweis funktionierender Bildgenerierung auf einer Plattform.
+| Zielplattform | Start | Bildgenerierung | Prompt-Assistenz |
+| --- | --- | --- | --- |
+| Windows x64 | Dreamhild.exe | NVIDIA, CPU, AMD ROCm experimentell | CPU, NVIDIA CUDA |
+| Ubuntu 24.04 x86-64 | Start.sh | CPU | CPU |
+| macOS 15+ auf Apple Silicon | Dreamhild.app | Apple Metal (MPS), CPU | CPU |
 
-| Plattform | Aktueller Stand |
-| --- | --- |
-| Windows x64 | Portable ZIP mit Dreamhild.exe. NVIDIA wird praktisch getestet; automatisierte CPU-Inferenz und Windows-Oberflächentests laufen in CI. AMD (ROCm) bleibt experimentell, solange kein vollständiger Test auf einer Radeon vorliegt. |
-| macOS 15+ · Apple Silicon | Paketentwurf, noch keine integrierte native Modell-Laufzeit. Apple Metal (MPS) ist das vorgesehene Standardgerät. |
-| Ubuntu 24.04 x86-64 | Paketentwurf, noch keine integrierte native Modell-Laufzeit. CPU ist das vorgesehene Standardgerät. |
+Das gesamte Paket in einen beschreibbaren Ordner entpacken. Auf macOS liegen die App und ihre Laufzeit zusammen im Ordner Dreamhild. Für einen Umzug den ganzen Ordner verschieben. Ein Gerätewechsel wird beim Neustart wirksam.
 
-## Vor Veröffentlichung der jeweiligen Plattform zu verifizieren
+Auf macOS und Ubuntu verwendet Dreamhild eine mitgelieferte Python-Laufzeit. Beim ersten Bildauftrag oder Vorabladen installiert es die zur Geräteauswahl passende PyTorch- und ComfyUI-Umgebung. Modelle werden anhand der hinterlegten SHA-256-Prüfsumme geprüft. Nach abgeschlossener Einrichtung arbeitet die Anwendung lokal. Die Prompt-Assistenz verwendet einen mitgelieferten nativen llama.cpp-Server und lädt das ausgewählte Sprachmodell bei Bedarf.
 
-- Native Laufzeitinstallation, portable Pfade und Auswahl der tatsächlich verfügbaren Geräte anhand der RestoRenate-1.6-Implementierung.
-- Native ComfyUI- und llama.cpp-Prozesse auf macOS und Ubuntu; keine Wiederverwendung des Windows-EXE-Pfads.
-- Modell- und Workflow-Auswahl anhand nachgewiesener Unterstützung je Plattform und Rechengerät. Kein Rückschluss von einer erfolgreichen Installation auf die Unterstützung aller Bildmodelle.
-- Je Plattform: frische Einrichtung, Oberfläche auf Deutsch und Englisch, Abbruch, PNG-Metadaten, Presets und Prompts, Grundbild, Hires und Upscaling sowie lokaler Prompt-Assistent. Geprüfte Einschränkungen in der Bedienungsanleitung dokumentieren.
-- Veröffentlichung der verifizierten Pakete und ihrer SHA-256-Prüfsummen.
+Der native Bildkatalog umfasst die klassischen Checkpoints der Familien SD 1.5, SDXL, Illustrious und Pony. Für Z-Image, FLUX, Qwen-Image, Anima und die vier Verfahren zur Detailrekonstruktion steht die native Freigabe aus. Die Bildmodell-Auswahl, der Vorabdownload und das Öffnen vorhandener PNG-Serien berücksichtigen diese Grenzen. Alle 21 klassischen Upscaler-Gewichte sind im Paket enthalten. Lanczos benötigt keine Modelldatei.
 
-Die Windows-Referenzkataloge, Auflösungen und Workflowparameter bleiben erhalten. Die Unix-Paketentwürfe sind keine freigegebenen Downloads.
+[Plattformvorlage RestoRenate 1.6](https://github.com/muelli1975/RestoRenate/tree/v1.6)

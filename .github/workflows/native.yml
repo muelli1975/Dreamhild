@@ -52,12 +52,19 @@ jobs:
           root="$PWD/extracted/Dreamhild portable"
           echo "PACKAGE=$root" >> "$GITHUB_ENV"
           cmp LICENSE "$root/LICENSE"
-          diff -qr notices "$root/_internal/notices" | awk '/^Files .* differ|^Only in notices/ {print; bad=1} END {exit bad}'
+          while IFS= read -r -d '' file; do
+            cmp "$file" "$root/_internal/$file"
+          done < <(find notices -type f -print0)
           test -s "$root/_internal/notices/runtime/INDEX.md"
           test -s "$root/_internal/vendor/ComfyUI/LICENSE"
           test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
           test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
           test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
       - name: Launch the extracted application and check its controls
         timeout-minutes: 5
         run: |
@@ -83,11 +90,50 @@ jobs:
           mv "$PACKAGE" 'extracted/Dreamhild moved'
           root="$PWD/extracted/Dreamhild moved"
           find "$root/backend" -path '*/venv/bin/python' -exec '{}' -I -c 'from pathlib import Path; import sys,torch; assert Path(sys.base_prefix)==Path(sys.argv[1])/"runtime/python"; assert (torch.ones(1)+1).item()==2' "$root" \;
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.filename }}
-          path: dist/*
-          if-no-files-found: error
       - name: Show diagnostics
         if: failure()
         run: tail -n 65 extracted/Dreamhild*/logs/*.log || true
+  catalog:
+    needs: native
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [ubuntu-cpu, apple-metal, apple-cpu]
+        group: [sd15, sdxl, illustrations, upscalers]
+        include:
+          - device: ubuntu-cpu
+            os: ubuntu-24.04
+            compute: cpu
+            archive: Dreamhild_1.0_Linux_x64.tar.gz
+          - device: apple-metal
+            os: macos-15
+            compute: mps
+            archive: Dreamhild_1.0_macOS_AppleSilicon.zip
+          - device: apple-cpu
+            os: macos-15
+            compute: cpu
+            archive: Dreamhild_1.0_macOS_AppleSilicon.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: dist
+      - name: Verify and exercise the actual distribution
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          COMPUTE: ${{ matrix.compute }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          if [[ $RUNNER_OS == Linux ]]; then tar -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" .; fi
+          rm -- "$ARCHIVE"
+          mkdir -p Dreamhild/work
+          Dreamhild/runtime/python/bin/python3.12 ../tests/unix_catalog.py "$PWD/Dreamhild" "$COMPUTE" "$GROUP"
+      - name: Show diagnostics
+        if: failure()
+        run: tail -n 50 dist/Dreamhild/logs/*.log || true
