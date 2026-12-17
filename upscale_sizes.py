@@ -2,8 +2,8 @@
 from language import tr
 
 DOUBLE, QUADRUPLE = '2×', '4×'
-FULL_HD, UHD, UHD_8K = '1080 px Höhe', '2160 px Höhe', '4320 px Höhe'
-FIXED_HEIGHTS = {FULL_HD: 1080, UHD: 2160, UHD_8K: 4320}
+FULL_HD, QHD, UHD, UHD_8K = '1080 px Höhe', '1440 px Höhe', '2160 px Höhe', '4320 px Höhe'
+FIXED_HEIGHTS = {FULL_HD: 1080, QHD: 1440, UHD: 2160, UHD_8K: 4320}
 LONG, SHORT = 'Lange Seite', 'Kurze Seite'
 CUSTOM = (LONG, SHORT)
 CHOICES = (DOUBLE, QUADRUPLE, *FIXED_HEIGHTS, LONG, SHORT)

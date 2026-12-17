@@ -19,7 +19,7 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
 
-Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur hochskalieren** geöffnet. Hires und reines Hochskalieren bieten 2×, 4×, 1080, 2160 oder 4320 px Höhe sowie eine frei wählbare lange oder kurze Seite. 2160 px Höhe ist die Vorgabe. Bei Hires beziehen sich die Faktoren auf das Grundbild, beim Hochskalieren auf das Ausgangsbild.
+Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur hochskalieren** geöffnet. Hires und reines Hochskalieren bieten 2×, 4×, 1080, 1440, 2160 oder 4320 px Höhe sowie eine frei wählbare lange oder kurze Seite. 2160 px Höhe ist die Vorgabe. Bei Hires beziehen sich die Faktoren auf das Grundbild, beim Hochskalieren auf das Ausgangsbild.
 
 **Kopie exportieren …** speichert das ausgewählte Ergebnis in voller Auflösung. PNG kopiert die Originaldatei einschließlich des ComfyUI-Workflows. JPEG, TIFF, AVIF und WebP exportieren eine separate Datei ohne Generierungsdaten.
 

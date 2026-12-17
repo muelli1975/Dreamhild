@@ -136,7 +136,9 @@ def check_method_menu(app, win, sizes, folder):
                         assert app.method.get() == method and app.state()['method'] == method
                         check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
                         if method not in BASE_METHODS:
-                            assert tuple(app.size_menu.choices)[:7] == upscale_sizes.CHOICES
+                            assert tuple(app.size_menu.choices)[:len(upscale_sizes.CHOICES)] == upscale_sizes.CHOICES
+                            app.height.set(upscale_sizes.QHD)
+                            assert app.output_height() == 1440
                             app.height.set(upscale_sizes.UHD_8K)
                             assert app.output_height() == 4320
                             app.height.set(upscale_sizes.UHD)

@@ -19,7 +19,7 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
 
-Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Upscale only**. Hires and standalone upscaling offer 2×, 4×, heights of 1080, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for upscaling.
+Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Upscale only**. Hires and standalone upscaling offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for upscaling.
 
 **Export copy …** saves the selected result at full resolution. PNG copies the original file including its ComfyUI workflow. JPEG, TIFF, AVIF and WebP export a separate file without generation data.
 
