@@ -314,10 +314,13 @@ def detail_regions(graph, image, recipe, files, *regions):
                              sampler_name=sampler, scheduler=scheduler, denoise=.35 if region=='face' else .50,
                              guide_size=guide, guide_size_for=region=='face', max_size=guide,
                              feather=8, noise_mask=True, force_inpaint=region=='hand',
-                             bbox_threshold=.5, bbox_dilation=10, bbox_crop_factor=2.5 if region=='hand' else 3.,
+                             bbox_threshold=.5, bbox_dilation=10, bbox_crop_factor=2.5 if region=='hand' else 1.5,
                              sam_detection_hint='center-1', sam_dilation=0, sam_threshold=.93,
                              sam_bbox_expansion=0, sam_mask_hint_threshold=.7, sam_mask_hint_use_negative='False',
                              drop_size=10, wildcard='', cycle=1)
+        if region == 'face':
+            graph['face-sam'] = node('SAMLoader', model_name=files['detail_sam'], device_mode='AUTO')
+            graph[output]['inputs']['sam_model_opt'] = ['face-sam', 0]
         image = [output, 0]
     return image
 

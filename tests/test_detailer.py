@@ -6,7 +6,8 @@ from output_names import variant_label
 from results import saved_variant
 
 FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', classic_first='first',
-             dmd='dmd', lcm='lcm', detail_face='face_yolov8m.pt', detail_hand='hand_yolov8s.pt')
+             dmd='dmd', lcm='lcm', detail_face='face_yolov8m.pt', detail_hand='hand_yolov8s.pt',
+             detail_sam='sam_vit_b_01ec64.pth')
 
 
 class Detailer(TestCase):
@@ -41,6 +42,13 @@ class Detailer(TestCase):
                             self.assertEqual(params['denoise'], strength)
                             self.assertEqual(graph['detect-'+part]['inputs']['model_name'],'bbox/'+FILES['detail_'+part])
                             self.assertEqual(params['seed'],17)
+                        self.assertEqual(graph['face-sam'], dict(class_type='SAMLoader', inputs=dict(
+                            model_name='sam_vit_b_01ec64.pth', device_mode='AUTO')))
+                        self.assertEqual(graph['redraw-face']['inputs']['sam_model_opt'], ['face-sam',0])
+                        self.assertEqual(graph['redraw-face']['inputs']['bbox_crop_factor'], 1.5)
+                        self.assertNotIn('face-sam', ancestors('redraw-hand'))
+                        self.assertNotIn('sam_model_opt', graph['redraw-hand']['inputs'])
+                        self.assertEqual(graph['redraw-hand']['inputs']['bbox_crop_factor'], 2.5)
                         self.assertIn('redraw-hand',ancestors('redraw-face'))
                         self.assertEqual(sum(n['class_type']=='FaceDetailer' for n in graph.values()),2)
                         if method in (*BASE_METHODS, PROCEDURES[1], TILED):

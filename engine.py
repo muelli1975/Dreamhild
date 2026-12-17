@@ -102,7 +102,7 @@ class Engine:
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
-        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
+        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),('lcm','loras'),
@@ -194,7 +194,7 @@ class Engine:
                             if not devices or devices[0].get('type') != expected:
                                 raise RuntimeError(tr('ComfyUI verwendet ein anderes Gerät als ausgewählt. Details in logs/backend.log.'))
                             if 'detail_runtime' in files:
-                                for kind in ('FaceDetailer', 'UltralyticsDetectorProvider'):
+                                for kind in ('FaceDetailer', 'UltralyticsDetectorProvider', 'SAMLoader'):
                                     if kind not in self.api('/object_info/'+kind):
                                         raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', kind))
                             self.signature=signature

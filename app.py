@@ -1448,7 +1448,7 @@ class App:
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k.endswith('_hires'):
                 files['classic_first'],files['siax']=paths
-            elif k in ('dmd','glasses','lcm'):files[k]=paths[0]
+            elif k in ('dmd','glasses','lcm','detail_sam'):files[k]=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
             elif k=='detailer':
@@ -1765,7 +1765,7 @@ class App:
         up=identity(UPSCALERS,(self.final_up if ordinary==SD15_LATENT else self.up).get())
         keys=[self.runtime_key]
         if detail:
-            keys.append('detailer')
+            keys.extend(('detailer', 'detail_sam'))
         if not reuse or refine or detail:
             keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
             keys.extend(sorted(active_embeddings(recipe['negative'])))

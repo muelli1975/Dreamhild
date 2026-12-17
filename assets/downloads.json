@@ -843,5 +843,13 @@
       "size": 27610,
       "sha256": "08afbbe5c76c928fc7b0240087eaa1e3538c09d3ee8f64f5a79553fc7b55bd5e"
     }
+  ],
+  "detail_sam": [
+    {
+      "path": "models/sams/sam_vit_b_01ec64.pth",
+      "url": "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth",
+      "size": 375042383,
+      "sha256": "ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912"
+    }
   ]
 }
