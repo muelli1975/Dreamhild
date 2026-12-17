@@ -88,7 +88,7 @@ def check_menu_text(box, name):
 
 
 def check_method_menu(app, win, sizes, folder):
-    from dreamhild_workflows import MODELS, LCM_PIXEL
+    from dreamhild_workflows import MODELS, LCM_PIXEL, TURBO_BASE, LCM_BASE, target_size
     from language import tr
     from theme import GOLD
     original = app.state()
@@ -117,6 +117,10 @@ def check_method_menu(app, win, sizes, folder):
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
+                        app.height.set('2160 px Höhe')
+                        base_size = tuple(map(int,app.format.get().split(' × ')))
+                        output = base_size if method in (PROCEDURES[0], LCM_BASE, TURBO_BASE) else target_size(*base_size,2160)
+                        assert app.summary.get() == tr('Ausgabe  {} × {} px',*output), (key,method,lang)
                         check_menu_text(app.methodbox,METHOD_NAMES[method])
                         index += 1
                 assert menu.index('end') == index-1
@@ -1891,7 +1895,7 @@ def check_interface():
             assert menu.entrycget(index,'label') == 'Hires Fix · Ultimate'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
-            assert f'{first} → Siax' in app.summary.get()
+            assert app.summary.get() == tr('Ausgabe  {} × {} px',3240,2160)
             assert 'UltraSharp' in app.method_hint(CLASSIC)
             from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
             for method in (SD15_LATENT,SD15_PIXEL,LCM_LATENT,LCM_PIXEL):
