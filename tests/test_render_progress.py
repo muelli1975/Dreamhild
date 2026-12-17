@@ -36,8 +36,11 @@ class RenderProgress(TestCase):
             event('dreamhild_redraw_tile', '47', tile=2, tiles=2),
             event('progress', '47', value=1, max=2), event('progress', '47', value=1, max=2),
             event('executing', '52'), event('dreamhild_multidiffusion_tile', '52', tile=1, tiles=40),
+            event('dreamhild_multidiffusion_tile', '52', tile=40, tiles=40),
+            event('dreamhild_multidiffusion_tile', '52', tile=1, tiles=40),
+            event('dreamhild_multidiffusion_tile', '52', tile=40, tiles=40),
             event('progress', '52', value=1, max=4),
-            event('dreamhild_multidiffusion_tile', '52', tile=3, tiles=40), event('execution_success', '99'),
+            event('dreamhild_multidiffusion_tile', '52', tile=1, tiles=40), event('execution_success', '99'),
         ]
         history = {'task': {'status': {'status_str': 'success'},
                             'outputs': {'99': {'images': [{'filename': 'sample.png'}]}}}}
@@ -51,8 +54,14 @@ class RenderProgress(TestCase):
             status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
             status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
             status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
-            status.assert_any_call('Schritt 1 von 4 · Kachel 1 von 40', 0)
-            status.assert_any_call('Schritt 2 von 4 · Kachel 3 von 40', 25)
+            self.assertEqual([call.args for call in status.call_args_list if 'Samplerschritte' in call.args[0]], [
+                ('Samplerschritte 0/4 · Durchlauf 1 · Kachel 1/40', 0),
+                ('Samplerschritte 0/4 · Durchlauf 1 · Kachel 40/40', 0),
+                ('Samplerschritte 0/4 · Durchlauf 2 · Kachel 1/40', 0),
+                ('Samplerschritte 0/4 · Durchlauf 2 · Kachel 40/40', 0),
+                ('Samplerschritte 1/4 · Durchlauf 2 · Kachel 40/40', 25),
+                ('Samplerschritte 1/4 · Durchlauf 3 · Kachel 1/40', 25),
+            ])
 
     def test_slow_history_does_not_stop_sampler_events_or_preview(self):
         task = 'render-task'

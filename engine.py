@@ -214,10 +214,17 @@ class Engine:
     def render(self, graph, recipe, outdir, status, preview, event):
         titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
         redraw_tiles = {}
-        # The sampler completes one step only after every overlapping window is fused.
-        multidiffusion_steps = {}
-        if graph.get('55', {}).get('class_type') == 'DreamhildMultiDiffusion':
-            multidiffusion_steps['52'] = (0, graph['52']['inputs']['steps'])
+        # Samplers report native progress independently of the denoiser's tile sweeps.
+        tiled_sampler = '52' if graph.get('55', {}).get('class_type') == 'DreamhildMultiDiffusion' else None
+        sampler_value = 0
+        sampler_total = graph[tiled_sampler]['inputs']['steps'] if tiled_sampler else 0
+        sweep = tile_index = tile_count = 0
+
+        def report_sweep():
+            status(tr('Samplerschritte {}/{} · Durchlauf {} · Kachel {}/{}',
+                      sampler_value, sampler_total, sweep, tile_index, tile_count),
+                   100 * sampler_value / sampler_total)
+
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
@@ -271,11 +278,12 @@ class Engine:
                         elif kind == 'dreamhild_multidiffusion_tile':
                             node_id = str(data.get('node'))
                             tile, tiles = data.get('tile'), data.get('tiles')
-                            if (node_id in multidiffusion_steps and isinstance(tile, int)
+                            if (node_id == tiled_sampler and isinstance(tile, int)
                                     and isinstance(tiles, int) and 1 <= tile <= tiles):
-                                completed, total = multidiffusion_steps[node_id]
-                                status(tr('Schritt {} von {} · Kachel {} von {}', min(completed+1, total),
-                                          total, tile, tiles), 100 * completed / total)
+                                if tile == 1 or sweep == 0:
+                                    sweep += 1
+                                tile_index, tile_count = tile, tiles
+                                report_sweep()
                         elif kind == 'restorenate_vosr_phase':
                             node = graph.get(str(data.get('node')), {})
                             label = VOSR_PHASES.get(data.get('phase'))
@@ -292,8 +300,11 @@ class Engine:
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
                                 stage = graph[node_id]['class_type']
                                 percent = 100 * value / total
-                                if node_id in multidiffusion_steps:
-                                    multidiffusion_steps[node_id] = (int(value), int(total))
+                                if node_id == tiled_sampler:
+                                    sampler_value, sampler_total = int(value), int(total)
+                                    if sweep:
+                                        report_sweep()
+                                        continue
                                 if stage in TILED_STAGES and node_id in redraw_tiles:
                                     tile, tiles = redraw_tiles[node_id]
                                     message = tr('Kachel {} von {} · Schritt {:g} von {:g}', tile, tiles, value, total)

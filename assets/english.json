@@ -279,7 +279,7 @@
   "CPU-Threads werden ermittelt …": "Determining CPU thread count …",
   "Bildmodell": "Image model",
   "Bild wird gespeichert · {} × {} px": "Saving image · {} × {} px",
-  "Schritt {} von {} · Kachel {} von {}": "Step {} of {} · tile {} of {}",
+  "Samplerschritte {}/{} · Durchlauf {} · Kachel {}/{}": "Sampler steps {}/{} · pass {} · tile {}/{}",
   "Kachel {} von {} wird verfeinert": "Refining tile {} of {}",
   "Kachel {} von {} · Schritt {:g} von {:g}": "Tile {} of {} · Step {:g} of {:g}",
   "Bild wird generiert": "Generating image",
