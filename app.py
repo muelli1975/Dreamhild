@@ -1532,7 +1532,7 @@ class App:
             return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
         choice = self.height.get()
         if method == TILED:
-            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. MultiDiffusion verfeinert überlappende Kacheln in jedem Schritt mit dem ursprünglichen Bildmodell (Denoise 0,30).')
+            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. Anschließend verfeinert MultiDiffusion das Bild in überlappenden Kacheln.')
         if method==PROCEDURES[1]:
             if choice not in sizes.CHOICES:
                 choice=sizes.UHD
@@ -1593,8 +1593,8 @@ class App:
         return selected_height(self.method.get(),self.height.get(),width,height)
 
     def detail_tooltip(self, region):
-        action = tr('Erkannte Füße lokal nachzeichnen (Denoise 0,40).') if region == 'feet' else tr(
-            'Erkannte Gesichter (Denoise 0,35) und Hände (0,50) lokal nachzeichnen.')
+        action = tr('Erkannte Füße lokal nachzeichnen.') if region == 'feet' else tr(
+            'Erkannte Gesichter und Hände lokal nachzeichnen.')
         method = self.method.get()
         if method in BASE_METHODS:
             return action + ' ' + tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.')
