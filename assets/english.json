@@ -301,6 +301,7 @@
   "Bild wird gespeichert": "Saving image",
   "Bild wird dekodiert": "Decoding image",
   "Bild wird kodiert": "Encoding image",
+  "Bild wird kachelweise kodiert": "Encoding image in tiles",
   "Bild wird für SeedVR2 vorbereitet": "Preparing image for SeedVR2",
   "Hochskalierung wird abgeschlossen": "Finishing upscale",
   "Grundbild wird eingelesen": "Reading base image",

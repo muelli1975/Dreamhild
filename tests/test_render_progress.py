@@ -21,7 +21,7 @@ class RenderProgress(TestCase):
             return json.dumps(dict(type=kind, data=dict(prompt_id='task', node=node, **fields)))
 
         graph = {key: {'class_type': kind, 'inputs': {}} for key, kind in
-                 [('47', 'UltimateSDUpscale'), ('52', 'KSampler'), ('99', 'SaveImage')]}
+                 [('47', 'UltimateSDUpscale'), ('52', 'KSampler'), ('64', 'VAEEncodeTiled'), ('99', 'SaveImage')]}
         graph['52']['inputs']['steps'] = 4
         engine = Engine()
         engine.process = Mock()
@@ -35,6 +35,7 @@ class RenderProgress(TestCase):
             event('progress', '47', value=2, max=2),
             event('dreamhild_redraw_tile', '47', tile=2, tiles=2),
             event('progress', '47', value=1, max=2), event('progress', '47', value=1, max=2),
+            event('executing', '64'), event('progress', '64', value=2, max=8),
             event('execution_success', '99'),
         ]
         history = {'task': {'status': {'status_str': 'success'},
@@ -49,6 +50,7 @@ class RenderProgress(TestCase):
             status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
             status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
             status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
+            status.assert_any_call('Bild wird kachelweise kodiert · Kachel 2 von 8', 25)
 
     def test_slow_history_does_not_stop_sampler_events_or_preview(self):
         task = 'render-task'

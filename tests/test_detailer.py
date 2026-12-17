@@ -1,5 +1,5 @@
 from unittest import TestCase
-from dreamhild_workflows import (BASE_METHODS, CLASSIC, DETAIL_MODELS, LATENT_METHODS, LCM_METHODS,
+from dreamhild_workflows import (BASE_METHODS, CLASSIC, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, LCM_METHODS,
                                  PROCEDURES, SD15_PIXEL, methods_for, output_graph,
                                  ordinary_method, sizes_for)
 from output_names import variant_label
@@ -11,6 +11,31 @@ FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax=
 
 
 class Detailer(TestCase):
+    def test_seedvr_encode_after_foot_redraw_at_8k(self):
+        files = dict(FILES, seed_vae='seed-vae', seed_model='3b', seed_model7='7b')
+        for choice in ('seedvr', 'seedvr7'):
+            for fresh in (False, True):
+                for feet, height, width, encoder in (
+                    (True, 4320, 6314, 'VAEEncodeTiled'),
+                    (False, 4320, 6314, 'VAEEncode'),
+                    (True, 2160, 3157, 'VAEEncode'),
+                ):
+                    with self.subTest(choice=choice, fresh=fresh, feet=feet, height=height):
+                        recipe = dict(model='art', seed=17, width=1216, height=832,
+                                      positive='photo', negative='', detail=True, feet=feet)
+                        graph = output_graph(recipe, 'base.png', files, choice, height, True,
+                                             method=LATENT_TWO_PASS, fresh=fresh)
+                        resize = graph['40']['inputs']
+                        self.assertEqual(resize['image'], ['redraw-foot' if feet else 'redraw-face', 0])
+                        self.assertEqual((resize['width'], resize['height'], resize['upscale_method']),
+                                         (width + width % 2, height, 'lanczos'))
+                        self.assertEqual(graph['44']['class_type'], encoder)
+                        self.assertEqual(graph['44']['inputs']['pixels'], ['41', 0])
+                        self.assertEqual(graph['45']['inputs']['vae_conditioning'], ['44', 0])
+                        self.assertEqual(graph['46']['inputs']['latent_image'], ['44', 0])
+                        self.assertEqual(graph['47']['class_type'], 'VAEDecode')
+                        self.assertEqual(graph['50']['inputs']['width'], width)
+
     def test_graph_order_and_result_labels_for_all_supported_procedures(self):
         for key in DETAIL_MODELS:
             for method in methods_for(key):

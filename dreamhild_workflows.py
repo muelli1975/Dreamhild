@@ -452,7 +452,13 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
         vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
         model = load(model_id, 'UNETLoader', unet_name=files['seed_model7' if upscaler=='seedvr7' else 'seed_model'], weight_dtype='default')
-        graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
+        # After the foot detailer, avoid the full-frame allocation above UHD.
+        # ComfyUI's regular SeedVR2 encoder only retries in tiles after an OOM.
+        if 'redraw-foot' in graph and w * h > 3840 * 2160:
+            graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], tile_size=512,
+                                 overlap=64, temporal_size=64, temporal_overlap=8)
+        else:
+            graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
         graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
         graph[sampler] = node('KSampler', model=model, positive=[cond, 0], negative=[cond, 1],
                               latent_image=[encode, 0], seed=recipe['seed'], steps=1, cfg=1,
