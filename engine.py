@@ -217,10 +217,7 @@ class Engine:
         # The sampler completes one step only after every overlapping window is fused.
         multidiffusion_steps = {}
         if graph.get('55', {}).get('class_type') == 'DreamhildMultiDiffusion':
-            sampler = graph['52']
-            total = (graph['15']['inputs']['steps'] - graph['16']['inputs']['step']
-                     if sampler['class_type'] == 'SamplerCustomAdvanced' else sampler['inputs']['steps'])
-            multidiffusion_steps['52'] = (0, total)
+            multidiffusion_steps['52'] = (0, graph['52']['inputs']['steps'])
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,

@@ -1862,7 +1862,7 @@ class App:
                         if reuse or method not in (CLASSIC,*LATENT_METHODS):
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', tr(METHOD_NAMES[method])))
-                        graph=output_graph(dict(current,detail=detail,feet=feet,compute=self.active_compute),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
+                        graph=output_graph(dict(current,detail=detail,feet=feet),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
                                            final_upscaler=final_up,upscale_target=exact)
                         variant=dict(current,source=base.name,method=method,upscaler=applied_up,height_output=height)
                         if detail:

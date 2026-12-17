@@ -74,7 +74,7 @@ class Detailer(TestCase):
                         self.assertTrue(loaded['feet'])
                         self.assertEqual(loaded['method'],method)
 
-    def test_feet_independent_and_steps_follow_device(self):
+    def test_feet_independent_and_steps_match_across_devices(self):
         for key in ('dream', 'jug'):
             for compute in ('cpu', 'nvidia', 'amd'):
                 for detail, feet in ((False, True), (True, False), (True, True)):
@@ -89,9 +89,8 @@ class Detailer(TestCase):
                         graph = output_graph(recipe, 'base.png', files, 'lanczos', 0, False, method=recipe['method'])
                         self.assertEqual('face-sam' in graph, detail)
                         self.assertEqual('redraw-foot' in graph, feet)
-                        steps = 15 if compute=='cpu' and key=='dream' else 20
                         self.assertEqual({n['inputs']['steps'] for n in graph.values()
-                                          if n['class_type']=='FaceDetailer'}, {steps})
+                                          if n['class_type']=='FaceDetailer'}, {20})
                         self.assertEqual(sum(n['class_type']=='SaveImage' for n in graph.values()), 1)
                         loaded = saved_variant({'model':key},1,variant_label(recipe))
                         self.assertEqual(bool(loaded.get('feet')), feet)

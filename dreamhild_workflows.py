@@ -1,6 +1,5 @@
 """Comfy API graphs for the original workflows and the RestoRenate upscalers."""
 from language import tr
-from platform_runtime import CPU
 from math import ceil
 from typing import NamedTuple
 import re
@@ -145,7 +144,7 @@ def sizes_for(key):
 
 def methods_for(key):
     if key in DISTILLED:
-        return (*PROCEDURES[:2], TILED) if key in ('schnell', 'flux') else PROCEDURES[:2]
+        return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, TILED, *LCM_METHODS, CLASSIC)
     return (*PROCEDURES, TILED, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
@@ -306,7 +305,6 @@ def detail_regions(graph, image, recipe, files):
             graph['detail-' + slot] = node(spec['class_type'], **inputs)
     _, cfg, sampler, scheduler, _ = BASE[key]
     guide = 512 if key in SD15 else 1024
-    steps = 15 if key in SD15 and recipe.get('compute') == CPU else 20
     for region in regions:
         detector = 'detect-' + region
         output = 'redraw-' + region
@@ -315,7 +313,7 @@ def detail_regions(graph, image, recipe, files):
                              model=['detail-9' if use_glasses(original) else 'detail-1', 0],
                              clip=graph['detail-3']['inputs']['clip'], vae=['detail-1', 2],
                              positive=['detail-3', 0], negative=['detail-4', 0],
-                             bbox_detector=[detector, 0], seed=recipe['seed'], steps=steps, cfg=cfg,
+                             bbox_detector=[detector, 0], seed=recipe['seed'], steps=20, cfg=cfg,
                              sampler_name=sampler, scheduler=scheduler, denoise={'hand':.50, 'face':.35, 'foot':.40}[region],
                              guide_size=guide, guide_size_for=region=='face', max_size=guide,
                              feather=8, noise_mask=True, force_inpaint=region!='face',
@@ -464,34 +462,15 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
 
 
 def tiled_refinement(graph, recipe, files, image):
-    # Recover the exact conditioning, model patches and VAE used by this checkpoint.
-    base = base_graph(dict(recipe, base_pass=None), files)
-    vae = base.pop('7')['inputs']['vae']
-    native = base.pop('6')['inputs']
-    del base['5'], base['99']
-    key = recipe['model']
-    tile = 512 if key in SD15 else 1024
-    denoise = .30
-    graph.update(base)
-    vae_tiles = dict(vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+    original = dict(recipe, base_pass=None)
+    graph.update(conditioning(original, files))
+    tile = 512 if recipe['model'] in SD15 else 1024
+    vae_tiles = dict(vae=['1', 2], tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
     graph['51'] = node('VAEEncodeTiled', pixels=image, **vae_tiles)
-    if key == 'flux':
-        guide = graph['13']['inputs']
-        model = guide['model']
-        guide['model'] = ['55', 0]
-        # Use the same low-noise schedule truncation as native KSampler img2img.
-        schedule = graph['15']['inputs']
-        steps = schedule['steps']
-        full_steps = int(steps / denoise)
-        schedule.update(steps=full_steps, width=tile, height=tile)
-        graph['16'] = node('SplitSigmas', sigmas=['15', 0], step=full_steps-steps)
-        graph['52'] = node('SamplerCustomAdvanced', **dict(native, sigmas=['16', 1], latent_image=['51', 0]))
-    else:
-        model = native['model']
-        steps = native['steps'] if key == 'schnell' else REFINE[key][0]
-        graph['52'] = node('KSampler', **dict(native, model=['55', 0], latent_image=['51', 0],
-                                              steps=steps, denoise=denoise))
-    graph['55'] = node('DreamhildMultiDiffusion', model=model, tile_size=tile)
+    sampler = sample(original, ['51', 0], second_pass=TILED)
+    graph['55'] = node('DreamhildMultiDiffusion', model=sampler['inputs']['model'], tile_size=tile)
+    sampler['inputs']['model'] = ['55', 0]
+    graph['52'] = sampler
     graph['53'] = node('VAEDecodeTiled', samples=['52', 0], **vae_tiles)
     return ['53', 0]
 
@@ -570,8 +549,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['99'] = save(image, 'variant')
         return graph
     if method == TILED:
-        # Keep the entire composition even when the exact output is off the VAE/FLUX patch grid.
-        grid = 16 if recipe['model'] in ('schnell', 'flux') else 8
+        # Keep the entire composition even when the exact output is off the VAE grid.
+        grid = 8
         graph['50'] = resize(image, max(1, round(w/grid))*grid, max(1, round(h/grid))*grid)
     else:
         graph['50'] = resize(image, w, h)

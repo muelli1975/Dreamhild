@@ -198,7 +198,7 @@ class Workflows(unittest.TestCase):
         for key in MODELS:
             width, height = sizes_for(key)[0]
             recipe = dict(RECIPE, width=width, height=height, model=key, glasses=True)
-            if key in ('z', 'zanime', 'qwen2512', 'anima', 'flux3'):
+            if key in ('z', 'zanime', 'qwen2512', 'anima', 'flux3', 'flux', 'schnell'):
                 with self.assertRaises(ValueError):
                     output_graph(recipe, 'base.png', files, 'ultra', 4320, True, method=TILED)
                 continue
@@ -217,21 +217,13 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(graph['53']['inputs']['vae'], base['7']['inputs']['vae'])
                     sampler = graph['52']['inputs']
                     self.assertEqual(sampler['latent_image'], ['51', 0])
-                    source = base['13' if key == 'flux' else '6']['inputs']
-                    guide = graph['13']['inputs'] if key == 'flux' else sampler
+                    source = base['6']['inputs']
                     self.assertEqual(tile['model'], source['model'])
-                    self.assertEqual(guide['model'], ['55', 0])
-                    for field in ('positive', 'negative', 'cfg'):
-                        self.assertEqual(guide[field], source[field])
-                    if key == 'flux':
-                        self.assertEqual(sampler['sigmas'], ['16', 1])
-                        self.assertEqual(graph['15']['inputs'], dict(steps=13, width=1024, height=1024))
-                        self.assertEqual(graph['16']['inputs']['step'], 9)
-                    else:
-                        self.assertEqual(sampler['steps'], 4 if key == 'schnell' else 15)
-                        self.assertEqual(sampler['denoise'], .30)
-                        self.assertEqual(sampler['sampler_name'], source['sampler_name'])
-                        self.assertEqual(sampler['scheduler'], source['scheduler'])
+                    self.assertEqual(sampler['model'], ['55', 0])
+                    for field in ('positive', 'negative', 'cfg', 'sampler_name', 'scheduler'):
+                        self.assertEqual(sampler[field], source[field])
+                    self.assertEqual(sampler['steps'], 15)
+                    self.assertEqual(sampler['denoise'], .30)
                     self.assertEqual(graph['54']['inputs']['width'], round(width*4320/height))
                     self.assertEqual(graph['99']['inputs']['images'], ['54',0])
                     label = variant_label(dict(recipe,method=TILED,upscaler=up))

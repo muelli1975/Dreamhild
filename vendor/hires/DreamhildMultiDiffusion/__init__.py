@@ -4,13 +4,13 @@ from math import ceil
 import torch
 
 
-def tile_starts(length, tile, overlap, alignment):
-    """Cover both edges and distribute windows evenly on the model's patch grid."""
+def tile_starts(length, tile, overlap):
+    """Cover both edges and distribute windows evenly on the latent grid."""
     span = length - tile
     if span <= 0:
         return (0,)
     intervals = ceil(span / (tile - overlap))
-    return tuple(round(i * (span // alignment) / intervals) * alignment for i in range(intervals + 1))
+    return tuple(round(i * span / intervals) for i in range(intervals + 1))
 
 
 class DreamhildMultiDiffusion:
@@ -30,10 +30,6 @@ class DreamhildMultiDiffusion:
 
         patched = model.clone()
         stride = model.get_model_object("latent_format").spacial_downscale_ratio
-        network = model.get_model_object("diffusion_model")
-        # FLUX denotes image positions in patch units. SD UNets have no such grid.
-        flux = hasattr(network, "process_img")
-        alignment = network.patch_size if flux else 1
         tile = tile_size // stride
         overlap = 128 // stride
         previous = patched.model_options.get("model_function_wrapper")
@@ -41,8 +37,8 @@ class DreamhildMultiDiffusion:
         def denoise(apply_model, args):
             canvas, sigma, cond = args["input"], args["timestep"], args["c"]
             height, width = canvas.shape[-2:]
-            rows = tile_starts(height, tile, overlap, alignment)
-            columns = tile_starts(width, tile, overlap, alignment)
+            rows = tile_starts(height, tile, overlap)
+            columns = tile_starts(width, tile, overlap)
             total = len(rows) * len(columns)
             prediction = torch.zeros_like(canvas, dtype=torch.float32)
             weights = canvas.new_zeros((height, width), dtype=torch.float32)
@@ -58,17 +54,10 @@ class DreamhildMultiDiffusion:
                         }, server.client_id)
                     window = (..., slice(y, y + tile), slice(x, x + tile))
                     region = canvas[window]
-                    local = cond
-                    if flux:
-                        options = cond.get("transformer_options", {})
-                        rope = dict(options.get("rope_options", {}))
-                        rope["shift_y"] = rope.get("shift_y", 0) + y // alignment
-                        rope["shift_x"] = rope.get("shift_x", 0) + x // alignment
-                        local = dict(cond, transformer_options=dict(options, rope_options=rope))
                     if previous is None:
-                        result = apply_model(region, sigma, **local)
+                        result = apply_model(region, sigma, **cond)
                     else:
-                        result = previous(apply_model, dict(args, input=region, c=local))
+                        result = previous(apply_model, dict(args, input=region))
                     prediction[window] += result
                     weights[window] += 1
             return prediction.div_(weights).to(canvas.dtype)

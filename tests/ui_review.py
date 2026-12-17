@@ -153,6 +153,10 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+            for flux_model in ('schnell', 'flux', 'flux3'):
+                app.restore(dict(model=MODELS[flux_model], method=TILED))
+                assert app.method.get() == PROCEDURES[0]
+                assert tuple(app.method_menu.choices) == PROCEDURES[:2]
     app.change_language(original_lang)
     app.restore(original)
     win.geometry(original_geometry)
