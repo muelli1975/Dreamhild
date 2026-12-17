@@ -21,6 +21,8 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur hochskalieren** geöffnet. Hires und reines Hochskalieren bieten 2×, 4×, 1080, 2160 oder 4320 px Höhe sowie eine frei wählbare lange oder kurze Seite. 2160 px Höhe ist die Vorgabe. Bei Hires beziehen sich die Faktoren auf das Grundbild, beim Hochskalieren auf das Ausgangsbild.
 
+**Kopie exportieren …** speichert das ausgewählte Ergebnis in voller Auflösung. PNG kopiert die Originaldatei einschließlich des ComfyUI-Workflows. JPEG, TIFF, AVIF und WebP exportieren eine separate Datei ohne Generierungsdaten.
+
 **Gesichter und Hände verfeinern** und **Füße verfeinern** sind auf Windows für SD 1.5, SDXL, Illustrious und Pony getrennt wählbar. Das ursprüngliche Bildmodell bearbeitet erkannte Gesichter mit Denoise 0,35, Hände mit 0,50 und Füße mit 0,40. Jeder bearbeitete Ausschnitt wird mit 20 Schritten verfeinert. SAM ViT-B grenzt die Gesichtsmaske ein. Hände und Füße verwenden eine rechteckige Maske mit weichem Rand. Die erste Verwendung lädt die benötigten Detektoren und Erweiterungen. Der Fußdetektor (137 MB) wird nur für die Fußkorrektur benötigt.
 
 Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer oder beiden Korrekturen eine verfeinerte Variante in derselben Größe. Bei **Nur hochskalieren** erfolgt die Korrektur vor dem Hochskalieren, bei **Hires Fix · Ultimate** am 2×-Zwischenbild vor dem Kacheldurchgang. Die anderen Hires-Verfahren korrigieren nach dem letzten Hires-Samplerschritt. Alle gewählten Korrekturen werden in der fertigen Variante gespeichert.

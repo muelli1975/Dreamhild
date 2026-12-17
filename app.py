@@ -6,6 +6,7 @@ from pathlib import Path
 from technical_logs import TechnicalLog, prepare_technical_logs
 import queue
 import upscale_sizes as sizes
+import image_export
 from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, png_values, variation_seeds
 import shutil
 import sys
@@ -473,6 +474,9 @@ class App:
         self.view_title.pack(side='left')
         self.compare_title = label(view_head,'',muted=True)
         button(view_head,tr('Bild öffnen …'),self.open_base).pack(side='right')
+        self.export_button = button(view_head,tr('Kopie exportieren …'),self.export_copy,lock=False)
+        self.export_button.pack(side='right',padx=(0,4))
+        attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
         self.compare_title.pack(side='right',padx=8)
         self.canvas = Comparison(right,self.fit_view)
         self.canvas.grid(row=1,column=0,sticky='nsew')
@@ -1004,7 +1008,7 @@ class App:
                       use_system_prompt=self.use_system_prompt,
                       last=current,output=str(self.output),
                       preset_selection=active,size_explicit=self.size_explicit)
-        for key in ('input_folder','assistant_device'):
+        for key in ('input_folder','assistant_device','export_profile','export_folder'):
             if key in self.settings:
                 settings[key]=self.settings[key]
         try:
@@ -1108,6 +1112,48 @@ class App:
         if self.busy:return
         directory=filedialog.askdirectory(title=tr('Ausgabeordner wählen'),initialdir=self.output)
         if directory:self.output=Path(directory);self.destination.set(str(self.output));self.persist()
+
+    def export_copy(self):
+        if self.busy or not self.base or ('model' not in self.base[1] and not self.variant):
+            return
+        source = (self.variant or self.base)[0]
+        profiles = {tr(name):name for name in image_export.FORMATS}
+        last = self.settings.get('export_profile','WebP Standard')
+        if last not in image_export.FORMATS:
+            last = 'WebP Standard'
+        selected = tk.StringVar(self.win,value=tr(last))
+        types = [(label, '*' + image_export.FORMATS[key][0]) for label,key in profiles.items()]
+        filename = filedialog.asksaveasfilename(parent=self.win,title=tr('Kopie exportieren …'),
+                        initialdir=self.settings.get('export_folder',str(source.parent)),
+                        initialfile=source.stem, filetypes=types, typevariable=selected,
+                        defaultextension=image_export.FORMATS[last][0])
+        if not filename:
+            return
+        profile = profiles.get(selected.get(),last)
+        dest = Path(filename)
+        suffix = image_export.FORMATS[profile][0]
+        if not dest.suffix:
+            dest = dest.with_suffix(suffix)
+            if dest.exists() and not messagebox.askyesno(tr('Kopie exportieren …'),
+                    tr('Vorhandene Datei ersetzen?'),parent=self.win):
+                return
+        if image_export.SUFFIX_ALIASES.get(dest.suffix.lower(), dest.suffix.lower()) != suffix:
+            messagebox.showerror(tr('Kopie exportieren …'),tr('Die Dateiendung passt nicht zum gewählten Format.'),parent=self.win)
+            return
+        if dest.resolve() == source.resolve() or (dest.exists() and source.samefile(dest)):
+            messagebox.showinfo(tr('Kopie exportieren …'),tr('Für die Kopie einen anderen Dateinamen wählen.'),parent=self.win)
+            return
+
+        def write(store):
+            store.status(tr('Bild wird exportiert …'))
+            image_export.export_copy(source,dest,profile,lambda:check(self.cancel))
+
+        def saved():
+            self.settings.update(export_profile=profile,export_folder=str(dest.parent))
+            self.persist()
+            self.status.set(tr('Kopie gespeichert · {}',dest.name))
+        self.run(write,after_work=saved)
+        self.soft_stop.configure(state='disabled')
 
     def open_base(self):
         if self.busy:
@@ -1636,6 +1682,8 @@ class App:
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
 
     def refresh(self):
+        exportable = self.base and ('model' in self.base[1] or self.variant)
+        self.export_button.configure(state='normal' if exportable and not self.busy else 'disabled')
         self.embeddings.refresh()
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
@@ -1924,6 +1972,7 @@ class App:
         self.start.configure(text=tr('Abbrechen'), state='normal')
         for widget,_ in self.controls:set_control_state(widget,'disabled')
         self.apply.configure(state='disabled')
+        self.export_button.configure(state='disabled')
         self.status.set(tr('Modelldateien werden geprüft …'))
         self.progress.set(None)
         def worker():
