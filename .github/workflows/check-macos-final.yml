@@ -1,0 +1,82 @@
+name: Final macOS 1.0 package and full-resolution Metal checks
+on:
+  push:
+    branches: [checks/native-1.0-mac-final]
+permissions:
+  contents: read
+  actions: read
+env:
+  ARCHIVE: Dreamhild_1.0_macOS_AppleSilicon.zip
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.0_macOS_AppleSilicon.zip
+          run-id: 49969618890
+          github-token: ${{ github.token }}
+          path: base
+      - name: Apply the verified MPS-only source change to the tested distribution
+        run: |
+          cd base
+          shasum -a 256 -c SHA256SUMS.txt
+          ditto -x -k "$ARCHIVE" .
+          test "$(git hash-object Dreamhild/_internal/engine.py)" = ebaf5080d43e9bc35652031afe89c00eb35d72a0
+          test "$(git hash-object Dreamhild/_internal/docs/platform-compatibility.md)" = 7e90ee964493ffea0427a9fa09d54d9ea386c388
+          cp ../engine.py Dreamhild/_internal/engine.py
+          cp ../docs/platform-compatibility.md Dreamhild/_internal/docs/platform-compatibility.md
+          mkdir ../dist
+          ditto -c -k --keepParent Dreamhild "../dist/$ARCHIVE"
+          cd ../dist
+          shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt
+          ditto -x -k "$ARCHIVE" "../final app"
+          cd '../final app/Dreamhild'
+          codesign --verify --strict Dreamhild.app
+          cmp ../../engine.py _internal/engine.py
+          cmp ../../docs/platform-compatibility.md _internal/docs/platform-compatibility.md
+          (cd ../.. && 'final app/Dreamhild/runtime/python/bin/python3.12' -m unittest discover -s tests -q)
+          Dreamhild.app/Contents/MacOS/Dreamhild --smoke-test
+          test "$(cat work/smoke-ok)" = 1.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_1.0_macOS_AppleSilicon.zip
+          path: dist/*
+          if-no-files-found: error
+  verify:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [standard, hires-and-assistant]
+    runs-on: macos-15
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.0_macOS_AppleSilicon.zip
+          path: dist
+      - name: Verify the exact archive on Apple Silicon
+        shell: bash
+        env:
+          CHECK: ${{ matrix.test }}
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          ditto -x -k "$ARCHIVE" .
+          rm "$ARCHIVE"
+          pkg="$PWD/Dreamhild"
+          python="$pkg/runtime/python/bin/python3.12"
+          if [[ $CHECK == standard ]]; then
+            "$python" -u ../tests/unix_preset_render.py "$pkg" standard
+          else
+            "$python" -u ../tests/unix_preset_render.py "$pkg" lcm
+            "$python" -u ../tests/unix_smoke.py "$pkg" --compute mps
+            "$python" -u ../tests/unix_gui.py "$pkg"
+          fi
+      - name: Read diagnostics
+        if: failure()
+        run: tail -n 100 dist/Dreamhild/logs/*.log || true
