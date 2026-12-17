@@ -28,7 +28,7 @@ class Workflows(unittest.TestCase):
             base = base_graph(dict(RECIPE,model=model), files)
             self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5}[model])
             self.assertEqual(base['6']['inputs']['model'], ['10',0])
-            self.assertEqual(methods_for(model), (*PROCEDURES[:2], TILED))
+            self.assertEqual(methods_for(model), PROCEDURES[:2])
             for w,h in Z_SIZES:
                 recipe = dict(RECIPE,model=model,width=w,height=h)
                 for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
@@ -198,29 +198,40 @@ class Workflows(unittest.TestCase):
         for key in MODELS:
             width, height = sizes_for(key)[0]
             recipe = dict(RECIPE, width=width, height=height, model=key, glasses=True)
+            if key in ('z', 'zanime', 'qwen2512', 'anima', 'flux3'):
+                with self.assertRaises(ValueError):
+                    output_graph(recipe, 'base.png', files, 'ultra', 4320, True, method=TILED)
+                continue
             base = base_graph(recipe, files)
             for up in ('ultra', 'seedvr', 'lanczos'):
                 with self.subTest(model=key, upscaler=up):
                     graph = output_graph(recipe, 'base.png', files, up, 4320, True,
                                          method=TILED, upscale_target=(round(width*4320/height), 4320))
                     self.assert_connected(graph)
-                    tile = graph['53']['inputs']
-                    self.assertEqual(tile['tile_width'], 512 if key in SD15 else 1024)
-                    self.assertEqual(tile['tile_width'], tile['tile_height'])
-                    self.assertEqual(tile['denoise'], .20)
-                    self.assertEqual(tile['steps'], dict(z=5, zanime=8, schnell=4, flux=4,
-                                                         flux3=16, qwen2512=8, anima=8).get(key,15))
-                    self.assertEqual(tile['vae'], base['7']['inputs']['vae'])
+                    self.assertEqual(graph['55']['class_type'], 'DreamhildMultiDiffusion')
+                    tile = graph['55']['inputs']
+                    self.assertEqual(tile['tile_size'], 512 if key in SD15 else 1024)
+                    self.assertEqual(graph['51']['class_type'], 'VAEEncodeTiled')
+                    self.assertEqual(graph['53']['class_type'], 'VAEDecodeTiled')
+                    self.assertEqual(graph['51']['inputs']['vae'], base['7']['inputs']['vae'])
+                    self.assertEqual(graph['53']['inputs']['vae'], base['7']['inputs']['vae'])
+                    sampler = graph['52']['inputs']
+                    self.assertEqual(sampler['latent_image'], ['51', 0])
                     source = base['13' if key == 'flux' else '6']['inputs']
-                    for field in ('model', 'positive', 'negative', 'cfg'):
-                        self.assertEqual(tile[field], source[field])
+                    guide = graph['13']['inputs'] if key == 'flux' else sampler
+                    self.assertEqual(tile['model'], source['model'])
+                    self.assertEqual(guide['model'], ['55', 0])
+                    for field in ('positive', 'negative', 'cfg'):
+                        self.assertEqual(guide[field], source[field])
                     if key == 'flux':
-                        self.assertEqual(tile['custom_sigmas'], ['16',1])
-                        self.assertEqual(graph['15']['inputs'], dict(steps=20,width=1056,height=1056))
-                        self.assertEqual(graph['16']['inputs']['step'], 16)
+                        self.assertEqual(sampler['sigmas'], ['16', 1])
+                        self.assertEqual(graph['15']['inputs'], dict(steps=13, width=1024, height=1024))
+                        self.assertEqual(graph['16']['inputs']['step'], 9)
                     else:
-                        self.assertEqual(tile['sampler_name'], source['sampler_name'])
-                        self.assertEqual(tile['scheduler'], source['scheduler'])
+                        self.assertEqual(sampler['steps'], 4 if key == 'schnell' else 15)
+                        self.assertEqual(sampler['denoise'], .30)
+                        self.assertEqual(sampler['sampler_name'], source['sampler_name'])
+                        self.assertEqual(sampler['scheduler'], source['scheduler'])
                     self.assertEqual(graph['54']['inputs']['width'], round(width*4320/height))
                     self.assertEqual(graph['99']['inputs']['images'], ['54',0])
                     label = variant_label(dict(recipe,method=TILED,upscaler=up))

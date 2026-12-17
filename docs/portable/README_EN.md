@@ -19,7 +19,7 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
 
-**Hires Fix · Tiled** scales the base image with the selected upscaler and refines it tile by tile with the original image model. It shares all output sizes with **Upscale**, including a fixed height of 4320 px. SD 1.5 uses 512 px tiles and the other families use 1024 px tiles.
+**Hires Fix · Tiled** uses the selected upscaler and the same output sizes as **Upscale**, including a fixed height of 4320 px. MultiDiffusion refines the upscaled image at 0.30 denoise. At each step it averages the original model’s predictions where tiles overlap. SD 1.5 uses 512 px tiles. SDXL, Illustrious, Pony, FLUX.1 Schnell and FLUX.2 Klein use 1024 px tiles.
 
 **Refine faces and hands** redraws detected hands (denoise 0.50) and faces (0.35) with the original image model. The option is available for SD 1.5, SDXL, Illustrious and Pony. The first use downloads the detectors, ComfyUI extensions and SAM ViT-B weights (375 MB). SAM refines the face mask. Hands use a rectangular mask with feathered edges. Base keeps the original image for comparison with the refined variant.
 

@@ -22,7 +22,7 @@ from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_pyth
 from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
-TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale', 'UltimateSDUpscaleCustomSample')
+TILED_STAGES = ('UltimateSDUpscale',)
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
@@ -32,8 +32,9 @@ STAGES = {
     'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
-    'VAEDecode': 'Bild wird dekodiert',
-    'VAEEncode': 'Bild wird kodiert',
+    'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
+    'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
+    'DreamhildMultiDiffusion': 'Bilddetails werden kachelweise verfeinert',
     'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
@@ -122,7 +123,7 @@ class Engine:
                   ('sr_tools','kandinsky_root') if key in files}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()),tiled_refine)
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -149,7 +150,9 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if tiled_refine or 'classic_first' in files:
+        if tiled_refine:
+            custom_nodes.append('DreamhildMultiDiffusion')
+        if 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if 'detail_runtime' in files:
             entry = args.index(main)
@@ -210,6 +213,13 @@ class Engine:
     def render(self, graph, recipe, outdir, status, preview, event):
         titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
         redraw_tiles = {}
+        # The sampler completes one step only after every overlapping window is fused.
+        multidiffusion_steps = {}
+        if graph.get('55', {}).get('class_type') == 'DreamhildMultiDiffusion':
+            sampler = graph['52']
+            total = (graph['15']['inputs']['steps'] - graph['16']['inputs']['step']
+                     if sampler['class_type'] == 'SamplerCustomAdvanced' else sampler['inputs']['steps'])
+            multidiffusion_steps['52'] = (0, total)
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
@@ -260,6 +270,14 @@ class Engine:
                                     and isinstance(tile, int) and isinstance(tiles, int) and 1 <= tile <= tiles):
                                 redraw_tiles[node_id] = (tile, tiles)
                                 status(tr('Kachel {} von {} wird verfeinert', tile, tiles), 100 * (tile - 1) / tiles)
+                        elif kind == 'dreamhild_multidiffusion_tile':
+                            node_id = str(data.get('node'))
+                            tile, tiles = data.get('tile'), data.get('tiles')
+                            if (node_id in multidiffusion_steps and isinstance(tile, int)
+                                    and isinstance(tiles, int) and 1 <= tile <= tiles):
+                                completed, total = multidiffusion_steps[node_id]
+                                status(tr('Schritt {} von {} · Kachel {} von {}', min(completed+1, total),
+                                          total, tile, tiles), 100 * completed / total)
                         elif kind == 'restorenate_vosr_phase':
                             node = graph.get(str(data.get('node')), {})
                             label = VOSR_PHASES.get(data.get('phase'))
@@ -276,6 +294,8 @@ class Engine:
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
                                 stage = graph[node_id]['class_type']
                                 percent = 100 * value / total
+                                if node_id in multidiffusion_steps:
+                                    multidiffusion_steps[node_id] = (int(value), int(total))
                                 if stage in TILED_STAGES and node_id in redraw_tiles:
                                     tile, tiles = redraw_tiles[node_id]
                                     message = tr('Kachel {} von {} · Schritt {:g} von {:g}', tile, tiles, value, total)

@@ -21,7 +21,8 @@ class RenderProgress(TestCase):
             return json.dumps(dict(type=kind, data=dict(prompt_id='task', node=node, **fields)))
 
         graph = {key: {'class_type': kind, 'inputs': {}} for key, kind in
-                 [('47', 'UltimateSDUpscale'), ('53', 'UltimateSDUpscaleCustomSample'), ('99', 'SaveImage')]}
+                 [('47', 'UltimateSDUpscale'), ('52', 'KSampler'), ('55', 'DreamhildMultiDiffusion'), ('99', 'SaveImage')]}
+        graph['52']['inputs']['steps'] = 4
         engine = Engine()
         engine.process = Mock()
         engine.process.poll.return_value = None
@@ -34,8 +35,9 @@ class RenderProgress(TestCase):
             event('progress', '47', value=2, max=2),
             event('dreamhild_redraw_tile', '47', tile=2, tiles=2),
             event('progress', '47', value=1, max=2), event('progress', '47', value=1, max=2),
-            event('executing', '53'), event('dreamhild_redraw_tile', '53', tile=1, tiles=40),
-            event('progress', '53', value=1, max=4), event('execution_success', '99'),
+            event('executing', '52'), event('dreamhild_multidiffusion_tile', '52', tile=1, tiles=40),
+            event('progress', '52', value=1, max=4),
+            event('dreamhild_multidiffusion_tile', '52', tile=3, tiles=40), event('execution_success', '99'),
         ]
         history = {'task': {'status': {'status_str': 'success'},
                             'outputs': {'99': {'images': [{'filename': 'sample.png'}]}}}}
@@ -49,7 +51,8 @@ class RenderProgress(TestCase):
             status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
             status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
             status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
-            status.assert_any_call('Kachel 1 von 40 · Schritt 1 von 4', 0.625)
+            status.assert_any_call('Schritt 1 von 4 · Kachel 1 von 40', 0)
+            status.assert_any_call('Schritt 2 von 4 · Kachel 3 von 40', 25)
 
     def test_slow_history_does_not_stop_sampler_events_or_preview(self):
         task = 'render-task'

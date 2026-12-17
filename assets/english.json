@@ -1,6 +1,6 @@
 {
   "Hires Fix · Gekachelt": "Hires Fix · Tiled",
-  "Das Bild mit dem gewählten Upscaler auf die Zielgröße bringen und anschließend mit dem ursprünglichen Bildmodell kachelweise verfeinern.": "Scale the image to the target size with the selected upscaler, then refine it tile by tile with the original image model.",
+  "Mit dem gewählten Upscaler auf die Zielgröße skalieren. MultiDiffusion verfeinert überlappende Kacheln in jedem Schritt mit dem ursprünglichen Bildmodell (Denoise 0,30).": "Scale to the target size with the selected upscaler. At each step, MultiDiffusion refines overlapping tiles with the original image model (denoise 0.30).",
   "Gesichter und Hände verfeinern": "Refine faces and hands",
   "Erkannte Hände und Gesichter mit dem ursprünglichen Bildmodell lokal nachbearbeiten. Bei Base entsteht eine eigene Variante.": "Locally redraw detected hands and faces with the original image model. Base saves a separate variant.",
   "ComfyUI konnte {} nicht laden. Details in logs/backend.log.": "ComfyUI could not load {}. See logs/backend.log for details.",
@@ -269,6 +269,7 @@
   "CPU-Threads werden ermittelt …": "Determining CPU thread count …",
   "Bildmodell": "Image model",
   "Bild wird gespeichert · {} × {} px": "Saving image · {} × {} px",
+  "Schritt {} von {} · Kachel {} von {}": "Step {} of {} · tile {} of {}",
   "Kachel {} von {} wird verfeinert": "Refining tile {} of {}",
   "Kachel {} von {} · Schritt {:g} von {:g}": "Tile {} of {} · Step {:g} of {:g}",
   "Bild wird generiert": "Generating image",

@@ -1520,7 +1520,7 @@ class App:
             return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
         choice = self.height.get()
         if method == TILED:
-            return tr('Das Bild mit dem gewählten Upscaler auf die Zielgröße bringen und anschließend mit dem ursprünglichen Bildmodell kachelweise verfeinern.')
+            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. MultiDiffusion verfeinert überlappende Kacheln in jedem Schritt mit dem ursprünglichen Bildmodell (Denoise 0,30).')
         if method==PROCEDURES[1]:
             if choice not in sizes.CHOICES:
                 choice=sizes.UHD

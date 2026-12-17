@@ -144,7 +144,7 @@ def sizes_for(key):
 
 def methods_for(key):
     if key in DISTILLED:
-        return (*PROCEDURES[:2], TILED)
+        return (*PROCEDURES[:2], TILED) if key in ('schnell', 'flux') else PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, TILED, *LCM_METHODS, CLASSIC)
     return (*PROCEDURES, TILED, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO)
@@ -466,32 +466,28 @@ def tiled_refinement(graph, recipe, files, image):
     del base['5'], base['99']
     key = recipe['model']
     tile = 512 if key in SD15 else 1024
-    padding = 32
-    denoise = .20
-    if key == 'flux':
-        # The Klein workflow uses a resolution-dependent schedule. Take its low-noise tail
-        # at the padded tile resolution, just as KSampler does for a partial denoise pass.
-        steps = base['15']['inputs']['steps']
-        full_steps = round(steps / denoise)
-        base['15']['inputs'].update(steps=full_steps, width=tile+padding, height=tile+padding)
-        base['16'] = node('SplitSigmas', sigmas=['15', 0], step=full_steps-steps)
-        guide = base.pop('13')['inputs']
-        del base['12']
-        inputs = dict(**guide, sampler_name=base['14']['inputs']['sampler_name'], scheduler='simple',
-                      image=image, upscale_by=1.0, custom_sampler=['14', 0], custom_sigmas=['16', 1])
-        kind = 'UltimateSDUpscaleCustomSample'
-    else:
-        steps = 5 if key == 'z' else native['steps'] if key in DISTILLED else REFINE[key][0]
-        inputs = {field: native[field] for field in
-                  ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
-        inputs['upscaled_image'] = image
-        kind = 'UltimateSDUpscaleNoUpscale'
+    denoise = .30
     graph.update(base)
-    graph['53'] = node(kind, **inputs, vae=vae, seed=recipe['seed'], steps=steps, denoise=denoise,
-                       mode_type='Linear', tile_width=tile, tile_height=tile, tile_padding=padding,
-                       mask_blur=8, seam_fix_mode='None', seam_fix_denoise=1., seam_fix_width=64,
-                       seam_fix_mask_blur=8, seam_fix_padding=16, force_uniform_tiles=True,
-                       tiled_decode=False, batch_size=1)
+    vae_tiles = dict(vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+    graph['51'] = node('VAEEncodeTiled', pixels=image, **vae_tiles)
+    if key == 'flux':
+        guide = graph['13']['inputs']
+        model = guide['model']
+        guide['model'] = ['55', 0]
+        # Use the same low-noise schedule truncation as native KSampler img2img.
+        schedule = graph['15']['inputs']
+        steps = schedule['steps']
+        full_steps = int(steps / denoise)
+        schedule.update(steps=full_steps, width=tile, height=tile)
+        graph['16'] = node('SplitSigmas', sigmas=['15', 0], step=full_steps-steps)
+        graph['52'] = node('SamplerCustomAdvanced', **dict(native, sigmas=['16', 1], latent_image=['51', 0]))
+    else:
+        model = native['model']
+        steps = native['steps'] if key == 'schnell' else REFINE[key][0]
+        graph['52'] = node('KSampler', **dict(native, model=['55', 0], latent_image=['51', 0],
+                                              steps=steps, denoise=denoise))
+    graph['55'] = node('DreamhildMultiDiffusion', model=model, tile_size=tile)
+    graph['53'] = node('VAEDecodeTiled', samples=['52', 0], **vae_tiles)
     return ['53', 0]
 
 
@@ -518,6 +514,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     if method == TILED:
+        if TILED not in methods_for(recipe['model']):
+            raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
         image = detail_regions(graph, image, recipe, files, 'hand')
     elif method == PROCEDURES[1]:
         image = detail_regions(graph, image, recipe, files, 'hand', 'face')
@@ -568,7 +566,12 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
     if method in (SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
         graph['99'] = save(image, 'variant')
         return graph
-    graph['50'] = resize(image, w, h)
+    if method == TILED:
+        # Keep the entire composition even when the exact output is off the VAE/FLUX patch grid.
+        grid = 16 if recipe['model'] in ('schnell', 'flux') else 8
+        graph['50'] = resize(image, max(1, round(w/grid))*grid, max(1, round(h/grid))*grid)
+    else:
+        graph['50'] = resize(image, w, h)
     image = ['50', 0]
     if method == TILED:
         refined = tiled_refinement(graph, recipe, files, image)

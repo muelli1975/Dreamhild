@@ -23,11 +23,12 @@ jobs:
         shell: pwsh
         run: |
           $archive = 'dist/Dreamhild_1.1_Windows_x64.zip'
-          Rename-Item $archive 'Dreamhild_1.1_Test_SAM_Windows_x64.zip'
-          $archive = 'dist/Dreamhild_1.1_Test_SAM_Windows_x64.zip'
+          Rename-Item $archive 'Dreamhild_1.1_Test_MultiDiffusion_Windows_x64.zip'
+          $archive = 'dist/Dreamhild_1.1_Test_MultiDiffusion_Windows_x64.zip'
           Expand-Archive $archive -DestinationPath smoke
           $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
           if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Tiled refinement nodes missing' }
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/DreamhildMultiDiffusion/__init__.py')) { throw 'MultiDiffusion node missing' }
           if (-not (Test-Path 'smoke/Dreamhild/_internal/assets/detail_backend.py')) { throw 'Detailer setup missing' }
           if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
           $process = Start-Process $app -ArgumentList '--smoke-test' -PassThru
@@ -37,9 +38,9 @@ jobs:
           Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: Dreamhild_1.1_Test_SAM_Windows_x64
+          name: Dreamhild_1.1_Test_MultiDiffusion_Windows_x64
           path: |
-            dist/Dreamhild_1.1_Test_SAM_Windows_x64.zip
+            dist/Dreamhild_1.1_Test_MultiDiffusion_Windows_x64.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
