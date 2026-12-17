@@ -34,7 +34,6 @@ STAGES = {
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
-    'DreamhildMultiDiffusion': 'Bilddetails werden kachelweise verfeinert',
     'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
@@ -100,7 +99,7 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event, *, tiled_refine=False):
+    def start(self, files, status, event):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
@@ -118,13 +117,13 @@ class Engine:
         if 'detail_runtime' in files:
             config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
             config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
-        if tiled_refine or 'classic_first' in files:
+        if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()),tiled_refine)
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -151,8 +150,6 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if tiled_refine:
-            custom_nodes.append('DreamhildMultiDiffusion')
         if 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if 'detail_runtime' in files:
@@ -214,17 +211,6 @@ class Engine:
     def render(self, graph, recipe, outdir, status, preview, event):
         titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
         redraw_tiles = {}
-        # Samplers report native progress independently of the denoiser's tile sweeps.
-        tiled_sampler = '52' if graph.get('55', {}).get('class_type') == 'DreamhildMultiDiffusion' else None
-        sampler_value = 0
-        sampler_total = graph[tiled_sampler]['inputs']['steps'] if tiled_sampler else 0
-        sweep = tile_index = tile_count = 0
-
-        def report_sweep():
-            status(tr('Samplerschritte {}/{} · Durchlauf {} · Kachel {}/{}',
-                      sampler_value, sampler_total, sweep, tile_index, tile_count),
-                   100 * sampler_value / sampler_total)
-
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
@@ -275,15 +261,6 @@ class Engine:
                                     and isinstance(tile, int) and isinstance(tiles, int) and 1 <= tile <= tiles):
                                 redraw_tiles[node_id] = (tile, tiles)
                                 status(tr('Kachel {} von {} wird verfeinert', tile, tiles), 100 * (tile - 1) / tiles)
-                        elif kind == 'dreamhild_multidiffusion_tile':
-                            node_id = str(data.get('node'))
-                            tile, tiles = data.get('tile'), data.get('tiles')
-                            if (node_id == tiled_sampler and isinstance(tile, int)
-                                    and isinstance(tiles, int) and 1 <= tile <= tiles):
-                                if tile == 1 or sweep == 0:
-                                    sweep += 1
-                                tile_index, tile_count = tile, tiles
-                                report_sweep()
                         elif kind == 'restorenate_vosr_phase':
                             node = graph.get(str(data.get('node')), {})
                             label = VOSR_PHASES.get(data.get('phase'))
@@ -300,11 +277,6 @@ class Engine:
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
                                 stage = graph[node_id]['class_type']
                                 percent = 100 * value / total
-                                if node_id == tiled_sampler:
-                                    sampler_value, sampler_total = int(value), int(total)
-                                    if sweep:
-                                        report_sweep()
-                                        continue
                                 if stage in TILED_STAGES and node_id in redraw_tiles:
                                     tile, tiles = redraw_tiles[node_id]
                                     message = tr('Kachel {} von {} · Schritt {:g} von {:g}', tile, tiles, value, total)

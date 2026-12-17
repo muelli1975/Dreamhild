@@ -1,6 +1,4 @@
 {
-  "Hires Fix · Gekachelt": "Hires Fix · Tiled",
-  "Mit dem gewählten Upscaler auf die Zielgröße skalieren. Anschließend verfeinert MultiDiffusion das Bild in überlappenden Kacheln.": "Scale to the target size with the selected upscaler. MultiDiffusion then refines the image in overlapping tiles.",
   "Gesichter und Hände verfeinern": "Refine faces and hands",
   "Füße verfeinern": "Refine feet",
   "Füße": "Feet",
@@ -279,7 +277,6 @@
   "CPU-Threads werden ermittelt …": "Determining CPU thread count …",
   "Bildmodell": "Image model",
   "Bild wird gespeichert · {} × {} px": "Saving image · {} × {} px",
-  "Samplerschritte {}/{} · Durchlauf {} · Kachel {}/{}": "Sampler steps {}/{} · pass {} · tile {}/{}",
   "Kachel {} von {} wird verfeinert": "Refining tile {} of {}",
   "Kachel {} von {} · Schritt {:g} von {:g}": "Tile {} of {} · Step {:g} of {:g}",
   "Bild wird generiert": "Generating image",

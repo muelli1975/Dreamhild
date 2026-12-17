@@ -16,7 +16,7 @@ from PIL import Image, ImageGrab, ImageStat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
 from builtin_presets import preset_key
-from dreamhild_workflows import TILED, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
+from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -134,12 +134,6 @@ def check_method_menu(app, win, sizes, folder):
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
                         check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
-                        if method == TILED:
-                            import upscale_sizes
-                            assert tuple(app.size_menu.choices) == upscale_sizes.CHOICES
-                            app.height.set(upscale_sizes.UHD_8K)
-                            win.update_idletasks()
-                            assert app.output_height() == 4320
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z'):
@@ -153,10 +147,6 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-            for flux_model in ('schnell', 'flux', 'flux3'):
-                app.restore(dict(model=MODELS[flux_model], method=TILED))
-                assert app.method.get() == PROCEDURES[0]
-                assert tuple(app.method_menu.choices) == PROCEDURES[:2]
     app.change_language(original_lang)
     app.restore(original)
     win.geometry(original_geometry)

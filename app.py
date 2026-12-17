@@ -40,7 +40,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, TILED, UPSCALE_TARGET_METHODS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -1025,7 +1025,7 @@ class App:
             if not any(value.strip() for value in state.values()):
                 messagebox.showinfo(title,tr('Bitte einen Prompt eingeben.'),parent=self.win)
                 return
-        elif state['method'] in UPSCALE_TARGET_METHODS and self.upscale_error():
+        elif state['method'] == PROCEDURES[1] and self.upscale_error():
             messagebox.showerror(tr('Zielgröße'),self.upscale_error(),parent=self.win)
             return
         elif state['seed'] and parse_seed(state['seed']) is None:
@@ -1499,7 +1499,7 @@ class App:
         return ''
 
     def height_hint(self, choice):
-        if self.method.get() in UPSCALE_TARGET_METHODS:
+        if self.method.get() == PROCEDURES[1]:
             def describe(label, source):
                 try:
                     dest = '{} × {} px'.format(*self.upscale_size(source,choice,variant=label=='Variante berechnen' and self.scale_variant()))
@@ -1531,8 +1531,6 @@ class App:
         if method == PROCEDURES[0]:
             return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
         choice = self.height.get()
-        if method == TILED:
-            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. Anschließend verfeinert MultiDiffusion das Bild in überlappenden Kacheln.')
         if method==PROCEDURES[1]:
             if choice not in sizes.CHOICES:
                 choice=sizes.UHD
@@ -1588,7 +1586,7 @@ class App:
 
     def output_height(self, size=None):
         width,height=size or map(int,self.format.get().split(' × '))
-        if self.method.get() in UPSCALE_TARGET_METHODS:
+        if self.method.get() == PROCEDURES[1]:
             return self.upscale_size((width,height))[1]
         return selected_height(self.method.get(),self.height.get(),width,height)
 
@@ -1598,7 +1596,7 @@ class App:
         method = self.method.get()
         if method in BASE_METHODS:
             return action + ' ' + tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.')
-        if method in UPSCALE_TARGET_METHODS:
+        if method == PROCEDURES[1]:
             timing = tr('Die Korrektur erfolgt vor dem Hochskalieren.')
         elif method == CLASSIC:
             timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Ultimate-Kacheldurchgang.')
@@ -1608,7 +1606,7 @@ class App:
 
     def scale_variant(self):
         return (self.method.get()==PROCEDURES[1] and self.variant is not None
-                and (self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,TILED,PROCEDURES[2]) or
+                and (self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,PROCEDURES[2]) or
                      ((self.variant[1].get('detail') or self.variant[1].get('feet')) and self.variant[1]['method'] in BASE_METHODS
                       and not (self.detail.get() or self.feet.get()))))
 
@@ -1617,7 +1615,7 @@ class App:
             if self.variant:
                 return tr('Kein eindeutiges Grundbild im Ordner · Nur Ansicht')
             return tr('Zuerst ein Bild generieren oder öffnen.')
-        if self.method.get() in UPSCALE_TARGET_METHODS:
+        if self.method.get() == PROCEDURES[1]:
             error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size,variant=self.scale_variant())
             if error:return error
         if self.scale_variant():
@@ -1631,7 +1629,7 @@ class App:
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
         method=self.method.get()
-        shared_targets = method in UPSCALE_TARGET_METHODS
+        shared_targets = method == PROCEDURES[1]
         other = (self.variant_image.size if self.scale_variant() else self.base_image.size) if self.base else None
         # Keep the same selector in place. Only its choices depend on the workflow.
         choices = sizes.CHOICES if shared_targets else tuple(HEIGHTS)
@@ -1778,7 +1776,7 @@ class App:
         if method not in methods_for(recipe['model']):return
         source_size=recipe['width'],recipe['height']
         try:
-            exact=self.upscale_size(source_size,variant=reuse and self.scale_variant()) if method in UPSCALE_TARGET_METHODS else None
+            exact=self.upscale_size(source_size,variant=reuse and self.scale_variant()) if method == PROCEDURES[1] else None
         except ValueError as exc:
             self.status.set(str(exc))
             return
@@ -1786,7 +1784,7 @@ class App:
         supported = recipe['model'] in DETAIL_MODELS and not UNIX_RUNTIME
         detail, feet = self.detail.get() and supported, self.feet.get() and supported
         has_variant = bool(height or detail or feet)
-        refine=method in (PROCEDURES[2],TILED,CLASSIC,*HIRES_SIZES)
+        refine=method in (PROCEDURES[2],CLASSIC,*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
         ordinary = ordinary_method(method)
@@ -1834,7 +1832,7 @@ class App:
                 render(store, files)
 
         def render(store, files):
-            self.engine.start(files,store.status,self.cancel,tiled_refine=method==TILED)
+            self.engine.start(files,store.status,self.cancel)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',(im,preview_size)))
             for n,(index,subject,current_seed) in enumerate(jobs,1):
