@@ -2,10 +2,11 @@
 from language import tr
 
 DOUBLE, QUADRUPLE = '2×', '4×'
-FULL_HD, UHD = '1080 px Höhe', '2160 px Höhe'
+FULL_HD, UHD, UHD_8K = '1080 px Höhe', '2160 px Höhe', '4320 px Höhe'
+FIXED_HEIGHTS = {FULL_HD: 1080, UHD: 2160, UHD_8K: 4320}
 LONG, SHORT = 'Lange Seite', 'Kurze Seite'
 CUSTOM = (LONG, SHORT)
-CHOICES = (DOUBLE, QUADRUPLE, FULL_HD, UHD, LONG, SHORT)
+CHOICES = (DOUBLE, QUADRUPLE, *FIXED_HEIGHTS, LONG, SHORT)
 MAX_SIDE, MAX_PIXELS = 16384, 60_000_000
 
 
@@ -21,8 +22,8 @@ def upscale_size(source, choice, pixels='2160', *, allow_reduction=False):
                 raise ValueError(tr('Seitenlänge von 1 bis 16384 px eingeben.'))
             edge = int(value)
             horizontal = (width >= height) == (choice == LONG)
-        elif choice in (FULL_HD, UHD):
-            edge, horizontal = (1080 if choice == FULL_HD else 2160), False
+        elif choice in FIXED_HEIGHTS:
+            edge, horizontal = FIXED_HEIGHTS[choice], False
         else:
             raise ValueError(tr('Bitte eine Zielgröße wählen.'))
         target = (edge, round(height * edge / width)) if horizontal else (round(width * edge / height), edge)

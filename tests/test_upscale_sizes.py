@@ -1,6 +1,6 @@
 import unittest
 from dreamhild_workflows import MODELS, sizes_for, PROCEDURES, output_graph
-from upscale_sizes import CHOICES, FULL_HD, UHD, LONG, SHORT, available, upscale_size
+from upscale_sizes import CHOICES, FULL_HD, UHD, UHD_8K, LONG, SHORT, available, upscale_size
 
 
 class UpscaleSizeTest(unittest.TestCase):
@@ -18,7 +18,12 @@ class UpscaleSizeTest(unittest.TestCase):
                     self.assertLessEqual(abs(a*h-b*w),max(w,h)/2)
                     if i<2:self.assertEqual((a,b),(w*(2+2*i),h*(2+2*i)))
                     elif choice in (LONG,SHORT):self.assertEqual((max if choice==LONG else min)(a,b),2501)
-                    else:self.assertEqual(b,2160 if choice==UHD else 1080)
+                    else:self.assertEqual(b,{FULL_HD:1080, UHD:2160, UHD_8K:4320}[choice])
+
+    def test_4320_px_display_height(self):
+        for source, target in [((768,432),(7680,4320)), ((432,768),(2430,4320)),
+                               ((768,512),(6480,4320))]:
+            self.assertEqual(upscale_size(source, UHD_8K), target)
 
     def test_reject_invalid(self):
         for pixels in ('','0','-4','1.1','x','1920', '16385','12000','0'*5000):

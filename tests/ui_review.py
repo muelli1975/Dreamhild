@@ -1642,7 +1642,7 @@ def check_interface():
     assert app.size_menu.entrycget(2,'state')=='disabled'
     for lang in ('en','de'):
         app.change_language(lang)
-        for choice in (scale_sizes.DOUBLE,scale_sizes.QUADRUPLE,scale_sizes.LONG,scale_sizes.SHORT):
+        for choice in (scale_sizes.DOUBLE,scale_sizes.QUADRUPLE,scale_sizes.UHD_8K,scale_sizes.LONG,scale_sizes.SHORT):
             app.size_menu.invoke(app.size_menu.choices[choice][1])
             win.update()
             assert app.size_button.cget('text')==tr(choice)
