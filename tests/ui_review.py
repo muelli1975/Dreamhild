@@ -868,7 +868,8 @@ def check_interface():
         ('Vor Tagesanbruch','A silver carriage pulls into a coastal station as pale light touches the sea.'),
     ]
     rows = [dict(index=i,title=t,prompt=p) for i,(t,p) in enumerate(motifs,1)]
-    assistant.events.put(('reply',dict(action='replace', message='Zehn Motive entlang der Strecke.', drafts=rows)))
+    assistant.events.put(('reply',dict(action='replace', message='Zehn Motive entlang der Strecke.',
+                                       reasoning='Testtext.', drafts=rows)))
     win.after(90, win.quit)
     win.mainloop()
     app.open_assistant()
@@ -904,6 +905,10 @@ def check_interface():
         header = f'{user}\n{instruction}\n\nDreamhild\n'
         assert assistant.chat.get('1.0','end-1c').startswith(header)
         assert assistant.transcript().startswith(header)
+        section = 'Denktext\nTesttext.\n\nAntwort\n' if code == 'de' else 'Thinking\nTesttext.\n\nAnswer\n'
+        assert section in assistant.chat.get('1.0','end-1c')
+        assert section in assistant.transcript()
+        assert 'Testtext.' not in assistant.messages[-1]['content']
     assistant.entry.insert('1.0','Neue Perspektive')
     with patch.object(assistant, 'start_worker', return_value=False) as worker:
         assistant.send()
