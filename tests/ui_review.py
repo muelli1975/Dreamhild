@@ -102,6 +102,15 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
+                available = key not in DISTILLED
+                assert bool(app.detail_check.winfo_ismapped()) == available
+                if available:
+                    assert app.detail_check.cget('text') == tr('Gesichter und Hände verfeinern')
+                    assert not app.detail.get()
+                    app.detail_check.toggle()
+                    assert app.state()['detail'] is True
+                    app.detail_check.toggle()
+                    assert 'detail' not in app.state()
                 assert str(menu.cget('disabledforeground')) == GOLD
                 index = 0
                 for heading, choices in method_groups(key):
@@ -1639,7 +1648,7 @@ def check_interface():
     app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
     assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], TILED)
-    assert app.method_menu.index('end') == 1
+    assert app.method_menu.index('end') == 2
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']

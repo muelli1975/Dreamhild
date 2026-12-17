@@ -21,6 +21,8 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 
 **Hires Fix · Tiled** scales the base image with the selected upscaler and refines it tile by tile with the original image model. It shares all output sizes with **Upscale**, including a fixed height of 4320 px. SD 1.5 uses 512 px tiles and the other families use 1024 px tiles.
 
+**Refine faces and hands** redraws detected hands (denoise 0.50) and faces (0.35) with the original image model. The option is available for SD 1.5, SDXL, Illustrious and Pony. The first use downloads and sets up the detectors and ComfyUI extensions. Base keeps the original image for comparison with the refined variant.
+
 **Hires Fix · Upscaler** refines the upscaled image with the selected image model: at the target size for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. **Hires Fix · Latent** refines in latent space.
 
 SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Upscaler** and **LCM · Hires Fix · Latent**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. Negative prompts have no effect. The conventional methods are unchanged.

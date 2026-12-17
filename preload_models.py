@@ -19,7 +19,7 @@ from assistant_backend import prepare_assistant
 from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
+LABELS = {'detailer':'Gesichter und Hände · Detektoren und Detailer', 'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
           **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'lcm':'LCM · SD 1.5 (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},

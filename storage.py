@@ -304,6 +304,32 @@ class Store:
                 staging.rename(target)
         return target
 
+    def detail_runtime(self, key, archives):
+        # Resolve optional dependencies against exactly the installed portable Python.
+        # Publish nodes and packages together, so cancellation can safely be retried.
+        script = RES/'assets/detail_backend.py'
+        version = hashlib.sha256(script.read_bytes() + ''.join(s['sha256'] for s in CAT['detailer']).encode()).hexdigest()[:16]
+        target = runtime_root(key)/'dreamhild-detailer'/version
+        with exclusive('setup-detailer-'+key, self.event):
+            if target.is_dir():
+                return target
+            self.status(tr('Detailer wird eingerichtet …'))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=target.parent, ignore_cleanup_errors=True) as scratch:
+                stage = Path(scratch)/'ready'
+                nodes = stage/'nodes'
+                nodes.mkdir(parents=True)
+                for path in archives:
+                    check(self.event)
+                    with zipfile.ZipFile(path) as archive:
+                        archive.extractall(nodes)
+                    # The verified GitHub source ZIP contains a single commit-qualified root.
+                    (nodes/path.stem).rename(nodes/path.stem.rsplit('-', 1)[0])
+                self.command([runtime_python(key), '-I', '-u', script, 'install', stage])
+                check(self.event)
+                stage.rename(target)
+        return target
+
     def verify_amd(self):
         # HIP builds also expose the PyTorch device through the cuda API.
         python = runtime_root(RUNTIMES[AMD]) / 'python_embeded/python.exe'

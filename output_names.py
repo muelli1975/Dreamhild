@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from language import lut_label
-from dreamhild_workflows import CLASSIC, TILED, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, CLASSIC, TILED, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 
 MODEL_NAMES = {
     'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'anima':'Anima-Turbo',
@@ -57,6 +57,9 @@ def variant_label(recipe):
         from looks import catalog
         name = lut_label(catalog()[recipe['lut']['id']])
         return f"LUT-{'-'.join(name.split())}-{recipe['lut']['strength']}"
+    if recipe.get('detail'):
+        name = {BASE_METHODS[0]: 'Base', BASE_METHODS[1]: 'Base-LCM', BASE_METHODS[2]: 'Base-DMD2'}.get(method)
+        return 'Detail-' + (name or variant_label(dict(recipe, detail=False)))
     final = recipe.get('final_upscaler')
     suffix = '-' + UPSCALER_NAMES[final] if final else ''
     if method == CLASSIC:

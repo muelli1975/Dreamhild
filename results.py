@@ -3,7 +3,7 @@ import re
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
-from dreamhild_workflows import CLASSIC, TILED, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, CLASSIC, TILED, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 from seeds import png_values, _json_object
 from storage import CAT
 from pathlib import Path
@@ -64,6 +64,12 @@ def saved_variant(base, number, label, *, latent=False):
                     name in ('-'.join(entry[field].split()) for field in ('name', 'name_en'))):
                 return dict(recipe, method='lut', lut={'id':key, 'strength':int(strength)})
         return dict(method='view', file_number=number, saved_label=label)
+    if label.startswith('Detail-') and base['model'] in DETAIL_MODELS:
+        base_method = dict(zip(('Base', 'Base-LCM', 'Base-DMD2'), BASE_METHODS)).get(label[7:])
+        if base_method in methods_for(base['model']):
+            return dict(recipe, method=base_method, detail=True)
+        label = label[7:]
+        recipe['detail'] = True
     sd15 = base['model'] in SD15
     method = PROCEDURES[1]
     rest = label
@@ -129,7 +135,7 @@ def read_group(path):
                 if source.format != 'PNG' or source.size != size:
                     raise ValueError(tr('Die Bildgröße stimmt nicht mit dem Dateinamen überein.'))
                 # SD 1.5 pixel and latent passes share the Hires-<upscaler> label.
-                latent = (base and base[1]['model'] in SD15 and label.startswith('Hires-') and
+                latent = (base and base[1]['model'] in SD15 and label.removeprefix('Detail-').startswith('Hires-') and
                           any(isinstance(node,dict) and node.get('class_type') in ('LatentUpscaleBy','LatentUpscale')
                               for node in _json_object(source.info.get('prompt')).values()))
                 if item == path:

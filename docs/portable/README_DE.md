@@ -21,6 +21,8 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 **Hires Fix · Gekachelt** skaliert das Grundbild mit dem gewählten Upscaler und verfeinert es anschließend Kachel für Kachel mit dem ursprünglichen Bildmodell. Zur Auswahl stehen dieselben Ausgabegrößen wie bei **Upscale**, einschließlich 4320 px Höhe. SD 1.5 verwendet 512 px große Kacheln, alle anderen Modellfamilien 1024 px.
 
+**Gesichter und Hände verfeinern** bearbeitet erkannte Hände (Denoise 0,50) und Gesichter (0,35) mit dem ursprünglichen Bildmodell. Die Option steht für SD 1.5, SDXL, Illustrious und Pony zur Verfügung. Beim ersten Einsatz werden die Detektoren und die ComfyUI-Erweiterungen geladen und eingerichtet. Bei Base bleibt das Grundbild für den Vergleich mit der verfeinerten Variante verfügbar.
+
 **Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf der Zielgröße, bei SD 1.5 auf der doppelten Grundgröße. **Hires Fix · Latent** verfeinert im Latentraum.
 
 Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Der Negativprompt hat keine Wirkung. Die klassischen Verfahren sind unverändert.

@@ -43,6 +43,8 @@ STAGES = {
 
 def stage_label(node_id, node, recipe):
     kind = node['class_type']
+    if kind=='FaceDetailer':
+        return tr('Hände werden verfeinert' if node_id=='redraw-hand' else 'Gesichter werden verfeinert')
     if kind=='LoraLoaderModelOnly' and node_id=='80':
         return tr('LCM-LoRA wird geladen')
     if kind=='LoraLoader' and node_id=='9':
@@ -111,6 +113,9 @@ class Engine:
         for role in (*UPSCALERS,'esrplus2','esrplus4'):
             if role in files:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
+        if 'detail_runtime' in files:
+            config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
+            config['detail_bbox'] = {'base_path':str(files['detail_face'].parent), 'ultralytics_bbox':'.'}
         if tiled_refine or 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
@@ -146,6 +151,10 @@ class Engine:
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
         if tiled_refine or 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
+        if 'detail_runtime' in files:
+            entry = args.index(main)
+            args[entry:entry] = [RES/'assets/detail_backend.py', 'run', files['detail_runtime']]
+            custom_nodes.extend(['ComfyUI-Impact-Pack', 'ComfyUI-Impact-Subpack'])
         if sr_env:
             custom_nodes.append('DreamhildSR')
         if custom_nodes:
@@ -184,6 +193,10 @@ class Engine:
                             expected = device_type(self.compute)
                             if not devices or devices[0].get('type') != expected:
                                 raise RuntimeError(tr('ComfyUI verwendet ein anderes Gerät als ausgewählt. Details in logs/backend.log.'))
+                            if 'detail_runtime' in files:
+                                for kind in ('FaceDetailer', 'UltralyticsDetectorProvider'):
+                                    if kind not in self.api('/object_info/'+kind):
+                                        raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', kind))
                             self.signature=signature
                             return
                 except (OSError,ValueError):
