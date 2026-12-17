@@ -60,6 +60,7 @@ def node(kind, **inputs):
     return {'class_type': kind, 'inputs': inputs}
 
 SDXL_HIRES_SCALE = 1.5
+VAE_TILES = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
 LATENT = 'Latent verfeinern und hochskalieren'
 LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
@@ -452,11 +453,9 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
         vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
         model = load(model_id, 'UNETLoader', unet_name=files['seed_model7' if upscaler=='seedvr7' else 'seed_model'], weight_dtype='default')
-        # After the foot detailer, avoid the full-frame allocation above UHD.
-        # ComfyUI's regular SeedVR2 encoder only retries in tiles after an OOM.
-        if 'redraw-foot' in graph and w * h > 3840 * 2160:
-            graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], tile_size=512,
-                                 overlap=64, temporal_size=64, temporal_overlap=8)
+        # Above UHD area, avoid the regular encoder's full-frame attempt before OOM fallback.
+        if w * h > 3840 * 2160:
+            graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], **VAE_TILES)
         else:
             graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
         graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
@@ -545,9 +544,10 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
                               *working, recipe, upscale_needed=working[1] > input_height)
         graph['50'] = resize(image, *working)
         graph.update(conditioning(recipe, files))
-        graph['51'] = node('VAEEncode', pixels=['50',0], vae=['1',2])
+        tiles = VAE_TILES if recipe['model'] in SDXL_MODELS else {}
+        graph['51'] = node('VAEEncodeTiled' if tiles else 'VAEEncode', pixels=['50',0], vae=['1',2], **tiles)
         graph['52'] = sample(recipe, ['51',0], second_pass=method)
-        graph['53'] = node('VAEDecode', samples=['52',0], vae=['1',2])
+        graph['53'] = node('VAEDecodeTiled' if tiles else 'VAEDecode', samples=['52',0], vae=['1',2], **tiles)
         image = detail_regions(graph, ['53',0], recipe, files)
         return finish_hires(graph, image, recipe, files, method, height, final_upscaler, upscale_target)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,

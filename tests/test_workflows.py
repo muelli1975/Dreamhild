@@ -188,6 +188,37 @@ class Workflows(unittest.TestCase):
         self.assertEqual(target_size(832,1216,2160),(1478,2160))
         self.assertEqual(target_size(1216,832,0),(1216,832))
 
+    def test_sdxl_upscaler_hires_tiles_vae_at_working_size(self):
+        from dreamhild_workflows import PROCEDURES, SDXL_MODELS
+        tiles = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+        for key in SDXL_MODELS:
+            for output_upscaler in ('ultra', 'seedvr'):
+                with self.subTest(key=key, output_upscaler=output_upscaler):
+                    graph = output_graph(dict(RECIPE, model=key), 'base.png', FILES, 'ultra', 4320, True,
+                                         method=PROCEDURES[2], final_upscaler=output_upscaler)
+                    self.assert_connected(graph)
+                    self.assertEqual(graph['50']['inputs']['height'], 2160)
+                    self.assertEqual(graph['51'], dict(class_type='VAEEncodeTiled',
+                                     inputs=dict(pixels=['50', 0], vae=['1', 2], **tiles)))
+                    self.assertEqual(graph['53'], dict(class_type='VAEDecodeTiled',
+                                     inputs=dict(samples=['52', 0], vae=['1', 2], **tiles)))
+                    self.assertEqual(graph['52']['class_type'], 'KSampler')
+                    self.assertEqual(graph['54']['inputs']['height'], 4320)
+                    if output_upscaler == 'seedvr':
+                        self.assertEqual(graph['64']['class_type'], 'VAEEncodeTiled')
+                    else:
+                        self.assertEqual(graph['56']['class_type'], 'ImageUpscaleWithModel')
+
+    def test_seedvr_standalone_encode_uses_pixel_area_in_both_orientations(self):
+        from dreamhild_workflows import PROCEDURES
+        for size in ((3840, 2160), (2160, 3840), (7680, 4320), (4320, 7680)):
+            with self.subTest(size=size):
+                graph = output_graph(RECIPE, 'source.png', FILES, 'seedvr', size[1], False,
+                                     method=PROCEDURES[1], upscale_target=size)
+                expected = 'VAEEncodeTiled' if max(size) == 7680 else 'VAEEncode'
+                self.assertEqual(graph['44']['class_type'], expected)
+                self.assertEqual(graph['47']['class_type'], 'VAEDecode')
+
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE, Z_MODELS, sizes_for
         files=dict(FILES,flux_clip='clip',flux_text='qwen',flux_vae='vae',flux_model='flux',z_text='qwen',z_vae='ae',z_model='z',dmd='dmd',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')

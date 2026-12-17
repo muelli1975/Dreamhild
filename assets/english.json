@@ -300,6 +300,7 @@
   "Bild wird hochskaliert": "Upscaling image",
   "Bild wird gespeichert": "Saving image",
   "Bild wird dekodiert": "Decoding image",
+  "Bild wird kachelweise dekodiert": "Decoding image in tiles",
   "Bild wird kodiert": "Encoding image",
   "Bild wird kachelweise kodiert": "Encoding image in tiles",
   "Bild wird für SeedVR2 vorbereitet": "Preparing image for SeedVR2",

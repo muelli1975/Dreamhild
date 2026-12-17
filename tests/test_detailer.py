@@ -11,13 +11,13 @@ FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax=
 
 
 class Detailer(TestCase):
-    def test_seedvr_encode_after_foot_redraw_at_8k(self):
+    def test_seedvr_large_encode_with_and_without_foot_redraw(self):
         files = dict(FILES, seed_vae='seed-vae', seed_model='3b', seed_model7='7b')
         for choice in ('seedvr', 'seedvr7'):
             for fresh in (False, True):
                 for feet, height, width, encoder in (
                     (True, 4320, 6314, 'VAEEncodeTiled'),
-                    (False, 4320, 6314, 'VAEEncode'),
+                    (False, 4320, 6314, 'VAEEncodeTiled'),
                     (True, 2160, 3157, 'VAEEncode'),
                 ):
                     with self.subTest(choice=choice, fresh=fresh, feet=feet, height=height):

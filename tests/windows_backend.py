@@ -226,7 +226,7 @@ def check_lcm(store,event,report):
 
 def check_two_pass(store, event, report, key):
     """Render a small image with the actual checkpoint and verify the saved ComfyUI graphs on Windows."""
-    from dreamhild_workflows import BASE, LATENT_TWO_PASS
+    from dreamhild_workflows import BASE, LATENT_TWO_PASS, SDXL_MODELS
     from prompting import NEGATIVE, POSITIVE
     checkpoint, = store.ensure(key)
     steps, cfg, sampler, scheduler, _ = BASE[key]
@@ -245,7 +245,9 @@ def check_two_pass(store, event, report, key):
                 assert [graph[k]['inputs']['denoise'] for k in ('6','16','19')] == [1,.55,.45]
                 assert [graph[k]['inputs']['steps'] for k in ('6','16','19')] == [steps,15,15]
             else:
-                assert graph['51']['class_type']=='VAEEncode' and graph['53']['class_type']=='VAEDecode'
+                suffix = 'Tiled' if key in SDXL_MODELS else ''
+                assert graph['51']['class_type'] == 'VAEEncode' + suffix
+                assert graph['53']['class_type'] == 'VAEDecode' + suffix
             result,elapsed = engine.render(graph,dict(recipe,source='saved.png',method=method),
                                            storage.ROOT/'work/qa',lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:

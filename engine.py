@@ -33,7 +33,7 @@ STAGES = {
     **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
     'SAMLoader': 'SAM für die Gesichtsmaske wird geladen',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
-    'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
+    'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird kachelweise dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kachelweise kodiert',
     'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
@@ -297,7 +297,7 @@ class Engine:
                                     message = tr('{} · Kachel {:g} von {:g}', tr('Bild wird hochskaliert'), value, total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
-                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR','VAEEncodeTiled'):
+                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR','VAEEncodeTiled','VAEDecodeTiled'):
                                     message=tr('{} · Kachel {:g} von {:g}',title,value,total)
                                 else:
                                     message=tr('{} · {:g} von {:g}',title,value,total)
