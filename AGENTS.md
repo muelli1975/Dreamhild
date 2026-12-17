@@ -79,3 +79,7 @@ Christoph reaffirmed on 2026-12-16: Dreamhild has not been released; do not reta
 Christoph confirmed on 2026-12-16: Dreamhild’s own source code uses MIT (Copyright 2026 Christoph Mueller), like RestoRenate. Preserve independent third-party licence texts and attribution, including exact-version build-environment notices. Keep the 21 bundled classic upscaler weights unchanged, including 8× NMKD Superscale (WTFPL; exact-file converter and archive evidence) and NickelbackFS (GPL-3.0-only; exact OpenModelDB hash). Document the residual provenance / GPL corresponding-source uncertainty; do not imply additional author permission. Do not remove examples, replace model files, or change workflows without Christoph’s agreement.
 
 Christoph confirmed on 2026-12-16 that the program icon and shared completion sound should not receive separate licence documentation, in line with his other projects. Preserve both assets unchanged.
+
+## Test branch builds
+
+Record intermediate cleanup and development milestones as source commits on the test branch. Build and upload only the finished, agreed version. An intermediate Windows package or additional CI build requires an explicit request for that package.
