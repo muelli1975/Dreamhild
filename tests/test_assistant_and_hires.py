@@ -36,6 +36,33 @@ class TestUpdates(unittest.TestCase):
                                       Event(),Mock(),runtime=runtime,model_key='pony')
                 self.assertEqual(result['drafts'][0]['prompt'],draft)
 
+    def test_reasoning_is_visible_and_separate_from_drafts_and_history(self):
+        from prompt_assistant import PromptAssistant
+        runtime = Mock()
+        runtime.start.return_value = (Mock(), 'http://localhost', 'test')
+        runtime.start.return_value[0].poll.return_value = None
+        task = dict(instruction='Ein Bildprompt', drafts=[], positive='')
+        message = dict(role='user', content=json.dumps(task))
+        reply = dict(action='replace', message='Ein Entwurf.', drafts=[
+            dict(index=1, title='Motiv', english_prompt='An empty library.')])
+        deltas = [dict(reasoning_content='Test'), dict(reasoning_content='text.'),
+                  dict(content=json.dumps(reply))]
+        stream = ''.join('data: '+json.dumps(dict(choices=[dict(delta=d)]))+'\n' for d in deltas)
+        previews = []
+        with patch('assistant_backend.request.build_opener') as opener:
+            opener.return_value.open.side_effect = [
+                io.BytesIO(b'{"status":"ok"}'), io.BytesIO(b'{}'), io.BytesIO(stream.encode())]
+            value = complete(None, None, [message], Event(), Mock(), runtime=runtime, preview=previews.append)
+        self.assertIn('Test', previews[0])
+        self.assertEqual(value['reasoning'], 'Testtext.')
+        ui = PromptAssistant.__new__(PromptAssistant)
+        ui.request_ids, ui.request_target, ui.pending_message = [], None, message
+        ui.messages, ui.turns, ui.drafts = [], [], []
+        ui.add_reply(value)
+        self.assertIn('Testtext.', ui.transcript())
+        self.assertNotIn('Testtext.', ui.messages[-1]['content'])
+        self.assertEqual(ui.drafts, [('Motiv', 'An empty library.')])
+
     def test_system_prompt_file_and_chat_request(self):
         from prompt_assistant import read_system_prompt
         with TemporaryDirectory() as folder:
