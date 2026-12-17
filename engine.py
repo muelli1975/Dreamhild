@@ -95,7 +95,7 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event):
+    def start(self, files, status, event, *, tiled_refine=False):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
@@ -110,7 +110,7 @@ class Engine:
         for role in (*UPSCALERS,'esrplus2','esrplus4'):
             if role in files:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
-        if 'classic_first' in files:
+        if tiled_refine or 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
@@ -143,7 +143,7 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if 'classic_first' in files:
+        if tiled_refine or 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if sr_env:
             custom_nodes.append('DreamhildSR')
