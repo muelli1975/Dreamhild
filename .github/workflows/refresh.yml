@@ -26,6 +26,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 583595d6a456f9d07ddd1f001c07b7648fedb514
+          persist-credentials: false
       - name: Install virtual display for Ubuntu
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
@@ -115,8 +118,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_SHA: eb0b95dd63ea63b3113035bbf7e0d0c939fe1ed2
-      WINDOWS_RUN: '50013699098'
+      SOURCE_SHA: 583595d6a456f9d07ddd1f001c07b7648fedb514
+      WINDOWS_RUN: '50161040613'
     steps:
       - name: Confirm the matching Windows release build passed
         run: |
@@ -125,7 +128,7 @@ jobs:
           gh run watch "$WINDOWS_RUN" --repo "$GH_REPO" --interval 45 --exit-status > /tmp/windows-status || { tail -30 /tmp/windows-status; exit 1; }
       - uses: actions/download-artifact@v4
         with:
-          run-id: 50013699098
+          run-id: 50161040613
           github-token: ${{ github.token }}
           name: Dreamhild_1.0_Windows_x64
           path: release
@@ -140,6 +143,7 @@ jobs:
       - name: Verify and replace public packages
         run: |
           set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$SOURCE_SHA"
           (cd mac && sha256sum -c SHA256SUMS.txt)
           (cd linux && sha256sum -c SHA256SUMS.txt)
           mv mac/*.zip linux/*.tar.gz release/
@@ -159,7 +163,7 @@ jobs:
           def gh(*args):
               return subprocess.check_output(['gh', *args], text=True)
           def rename(asset, name):
-              gh('api', '-X','PATCH', f"repos/{repo}/releases/assets/{asset['id']}", '-f', f'name={name}')
+              gh('api', '-X','PATCH', asset['apiUrl'], '-f', f'name={name}')
           def assets():
               return {v['name']: v for v in json.loads(gh('release','view','v1.0','--json','assets'))['assets']}
           def digest(p):
@@ -184,9 +188,12 @@ jobs:
                   installed.append(n)
               current = assets()
               assert all(current[n]['digest'] == value for n,value in digests.items())
-              body = re.sub(r'\[Ubuntu source\]\([^)]*\) · \[macOS source\]\([^)]*\)', '', note['body']).rstrip()
-              body += ('\n\nHires-Ausgabeziele aktualisiert. / Updated Hires output sizes.\n\n'
-                       f'[Quellstand aller drei Pakete / Source for all three packages](https://github.com/{repo}/tree/{sha})\n')
+              source_marker = '[Quellstand aller drei Pakete / Source for all three packages]'
+              before, marker, source_link = note['body'].rpartition(source_marker)
+              assert marker and source_link.strip() == '(https://github.com/' + repo + '/tree/eb0b95dd63ea63b3113035bbf7e0d0c939fe1ed2)'
+              body = (before.rstrip() + '\n\nDie Ausgabezeile zeigt bei allen Verfahren die Bildgröße. / '
+                      'The output line shows the image dimensions for every procedure.\n\n'
+                      + marker + f'(https://github.com/{repo}/tree/{sha})\n')
               Path('/tmp/release-notes.md').write_text(body)
               gh('release','edit','v1.0','--notes-file','/tmp/release-notes.md')
           except BaseException:
@@ -195,10 +202,10 @@ jobs:
               for n in reversed(moved):
                   rename(old[n], n)
               for n, asset in staged.items():
-                  gh('api','-X','DELETE',f"repos/{repo}/releases/assets/{asset['id']}")
+                  gh('api','-X','DELETE',asset['apiUrl'])
               raise
           for p in files:
-              gh('api','-X','DELETE',f"repos/{repo}/releases/assets/{old[p.name]['id']}")
+              gh('api','-X','DELETE',old[p.name]['apiUrl'])
           assert {n:a['digest'] for n,a in assets().items()} == digests
           print(Path('SHA256SUMS.txt').read_text())
           PY
