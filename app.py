@@ -21,7 +21,7 @@ from PIL import Image
 from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
-from results import read_group, SettingsOnly, checkpoint_key
+from results import open_image, checkpoint_key
 from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import HeadingMenu, SelectionMenu
@@ -29,7 +29,7 @@ from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
@@ -40,7 +40,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, TILED, UPSCALE_TARGET_METHODS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -888,7 +888,7 @@ class App:
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
         for key,var,allowed in [('model',self.model,self.available_models.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE,*sizes.CHOICES)),('up',self.up,self.available_upscalers.values()),
+                                ('method',self.method,METHOD_NAMES),('height',self.height,(WORK_SIZE,*sizes.CHOICES)),('up',self.up,self.available_upscalers.values()),
                                 ('final_up',self.final_up,self.available_upscalers.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
@@ -1025,7 +1025,7 @@ class App:
             if not any(value.strip() for value in state.values()):
                 messagebox.showinfo(title,tr('Bitte einen Prompt eingeben.'),parent=self.win)
                 return
-        elif state['method'] in UPSCALE_TARGET_METHODS and self.upscale_error():
+        elif state['method'] not in BASE_METHODS and self.upscale_error():
             messagebox.showerror(tr('Zielgröße'),self.upscale_error(),parent=self.win)
             return
         elif state['seed'] and parse_seed(state['seed']) is None:
@@ -1113,14 +1113,12 @@ class App:
         if self.busy:
             return
         fn = filedialog.askopenfilename(title=tr('Bild öffnen'), initialdir=self.settings.get('input_folder',str(ROOT/'output')),
-                                        parent=self.win, filetypes=[('PNG', '*.png')])
+                                        parent=self.win, filetypes=[(tr('Bilddateien'), '*.png *.jpg *.jpeg *.webp *.tif *.tiff *.bmp')])
         if not fn:
             return
         path = Path(fn)
         try:
-            group = read_group(path)
-        except SettingsOnly as exc:
-            return self.import_values(exc.values,path,seed_only=False)
+            group = open_image(path)
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             messagebox.showerror(tr('Bild öffnen'), str(exc))
             return
@@ -1142,7 +1140,8 @@ class App:
         self.display_result(reset=True)
         self.show_caption()
         self.status.set(tr('Bild geöffnet · ') + path.name)
-        if not group.base:
+        if 'model' not in group.base[1]:
+            self.method.set(PROCEDURES[1])
             self.last_seed = None
             self.refresh()
             return
@@ -1225,6 +1224,8 @@ class App:
     def result_label(self, base, variant, size):
         if variant is None:
             recipe = base[1]
+            if 'model' not in recipe:
+                return base[0].name
             total = recipe.get('variation_count', 1)
             prefix = f"Prompt {recipe['prompt_index']} · " if 'prompt_index' in recipe else ''
             label = {'dmd':'DMD2 · Base', 'lcm':'LCM · Base'}.get(recipe.get('base_pass'), 'Base')
@@ -1434,7 +1435,7 @@ class App:
             self.soft_stop.state(['disabled'])
             self.status.set(tr('Abbruch läuft …'))
         else:
-            self.submit(False)
+            self.submit(self.single_upscale())
 
     def prepare(self,store,keys):
         files={}
@@ -1486,20 +1487,27 @@ class App:
         width, height = map(int, self.format.get().split(' × '))
         return 'Hires · {} × {}'.format(*hires_size(self.method.get(),width,height))
 
+    def single_upscale(self):
+        return bool(self.base and 'model' not in self.base[1] and self.method.get() == PROCEDURES[1])
+
     def upscale_size(self, source=None, choice=None, *, variant=False):
         if source is None:
-            source = tuple(map(int,self.format.get().split(' × ')))
-        return sizes.upscale_size(source,choice or self.height.get(),self.side_pixels.get(),allow_reduction=variant)
+            if self.single_upscale():
+                source = (self.variant_image or self.base_image).size
+            else:
+                source = tuple(map(int,self.format.get().split(' × ')))
+        return output_size(self.method.get(), choice or self.height.get(), *source, self.side_pixels.get(),
+                           variant=variant and not self.single_upscale())
 
-    def upscale_error(self, source=None, *, variant=False):
+    def upscale_error(self, source=None, *, choice=None, variant=False):
         try:
-            self.upscale_size(source,variant=variant)
+            self.upscale_size(source,choice,variant=variant)
         except ValueError as exc:
             return str(exc)
         return ''
 
     def height_hint(self, choice):
-        if self.method.get() in UPSCALE_TARGET_METHODS:
+        if self.method.get() not in BASE_METHODS and choice != WORK_SIZE:
             def describe(label, source):
                 try:
                     dest = '{} × {} px'.format(*self.upscale_size(source,choice,variant=label=='Variante berechnen' and self.scale_variant()))
@@ -1507,6 +1515,8 @@ class App:
                     dest = str(exc)
                 return f'{tr(label)} · {source[0]} × {source[1]} px → {dest}'
             source = tuple(map(int,self.format.get().split(' × ')))
+            if self.single_upscale():
+                return describe('Hochskalieren',(self.variant_image or self.base_image).size)
             hint = describe('Start',source)
             if self.base:
                 other = self.variant_image.size if self.scale_variant() else self.base_image.size
@@ -1514,8 +1524,7 @@ class App:
                     hint += '\n' + describe('Variante berechnen',other)
             return hint
         width, height = map(int, self.format.get().split(' × '))
-        target = selected_height(self.method.get(), choice, width, height)
-        size = '{} × {} px'.format(*target_size(width, height, target))
+        size = '{} × {} px'.format(*output_size(self.method.get(), choice, width, height, self.side_pixels.get()))
         if choice == WORK_SIZE:
             return tr('In der Auflösung der Verfeinerung speichern · {}', size)
         return tr('Die Höhe ist fest. Die Breite ergibt sich aus dem Seitenverhältnis · {}', size)
@@ -1531,20 +1540,23 @@ class App:
         if method == PROCEDURES[0]:
             return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
         choice = self.height.get()
-        if method == TILED:
-            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. MultiDiffusion verfeinert überlappende Kacheln.')
         if method==PROCEDURES[1]:
             if choice not in sizes.CHOICES:
                 choice=sizes.UHD
             try:
-                target='{} × {} px'.format(*self.upscale_size((width,height),choice))
+                source = (self.variant_image or self.base_image).size if self.single_upscale() else (width,height)
+                target='{} × {} px'.format(*output_size(method,choice,*source,self.side_pixels.get()))
             except ValueError as exc:
                 return str(exc)
             return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
         if choice == WORK_SIZE and method not in HIRES_SIZES:
             choice = '2160 px Höhe'
-        output = selected_height(method, choice, width, height)
-        target = '{} × {} px'.format(*target_size(width, height, output))
+        try:
+            dimensions = output_size(method, choice, width, height, self.side_pixels.get())
+        except ValueError as exc:
+            return str(exc)
+        output = dimensions[1]
+        target = '{} × {} px'.format(*dimensions)
         if method == CLASSIC:
             checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
@@ -1587,10 +1599,7 @@ class App:
         self.format.set(f'{w} × {h}')
 
     def output_height(self, size=None):
-        width,height=size or map(int,self.format.get().split(' × '))
-        if self.method.get() in UPSCALE_TARGET_METHODS:
-            return self.upscale_size((width,height))[1]
-        return selected_height(self.method.get(),self.height.get(),width,height)
+        return 0 if self.method.get() in BASE_METHODS else self.upscale_size(size)[1]
 
     def detail_tooltip(self, region):
         action = tr('Erkannte Füße lokal nachzeichnen.') if region == 'feet' else tr(
@@ -1598,7 +1607,7 @@ class App:
         method = self.method.get()
         if method in BASE_METHODS:
             return action + ' ' + tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.')
-        if method in UPSCALE_TARGET_METHODS:
+        if method == PROCEDURES[1]:
             timing = tr('Die Korrektur erfolgt vor dem Hochskalieren.')
         elif method == CLASSIC:
             timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Ultimate-Kacheldurchgang.')
@@ -1608,7 +1617,7 @@ class App:
 
     def scale_variant(self):
         return (self.method.get()==PROCEDURES[1] and self.variant is not None
-                and (self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,TILED,PROCEDURES[2]) or
+                and (self.single_upscale() or self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,PROCEDURES[2]) or
                      ((self.variant[1].get('detail') or self.variant[1].get('feet')) and self.variant[1]['method'] in BASE_METHODS
                       and not (self.detail.get() or self.feet.get()))))
 
@@ -1617,7 +1626,7 @@ class App:
             if self.variant:
                 return tr('Kein eindeutiges Grundbild im Ordner · Nur Ansicht')
             return tr('Zuerst ein Bild generieren oder öffnen.')
-        if self.method.get() in UPSCALE_TARGET_METHODS:
+        if self.method.get() not in BASE_METHODS:
             error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size,variant=self.scale_variant())
             if error:return error
         if self.scale_variant():
@@ -1631,10 +1640,18 @@ class App:
         self.formatbox.set(SIZE_LABELS[self.format.get()])
         w,h=map(int,self.format.get().split(' × '))
         method=self.method.get()
-        shared_targets = method in UPSCALE_TARGET_METHODS
+        shared_targets = method not in BASE_METHODS
+        single = self.single_upscale()
+        if single:
+            w,h = (self.variant_image or self.base_image).size
+        for control in (self.detail_check,self.feet_check):
+            if single or self.prompt_model not in DETAIL_MODELS or UNIX_RUNTIME:
+                control.grid_remove()
+            else:
+                control.grid()
         other = (self.variant_image.size if self.scale_variant() else self.base_image.size) if self.base else None
         # Keep the same selector in place. Only its choices depend on the workflow.
-        choices = sizes.CHOICES if shared_targets else tuple(HEIGHTS)
+        choices = sizes.CHOICES if shared_targets else tuple(sizes.FIXED_HEIGHTS)
         if method in HIRES_SIZES:
             choices += (WORK_SIZE,)
         if self.height.get() not in choices:
@@ -1646,8 +1663,9 @@ class App:
             self.size_menu.update_marks()
         self.size_button.configure(text=self.height_label(self.height.get()))
         for choice, (menu,index) in self.size_menu.choices.items():
-            usable = (not shared_targets or sizes.available((w,h),choice) or
-                      (other and sizes.available(other,choice,allow_reduction=self.scale_variant())))
+            usable = (not shared_targets or choice in sizes.CUSTOM or
+                      not self.upscale_error((w,h), choice=choice) or
+                      (other and not self.upscale_error(other, choice=choice, variant=self.scale_variant())))
             menu.entryconfigure(index,label=self.height_label(choice),state='normal' if usable else 'disabled')
         for widget in (self.side_entry,self.side_unit):
             if shared_targets and self.height.get() in sizes.CUSTOM: widget.grid()
@@ -1655,7 +1673,7 @@ class App:
         error=self.upscale_error() if shared_targets else ''
         target=0 if error else self.output_height()
         if not self.busy:
-            self.start.configure(state='disabled' if error else 'normal')
+            self.start.configure(text=tr('Hochskalieren' if single else 'Start'),state='disabled' if error else 'normal')
         classic = method==CLASSIC
         ordinary = ordinary_method(method)
         separate_output = method in (*SD15_HIRES,CLASSIC)
@@ -1674,11 +1692,8 @@ class App:
                 control.grid(pady=(4,0) if ordinary==SD15_PIXEL else (0,0))
             else:
                 control.grid_remove()
-        for control in (self.height_label_widget,self.size_row):
-            if classic:
-                control.grid_remove()
-            else:
-                control.grid()
+        self.height_label_widget.grid()
+        self.size_row.grid()
         self.look_controls.update_image()
         a,b=self.upscale_size() if shared_targets and not error else target_size(w,h,target)
         summary = error or tr('Ausgabe  {} × {} px', a, b)
@@ -1690,7 +1705,7 @@ class App:
         if classic and preset:
             summary+=f' · {preset.first} → Siax'
         self.summary.set(summary)
-        can_apply = bool(self.base and self.base[1]['model'] in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
+        can_apply = bool(self.base and self.base[1].get('model') in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
                          and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
         needs_output = separate_output and target > hires_size(method,w,h)[1]
@@ -1748,6 +1763,8 @@ class App:
         if self.busy or self.closing or (reuse and not self.base):return
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
+            if self.single_upscale():
+                recipe.update(seed=0, positive='', negative='')
             if self.scale_variant():
                 base_path=self.variant[0]
                 recipe.update(width=self.variant_image.width,height=self.variant_image.height,
@@ -1772,21 +1789,23 @@ class App:
         subjects=tuple(prompts or [recipe['positive']])
         jobs=[(i,subject,current_seed) for i,subject in enumerate(subjects,1) for current_seed in (variation_seeds(None,self.variant_count) if prompts and seed is None else seeds)]
         method=self.method.get()
-        if recipe['model'] not in self.available_models:
-            self.status.set(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
-            return
-        if method not in methods_for(recipe['model']):return
+        single = reuse and self.single_upscale()
+        if not single:
+            if recipe.get('model') not in self.available_models:
+                self.status.set(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
+                return
+            if method not in methods_for(recipe['model']):return
         source_size=recipe['width'],recipe['height']
         try:
-            exact=self.upscale_size(source_size,variant=reuse and self.scale_variant()) if method in UPSCALE_TARGET_METHODS else None
+            exact=self.upscale_size(source_size,variant=reuse and self.scale_variant()) if method not in BASE_METHODS else None
         except ValueError as exc:
             self.status.set(str(exc))
             return
         height=exact[1] if exact else self.output_height(source_size)
-        supported = recipe['model'] in DETAIL_MODELS and not UNIX_RUNTIME
+        supported = recipe.get('model') in DETAIL_MODELS and not UNIX_RUNTIME
         detail, feet = self.detail.get() and supported, self.feet.get() and supported
         has_variant = bool(height or detail or feet)
-        refine=method in (PROCEDURES[2],TILED,CLASSIC,*HIRES_SIZES)
+        refine=method in (PROCEDURES[2],CLASSIC,*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
         ordinary = ordinary_method(method)
@@ -1826,7 +1845,8 @@ class App:
         if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(tr(LABELS[k]) for k in missing),parent=self.win):
             return
         self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
-        look=self.look_controls.armed()
+        look=None if single else self.look_controls.armed()
+        input_image=(self.variant_image or self.base_image) if single else None
         self.persist()
         def process(store):
             files=self.prepare(store,keys)
@@ -1834,7 +1854,7 @@ class App:
                 render(store, files)
 
         def render(store, files):
-            self.engine.start(files,store.status,self.cancel,tiled_refine=method == TILED)
+            self.engine.start(files,store.status,self.cancel)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',(im,preview_size)))
             for n,(index,subject,current_seed) in enumerate(jobs,1):
@@ -1859,7 +1879,9 @@ class App:
                     check(self.cancel)
                     inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
                     try:
-                        if reuse or method not in (CLASSIC,*LATENT_METHODS):
+                        if input_image is not None:
+                            input_image.save(inputfile,format='PNG')
+                        elif reuse or method not in (CLASSIC,*LATENT_METHODS):
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', tr(METHOD_NAMES[method])))
                         graph=output_graph(dict(current,detail=detail,feet=feet),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
@@ -2012,6 +2034,10 @@ class App:
             return
         self.view_title.configure(text='Base')
         recipe = self.base[1]
+        if 'model' not in recipe:
+            self.view_title.configure(text=tr('Einzelbild'))
+            self.caption.set(f"{self.base[0].name} · {recipe['width']} × {recipe['height']} px")
+            return
         parts = [f"Base {recipe['width']} × {recipe['height']}", f"Seed {recipe['seed']}"]
         if self.base[2] is not None:
             parts.append(f'{self.base[2]:.1f} s')

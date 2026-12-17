@@ -16,7 +16,8 @@ from PIL import Image, ImageGrab, ImageStat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
 from builtin_presets import preset_key
-from dreamhild_workflows import TILED, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
+import upscale_sizes
+from dreamhild_workflows import BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -90,7 +91,6 @@ def check_menu_text(box, name):
 def check_method_menu(app, win, sizes, folder):
     from dreamhild_workflows import MODELS, LCM_PIXEL
     from language import tr
-    from preload_models import EXTRAS, LABELS
     from theme import GOLD
     original = app.state()
     original_lang = app.language
@@ -135,12 +135,11 @@ def check_method_menu(app, win, sizes, folder):
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
                         check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
-                        if method == TILED:
-                            import upscale_sizes
-                            assert tuple(app.size_menu.choices) == upscale_sizes.CHOICES
+                        if method not in BASE_METHODS:
+                            assert tuple(app.size_menu.choices)[:7] == upscale_sizes.CHOICES
                             app.height.set(upscale_sizes.UHD_8K)
-                            win.update_idletasks()
                             assert app.output_height() == 4320
+                            app.height.set(upscale_sizes.UHD)
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z'):
@@ -154,19 +153,6 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-            for flux_model in ('schnell', 'flux', 'flux3'):
-                app.restore(dict(model=MODELS[flux_model], method=TILED))
-                assert app.method.get() == PROCEDURES[0]
-                assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-            with patch('preload_models.inspect_files', return_value={}):
-                app.downloads()
-                dialog = app.preloader.dialog
-                win.update()
-                for key in EXTRAS:
-                    row = dialog.notes[key].master
-                    control, = (w for w in row.winfo_children() if isinstance(w, ctk.CTkCheckBox))
-                    assert control.winfo_ismapped() and control.cget('text') == tr(LABELS[key])
-                dialog.destroy()
     app.change_language(original_lang)
     app.restore(original)
     win.geometry(original_geometry)
@@ -192,6 +178,19 @@ def main():
                 check_editor_translation(app,win)
             else:
                 check_method_menu(app,win,sizes,folder)
+                from language import tr
+                source = Path(temp)/'single.webp'
+                Image.new('RGB',(480,320),'green').save(source)
+                with patch('app.filedialog.askopenfilename',return_value=str(source)):
+                    app.open_base()
+                app.height.set(upscale_sizes.DOUBLE)
+                win.update()
+                assert app.single_upscale() and app.base[0] == source
+                assert app.start.cget('text') == tr('Hochskalieren')
+                assert app.upscale_size() == (960,640)
+                with patch.object(app,'submit') as submit:
+                    app.start.invoke()
+                    submit.assert_called_once_with(True)
             win.destroy()
         else:
             check_interface()
@@ -1509,7 +1508,7 @@ def check_interface():
             ('illsemi',LATENT_TWO_PASS,'1216 × 832',1664),('jug',TURBO,'1216 × 832',1248)]:
         app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
         win.update()
-        assert tuple(app.size_menu.choices)==('1080 px Höhe','2160 px Höhe',WORK_SIZE)
+        assert tuple(app.size_menu.choices)==(*upscale_sizes.CHOICES,WORK_SIZE)
         assert app.output_height()==expected
         assert app.size_button.cget('text')==('Hires · 1024 × 1536' if model=='dream' else
                                        'Hires · 2432 × 1664' if method==LATENT_TWO_PASS else 'Hires · 1824 × 1248')
@@ -1940,9 +1939,10 @@ def check_interface():
             app.method.set(LCM_BASE);win.update()
             assert not app.scaling.winfo_ismapped() and app.output_height()==0
             app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
-            assert app.output_height()==2160 and app.scaling.winfo_ismapped()
-            assert app.final_box.winfo_ismapped() and app.final_box.instate(['!disabled'])
-            assert not app.size_button.winfo_ismapped() and '4× UltraSharp' in app.method_hint(CLASSIC)
+            assert app.output_height()==1080 and app.scaling.winfo_ismapped()
+            assert app.final_box.winfo_ismapped()
+            assert app.size_button.winfo_ismapped()
+            app.height.set('2160 px Höhe')
             assert not app.upbox.winfo_ismapped() and tuple(app.method_menu.choices)==tuple(m for _,group in method_groups(key) for m in group)
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
@@ -2609,15 +2609,11 @@ def check_open_group(app, win):
                     patch.object(app,'import_values',side_effect=AssertionError('Variant imported as settings')):
                 app.open_base()
             win.update()
-            assert app.base is None and app.canvas.left is app.variant_image and app.canvas.right is None
-            assert app.history.current()==1 and len(app.results)==2 and app.variant[0]==final
-            assert ('Nur Ansicht' if language=='de' else 'View only') in app.caption.get()
+            assert app.single_upscale() and app.base[0]==final
+            assert app.history.current()==0 and len(app.results)==1
+            assert app.canvas.left is app.base_image and app.variant is None
             assert app.apply.instate(['disabled']) and app.seed_button.instate(['disabled'])
-            assert not app.look_controls.available and app.zoom_button.instate(['!disabled'])
-            app.prev_button.invoke()
-            assert app.history.current()==0 and app.variant[0]==hires and app.canvas.left is app.variant_image
-            app.next_button.invoke()
-            assert app.variant[0]==final and app.state()==unchanged
+            assert app.start.cget('text')==tr('Hochskalieren')
             snapshot(win,Path('work/ui')/f'Dreamhild-no-base-{language}.png')
 
 

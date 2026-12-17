@@ -133,7 +133,8 @@ class LookControls:
         return self.look() if self.enabled.get() and round(self.strength.get()) else None
 
     def update_image(self):
-        self.available = self.app.base is not None and (not self.app.busy or not self.app.follow_latest)
+        self.available = (self.app.base is not None and "model" in self.app.base[1]
+                          and (not self.app.busy or not self.app.follow_latest))
         self.refresh()
 
     def clear(self):

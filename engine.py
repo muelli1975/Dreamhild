@@ -31,7 +31,6 @@ STAGES = {
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
     'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
-    'TiledDiffusion': 'Gekachelte Verfeinerung wird vorbereitet',
     'SAMLoader': 'SAM für die Gesichtsmaske wird geladen',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
@@ -111,7 +110,7 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event, *, tiled_refine=False):
+    def start(self, files, status, event):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
@@ -129,13 +128,13 @@ class Engine:
         if 'detail_runtime' in files:
             config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
             config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
-        if 'classic_first' in files or tiled_refine:
+        if 'classic_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()),tiled_refine)
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -161,8 +160,6 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if tiled_refine:
-            custom_nodes.append('ComfyUI-TiledDiffusion')
         if 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if 'detail_runtime' in files:
@@ -212,8 +209,6 @@ class Engine:
                                 for kind in ('FaceDetailer', 'UltralyticsDetectorProvider', 'SAMLoader'):
                                     if kind not in self.api('/object_info/'+kind):
                                         raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', kind))
-                            if tiled_refine and 'TiledDiffusion' not in self.api('/object_info/TiledDiffusion'):
-                                raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', 'Tiled Diffusion'))
                             self.signature=signature
                             return
                 except (OSError,ValueError):

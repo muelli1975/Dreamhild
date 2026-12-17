@@ -3,11 +3,11 @@ import re
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
-from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, CLASSIC, TILED, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 from seeds import png_values, _json_object
 from storage import CAT
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 from dreamhild_workflows import sizes_for, MODELS, GLASSES_MODELS, methods_for
 
 
@@ -75,7 +75,7 @@ def saved_variant(base, number, label, *, latent=False):
     sd15 = base['model'] in SD15
     method = PROCEDURES[1]
     rest = label
-    for prefix, operation in [('Hires-Tiled',TILED), ('LCM-Hires-Latent',LCM_LATENT), ('LCM-Hires-Upscaler',LCM_PIXEL), ('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
+    for prefix, operation in [('LCM-Hires-Latent',LCM_LATENT), ('LCM-Hires-Upscaler',LCM_PIXEL), ('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
                               ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
         if label == prefix or label.startswith(prefix+'-'):
             method, rest = operation, label[len(prefix):].lstrip('-')
@@ -156,3 +156,17 @@ def read_group(path):
     if is_variant and selected_image is None:
         raise ValueError(tr('Die gewählte Variante konnte nicht geöffnet werden.'))
     return ImageGroup(base,image,variants,selected,selected_image)
+
+def open_image(path):
+    """Recognize saved series first. All other supported images are pixel inputs."""
+    if path.suffix.lower() == '.png':
+        try:
+            group = read_group(path)
+        except ValueError:
+            group = None
+        if group and group.base and (not group.selected or group.variants[group.selected-1][0][1].get('method') != 'view'):
+            return group
+    with Image.open(path) as source:
+        image = ImageOps.exif_transpose(source).convert('RGB')
+    recipe = dict(width=image.width, height=image.height)
+    return ImageGroup((path, recipe, None), image, [], 0, None)

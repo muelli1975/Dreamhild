@@ -47,3 +47,37 @@ class UpscaleSizeTest(unittest.TestCase):
             files=dict(esrplus2='2',seed_model='a',seed_model7='b',seed_vae='c',ultra='d')
             graph=output_graph(recipe,'x.png',files,up,target[1],False,method=PROCEDURES[1],upscale_target=target)
             self.assertEqual(tuple(graph['50']['inputs'][k] for k in ('width','height')),target)
+
+    def test_exact_hires_output(self):
+        from dreamhild_workflows import CLASSIC, LATENT_TWO_PASS, SD15_PIXEL, output_size
+        source = (768, 512)
+        files = dict(ultra='up.pth', classic_first='first.pth', siax='siax.pth', checkpoint='model')
+        for method, model in [(CLASSIC,'dream'),(SD15_PIXEL,'dream'),(LATENT_TWO_PASS,'jug'),(PROCEDURES[2],'jug')]:
+            recipe = dict(width=768,height=512,seed=1,model=model,positive='',negative='')
+            for choice in CHOICES:
+                target = output_size(method, choice, *source, 2501)
+                graph = output_graph(recipe,'saved.png',files,'ultra',target[1],True,method=method,
+                                     final_upscaler='vosr',upscale_target=target)
+                end = graph[graph['99']['inputs']['images'][0]]
+                if end['class_type'] == 'ImageScale':
+                    self.assertEqual((end['inputs']['width'],end['inputs']['height']),target)
+                if method == CLASSIC and choice == UHD_8K:
+                    self.assertEqual(graph['49']['class_type'],'VOSR2Upscale')
+
+    def test_import_single_images(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from PIL import Image
+        from results import open_image
+        with TemporaryDirectory() as folder:
+            for name in ('input.webp','input.jpg','input.png','20261217_003_JuggernautXL_01_Hires-2-Pass_48x32.png'):
+                path = Path(folder)/name
+                Image.new('RGB',(48,32),'green').save(path)
+                group = open_image(path)
+                self.assertEqual(group.base[0],path)
+                self.assertEqual(group.image.size,(48,32))
+                self.assertNotIn('model',group.base[1])
+                recipe = dict(group.base[1],seed=0)
+                graph = output_graph(recipe,'input.png',{},'vosr',4320,False,method=PROCEDURES[1])
+                self.assertEqual(graph['21']['class_type'],'VOSR2Upscale')
+                self.assertFalse(any(n['class_type']=='KSampler' for n in graph.values()))

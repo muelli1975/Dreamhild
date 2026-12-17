@@ -17,7 +17,7 @@ GUIDE_COLUMNS = (
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
-            ('Bildreihen', '„Generieren“ beginnt eine neue Bildreihe. Das Grundbild bleibt erhalten. Bei Base mit Verfeinerung, Upscale und Hires Fix enthält eine Variante das fertige Ergebnis. „Variante berechnen“ ergänzt die aktuelle Reihe. Beim Öffnen einer Variante wird die zugehörige Reihe geladen.'),
+            ('Bildreihen', '„Generieren“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Hochskalieren.'),
         )),
     ),
     (
