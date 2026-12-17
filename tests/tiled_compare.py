@@ -10,7 +10,7 @@ from PIL import Image, ImageChops
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import storage
 from app import App
-from dreamhild_workflows import BASE, PROCEDURES, base_graph, conditioning, node, output_graph, resize, save
+from dreamhild_workflows import BASE, PROCEDURES, REFINE, SD15_PASSES, SD15_PIXEL, base_graph, conditioning, node, output_graph, resize, save
 from engine import Engine
 
 model = sys.argv[1]
@@ -25,8 +25,9 @@ names = {k: v.name for k, v in files.items()}
 engine = Engine(storage.CPU)
 folder = storage.ROOT / 'work' / 'comparison'
 width, height = 1125, 750
-# Reference settings for ordinary SD checkpoints. Keep the two comparison arms matched.
-steps, denoise = 20, 0.20
+# Compare the same sampling budget as the regular pixel refinement in Dreamhild.
+steps = SD15_PASSES[SD15_PIXEL][0] if model == 'dream' else REFINE[model][0]
+denoise = 0.20
 
 def render(graph, name, size):
     path, elapsed = engine.render(graph, recipe, folder, lambda msg, percent: print(msg, flush=True),
@@ -48,7 +49,7 @@ try:
     plain = render(graph, 'upscale', (width, height))
     graph.update(conditioning(recipe, names))
     _, cfg, sampler, scheduler, _ = BASE[model]
-    tile = 512 if model == 'dream' else 1024
+    tile = int(sys.argv[2]) if len(sys.argv) > 2 else (768 if model == 'dream' else 1024)
     graph['47'] = node('UltimateSDUpscaleNoUpscale', upscaled_image=['50', 0], model=['1', 0],
                        positive=['3', 0], negative=['4', 0], vae=['1', 2], seed=recipe['seed'],
                        cfg=cfg, sampler_name=sampler, scheduler=scheduler, steps=steps, denoise=denoise,
