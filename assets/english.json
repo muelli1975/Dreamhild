@@ -55,7 +55,6 @@
   "Beispiele": "Examples",
   "Preset nicht geladen. Modell oder Upscaler nicht mehr verfügbar.": "Preset not loaded. The model or upscaler is no longer available.",
   "Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.": "Saved selection unavailable. Please check the model and upscaler.",
-  " · {} Schritte · Denoise {:.2f}": " · {} steps · Denoise {:.2f}",
   "100-%-Ansicht": "100% view",
   "1080 px Höhe": "1080 px tall",
   "1440 px Höhe": "1440 px tall",

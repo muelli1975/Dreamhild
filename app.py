@@ -41,7 +41,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -1719,7 +1719,6 @@ class App:
         target=0 if error else self.output_height()
         if not self.busy:
             self.start.configure(text=tr('Hochskalieren' if single else 'Start'),state='disabled' if error else 'normal')
-        classic = method==CLASSIC
         ordinary = ordinary_method(method)
         separate_output = method in (*SD15_HIRES,CLASSIC,PROCEDURES[2])
         if target or shared_targets:
@@ -1741,15 +1740,7 @@ class App:
         self.size_row.grid()
         self.look_controls.update_image()
         a,b=self.upscale_size() if shared_targets and not error else target_size(w,h,target)
-        summary = error or tr('Ausgabe  {} × {} px', a, b)
-        if self.method.get() == PROCEDURES[2]:
-            steps,_,_,_,denoise=REFINE[identity(MODELS,self.model.get())]
-            details = tr(' · {} Schritte · Denoise {:.2f}', steps, denoise)
-            summary += details.replace('.', ',') if self.language == 'de' else details
-        preset = ORIGINAL_HIRES.get(identity(MODELS,self.model.get()))
-        if classic and preset:
-            summary+=f' · {preset.first} → Siax'
-        self.summary.set(summary)
+        self.summary.set(error or tr('Ausgabe  {} × {} px', a, b))
         can_apply = bool(self.base and self.base[1].get('model') in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
                          and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
