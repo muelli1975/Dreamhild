@@ -1,0 +1,73 @@
+name: Compare tiled and full-frame refinement on matched images
+on:
+  push:
+    branches: [checks/tile-size-study]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inputs:
+    runs-on: windows-2022
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [dream, jug]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt psutil
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiled-comparison-${{ matrix.model }}
+          run-id: 50014176804
+          github-token: ${{ github.token }}
+          path: pilot
+      - run: python -u tests/tile_size_study.py ${{ matrix.model }} inputs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inputs-${{ matrix.model }}
+          path: work/study/*.png
+          retention-days: 7
+  compare:
+    needs: inputs
+    runs-on: windows-2022
+    timeout-minutes: 210
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [sd15-512, sd15-768, xl-global, xl-1024]
+        scene: [bridge, portrait]
+        include:
+          - mode: sd15-512
+            model: dream
+            arm: '512'
+          - mode: sd15-768
+            model: dream
+            arm: '768'
+          - mode: xl-global
+            model: jug
+            arm: global
+          - mode: xl-1024
+            model: jug
+            arm: '1024'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt psutil
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs-${{ matrix.model }}
+          path: inputs
+      - run: python -u tests/tile_size_study.py ${{ matrix.model }} ${{ matrix.arm }} ${{ matrix.scene }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.mode }}-${{ matrix.scene }}
+          path: work/study/*.png
+          retention-days: 7
+      - if: failure()
+        run: Get-Content logs/backend.log -Tail 30 -ErrorAction SilentlyContinue
