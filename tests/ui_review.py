@@ -142,6 +142,17 @@ def check_method_menu(app, win, sizes, folder):
                             app.height.set(upscale_sizes.UHD_8K)
                             assert app.output_height() == 4320
                             app.height.set(upscale_sizes.UHD)
+                        if method == PROCEDURES[2]:
+                            assert app.up_label.cget('text') == tr('Hires-Upscaler')
+                            assert app.final_label.cget('text') == tr('Ausgabe-Upscaler')
+                            for choice, expected in ((upscale_sizes.QHD,'Lanczos'),
+                                                     (upscale_sizes.UHD,tr('Direkt speichern')),
+                                                     (upscale_sizes.UHD_8K,app.final_up.get())):
+                                app.height.set(choice)
+                                assert app.upbox.instate(['!disabled'])
+                                assert app.final_box.instate(['!disabled' if choice == upscale_sizes.UHD_8K else 'disabled'])
+                                assert app.final_box.cget('text') == expected
+                            app.height.set(upscale_sizes.UHD)
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z'):
@@ -1494,7 +1505,7 @@ def check_interface():
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
     from dreamhild_workflows import LATENT
-    for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'Zielgröße')]:
+    for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'direkt speichern')]:
         app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
         win.update()
         app.methodbox.event_generate('<Enter>')
@@ -1632,7 +1643,8 @@ def check_interface():
     app.format.set('832 × 1216')
     app.height.set('1080 px Höhe')
     assert 'größer' in app.method_hint(PROCEDURES[1])
-    for method in (PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
+    assert 'Lanczos' in app.method_hint(PROCEDURES[2]) and app.up.get() in app.method_hint(PROCEDURES[2])
+    for method in (LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
     # Switching between equally structured procedures must leave the entire form still.
     import upscale_sizes as scale_sizes
@@ -1647,7 +1659,7 @@ def check_interface():
             scroll.yview_moveto(1)
             win.update()
             destination=app.scaling.master.grid_slaves(row=9)[0]
-            reference=None
+            references={}
             for index,(method,choice) in enumerate((
                     (PROCEDURES[2],scale_sizes.UHD),(PROCEDURES[1],scale_sizes.UHD),
                     (PROCEDURES[1],scale_sizes.LONG),(PROCEDURES[1],scale_sizes.SHORT),
@@ -1667,7 +1679,7 @@ def check_interface():
                     assert app.side_entry.winfo_height()==app.size_button.winfo_height()
                 layout=[(w.winfo_rootx(),w.winfo_rooty(),w.winfo_height()) for w in
                         (app.methodbox,app.upbox,app.height_label_widget,app.size_button,destination)]
-                if reference is None: reference=layout
+                reference = references.setdefault(method == PROCEDURES[2], layout)
                 assert layout==reference,(lang,width,method,choice,reference,layout)
                 if index in (0,1,3,4):
                     snapshot(win,folder/f'Dreamhild-target-{lang}-{width}-{index}.png')

@@ -365,13 +365,15 @@ def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",hei
                      seam_fix_width=64,seam_fix_mask_blur=8,seam_fix_padding=16,force_uniform_tiles=True,
                      tiled_decode=False,batch_size=1)
     image = ['47',0]
-    return finish_sd15(graph, image, recipe, files, CLASSIC, height, final_upscaler, upscale_target)
+    return finish_hires(graph, image, recipe, files, CLASSIC, height, final_upscaler, upscale_target)
 
 def sdxl_hires_size(width, height):
     # LatentUpscaleBy rounds in latent space; SDXL decodes each unit to 8 pixels.
     return tuple(8 * round((edge // 8) * SDXL_HIRES_SCALE) for edge in (width, height))
 
 def hires_size(method, width, height):
+    if method == PROCEDURES[2]:
+        return target_size(width, height, 2160)
     if method == CLASSIC:
         # Model-specific 2x pass followed by Ultimate SD Upscale at 1.5x.
         return width * 3, height * 3
@@ -382,10 +384,12 @@ def hires_size(method, width, height):
     return width, height
 
 def uses_upscaler(method, width, height, output_height):
-    """The SD 1.5 pixel pass uses the selected upscaler BEFORE refinement."""
+    """Whether the primary upscaler is needed for this procedure."""
     method = ordinary_method(method)
     if method in (CLASSIC, PROCEDURES[0], TURBO_BASE):
         return False
+    if method == PROCEDURES[2]:
+        return height < hires_size(method, width, height)[1]
     return method == SD15_PIXEL or output_height > hires_size(method, width, height)[1]
 
 def weight_role(upscaler, width, height, target_w, target_h):
@@ -402,17 +406,21 @@ def output_scaler(method, width, height, target, choice):
     return choice if target > working else 'lanczos'
 
 
-def finish_sd15(graph, image, recipe, files, method, height, choice, target=None):
+def finish_hires(graph, image, recipe, files, method, height, choice, target=None):
     width, base_height = recipe['width'], recipe['height']
     working = hires_size(method, width, base_height)
     target = target or target_size(width, base_height, height)
-    final = output_scaler(method, width, base_height, height, choice)
+    final = output_scaler(method, width, base_height, target[1], choice)
     if final is not None:
         loader, operation, scale = ('50','49','48') if method == CLASSIC else ('55','56','54')
         image = upscale_stage(graph, image, files, final, *working, *target, recipe,
                               upscale_needed=True, loader=loader, operation=operation, seed_start=60)
         graph[scale] = resize(image, *target)
         image = [scale, 0]
+    elif method == PROCEDURES[2] and (working[0] // 8 * 8, working[1]) != target:
+        # The SDXL VAE crops to whole latent pixels. Restore the exact export width.
+        graph['54'] = resize(image, *target)
+        image = ['54', 0]
     graph['99'] = save(image, 'variant')
     return graph
 
@@ -488,6 +496,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler,height=height,upscale_target=upscale_target)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
         raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
+    if method is None:
+        method = PROCEDURES[2] if refine else PROCEDURES[1]
     graph = {'8': node('LoadImage', image=filename)}
     image = ['8', 0]
     if method == PROCEDURES[1]:
@@ -523,17 +533,17 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['17']=node('VAEDecode',samples=latent,vae=['1',2])
         image = detail_regions(graph, ['17',0], recipe, files)
         input_width, input_height = hires_size(method, input_width, input_height)
-    if method == SD15_PIXEL:
-        working = (input_width * 2, input_height * 2)
+    if method in (SD15_PIXEL, PROCEDURES[2]):
+        working = hires_size(method, input_width, input_height)
         image = upscale_stage(graph, image, files, upscaler, input_width, input_height,
-                              *working, recipe, upscale_needed=True)
+                              *working, recipe, upscale_needed=working[1] > input_height)
         graph['50'] = resize(image, *working)
         graph.update(conditioning(recipe, files))
         graph['51'] = node('VAEEncode', pixels=['50',0], vae=['1',2])
-        graph['52'] = sample(recipe, ['51',0], second_pass=SD15_PIXEL)
+        graph['52'] = sample(recipe, ['51',0], second_pass=method)
         graph['53'] = node('VAEDecode', samples=['52',0], vae=['1',2])
         image = detail_regions(graph, ['53',0], recipe, files)
-        return finish_sd15(graph, image, recipe, files, method, height, final_upscaler, upscale_target)
+        return finish_hires(graph, image, recipe, files, method, height, final_upscaler, upscale_target)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
                           upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h))
     if method in (SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
@@ -541,13 +551,5 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         return graph
     graph['50'] = resize(image, w, h)
     image = ['50', 0]
-    if refine and method not in LATENT_METHODS:
-        graph.update(conditioning(recipe, files))
-        graph['51'] = node('VAEEncode', pixels=image, vae=['1', 2])
-        graph['52'] = sample(recipe, ['51', 0], second_pass=PROCEDURES[2])
-        graph['53'] = node('VAEDecode', samples=['52', 0], vae=['1', 2])
-        image = detail_regions(graph, ['53', 0], recipe, files)
-        graph['54'] = resize(image, w, h)
-        image = ['54', 0]
     graph['99'] = save(image, 'variant')
     return graph

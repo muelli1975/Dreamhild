@@ -1611,11 +1611,14 @@ class App:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
             final = self.final_up.get() if output > height*3 else 'Lanczos'
             return hint + ' ' + tr('Ausgabe mit {} · {}',final,target)
-        if method == PROCEDURES[2]:
-            if output == height:
-                return tr('Das Grundbild hat bereits die Zielgröße. Details bei {} ohne Upscaler verfeinern.',target)
-            scaler = self.up.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
-            return tr('Mit {} auf {} skalieren. Anschließend die Details auf dieser Zielgröße verfeinern.',scaler,target)
+        if method in (SD15_PIXEL, PROCEDURES[2]):
+            work_w, work_h = hires_size(method, width, height)
+            primary = self.up.get() if work_h > height else 'Lanczos'
+            if output == work_h:
+                return tr('Mit {} auf {} skalieren, verfeinern und direkt speichern.',primary,target)
+            if output > work_h:
+                return tr('Mit {} auf {} × {} px skalieren und verfeinern, dann mit {} auf {} vergrößern.',primary,work_w,work_h,self.final_up.get(),target)
+            return tr('Mit {} auf {} × {} px skalieren und verfeinern, dann mit Lanczos auf {} verkleinern.',primary,work_w,work_h,target)
         if method == LATENT_TWO_PASS:
             w, h = hires_size(method,width,height)
             hint = tr('Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.',w,h)
@@ -1623,15 +1626,9 @@ class App:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
             return hint + ' ' + tr('Ausgabe mit {} · {}', self.up.get() if output > h else 'Lanczos',target)
         if method in HIRES_SIZES and output == hires_size(method,width,height)[1]:
-            if method == SD15_PIXEL:
-                return tr('{} vergrößert das Bild. Bei {} verfeinern und direkt speichern.',self.up.get(),target)
             if method == TURBO:
                 return tr('DMD2 generiert in 8 Schritten. Bei {} in 4 Schritten verfeinern und direkt speichern.',target)
             return tr('Im Latentraum auf {} vergrößern, verfeinern und direkt speichern.',target)
-        if method == SD15_PIXEL:
-            if output > height*2:
-                return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern, dann mit {} auf {} vergrößern.',self.up.get(),width*2,height*2,self.final_up.get(),target)
-            return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern und mit Lanczos auf {} skalieren.',self.up.get(),width*2,height*2,target)
         w,h = hires_size(method,width,height)
         choice = self.final_up if method==SD15_LATENT else self.up
         final = choice.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
@@ -1724,12 +1721,12 @@ class App:
             self.start.configure(text=tr('Hochskalieren' if single else 'Start'),state='disabled' if error else 'normal')
         classic = method==CLASSIC
         ordinary = ordinary_method(method)
-        separate_output = method in (*SD15_HIRES,CLASSIC)
+        separate_output = method in (*SD15_HIRES,CLASSIC,PROCEDURES[2])
         if target or shared_targets:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
-        self.up_label.configure(text=tr('Hires-Upscaler') if ordinary==SD15_PIXEL else 'Upscaler')
+        self.up_label.configure(text=tr('Hires-Upscaler') if ordinary in (SD15_PIXEL,PROCEDURES[2]) else 'Upscaler')
         for control in (self.up_label,self.upbox):
             if ordinary in (CLASSIC,SD15_LATENT):
                 control.grid_remove()
@@ -1737,7 +1734,7 @@ class App:
                 control.grid()
         for control in (self.final_label,self.final_box):
             if separate_output:
-                control.grid(pady=(4,0) if ordinary==SD15_PIXEL else (0,0))
+                control.grid(pady=(4,0) if ordinary in (SD15_PIXEL,PROCEDURES[2]) else (0,0))
             else:
                 control.grid_remove()
         self.height_label_widget.grid()
@@ -1766,7 +1763,7 @@ class App:
             else:
                 bw,bh=self.upscale_size(source_size,variant=extend) if shared_targets else target_size(*source_size,self.output_height(source_size))
                 needs_up |= uses_upscaler(method,*source_size,bh)
-                needs_output |= separate_output and bh > hires_size(method,w,h)[1]
+                needs_output |= separate_output and bh > hires_size(method,*source_size)[1]
                 label='Variante berechnen · {} × {}'
                 if extend:
                     label='Variante verkleinern · {} × {}' if bh<source_size[1] else 'Variante vergrößern · {} × {}'
@@ -1874,13 +1871,15 @@ class App:
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
         elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height):keys.append(up)
         final_up = None
-        if ordinary in (SD15_PIXEL,CLASSIC):
+        if ordinary in (SD15_PIXEL,CLASSIC,PROCEDURES[2]):
             final_up = output_scaler(method,recipe['width'],recipe['height'],height,
                                      identity(UPSCALERS,self.final_up.get()))
             if final_up and final_up!='lanczos' and final_up not in keys:
                 keys.append(final_up)
         applied_up = None
-        if method!=CLASSIC and (up in keys or ordinary==SD15_PIXEL):
+        if ordinary == PROCEDURES[2]:
+            applied_up = up if uses_upscaler(method,*source_size,height) else 'lanczos'
+        elif method!=CLASSIC and (up in keys or ordinary==SD15_PIXEL):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]

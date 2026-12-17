@@ -27,7 +27,7 @@ Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur hochskalieren** g
 
 Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer oder beiden Korrekturen eine verfeinerte Variante in derselben Größe. Bei **Nur hochskalieren** erfolgt die Korrektur vor dem Hochskalieren, bei **Hires Fix · Ultimate** am 2×-Zwischenbild vor dem Kacheldurchgang. Die anderen Hires-Verfahren korrigieren nach dem letzten Hires-Samplerschritt. Alle gewählten Korrekturen werden in der fertigen Variante gespeichert.
 
-**Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf der Zielgröße, bei SD 1.5 auf der doppelten Grundgröße. **Hires Fix · Latent** verfeinert im Latentraum.
+**Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf 2160 px Höhe, bei SD 1.5 auf der doppelten Grundgröße. Für größere Ausgabeziele ist der Ausgabe-Upscaler wählbar. Kleinere Ausgaben werden mit Lanczos verkleinert. **Hires Fix · Latent** verfeinert im Latentraum.
 
 Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Der Negativprompt hat keine Wirkung. Die klassischen Verfahren sind unverändert.
 

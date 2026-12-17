@@ -69,7 +69,7 @@ def variant_label(recipe):
     if method == PROCEDURES[1]:
         return up
     if method == PROCEDURES[2]:
-        return 'Refine-' + up
+        return 'Refine-' + up + suffix
     if method == LCM_PIXEL:
         return 'LCM-Hires-Upscaler-' + up + suffix
     if method == LCM_LATENT:

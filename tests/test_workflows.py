@@ -237,7 +237,7 @@ class Workflows(unittest.TestCase):
     def test_vosr_factor_uses_the_image_sent_to_the_node(self):
         from dreamhild_workflows import LATENT, TURBO, PROCEDURES
         files = dict(FILES, dmd='dmd.safetensors')
-        for method in (LATENT, TURBO, PROCEDURES[1], PROCEDURES[2]):
+        for method in (LATENT, TURBO, PROCEDURES[1]):
             hires = method in (LATENT, TURBO)
             for fresh in (False, True):
                 for width,height,target,expected in [(1216,832,2160,2 if hires else 3),
@@ -258,6 +258,44 @@ class Workflows(unittest.TestCase):
                             self.assertEqual(vosr['upscale'], expected)
                         self.assertEqual((graph['50']['inputs']['width'],graph['50']['inputs']['height']),
                                          target_size(width,height,target))
+
+    def test_sdxl_pixel_hires_refines_at_2160_before_output(self):
+        from dreamhild_workflows import PROCEDURES, uses_upscaler
+        from output_names import variant_label
+        from results import saved_variant
+        method = PROCEDURES[2]
+        files = dict(FILES, detail_foot='foot.pt')
+        for model in ('jug', 'pony', 'illsemi'):
+            for width, height in ((1216,832), (832,1216), (1024,1024)):
+                recipe = dict(RECIPE, model=model, width=width, height=height, feet=True)
+                working = target_size(width,height,2160)
+                for target in (1080,1440,2160,4320):
+                    with self.subTest(model=model, size=(width,height), output=target):
+                        graph = output_graph(recipe,'saved.png',files,'ultra',target,True,
+                                             method=method,final_upscaler='vosr')
+                        self.assert_connected(graph)
+                        before = graph['50']['inputs']
+                        self.assertEqual((before['width'],before['height']), working)
+                        self.assertTrue(uses_upscaler(method,width,height,target))
+                        self.assertEqual(graph['51']['inputs']['pixels'], ['50',0])
+                        self.assertEqual(graph['redraw-foot']['inputs']['image'], ['53',0])
+                        if target == 4320:
+                            node = graph['56']['inputs']
+                            self.assertEqual(node['image'], ['redraw-foot',0])
+                            self.assertEqual(graph['56']['class_type'], 'VOSR2Upscale')
+                        else:
+                            self.assertNotIn('56',graph)
+                        if target == 2160 and working[0] % 8 == 0:
+                            self.assertEqual(graph['99']['inputs']['images'], ['redraw-foot',0])
+                        else:
+                            end = graph['54']['inputs']
+                            self.assertEqual(end['upscale_method'], 'lanczos')
+                            self.assertEqual((end['width'],end['height']), target_size(width,height,target))
+                            self.assertEqual(end['image'], ['56' if target > 2160 else 'redraw-foot',0])
+        variant = dict(RECIPE, method=method, upscaler='ultra', final_upscaler='vosr')
+        restored = saved_variant(RECIPE,1,variant_label(variant))
+        self.assertEqual([restored[k] for k in ('method','upscaler','final_upscaler')],
+                         [method,'ultra','vosr'])
 
     def test_hires_output_and_selected_upscaler(self):
         from dreamhild_workflows import (LATENT, TURBO, SD15_LATENT, SD15_PIXEL, SIZES,
