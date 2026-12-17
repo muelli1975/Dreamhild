@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from assistant_backend import complete, local_gguf
 from prompting import POSITIVE
 from assistant_backend import normalize_reply, revision_target, clean_draft, PROMPT_STYLE, live_text, german_prompt, repeated_scenes, requested_drafts, decode_reply, fit_chat
-from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE, SHORT_EDGE,
+from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, TURBO_BASE,
                                  WORK_SIZE, output_graph, selected_height, target_size)
 from test_workflows import FILES, RECIPE
 
@@ -307,18 +307,18 @@ class TestUpdates(unittest.TestCase):
     def test_sd15_working_size_and_weights(self):
         recipe=dict(RECIPE,model='photon',width=432,height=768)
         files=dict(FILES,esrplus2='2x',esrplus4='4x',ultra='final.pth')
-        target=selected_height(SD15_PIXEL,SHORT_EDGE,432,768)
-        self.assertEqual(target_size(432,768,target),(2160,3840))
+        target=selected_height(SD15_PIXEL,'2160 px Höhe',432,768)
+        self.assertEqual(target_size(432,768,target),(1215,2160))
         graph=output_graph(recipe,'saved.png',files,'esrplus',target,True,method=SD15_PIXEL)
         self.assertEqual(graph['20']['inputs']['model_name'],'2x')
         self.assertEqual(graph['55']['inputs']['model_name'],'final.pth')
         self.assertEqual(graph['56']['inputs']['upscale_model'],['55',0])
         self.assertEqual(graph['50']['inputs']['width'],864)
-        self.assertEqual(graph['54']['inputs']['width'],2160)
+        self.assertEqual(graph['54']['inputs']['width'],1215)
         graph=output_graph(recipe,'saved.png',files,'esrplus',target,True,method=SD15_LATENT)
-        self.assertEqual(graph['20']['inputs']['model_name'],'4x')
+        self.assertEqual(graph['20']['inputs']['model_name'],'2x')
         self.assertEqual(graph['15']['inputs']['scale_by'],2)
-        self.assertEqual(selected_height(TURBO_BASE,SHORT_EDGE,432,768),0)
+        self.assertEqual(selected_height(TURBO_BASE,'2160 px Höhe',432,768),0)
         self.assertEqual(selected_height(SD15_PIXEL,WORK_SIZE,432,768),1536)
 
     def test_model_sampler_in_sdxl_hires(self):

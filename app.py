@@ -29,7 +29,7 @@ from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, SHORT_EDGE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, selected_height, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
@@ -1486,8 +1486,6 @@ class App:
         size = '{} × {} px'.format(*target_size(width, height, target))
         if choice == WORK_SIZE:
             return tr('In der Auflösung der Verfeinerung speichern · {}', size)
-        if choice == SHORT_EDGE:
-            return tr('Die kürzere Seite erhält 2160 Pixel. Das Seitenverhältnis bleibt erhalten · {}',size)
         return tr('Die Höhe ist fest. Die Breite ergibt sich aus dem Seitenverhältnis · {}', size)
 
     def method_hint(self, method):
@@ -1589,10 +1587,7 @@ class App:
         choices = sizes.CHOICES if pure else tuple(HEIGHTS)
         if method in HIRES_SIZES:
             choices += (WORK_SIZE,)
-        if pure and self.height.get() == SHORT_EDGE:
-            self.height.set(sizes.SHORT)
-            self.side_pixels.set('2160')
-        elif self.height.get() not in choices:
+        if self.height.get() not in choices:
             self.height.set(sizes.UHD)
         if tuple(self.size_menu.choices) != choices:
             self.size_menu.clear_entries()

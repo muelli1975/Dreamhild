@@ -1473,6 +1473,7 @@ def check_interface():
             ('illsemi',LATENT_TWO_PASS,'1216 × 832',1664),('jug',TURBO,'1216 × 832',1248)]:
         app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
         win.update()
+        assert tuple(app.size_menu.choices)==('1080 px Höhe','2160 px Höhe',WORK_SIZE)
         assert app.output_height()==expected
         assert app.size_button.cget('text')==('Hires · 1024 × 1536' if model=='dream' else
                                        'Hires · 2432 × 1664' if method==LATENT_TWO_PASS else 'Hires · 1824 × 1248')

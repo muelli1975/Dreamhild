@@ -35,15 +35,13 @@ from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1024, 1024), (1152, 896), (896, 1152),
          (1344, 768), (768, 1344), (1536, 640), (640, 1536)]
-SHORT_EDGE = '2160 px kurze Seite'
 WORK_SIZE = '2× Grundgröße'  # Stable settings key. The menu displays the localized Hires size.
-HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160, SHORT_EDGE: 2160}
+HEIGHTS = {'1080 px Höhe': 1080, '2160 px Höhe': 2160}
 
 def selected_height(method, choice, width, height):
     if method in (PROCEDURES[0], TURBO_BASE, LCM_BASE): return 0
     if method == CLASSIC: return 2160
     if choice == WORK_SIZE and method in HIRES_SIZES: return hires_size(method, width, height)[1]
-    if choice == SHORT_EDGE and height > width: return round(2160 * height / width)
     return HEIGHTS.get(choice, 2160)
 
 def target_size(width, height, output_height):
