@@ -7,7 +7,7 @@ import unittest
 from PIL import Image, PngImagePlugin
 
 from dreamhild_workflows import (base_graph, CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
-                                 SD15_PIXEL, sizes_for)
+                                 SD15_LATENT, SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
 from results import read_base, read_group, SettingsOnly
 from storage import CAT
@@ -103,6 +103,25 @@ class ResultGroups(unittest.TestCase):
             saved = read_group(variant).variants[0][0][1]
             self.assertEqual((saved['method'],saved.get('upscaler'),saved.get('final_upscaler')),
                              (method,up,final))
+
+    def test_sd15_hires_with_foot_refinement_reopens_with_correct_method(self):
+        base = make_base(self.folder, 'dream')
+        source = self.folder/'render.png'
+        for detail in (False, True):
+            for method, node in ((SD15_LATENT, 'LatentUpscaleBy'), (SD15_PIXEL, 'ImageScale')):
+                with self.subTest(detail=detail, method=method):
+                    meta = PngImagePlugin.PngInfo()
+                    meta.add_text('prompt', json.dumps({'15': {'class_type': node}}))
+                    Image.new('RGB', (16, 12)).save(source, pnginfo=meta)
+                    recipe = dict(source=base.name, method=method, upscaler='ultra', detail=detail, feet=True)
+                    path = save_png(source, self.folder, recipe, (16, 12))
+                    group = read_group(path)
+                    saved = group.variants[group.selected - 1][0][1]
+                    self.assertEqual(saved['method'], method)
+                    self.assertEqual(saved['upscaler'], 'ultra')
+                    self.assertTrue(saved['feet'])
+                    self.assertEqual(saved.get('detail', False), detail)
+                    self.assertEqual(path.read_bytes(), source.read_bytes())
 
     def test_literal_imported_stem(self):
         base = make_base(self.folder).rename(self.folder/'Nacht [2].Blau.png')

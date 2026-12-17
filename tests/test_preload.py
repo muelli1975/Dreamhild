@@ -34,7 +34,11 @@ class Preloads(unittest.TestCase):
         self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('schnell','flux','flux3'))
         self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr','seedvr7','kandinsky'))
-        self.assertEqual(EXTRAS,('glasses','dmd','lcm'))
+        expected_extras = ('glasses','dmd','lcm')
+        if not storage.UNIX_RUNTIME:
+            expected_extras += ('tile_control_sd15', 'tile_control_sdxl', 'detail_face_hand',
+                                'detail_sam', 'detail_foot', 'detailer')
+        self.assertEqual(EXTRAS, expected_extras)
         all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(EXTRAS)
         self.assertTrue(set(all_keys) <= LABELS.keys())
         self.assertFalse(any(s['path'].startswith('models/upscale_models/') for k in all_keys for s in storage.CAT[k]))

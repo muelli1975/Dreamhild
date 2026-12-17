@@ -137,7 +137,8 @@ def read_group(path):
                 if source.format != 'PNG' or source.size != size:
                     raise ValueError(tr('Die Bildgröße stimmt nicht mit dem Dateinamen überein.'))
                 # SD 1.5 pixel and latent passes share the Hires-<upscaler> label.
-                latent = (base and base[1]['model'] in SD15 and label.removeprefix('Detail-').startswith('Hires-') and
+                method_label = label.removeprefix('Detail-').removeprefix('Feet-')
+                latent = (base and base[1]['model'] in SD15 and method_label.startswith('Hires-') and
                           any(isinstance(node,dict) and node.get('class_type') in ('LatentUpscaleBy','LatentUpscale')
                               for node in _json_object(source.info.get('prompt')).values()))
                 if item == path:

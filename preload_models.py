@@ -45,11 +45,17 @@ IMAGE_GROUPS = (
     ('Anima', ('anima',)),
 )
 EXTRAS = ('glasses','dmd','lcm')
+if not storage.UNIX_RUNTIME:
+    EXTRAS += ('tile_control_sd15', 'tile_control_sdxl', 'detail_face_hand', 'detail_sam',
+               'detail_foot', 'detailer')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
+    'tile_control_sd15':'OpenRAIL', 'tile_control_sdxl':'Apache 2.0',
+    'detail_face_hand':'Apache 2.0', 'detail_sam':'Apache 2.0', 'detail_foot':'OpenRAIL',
+    'detailer':'GPL-3.0 / AGPL-3.0',
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
     'anima':'CircleStone Non-Commercial License 1.2',
     'kandinsky':'MIT / Apache 2.0',
@@ -89,6 +95,9 @@ LICENSE_TIPS = {
 }
 
 MODEL_PAGES = {
+    'tile_control_sd15':'https://huggingface.co/lllyasviel/control_v11f1e_sd15_tile',
+    'detail_sam':'https://github.com/facebookresearch/segment-anything',
+    'detailer':'https://github.com/ltdrdata/ComfyUI-Impact-Pack',
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
     'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
     'anima':'https://huggingface.co/circlestone-labs/Anima',
@@ -212,7 +221,7 @@ class PreloadDialog(tk.Toplevel):
 
         def options(panel,keys):
             for key in keys:
-                display=LABELS[key]
+                display=tr(LABELS[key])
                 if key.startswith('assistant'):
                     key = app.assistant_bundle('qwen' if key == 'assistant' else key.removeprefix('assistant_'))
                 row=tk.Frame(panel,bg=PANEL_BG)
@@ -515,6 +524,7 @@ class ModelDownloads:
         def work():
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
             failures=[]
+            detail_archives = None
             try:
                 if storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
                     self.events.put(('name',LABELS[self.app.runtime_key]))
@@ -525,11 +535,13 @@ class ModelDownloads:
                     if k.endswith('_custom'):
                         label=tr('Sprachmodell-Laufzeit')
                     else:
-                        label = LABELS[k.removesuffix('_cuda')]
+                        label = tr(LABELS[k.removesuffix('_cuda')])
                     self.events.put(('name',label))
                     try:
                         if k.startswith('assistant'):
                             prepare_assistant(store, k)
+                        elif k == 'detailer':
+                            detail_archives = store.ensure(k)
                         else:
                             store.ensure(k)
                     except (OSError,ValueError,RuntimeError) as exc:
@@ -538,6 +550,10 @@ class ModelDownloads:
                 if not storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
                     self.events.put(('name',LABELS[self.app.runtime_key]))
                     store.runtime(self.app.runtime_key)
+                    if detail_archives is not None:
+                        check(self.cancel)
+                        self.events.put(('name', LABELS['detailer']))
+                        store.detail_runtime(self.app.runtime_key, detail_archives)
             except Cancelled:
                 pass
             except Exception as exc:

@@ -90,6 +90,7 @@ def check_menu_text(box, name):
 def check_method_menu(app, win, sizes, folder):
     from dreamhild_workflows import MODELS, LCM_PIXEL
     from language import tr
+    from preload_models import EXTRAS, LABELS
     from theme import GOLD
     original = app.state()
     original_lang = app.language
@@ -157,6 +158,15 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=MODELS[flux_model], method=TILED))
                 assert app.method.get() == PROCEDURES[0]
                 assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+            with patch('preload_models.inspect_files', return_value={}):
+                app.downloads()
+                dialog = app.preloader.dialog
+                win.update()
+                for key in EXTRAS:
+                    row = dialog.notes[key].master
+                    control, = (w for w in row.winfo_children() if isinstance(w, ctk.CTkCheckBox))
+                    assert control.winfo_ismapped() and control.cget('text') == tr(LABELS[key])
+                dialog.destroy()
     app.change_language(original_lang)
     app.restore(original)
     win.geometry(original_geometry)
