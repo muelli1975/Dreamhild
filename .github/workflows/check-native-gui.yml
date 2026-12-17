@@ -1,0 +1,72 @@
+name: Verify 1.0 package GUI and relocation
+on:
+  push:
+    branches: [checks/native-1.0-gui]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            archive: Dreamhild_1.0_macOS_AppleSilicon.zip
+          - os: ubuntu-24.04
+            archive: Dreamhild_1.0_Linux_x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          run-id: 49969618890
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Check both translations in the native event loop and run relocated PyTorch
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          gui=()
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -xzf "$ARCHIVE"
+            sudo apt-get update -qq && sudo apt-get install -y xvfb xauth libgl1
+            gui=(xvfb-run -a)
+          else
+            ditto -x -k "$ARCHIVE" .
+          fi
+          rm -- "$ARCHIVE"
+          root="$PWD/Dreamhild"
+          "$root/runtime/python/bin/python3.12" -I - "$root" <<'PY'
+          import sys
+          from pathlib import Path
+          from threading import Event
+          sys.path.insert(0,str(Path(sys.argv[1])/'_internal'))
+          import storage
+          store = storage.Store(print, Event())
+          for key in set(storage.RUNTIMES.values()):
+              store.runtime(key)
+              store.verify_compute(key)
+          PY
+          mv Dreamhild 'moved with spaces'
+          root="$PWD/moved with spaces"
+          "$root/runtime/python/bin/python3.12" -I - "$root" <<'PY'
+          import subprocess, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          sys.path.insert(0,str(root/'_internal'))
+          import storage
+          from platform_runtime import compute_probe
+          for device, key in storage.RUNTIMES.items():
+              assert storage.runtime_ready(key), key
+              subprocess.run([storage.runtime_python(key),'-I','-c',
+                              'import sys; from pathlib import Path; assert Path(sys.base_prefix) == Path(sys.argv[1]); '+compute_probe(device),
+                              root/'runtime/python'], check=True)
+              print('Verified relocated device:', device, flush=True)
+          PY
+          ${gui[@]:+"${gui[@]}"} "$root/runtime/python/bin/python3.12" ../tests/unix_gui.py "$root"
