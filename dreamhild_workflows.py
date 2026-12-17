@@ -387,12 +387,13 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         graph[pre] = node('SeedVR2Preprocess', resized_images=[resized, 0])
         vae = load(vae_id, 'VAELoader', vae_name=files['seed_vae'])
         model = load(model_id, 'UNETLoader', unet_name=files['seed_model7' if upscaler=='seedvr7' else 'seed_model'], weight_dtype='default')
-        graph[encode] = node('VAEEncode', vae=vae, pixels=[pre, 0])
+        tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
+        graph[encode] = node('VAEEncodeTiled', vae=vae, pixels=[pre, 0], **tiles)
         graph[cond] = node('SeedVR2Conditioning', model=model, vae_conditioning=[encode, 0])
         graph[sampler] = node('KSampler', model=model, positive=[cond, 0], negative=[cond, 1],
                               latent_image=[encode, 0], seed=recipe['seed'], steps=1, cfg=1,
                               sampler_name='euler', scheduler='simple', denoise=1)
-        graph[decode] = node('VAEDecode', vae=vae, samples=[sampler, 0])
+        graph[decode] = node('VAEDecodeTiled', vae=vae, samples=[sampler, 0], **tiles)
         graph[post] = node('SeedVR2PostProcessing', images=[decode, 0],
                            original_resized_images=[resized, 0], color_correction_method='none')
         return [post, 0]

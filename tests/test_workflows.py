@@ -177,8 +177,9 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(g['50']['inputs']['width'],3157)
                 self.assertEqual(g['50']['inputs']['height'],2160)
                 if up=='seedvr':
-                    self.assertEqual(g['44'],dict(class_type='VAEEncode',inputs=dict(vae=['42',0],pixels=['41',0])))
-                    self.assertEqual(g['47'],dict(class_type='VAEDecode',inputs=dict(vae=['42',0],samples=['46',0])))
+                    tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
+                    self.assertEqual(g['44'],dict(class_type='VAEEncodeTiled',inputs=dict(vae=['42',0],pixels=['41',0],**tiles)))
+                    self.assertEqual(g['47'],dict(class_type='VAEDecodeTiled',inputs=dict(vae=['42',0],samples=['46',0],**tiles)))
                 if refine:
                     self.assertEqual(g['51'],dict(class_type='VAEEncode',inputs=dict(vae=['1',2],pixels=['50',0])))
                     self.assertEqual(g['53'],dict(class_type='VAEDecode',inputs=dict(vae=['1',2],samples=['52',0])))
