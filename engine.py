@@ -18,7 +18,7 @@ import uuid
 from PIL import Image
 import websocket
 from upscalers import UPSCALERS
-from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
+from storage import CAT, ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
 from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
@@ -29,21 +29,40 @@ STAGES = {
     'CLIPLoader': 'Textencoder wird geladen', 'TextGenerateV2': 'Prompt wird erweitert',
     'LoraLoaderModelOnly': 'Lightning-LoRA wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
-    'ImageUpscaleWithModel': 'Bild wird hochskaliert',
     **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
     'SAMLoader': 'SAM für die Gesichtsmaske wird geladen',
-    'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
+    'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird kachelweise dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kachelweise kodiert',
-    'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
     'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
 }
 
 
+CLASSIC_MODEL_NAMES = {
+    Path(spec['path']).name: label
+    for key, label in UPSCALERS.items()
+    for spec in CAT.get(key, ())
+    if Path(spec['path']).parent == Path('models/upscale_models')
+}
+
+
+def linked_upscaler(node, graph):
+    link = node.get('inputs', {}).get('upscale_model')
+    if link and graph:
+        filename = graph[link[0]]['inputs']['model_name']
+        return tr('Bild wird mit {} hochskaliert', CLASSIC_MODEL_NAMES.get(filename, Path(filename).stem))
+    return tr('Bild wird hochskaliert')
+
+
 def stage_label(node_id, node, recipe, graph=None):
     kind = node['class_type']
+    if kind == 'ImageUpscaleWithModel':
+        return linked_upscaler(node, graph)
+    if kind in ('VOSR2Upscale', 'DreamhildKandinskySR'):
+        key = 'vosr' if kind == 'VOSR2Upscale' else 'kandinsky'
+        return tr('Bild wird mit {} hochskaliert', UPSCALERS[key])
     if kind == 'UltralyticsDetectorProvider':
         label = {'detect-face': 'Gesichtsdetektor wird geladen', 'detect-hand': 'Handdetektor wird geladen',
                  'detect-foot': 'Fußdetektor wird geladen'}.get(node_id)
@@ -59,7 +78,7 @@ def stage_label(node_id, node, recipe, graph=None):
     if kind in SAMPLERS:
         positive = node.get('inputs', {}).get('positive')
         if graph and positive and graph.get(positive[0], {}).get('class_type') == 'SeedVR2Conditioning':
-            return tr('Bild wird mit SeedVR2 hochskaliert')
+            return tr('Bild wird mit {} hochskaliert', 'SeedVR2')
         if graph and node_id in ('16', '19') and graph.get('18', {}).get('class_type') == 'LatentUpscale' and graph.get('19', {}).get('class_type') == 'KSampler':
             return tr('Verfeinerung im Latentraum · Durchgang {} von 2', 1 if node_id == '16' else 2)
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
@@ -294,7 +313,7 @@ class Engine:
                                     percent = 100 * (tile - 1 + value / total) / tiles
                                 elif stage in TILED_STAGES:
                                     # Ultimate's built-in model upscaler reports tiles before redraw starts.
-                                    message = tr('{} · Kachel {:g} von {:g}', tr('Bild wird hochskaliert'), value, total)
+                                    message = tr('{} · Kachel {:g} von {:g}', linked_upscaler(graph[node_id], graph), value, total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
                                 elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR','VAEEncodeTiled','VAEDecodeTiled'):

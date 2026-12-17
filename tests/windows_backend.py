@@ -134,7 +134,9 @@ def check_classic_hires(store,event,report):
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
             assert any(title.startswith(tr('Kachel {} von {} · Schritt {:g} von {:g}',1,1,1,1).split('1')[0])
                        and percent == 100 for title,percent in nodes),nodes
-            assert any(title.startswith(tr('Bild wird hochskaliert')) and percent is not None for title,percent in nodes),nodes
+            from upscalers import UPSCALERS
+            final_title = tr('Bild wird mit {} hochskaliert', UPSCALERS[final])
+            assert any(title.startswith(final_title) and percent is not None for title,percent in nodes),nodes
             assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')
             with Image.open(result) as image:
@@ -280,6 +282,38 @@ def check_two_pass(store, event, report, key):
         engine.stop()
 
 
+def check_seedvr_tiles(store, event, report):
+    # Both diffusion checkpoints share this VAE. Isolate its real encode/decode
+    # nodes so the progress check needs neither checkpoint nor a GPU.
+    from dreamhild_workflows import node, SEEDVR_VAE_TILES
+    from language import configure_language
+    configure_language('de')
+    vae = store.download(storage.CAT['seedvr'][1])
+    engine = Engine(storage.CPU)
+    try:
+        engine.start({'seed_vae': vae}, report, event)
+        Image.new('RGB', (896, 64), 'navy').save(engine.input / 'seedvr-progress.png')
+        graph = {
+            '8': node('LoadImage', image='seedvr-progress.png'),
+            '42': node('VAELoader', vae_name=vae.name),
+            '44': node('VAEEncodeTiled', pixels=['8', 0], vae=['42', 0], **SEEDVR_VAE_TILES),
+            '47': node('VAEDecodeTiled', samples=['44', 0], vae=['42', 0], **SEEDVR_VAE_TILES),
+            '99': node('SaveImage', images=['47', 0], filename_prefix='seedvr-progress'),
+        }
+        seen = []
+        def status(message, percent):
+            if ' · Kachel ' in message:
+                seen.append((message, percent))
+                print(message, percent, flush=True)
+
+        engine.render(graph, {}, storage.ROOT / 'work/qa', status, lambda image: None, event)
+        expected = [(f'Bild wird kachelweise {phase} · Kachel {i} von 2', 50 * i)
+                    for phase in ('kodiert', 'dekodiert') for i in (1, 2)]
+        assert seen == expected, seen
+    finally:
+        engine.stop()
+
+
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -289,6 +323,9 @@ def main():
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
     store.runtime()
+    if '--seedvr-tiles' in sys.argv:
+        check_seedvr_tiles(store, event, report)
+        return
     if "--two-pass" in sys.argv:
         args = sys.argv[sys.argv.index("--two-pass")+1:]
         check_two_pass(store,event,report,args[0] if args else "illsemi")

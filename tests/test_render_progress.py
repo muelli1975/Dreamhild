@@ -12,10 +12,24 @@ from urllib.error import URLError
 from PIL import Image
 import websocket
 
-from engine import Engine
+from engine import Engine, stage_label
 
 
 class RenderProgress(TestCase):
+    def test_upscale_phase_names_follow_the_executing_model(self):
+        from storage import CAT
+        from upscalers import UPSCALERS
+        for key, label in UPSCALERS.items():
+            for spec in CAT.get(key, ()):
+                path = Path(spec['path'])
+                if path.parent != Path('models/upscale_models'):
+                    continue
+                graph = {'20': {'class_type': 'UpscaleModelLoader', 'inputs': {'model_name': path.name}},
+                         '21': {'class_type': 'ImageUpscaleWithModel', 'inputs': {'upscale_model': ['20', 0]}}}
+                for lang, expected in [('de', f'Bild wird mit {label} hochskaliert'), ('en', f'Upscaling with {label}')]:
+                    with self.subTest(key=key, lang=lang), patch('language._current', lang):
+                        self.assertEqual(stage_label('21', graph['21'], {}, graph), expected)
+
     def test_tile_progress_uses_backend_grid_and_resets_between_nodes(self):
         def event(kind, node, **fields):
             return json.dumps(dict(type=kind, data=dict(prompt_id='task', node=node, **fields)))
