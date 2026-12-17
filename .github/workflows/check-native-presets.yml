@@ -1,0 +1,53 @@
+name: Generate native 1.0 factory presets at original size
+on:
+  push:
+    branches: [checks/native-1.0-presets]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [standard, lcm]
+        os: [macos-15, ubuntu-24.04]
+        include:
+          - os: macos-15
+            archive: Dreamhild_1.0_macOS_AppleSilicon.zip
+          - os: ubuntu-24.04
+            archive: Dreamhild_1.0_Linux_x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          run-id: 49969618890
+          github-token: ${{ github.token }}
+          path: dist
+      - shell: bash
+        name: Generate via Start in the native GUI
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          PRESET: ${{ matrix.preset }}
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          gui=()
+          if [[ $RUNNER_OS == Linux ]]; then
+            sudo apt-get update -qq && sudo apt-get install -y xvfb xauth libgl1
+            sudo fallocate -l 12G /mnt/dreamhild-swap
+            sudo chmod 600 /mnt/dreamhild-swap
+            sudo mkswap /mnt/dreamhild-swap && sudo swapon /mnt/dreamhild-swap
+            tar -xzf "$ARCHIVE"
+            gui=(xvfb-run -a)
+          else
+            ditto -x -k "$ARCHIVE" .
+          fi
+          rm -- "$ARCHIVE"
+          ${gui[@]:+"${gui[@]}"} Dreamhild/runtime/python/bin/python3.12 ../tests/unix_preset_render.py "$PWD/Dreamhild" "$PRESET"
+      - name: Show backend diagnostics
+        if: failure()
+        run: tail -n 40 dist/Dreamhild/logs/*.log || true
