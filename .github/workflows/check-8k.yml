@@ -1,0 +1,19 @@
+name: Verify 7680 x 4320 standalone super-resolution
+on:
+  push:
+    branches: [checks/upscale-8k]
+permissions:
+  contents: read
+jobs:
+  upscale:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -u tests/upscale_8k.py
+      - if: failure()
+        run: Get-Content logs/setup.log,logs/backend.log -Tail 40 -ErrorAction SilentlyContinue
