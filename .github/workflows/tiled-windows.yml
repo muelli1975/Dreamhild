@@ -23,8 +23,8 @@ jobs:
         shell: pwsh
         run: |
           $archive = 'dist/Dreamhild_1.1_Windows_x64.zip'
-          Rename-Item $archive 'Dreamhild_1.1_Test_ControlNet_Tile_Windows_x64.zip'
-          $archive = 'dist/Dreamhild_1.1_Test_ControlNet_Tile_Windows_x64.zip'
+          Rename-Item $archive 'Dreamhild_1.1_Test_MultiDiffusion_Windows_x64.zip'
+          $archive = 'dist/Dreamhild_1.1_Test_MultiDiffusion_Windows_x64.zip'
           Expand-Archive $archive -DestinationPath smoke
           $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
           if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Classic Ultimate nodes missing' }
@@ -39,9 +39,9 @@ jobs:
           Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: Dreamhild_1.1_Test_ControlNet_Tile_Windows_x64
+          name: Dreamhild_1.1_Test_MultiDiffusion_Windows_x64
           path: |
-            dist/Dreamhild_1.1_Test_ControlNet_Tile_Windows_x64.zip
+            dist/Dreamhild_1.1_Test_MultiDiffusion_Windows_x64.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7

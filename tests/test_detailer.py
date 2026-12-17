@@ -5,7 +5,7 @@ from dreamhild_workflows import (BASE_METHODS, CLASSIC, DETAIL_MODELS, LATENT_ME
 from output_names import variant_label
 from results import saved_variant
 
-FILES = dict(tile_control='tile.safetensors',checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', classic_first='first',
+FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', classic_first='first',
              dmd='dmd', lcm='lcm', detail_face='face_yolov8m.pt', detail_hand='hand_yolov8s.pt',
              detail_sam='sam_vit_b_01ec64.pth', detail_foot='foot_yolov8x_v2.pt')
 

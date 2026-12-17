@@ -19,8 +19,7 @@ from assistant_backend import prepare_assistant
 from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
 
-LABELS = {'tile_control_sd15':'ControlNet Tile · SD 1.5', 'tile_control_sdxl':'ControlNet Tile · SDXL',
-          'detail_sam':'Segment Anything · ViT-B', 'detailer':'ComfyUI · Impact Pack', 'detail_face_hand':'Gesichter und Hände · Detektoren',
+LABELS = {'detail_sam':'Segment Anything · ViT-B', 'detailer':'ComfyUI · Impact Pack', 'detail_face_hand':'Gesichter und Hände · Detektoren',
           'detail_foot':'Füße · Detektor', 'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
           **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'lcm':'LCM · SD 1.5 (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
           **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
@@ -46,14 +45,13 @@ IMAGE_GROUPS = (
 )
 EXTRAS = ('glasses','dmd','lcm')
 if not storage.UNIX_RUNTIME:
-    EXTRAS += ('tile_control_sd15', 'tile_control_sdxl', 'detail_face_hand', 'detail_sam',
+    EXTRAS += ('detail_face_hand', 'detail_sam',
                'detail_foot', 'detailer')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
-    'tile_control_sd15':'OpenRAIL', 'tile_control_sdxl':'Apache 2.0',
     'detail_face_hand':'Apache 2.0', 'detail_sam':'Apache 2.0', 'detail_foot':'OpenRAIL',
     'detailer':'GPL-3.0 / AGPL-3.0',
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
@@ -95,7 +93,6 @@ LICENSE_TIPS = {
 }
 
 MODEL_PAGES = {
-    'tile_control_sd15':'https://huggingface.co/lllyasviel/control_v11f1e_sd15_tile',
     'detail_sam':'https://github.com/facebookresearch/segment-anything',
     'detailer':'https://github.com/ltdrdata/ComfyUI-Impact-Pack',
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',

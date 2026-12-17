@@ -461,10 +461,6 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
     return [operation, 0]
 
 
-def tile_control_key(model):
-    return 'tile_control_sd15' if model in SD15 else 'tile_control_sdxl'
-
-
 def tiled_refinement(graph, recipe, files, image):
     original = dict(recipe, base_pass=None)
     graph.update(conditioning(original, files))
@@ -474,12 +470,6 @@ def tiled_refinement(graph, recipe, files, image):
     sampler = sample(original, ['51', 0], second_pass=TILED)
     graph['55'] = node('TiledDiffusion', model=sampler['inputs']['model'], method='MultiDiffusion',
                        tile_width=tile, tile_height=tile, tile_overlap=128, tile_batch_size=1)
-    graph['56'] = node('ControlNetLoader', control_net_name=files['tile_control'])
-    graph['57'] = node('ControlNetApplyAdvanced', positive=sampler['inputs']['positive'],
-                       negative=sampler['inputs']['negative'], control_net=['56', 0], image=image,
-                       strength=1.0, start_percent=0.0, end_percent=1.0)
-    sampler['inputs']['positive'] = ['57', 0]
-    sampler['inputs']['negative'] = ['57', 1]
     sampler['inputs']['model'] = ['55', 0]
     graph['52'] = sampler
     graph['53'] = node('VAEDecodeTiled', samples=['52', 0], **vae_tiles)

@@ -40,7 +40,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, tile_control_key, TILED, UPSCALE_TARGET_METHODS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, TILED, UPSCALE_TARGET_METHODS, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, REFINE, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, HEIGHTS, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -1462,8 +1462,6 @@ class App:
             elif k in ('dmd','glasses','lcm','detail_sam','detail_foot'):files[k]=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
-            elif k in ('tile_control_sd15', 'tile_control_sdxl'):
-                files['tile_control'] = paths[0]
             elif k=='detail_face_hand':
                 files['detail_face'],files['detail_hand'] = paths
             elif k=='detailer':
@@ -1534,7 +1532,7 @@ class App:
             return tr('Das Grundbild wird direkt mit {} × {} px gespeichert.', width, height)
         choice = self.height.get()
         if method == TILED:
-            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. MultiDiffusion verfeinert überlappende Kacheln. ControlNet Tile orientiert sich dabei am hochskalierten Bild.')
+            return tr('Mit dem gewählten Upscaler auf die Zielgröße skalieren. MultiDiffusion verfeinert überlappende Kacheln.')
         if method==PROCEDURES[1]:
             if choice not in sizes.CHOICES:
                 choice=sizes.UHD
@@ -1794,8 +1792,6 @@ class App:
         ordinary = ordinary_method(method)
         up=identity(UPSCALERS,(self.final_up if ordinary==SD15_LATENT else self.up).get())
         keys=[self.runtime_key]
-        if method == TILED:
-            keys.append(tile_control_key(recipe['model']))
         if detail or feet:
             keys.append('detailer')
         if detail:
@@ -1838,7 +1834,7 @@ class App:
                 render(store, files)
 
         def render(store, files):
-            self.engine.start(files,store.status,self.cancel)
+            self.engine.start(files,store.status,self.cancel,tiled_refine=method == TILED)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',(im,preview_size)))
             for n,(index,subject,current_seed) in enumerate(jobs,1):

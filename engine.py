@@ -33,8 +33,6 @@ STAGES = {
     **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
     'TiledDiffusion': 'Gekachelte Verfeinerung wird vorbereitet',
     'SAMLoader': 'SAM für die Gesichtsmaske wird geladen',
-    'ControlNetLoader': 'ControlNet Tile wird geladen',
-    'ControlNetApplyAdvanced': 'Bildvorlage für ControlNet Tile wird vorbereitet',
     'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kodiert',
@@ -113,11 +111,11 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event):
+    def start(self, files, status, event, *, tiled_refine=False):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
-        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),('tile_control','controlnet'),
+        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),
                                ('classic_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),('lcm','loras'),
@@ -131,13 +129,13 @@ class Engine:
         if 'detail_runtime' in files:
             config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
             config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
-        if 'classic_first' in files or 'tile_control' in files:
+        if 'classic_first' in files or tiled_refine:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()),tiled_refine)
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -163,7 +161,7 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if 'tile_control' in files:
+        if tiled_refine:
             custom_nodes.append('ComfyUI-TiledDiffusion')
         if 'classic_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
@@ -214,7 +212,7 @@ class Engine:
                                 for kind in ('FaceDetailer', 'UltralyticsDetectorProvider', 'SAMLoader'):
                                     if kind not in self.api('/object_info/'+kind):
                                         raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', kind))
-                            if 'tile_control' in files and 'TiledDiffusion' not in self.api('/object_info/TiledDiffusion'):
+                            if tiled_refine and 'TiledDiffusion' not in self.api('/object_info/TiledDiffusion'):
                                 raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', 'Tiled Diffusion'))
                             self.signature=signature
                             return

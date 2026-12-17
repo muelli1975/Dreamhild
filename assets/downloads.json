@@ -1,20 +1,4 @@
 {
-  "tile_control_sd15": [
-    {
-      "path": "models/controlnet/control_v11f1e_sd15_tile_fp16.safetensors",
-      "url": "https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/ab830a51c5c573a5b85bfdbaa3ae0ab7e1baf5f7/control_v11f1e_sd15_tile_fp16.safetensors",
-      "sha256": "2f31868eedb243a77932e3c63907a6ba0a2058b6d65b5c27b89ee1b7f618ea33",
-      "size": 722601104
-    }
-  ],
-  "tile_control_sdxl": [
-    {
-      "path": "models/controlnet/xinsir_controlnet_tile_sdxl_1.0.safetensors",
-      "url": "https://huggingface.co/xinsir/controlnet-tile-sdxl-1.0/resolve/1ae8d9529efe58f7362a987363ff86a7904dc84f/diffusion_pytorch_model.safetensors",
-      "sha256": "9f23ba7be22bf8796c12565e00ea4b287acac982cdf384d368a8b18b6990e011",
-      "size": 2502139104
-    }
-  ],
   "runtime": [
     {
       "path": "downloads/ComfyUI_windows_portable_nvidia_v0.44.0.7z",

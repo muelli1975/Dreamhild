@@ -36,8 +36,7 @@ class Preloads(unittest.TestCase):
         self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr','seedvr7','kandinsky'))
         expected_extras = ('glasses','dmd','lcm')
         if not storage.UNIX_RUNTIME:
-            expected_extras += ('tile_control_sd15', 'tile_control_sdxl', 'detail_face_hand',
-                                'detail_sam', 'detail_foot', 'detailer')
+            expected_extras += ('detail_face_hand', 'detail_sam', 'detail_foot', 'detailer')
         self.assertEqual(EXTRAS, expected_extras)
         all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(EXTRAS)
         self.assertTrue(set(all_keys) <= LABELS.keys())

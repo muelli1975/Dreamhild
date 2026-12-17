@@ -192,7 +192,7 @@ class Workflows(unittest.TestCase):
         from dreamhild_workflows import MODELS, SD15, sizes_for
         from results import saved_variant
         from output_names import variant_label
-        files = dict(FILES, tile_control='tile.safetensors', flux_clip='clip', flux_model='flux', flux_text='text', flux_vae='vae',
+        files = dict(FILES, flux_clip='clip', flux_model='flux', flux_text='text', flux_vae='vae',
                      z_model='z', z_text='text', z_vae='vae', modern_model='model', modern_text='text',
                      modern_vae='vae', modern_enhancer='enhancer', modern_lora='lightning', glasses='glasses')
         for key in MODELS:
@@ -209,6 +209,7 @@ class Workflows(unittest.TestCase):
                                          method=TILED, upscale_target=(round(width*4320/height), 4320))
                     self.assert_connected(graph)
                     self.assertEqual(graph['55']['class_type'], 'TiledDiffusion')
+                    self.assertFalse(any(n['class_type'].startswith('ControlNet') for n in graph.values()))
                     tile = graph['55']['inputs']
                     self.assertEqual(tile['tile_width'], 512 if key in SD15 else 1024)
                     self.assertEqual(tile['tile_height'], tile['tile_width'])
@@ -222,15 +223,7 @@ class Workflows(unittest.TestCase):
                     source = base['6']['inputs']
                     self.assertEqual(tile['model'], source['model'])
                     self.assertEqual(sampler['model'], ['55', 0])
-                    control = graph['57']['inputs']
-                    self.assertEqual(graph['56']['class_type'], 'ControlNetLoader')
-                    self.assertEqual(graph['57']['class_type'], 'ControlNetApplyAdvanced')
-                    self.assertEqual(control['control_net'], ['56', 0])
-                    self.assertEqual(control['image'], graph['51']['inputs']['pixels'])
-                    for index, field in enumerate(('positive', 'negative')):
-                        self.assertEqual(control[field], source[field])
-                        self.assertEqual(sampler[field], ['57', index])
-                    for field in ('cfg', 'sampler_name', 'scheduler'):
+                    for field in ('positive', 'negative', 'cfg', 'sampler_name', 'scheduler'):
                         self.assertEqual(sampler[field], source[field])
                     self.assertEqual(sampler['steps'], 15)
                     self.assertEqual(sampler['denoise'], .30)
