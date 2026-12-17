@@ -490,15 +490,6 @@ def german_prompt(text):
         return False
 
 
-def with_reasoning(reasoning, answer):
-    if not reasoning or not reasoning.strip():
-        return answer
-    text = tr('Denktext') + '\n' + reasoning
-    if answer:
-        text += '\n\n' + tr('Antwort') + '\n' + answer
-    return text
-
-
 def live_text(payload):
     # Only public response fields are rendered, including the unfinished string.
     pieces = []
@@ -591,12 +582,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
         with open_request(path,data,timeout) as response:
             return json.load(response)
 
-    reply_reasoning = ''
-
-    def completion(data, preview, *, chat=False):
-        nonlocal reply_reasoning
-        if chat:
-            reply_reasoning = ''
+    def completion(data, preview):
         content = ''
         finish = None
         last = 0.
@@ -612,16 +598,11 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                 if not choices:
                     continue
                 choice = choices[0]
-                delta = choice.get('delta', {})
-                if chat:
-                    fragment = delta.get('reasoning_content')
-                    if isinstance(fragment, str):
-                        reply_reasoning += fragment
-                content += delta.get('content') or ''
+                content += choice.get('delta',{}).get('content') or ''
                 finish = choice.get('finish_reason') or finish
                 now = time.monotonic()
                 if preview and now-last >= .14:
-                    preview(with_reasoning(reply_reasoning, live_text(content)))
+                    preview(live_text(content))
                     last = now
         return decode_reply(content, finish)
 
@@ -723,7 +704,7 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
             try:
                 for attempt in range(2):
                     try:
-                        result = completion(data, preview, chat=True)
+                        result = completion(data, preview)
                     except json.JSONDecodeError:
                         if attempt:
                             raise
@@ -800,10 +781,8 @@ def complete(executable, model, messages, event, status, *, edit_index=None, mod
                     prompt = clean_draft(prompt, MODELS[model_key])
                 row['prompt'] = prompt
             if edit_index is not None:
-                result = {'message':tr('Entwurf {} überarbeitet.', edit_index) + result.get('message',''), 'action':'edit',
-                          'drafts':[dict(result,index=edit_index)]}
-            if reply_reasoning.strip():
-                result['reasoning'] = reply_reasoning.strip()
+                return {'message':tr('Entwurf {} überarbeitet.', edit_index) + result.get('message',''), 'action':'edit',
+                        'drafts':[dict(result,index=edit_index)]}
             return result
         finally:
             finished.set()

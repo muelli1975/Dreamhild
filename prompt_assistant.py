@@ -13,8 +13,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from dreamhild_workflows import DISTILLED, MODELS
 
-from assistant_backend import (complete, prepare_assistant, normalize_reply, revision_target,
-                               german_prompt, local_gguf, with_reasoning)
+from assistant_backend import complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
 from theme import (APP_BG, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
                    MUTED, attach_text_menu, attach_tooltip, bind_editor_focus, checkbox, prompt_editor)
@@ -345,10 +344,6 @@ class PromptAssistant(tk.Toplevel):
         self.chat.delete('1.0','end')
         for turn in self.turns:
             self.chat.insert('end', speaker_label(turn['speaker'])+'\n','speaker')
-            if turn.get('reasoning'):
-                self.chat.insert('end',tr('Denktext')+'\n','speaker')
-                self.chat.insert('end',turn['reasoning']+'\n\n')
-                self.chat.insert('end',tr('Antwort')+'\n','speaker')
             if 'items' in turn:
                 if turn['intro']:
                     self.chat.insert('end',turn['intro']+'\n\n')
@@ -514,8 +509,6 @@ class PromptAssistant(tk.Toplevel):
             latest = []
             seen = set()
             for turn in turns:
-                if not isinstance(turn.get('reasoning', ''), str):
-                    raise ValueError(tr('Ungültiger Chatverlauf'))
                 if 'items' in turn:
                     if not isinstance(turn['intro'],str):
                         raise ValueError(tr('Ungültiger Chatverlauf'))
@@ -559,12 +552,8 @@ class PromptAssistant(tk.Toplevel):
     def draft_text(rows):
         return '\n\n'.join(f'{row["index"]}. {row["title"]}\n{row["prompt"]}' for row in rows)
 
-    @staticmethod
-    def turn_text(turn):
-        return with_reasoning(turn.get('reasoning', ''), turn['body'])
-
     def transcript(self):
-        return '\n\n'.join(f'{speaker_label(turn["speaker"])}\n{self.turn_text(turn)}' for turn in self.turns)
+        return '\n\n'.join(f'{speaker_label(turn["speaker"])}\n{turn["body"]}' for turn in self.turns)
 
     def record_turn(self, speaker, body):
         self.turns.append(dict(speaker=speaker, body=body))
@@ -575,11 +564,10 @@ class PromptAssistant(tk.Toplevel):
         self.answer_menu.delete(0, 'end')
         self.save_menu.add_command(label=tr('Gesamten Chat …'), state='normal' if self.turns else 'disabled',
                                    command=lambda: self.export_text('Chat', self.transcript()))
-        answers = [turn for turn in self.turns if turn['speaker'] == ASSISTANT_ROLE]
-        for number, turn in enumerate(answers, 1):
-            body = turn['body']
+        answers = [turn['body'] for turn in self.turns if turn['speaker'] == ASSISTANT_ROLE]
+        for number, body in enumerate(answers, 1):
             self.answer_menu.add_command(label=f'{number}. {body.splitlines()[0][:48]}' if body else str(number),
-                                         command=lambda n=number, b=self.turn_text(turn): self.export_text(f'Reply-{n}', b))
+                                         command=lambda n=number, b=body: self.export_text(f'Reply-{n}', b))
         self.save_menu.add_cascade(label=tr('Einzelne Antwort'), menu=self.answer_menu,
                                    state='normal' if answers else 'disabled')
         rows = [dict(index=i,title=self.drafts[k][0],prompt=self.drafts[k][1])
@@ -785,8 +773,6 @@ class PromptAssistant(tk.Toplevel):
         self.messages.extend([{'role':'user','content':json.loads(self.pending_message['content'])['instruction']},
                               {'role':'assistant','content':body}])
         self.record_turn(ASSISTANT_ROLE,body)
-        if value.get('reasoning'):
-            self.turns[-1]['reasoning'] = value['reasoning']
         if not rows:
             return
         self.edit_index = self.editor = None

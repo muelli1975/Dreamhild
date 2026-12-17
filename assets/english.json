@@ -2,8 +2,6 @@
   "Mit {} auf {} skalieren, verfeinern und direkt speichern.": "Resize with {} to {}, refine and save directly.",
   "Mit {} auf {} × {} px skalieren und verfeinern, dann mit {} auf {} vergrößern.": "Resize with {} to {} × {} px and refine, then enlarge with {} to {}.",
   "Mit {} auf {} × {} px skalieren und verfeinern, dann mit Lanczos auf {} verkleinern.": "Resize with {} to {} × {} px and refine, then reduce with Lanczos to {}.",
-  "Antwort": "Answer",
-  "Denktext": "Thinking",
   "Kopie exportieren …": "Export copy …",
   "Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.": "Export the selected saved image at full resolution.",
   "Für die Kopie einen anderen Dateinamen wählen.": "Choose a different file name for the copy.",
