@@ -33,7 +33,7 @@ Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer ode
 
 **Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf 2160 px Höhe, bei SD 1.5 auf der doppelten Grundgröße. Für größere Ausgabeziele ist der Ausgabe-Upscaler wählbar. Kleinere Ausgaben werden mit Lanczos verkleinert. **Hires Fix · Latent** verfeinert im Latentraum.
 
-Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Der Negativprompt hat keine Wirkung. Die klassischen Verfahren sind unverändert.
+Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Bei LCM ist der Reiter „Negativ“ ausgeblendet. Beim Wechsel zu einem Verfahren mit Negativprompt steht der eingegebene Text wieder zur Verfügung.
 
 ## Prompts, Presets und Farblooks
 

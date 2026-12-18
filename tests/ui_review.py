@@ -89,7 +89,7 @@ def check_menu_text(box, name):
 
 
 def check_method_menu(app, win, sizes, folder):
-    from dreamhild_workflows import MODELS, LCM_PIXEL, target_size
+    from dreamhild_workflows import MODELS, LCM_PIXEL, LCM_METHODS, target_size
     from language import tr
     from theme import GOLD
     from dreamhild_workflows import LATENT, TURBO, WORK_SIZE, SD15_LATENT, hires_size
@@ -145,6 +145,7 @@ def check_method_menu(app, win, sizes, folder):
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
+                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (available and method not in LCM_METHODS)
                         app.height.set('2160 px Höhe')
                         base_size = tuple(map(int,app.format.get().split(' × ')))
                         output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
@@ -208,7 +209,34 @@ def check_method_menu(app, win, sizes, folder):
                     time.sleep(.15)
                     win.update()
                     snapshot(win,folder/f'Dreamhild-method-{key}-{lang}-{width}.png')
+            app.restore(dict(model=MODELS['dream'],method=PROCEDURES[0]))
+            app.defaults_button.invoke()
+            win.update()
+            from tkinter import ttk
+            from theme import DISABLED, GOLD_LIGHT
+            reset = app.defaults_button
+            style = ttk.Style(win)
+            def reset_color():
+                return style.lookup(reset.cget('style'), 'foreground', reset.state())
+            assert reset.instate(['disabled']) and reset_color() == DISABLED
+            app.put_text(app.negative,'a retained negative prompt')
+            for method in LCM_METHODS:
+                app.prompt_tabs['Negativ'].invoke()
+                app.method.set(method)
+                win.update()
+                assert app.prompt_tab.get() == 'Positiv' and app.prompt.winfo_ismapped()
+                assert not app.prompt_tabs['Negativ'].winfo_ismapped() and not app.negative.winfo_ismapped()
+                assert reset.instate(['!disabled']) and reset_color() == GOLD_LIGHT
+                app.method.set(PROCEDURES[0])
+                win.update()
+                app.prompt_tabs['Negativ'].invoke()
+                assert app.negative.get('1.0','end-1c') == 'a retained negative prompt'
+            reset.invoke()
+            win.update()
+            assert reset.instate(['disabled']) and reset_color() == DISABLED
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
+            win.update()
+            assert not app.prompt_tabs['Negativ'].winfo_ismapped()
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
