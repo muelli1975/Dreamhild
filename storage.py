@@ -20,7 +20,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '1.0'
+VERSION = '1.1'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else (RES.parent if RES.name == '_internal' else RES)
 PLATFORM = target_platform(RES)
@@ -36,7 +36,7 @@ CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
 # Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
 CAT['schnell'].append(CAT['z'][2])
 CAT['kandinsky'].extend(CAT['sr_tools'])
-# Only the fixed Ultimate passes belong in these bundles.
+# Only the fixed Signature passes belong in these bundles.
 CAT['photon_hires'] = CAT['esr4'] + CAT['siax']
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax']
@@ -302,6 +302,32 @@ class Store:
                         with zipfile.ZipFile(stream) as archive:
                             archive.extractall(staging)
                 staging.rename(target)
+        return target
+
+    def detail_runtime(self, key, archives):
+        # Resolve optional dependencies against exactly the installed portable Python.
+        # Publish nodes and packages together, so cancellation can safely be retried.
+        script = RES/'assets/detail_backend.py'
+        version = hashlib.sha256(script.read_bytes() + ''.join(s['sha256'] for s in (*CAT['detail_face_hand'], *CAT['detailer'])).encode()).hexdigest()[:16]
+        target = runtime_root(key)/'dreamhild-detailer'/version
+        with exclusive('setup-detailer-'+key, self.event):
+            if target.is_dir():
+                return target
+            self.status(tr('Detailer wird eingerichtet …'))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=target.parent, ignore_cleanup_errors=True) as scratch:
+                stage = Path(scratch)/'ready'
+                nodes = stage/'nodes'
+                nodes.mkdir(parents=True)
+                for path in archives:
+                    check(self.event)
+                    with zipfile.ZipFile(path) as archive:
+                        archive.extractall(nodes)
+                    # The verified GitHub source ZIP contains a single commit-qualified root.
+                    (nodes/path.stem).rename(nodes/path.stem.rsplit('-', 1)[0])
+                self.command([runtime_python(key), '-I', '-u', script, 'install', stage])
+                check(self.event)
+                stage.rename(target)
         return target
 
     def verify_amd(self):

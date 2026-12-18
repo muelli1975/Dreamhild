@@ -1,0 +1,62 @@
+name: Dreamhild 1.1 Windows test build
+on:
+  push:
+    branches: [checks/tiled-1.1]
+permissions:
+  contents: read
+jobs:
+  portable:
+    if: contains(github.event.head_commit.message, '[windows-test]')
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Run the complete regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Check method and output menus in German and English
+        run: python tests/ui_review.py --method-menu-only
+      - name: Package portable Windows x64 executable
+        run: python pack.py
+      - name: Start the executable from the finished ZIP
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.1_Windows_x64.zip'
+          Rename-Item $archive 'Dreamhild_1.1_Test_Windows_x64.zip'
+          $archive = 'dist/Dreamhild_1.1_Test_Windows_x64.zip'
+          Expand-Archive $archive -DestinationPath smoke
+          $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Ultimate SD Upscale nodes missing' }
+          $hires = @(Get-ChildItem 'smoke/Dreamhild/_internal/vendor/hires' -Directory)
+          if ($hires.Count -ne 1 -or $hires[0].Name -ne 'ComfyUI_UltimateSDUpscale') { throw 'Unexpected Hires extension in Windows test build' }
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/assets/detail_backend.py')) { throw 'Detailer setup missing' }
+          if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
+          $process = Start-Process $app -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Application startup timed out' }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
+          (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_1.1_Test_Windows_x64
+          path: |
+            dist/Dreamhild_1.1_Test_Windows_x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  seedvr-progress:
+    if: contains(github.event.head_commit.message, '[seedvr-progress]')
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Verify live SeedVR2 VAE tile events on Windows CPU
+        run: python tests/windows_backend.py --seedvr-tiles

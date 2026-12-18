@@ -63,3 +63,12 @@ Die vier bei Bedarf geladenen generativen Upscaler und die 21 mitgelieferten kla
 [examples.json](../assets/examples.json) enthält 72 Promptpaare (drei pro Checkpoint) mit Herkunftsangaben, aber keine Bilder. Eine gesonderte Weitergabefreigabe pro fremdem Prompttext ist nicht dokumentiert. Die [Civitai-Nutzungsbedingungen](https://civitai.com/content/tos) ergeben keine pauschale Berechtigung zur Weiterverteilung aller Texte außerhalb des Dienstes. Bei kurzen Tag-Listen kann die urheberrechtliche Schutzschwelle unterschritten sein; längere eigenständig formulierte Texte sind gesondert zu beurteilen ([§ 2 UrhG](https://www.gesetze-im-internet.de/urhg/__2.html)). Herkunftsnennung ersetzt keine eventuell erforderliche Erlaubnis. Die drei vom Nutzer übermittelten Pony-Realism-Prompts bleiben unverändert, ihre Urheberschaft konnte nicht separat verifiziert werden. Keine Beispiele wurden bei dieser Prüfung ersetzt; für eine öffentliche Veröffentlichung bleibt die Rechteklärung bzw. eine Entscheidung über selbst formulierte Alternativen offen.
 
 Die 50 LUT-Dateien haben eine eigene [Quellen- und Lizenzliste](../assets/luts/CREDITS.md). Die sechs Fooocus-Stildateien bleiben unter GPLv3; siehe [Drittanbieterhinweise](../notices/INDEX.md).
+
+
+### Optional Windows face, hand and foot refinement
+
+The face mask uses [Meta’s original SAM ViT-B checkpoint](https://github.com/facebookresearch/segment-anything#model-checkpoints) ([Apache-2.0](https://github.com/facebookresearch/segment-anything/blob/main/LICENSE)).
+
+The face and hand detector weights are from [Bingsu/adetailer](https://huggingface.co/Bingsu/adetailer/tree/53cc19de382014514d9d4038601d261a7faa9b7b), whose model card lists Apache-2.0. The optional [Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack/tree/cefd6ec120317b39b02d7ee441dca09b431014a7) and [Impact Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack/tree/b4bf952cde06df01eb3deff27d6dc6a9fc9d464a) are downloaded as original source archives with their licence files. [Ultralytics](https://pypi.org/project/ultralytics/8.3.228/) and other optional Python dependencies retain their individual terms.
+
+The optional foot detector is MonetEinsley’s YOLOv8x v2 (137 MB). Its model card lists OpenRAIL. [Model card](https://huggingface.co/MonetEinsley/ADetailer_CM) · [Pinned weights](https://huggingface.co/MonetEinsley/ADetailer_CM/blob/f412457a0e30eddfc5570bd8104cdb53605bfc59/foot_yolov8x_v2.pt)

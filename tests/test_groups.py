@@ -3,13 +3,14 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from PIL import Image, PngImagePlugin
 
-from dreamhild_workflows import (base_graph, CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
-                                 SD15_PIXEL, sizes_for)
+from dreamhild_workflows import (base_graph, SIGNATURE, LATENT_TWO_PASS, MODELS, PROCEDURES,
+                                 SD15_LATENT, SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
-from results import read_base, read_group, SettingsOnly
+from results import open_image, read_base, read_group, SettingsOnly
 from storage import CAT
 
 
@@ -39,6 +40,27 @@ class ResultGroups(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
 
+    def test_single_png_decodes_once_and_preserves_orientation(self):
+        path = self.folder/'external.png'
+        orientation = Image.Exif()
+        orientation[274] = 6
+        image = Image.new('RGB', (32, 16))
+        image.putpixel((0, 0), (255, 0, 0))
+        image.save(path, exif=orientation)
+        decodes = []
+        load = PngImagePlugin.PngImageFile.load
+
+        def count_load(source, *args, **kwargs):
+            if source.tile:
+                decodes.append(source.size)
+            return load(source, *args, **kwargs)
+
+        with patch.object(PngImagePlugin.PngImageFile, 'load', count_load):
+            result = open_image(path)
+        self.assertEqual(decodes, [(32, 16)])
+        self.assertEqual(result.image.size, (16, 32))
+        self.assertEqual(result.image.getpixel((15, 0)), (255, 0, 0))
+
     def test_select_base_or_any_member_and_ignore_other_jobs(self):
         a = make_base(self.folder,'z')
         b = make_base(self.folder,'z',seed=11)
@@ -63,6 +85,14 @@ class ResultGroups(unittest.TestCase):
             read_group(path)
         self.assertEqual(exc.exception.values['positive'], 'a blue glass apple')
         self.assertEqual(exc.exception.values['seed'], 11)
+
+    def test_signature_and_ultimate_names_are_distinct(self):
+        from results import saved_variant
+        from dreamhild_workflows import METHOD_NAMES, ULTIMATE
+        self.assertNotIn('Hires Fix · Ultimate', METHOD_NAMES)
+        base = {'model': 'dream'}
+        for label, method in [('Signature', SIGNATURE), ('UltimateSDUpscale', ULTIMATE), ('Ultimate', 'view')]:
+            self.assertEqual(saved_variant(base, 1, label)['method'], method)
 
     def test_numeric_order_gaps_invalid_files_and_unknown_label(self):
         base = make_base(self.folder)
@@ -94,8 +124,8 @@ class ResultGroups(unittest.TestCase):
         self.assertEqual(group.selected_image.size,sizes_for('dream')[0])
 
     def test_reopened_refinements_and_separate_upscalers(self):
-        for model,method,up,final in [('illsemi',LATENT_TWO_PASS,'ultra',None),
-                                      ('dream',CLASSIC,None,'seedvr'),
+        for model,method,up,final in [('illsemi',LATENT_TWO_PASS,None,'ultra'),
+                                      ('dream',SIGNATURE,None,'seedvr'),
                                       ('dream',SD15_PIXEL,'remacri','seedvr7'),
                                       ('real',PROCEDURES[2],'clear',None)]:
             base = make_base(self.folder,model)
@@ -103,6 +133,26 @@ class ResultGroups(unittest.TestCase):
             saved = read_group(variant).variants[0][0][1]
             self.assertEqual((saved['method'],saved.get('upscaler'),saved.get('final_upscaler')),
                              (method,up,final))
+
+    def test_sd15_hires_with_foot_refinement_reopens_with_correct_method(self):
+        base = make_base(self.folder, 'dream')
+        source = self.folder/'render.png'
+        for detail in (False, True):
+            for method, node in ((SD15_LATENT, 'LatentUpscaleBy'), (SD15_PIXEL, 'ImageScale')):
+                with self.subTest(detail=detail, method=method):
+                    meta = PngImagePlugin.PngInfo()
+                    meta.add_text('prompt', json.dumps({'15': {'class_type': node}}))
+                    Image.new('RGB', (16, 12)).save(source, pnginfo=meta)
+                    role = 'final_upscaler' if method == SD15_LATENT else 'upscaler'
+                    recipe = dict(source=base.name, method=method, detail=detail, feet=True, **{role: 'ultra'})
+                    path = save_png(source, self.folder, recipe, (16, 12))
+                    group = read_group(path)
+                    saved = group.variants[group.selected - 1][0][1]
+                    self.assertEqual(saved['method'], method)
+                    self.assertEqual(saved[role], 'ultra')
+                    self.assertTrue(saved['feet'])
+                    self.assertEqual(saved.get('detail', False), detail)
+                    self.assertEqual(path.read_bytes(), source.read_bytes())
 
     def test_literal_imported_stem(self):
         base = make_base(self.folder).rename(self.folder/'Nacht [2].Blau.png')
@@ -112,15 +162,15 @@ class ResultGroups(unittest.TestCase):
 
     def test_all_upscalers_and_methods_with_and_without_base(self):
         from collections import defaultdict
-        from dreamhild_workflows import (UPSCALERS, LATENT, SD15_LATENT, TURBO, output_graph)
+        from dreamhild_workflows import (UPSCALERS, LATENT, LATENT_METHODS, SD15_LATENT, TURBO, output_graph)
         from seeds import png_values
         for key,methods in [('real',[PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO]),
-                            ('dream',[SD15_PIXEL,SD15_LATENT,CLASSIC])]:
+                            ('dream',[SD15_PIXEL,SD15_LATENT,SIGNATURE])]:
             base=make_base(self.folder,key)
             recipe=read_base(base)[0]
             files=defaultdict(lambda:'test.pth',checkpoint=Path(CAT[key][0]['path']).name,
                               seed_model='seedvr2_3b.safetensors',seed_model7='seedvr2_7b.safetensors')
-            cases=[(m,None if m==CLASSIC else 'ultra') for m in methods]
+            cases=[(m,None if m==SIGNATURE else 'ultra') for m in methods]
             if key=='real':
                 cases.extend((PROCEDURES[1],up) for up in UPSCALERS)
             variants=[]
@@ -133,7 +183,8 @@ class ResultGroups(unittest.TestCase):
                     self.assertEqual(png_values({'prompt':data}),{'seed':11})
                 source=self.folder/'render.png'
                 Image.new('RGB',(16,12),'orange').save(source,pnginfo=meta)
-                variants.append(save_png(source,self.folder,dict(source=base.name,method=method,upscaler=up),(16,12)))
+                role = 'final_upscaler' if method in LATENT_METHODS else 'upscaler'
+                variants.append(save_png(source,self.folder,dict(source=base.name,method=method,**{role:up}),(16,12)))
             for missing in (False,True):
                 if missing:
                     base.unlink()

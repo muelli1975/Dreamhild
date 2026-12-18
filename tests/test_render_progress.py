@@ -12,10 +12,60 @@ from urllib.error import URLError
 from PIL import Image
 import websocket
 
-from engine import Engine
+from engine import Engine, stage_label
 
 
 class RenderProgress(TestCase):
+    def test_upscale_phase_names_follow_the_executing_model(self):
+        from storage import CAT
+        from upscalers import UPSCALERS
+        for key, label in UPSCALERS.items():
+            for spec in CAT.get(key, ()):
+                path = Path(spec['path'])
+                if path.parent != Path('models/upscale_models'):
+                    continue
+                graph = {'20': {'class_type': 'UpscaleModelLoader', 'inputs': {'model_name': path.name}},
+                         '21': {'class_type': 'ImageUpscaleWithModel', 'inputs': {'upscale_model': ['20', 0]}}}
+                for lang, expected in [('de', f'Bild wird mit {label} hochskaliert'), ('en', f'Upscaling with {label}')]:
+                    with self.subTest(key=key, lang=lang), patch('language._current', lang):
+                        self.assertEqual(stage_label('21', graph['21'], {}, graph), expected)
+
+    def test_tile_progress_uses_backend_grid_and_resets_between_nodes(self):
+        def event(kind, node, **fields):
+            return json.dumps(dict(type=kind, data=dict(prompt_id='task', node=node, **fields)))
+
+        graph = {key: {'class_type': kind, 'inputs': {}} for key, kind in
+                 [('47', 'UltimateSDUpscale'), ('52', 'KSampler'), ('64', 'VAEEncodeTiled'), ('99', 'SaveImage')]}
+        graph['52']['inputs']['steps'] = 4
+        engine = Engine()
+        engine.process = Mock()
+        engine.process.poll.return_value = None
+        engine.wsurl = 'ws://localhost/ws'
+        engine.definitions = {n['class_type']: {} for n in graph.values()}
+        socket = Mock()
+        socket.recv.side_effect = [
+            event('executing', '47'), event('progress', '47', value=1, max=3),
+            event('dreamhild_redraw_tile', '47', tile=1, tiles=2),
+            event('progress', '47', value=2, max=2),
+            event('dreamhild_redraw_tile', '47', tile=2, tiles=2),
+            event('progress', '47', value=1, max=2), event('progress', '47', value=1, max=2),
+            event('executing', '64'), event('progress', '64', value=2, max=8),
+            event('execution_success', '99'),
+        ]
+        history = {'task': {'status': {'status_str': 'success'},
+                            'outputs': {'99': {'images': [{'filename': 'sample.png'}]}}}}
+        with TemporaryDirectory() as folder, patch('engine.websocket.create_connection', return_value=socket), \
+                patch('engine.editable_workflow', return_value={}), patch('engine.save_png'), \
+                patch.object(engine, 'api', side_effect=[{'prompt_id': 'task'}, history]), patch('language._current', 'de'):
+            engine.tempout = Path(folder)
+            Image.new('RGB', (8, 8)).save(engine.tempout/'sample.png')
+            status = Mock()
+            engine.render(graph, {}, folder, status, Mock(), Event())
+            status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
+            status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
+            status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
+            status.assert_any_call('Bild wird kachelweise kodiert · Kachel 2 von 8', 25)
+
     def test_slow_history_does_not_stop_sampler_events_or_preview(self):
         task = 'render-task'
         def notice(kind, **data):

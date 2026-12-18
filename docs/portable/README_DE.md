@@ -1,4 +1,4 @@
-# Dreamhild 1.0
+# Dreamhild 1.1
 
 ## Einrichtung
 
@@ -16,14 +16,30 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image und Anima verwenden ausschließlich den positiven Prompt.
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
-3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
+3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen. Ab zwei Varianten lässt sich oben links das linke Vergleichsbild wählen. Die Ergebnisauswahl unter dem Bild bestimmt die rechte Seite. Das ⓘ daneben öffnet die Informationen zur ausgewählten Datei.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
 
-**Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf der Zielgröße, bei SD 1.5 auf der doppelten Grundgröße. **Hires Fix · Latent** verfeinert im Latentraum.
+Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur skalieren** geöffnet. Hires und „Nur skalieren“ bieten 2×, 4×, 1080, 1440, 2160 oder 4320 px Höhe sowie eine frei wählbare lange oder kurze Seite. 2160 px Höhe ist die Vorgabe. Bei Hires beziehen sich die Faktoren auf das Grundbild, bei „Nur skalieren“ auf das Ausgangsbild. Kleinere Ziele verwenden Lanczos, größere den gewählten Upscaler. Bei gleicher Größe wird direkt gespeichert.
 
-Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Der Negativprompt hat keine Wirkung. Die klassischen Verfahren sind unverändert.
+**Kopie exportieren …** speichert das ausgewählte Ergebnis in voller Auflösung. PNG kopiert die Originaldatei einschließlich des ComfyUI-Workflows. JPEG, TIFF, AVIF und WebP exportieren eine separate Datei ohne Generierungsdaten.
+
+**Gesichter und Hände verfeinern** und **Füße verfeinern** sind auf Windows für SD 1.5, SDXL, Illustrious und Pony getrennt wählbar. Das ursprüngliche Bildmodell bearbeitet erkannte Gesichter mit Denoise 0,35, Hände mit 0,50 und Füße mit 0,40. Jeder bearbeitete Ausschnitt wird mit 20 Schritten verfeinert. SAM ViT-B grenzt die Gesichtsmaske ein. Hände und Füße verwenden eine rechteckige Maske mit weichem Rand. Die erste Verwendung lädt die benötigten Detektoren und Erweiterungen. Der Fußdetektor (137 MB) wird nur für die Fußkorrektur benötigt.
+
+Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer oder beiden Korrekturen eine verfeinerte Variante in derselben Größe. Bei **Nur skalieren** erfolgt die Korrektur vor dem Skalieren, bei **Hires Fix · Signature** am 2×-Zwischenbild vor dem Kacheldurchgang. Die anderen Hires-Verfahren korrigieren nach dem letzten Hires-Samplerschritt. Alle gewählten Korrekturen werden in der fertigen Variante gespeichert.
+
+**Hires Fix · Signature** verwendet beim abschließenden Siax-Durchgang in allen vier SD-1.5-Profilen 512 × 512 Pixel große Kacheln im Schachbrettmuster. Pro Kachel werden 20 Schritte mit Denoise 0,20 berechnet.
+
+**Ultimate SD Upscale** vergrößert das Grundbild mit dem gewählten Hires-Upscaler auf die doppelte Breite und Höhe. Voreingestellt ist 4× UltraSharp. Das gewählte Bildmodell verfeinert die Kacheln mit Denoise 0,25. SD 1.5 verwendet 512-Pixel-Kacheln, alle anderen Modelle 1024-Pixel-Kacheln. Die Kacheln werden im Schachbrettmuster mit 32 Pixeln Kontext und 8 Pixeln Maskenweichzeichnung bearbeitet. Die zusätzliche Nahtkorrektur ist ausgeschaltet. Bei der Arbeitsgröße wird direkt gespeichert. Für eine größere Ausgabe lässt sich der Ausgabe-Upscaler wählen, kleinere Ausgaben werden mit Lanczos skaliert.
+
+**Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf 2160 px Höhe, bei SD 1.5 auf der doppelten Grundgröße. Für größere Ausgabeziele ist der Ausgabe-Upscaler wählbar. Kleinere Ausgaben werden mit Lanczos verkleinert. **Hires Fix · Latent** verfeinert im Latentraum.
+
+Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Bei LCM ist der Reiter „Negativ“ ausgeblendet. Beim Wechsel zu einem Verfahren mit Negativprompt steht der eingegebene Text wieder zur Verfügung.
 
 ## Prompts, Presets und Farblooks
+
+Im Menü „Presets“ setzt „Alle Einstellungen zurücksetzen …“ die Programmeinstellungen und die Auswahl für sämtliche Modelle und Berechnungsgeräte zurück. Nach der Bestätigung öffnet sich das Programmfenster mit den Startvorgaben. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.
+
+„Einstellungen aus PNG …“ neben „Bild öffnen …“ liest auch Forge-/AUTOMATIC1111-PNGs. Alle übernehmbaren Felder sind vorausgewählt, etwa Prompt, Negativprompt, Seed, erkanntes Modell und passende Grundgröße. Einzelne Felder lassen sich vor dem Übernehmen abwählen. Sampler- und Kachelparameter stehen dort zur Ansicht. Bei einem reinen ComfyUI-Upscale kann der Dialog Upscaler und unterstützte Zielhöhe übernehmen. Die ursprünglichen Generierungsdaten können in der genannten Eingabedatei stehen.
 
 **Prompt → Textbausteine** ergänzt Text an der Einfügemarke. Die Bausteine aller Modellfamilien sind bei jedem Modell zugänglich. **Allgemein → Bildmedium** fügt die gewählte Beschreibung stets am Anfang des positiven Prompts ein. **Fooocus-Stile …** setzt den vorhandenen Bildprompt in die gewählte Stilvorlage ein. Die optionale **Prompt-Assistenz** erstellt lokal Entwürfe. **Prompt → Prompt übersetzen** übersetzt den positiven Prompt ins Englische, ohne die kreative Überarbeitung anzuwenden. Ausgewählte Entwürfe lassen sich in die Promptfelder übernehmen oder als Serie generieren.
 

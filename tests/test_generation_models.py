@@ -6,7 +6,7 @@ from unittest.mock import Mock
 from threading import Event
 
 from app import App
-from dreamhild_workflows import MODELS, methods_for, PROCEDURES, sizes_for, base_graph
+from dreamhild_workflows import ULTIMATE, MODELS, methods_for, PROCEDURES, sizes_for, base_graph
 from generation_models import NEW_MODELS, NEW_ROLES
 from preload_models import IMAGE_GROUPS
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
@@ -29,7 +29,7 @@ class GenerationModels(TestCase):
                 paths=App.prepare(None,store,[key])
                 self.assertEqual(tuple(paths),NEW_ROLES[key])
                 self.assertEqual(checkpoint_key(paths['modern_model'].name),key)
-                self.assertEqual(methods_for(key),PROCEDURES[:2])
+                self.assertEqual(methods_for(key),(*PROCEDURES[:2], ULTIMATE))
                 for spec in CAT[key]:
                     self.assertGreater(spec['size'],0)
                     self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
@@ -65,7 +65,7 @@ class GenerationModels(TestCase):
         self.assertEqual(NOTES['ponyultra'], 'FAIPL · Pony-Basis')
         self.assertTrue(MODEL_PAGES['ponyultra'].endswith('modelVersionId=1920896'))
         self.assertEqual(MODEL_NAMES['ponyultra'], 'PonyRealism-V23ULTRA')
-        self.assertEqual(methods_for('ponyultra'), (*PROCEDURES, LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO))
+        self.assertEqual(methods_for('ponyultra'), (*PROCEDURES, LATENT, LATENT_TWO_PASS, ULTIMATE, TURBO_BASE, TURBO))
         store = Mock()
         store.ensure.return_value = [Path(spec['path'])]
         self.assertEqual(App.prepare(None,store,['ponyultra']), {'checkpoint':Path(spec['path'])})

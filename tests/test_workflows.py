@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import storage
-from dreamhild_workflows import base_graph, output_graph, target_size
+from dreamhild_workflows import ULTIMATE, base_graph, output_graph, target_size
 
 RECIPE = dict(model='pony', seed=0, positive='watchmaker', negative='watermark', width=1216, height=832)
 FILES = dict(checkpoint='Pony.safetensors',ultra='4x-UltraSharp.pth',seed_model='seed.safetensors',seed_vae='vae.safetensors')
@@ -28,7 +28,7 @@ class Workflows(unittest.TestCase):
             base = base_graph(dict(RECIPE,model=model), files)
             self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5}[model])
             self.assertEqual(base['6']['inputs']['model'], ['10',0])
-            self.assertEqual(methods_for(model), PROCEDURES[:2])
+            self.assertEqual(methods_for(model), (*PROCEDURES[:2], ULTIMATE))
             for w,h in Z_SIZES:
                 recipe = dict(RECIPE,model=model,width=w,height=h)
                 for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
@@ -39,6 +39,69 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(graph['21']['inputs']['image'],['8',0])
                     self.assertEqual(graph['50']['inputs']['width'],2*w)
                     self.assertFalse(any(n['class_type']=='KSampler' for n in graph.values()))
+
+    def test_ultimate_all_checkpoints_and_output_sizes(self):
+        from app import App
+        from dreamhild_workflows import DISTILLED, MODELS, SD15, sizes_for
+        from output_names import variant_label
+        from results import saved_variant
+        from unittest.mock import Mock
+        steps = {'z': 9, 'zanime': 8, 'schnell': 4, 'flux': 4,
+                 'flux3': 16, 'qwen2512': 8, 'anima': 8}
+        self.assertEqual(set(steps), set(DISTILLED))
+        store = Mock()
+        store.ensure.side_effect = lambda key: [Path(s['path']) for s in storage.CAT[key]]
+        for key in MODELS:
+            w, h = sizes_for(key)[0]
+            recipe = dict(RECIPE, model=key, width=w, height=h, method=ULTIMATE, seed=193)
+            files = {role: path.name for role, path in App.prepare(
+                None, store, ['dream_checkpoint' if key == 'dream' else key, 'ultra', 'clear']).items()}
+            base = base_graph(recipe, files)
+            for factor, final in ((1, 'lanczos'), (2, None), (3, 'clear')):
+                for fresh in (True, False):
+                    with self.subTest(model=key, factor=factor, fresh=fresh):
+                        graph = output_graph(recipe, 'saved.png', files, 'ultra', h * factor,
+                                             True, method=ULTIMATE, fresh=fresh, final_upscaler=final)
+                        self.assert_connected(graph)
+                        params = graph['47']['inputs']
+                        tile = 512 if key in SD15 else 1024
+                        self.assertEqual((params['tile_width'], params['tile_height']), (tile, tile))
+                        self.assertEqual((params['mode_type'], params['tile_padding'], params['mask_blur'],
+                                          params['seam_fix_mode']), ('Chess', 32, 8, 'None'))
+                        if key in ('z', 'zanime'):
+                            self.assertEqual(graph['2']['inputs']['type'], 'lumina2')
+                            self.assertEqual(graph['2']['inputs']['clip_name'], 'qwen_3_4b.safetensors')
+                            self.assertEqual(graph['3']['inputs']['clip'], ['2', 0])
+                            self.assertEqual(params['positive'], ['3', 0])
+                            self.assertEqual(graph['11']['inputs']['vae_name'], 'ae.safetensors')
+                            self.assertEqual(params['vae'], ['11', 0])
+                        self.assertEqual(params['upscale_by'], 2)
+                        self.assertEqual(params['seed'], recipe['seed'])
+                        self.assertEqual(params['vae'], base['7']['inputs']['vae'])
+                        self.assertEqual(graph[params['image'][0]]['inputs']['image'], 'saved.png')
+                        self.assertEqual(graph[params['upscale_model'][0]]['inputs']['model_name'], files['ultra'])
+                        if key == 'flux':
+                            self.assertEqual(graph['47']['class_type'], 'UltimateSDUpscaleGuider')
+                            self.assertEqual(graph['13'], base['13'])
+                            self.assertEqual(graph['14'], base['14'])
+                            self.assertEqual(graph['15']['class_type'], 'Flux2Scheduler')
+                            self.assertEqual(graph['15']['inputs']['steps'], 16)
+                            self.assertEqual(graph['16']['inputs']['step'], 12)
+                            self.assertEqual(params['sigmas'], ['16', 1])
+                        else:
+                            self.assertEqual(params['steps'], steps.get(key, 20))
+                            self.assertEqual(params['denoise'], .25)
+                            for field in ('model', 'positive', 'negative', 'sampler_name', 'scheduler', 'cfg'):
+                                self.assertEqual(params[field], base['6']['inputs'][field])
+                        if factor == 2:
+                            self.assertEqual(graph['99']['inputs']['images'], ['47', 0])
+                        else:
+                            resize = graph['54']['inputs']
+                            self.assertEqual((resize['width'], resize['height']), (w*factor, h*factor))
+                            self.assertEqual(resize['image'], ['47' if factor == 1 else '56', 0])
+                        label = variant_label(dict(recipe, upscaler='ultra', final_upscaler=final))
+                        reopened = saved_variant({'model': key}, 1, label)
+                        self.assertEqual((reopened['method'], reopened.get('final_upscaler')), (ULTIMATE, final))
 
     def test_base_model_presets(self):
         for model in ('pony','illsemi'):
@@ -152,7 +215,7 @@ class Workflows(unittest.TestCase):
         for up in ('ultra','seedvr','vosr','lanczos'):
             for target in (1080,2160):
                 recipe = dict(RECIPE, model='illsemi')
-                graph = output_graph(recipe,'unused.png',FILES,up,target,True,method=LATENT_TWO_PASS,fresh=True)
+                graph = output_graph(recipe,'unused.png',FILES,'ultra',target,True,method=LATENT_TWO_PASS,fresh=True,final_upscaler=up)
                 self.assert_connected(graph)
                 for k in ('6','16','19'):
                     values=graph[k]['inputs']
@@ -188,6 +251,36 @@ class Workflows(unittest.TestCase):
                 else:self.assertNotIn('CheckpointLoaderSimple',str(g))
         self.assertEqual(target_size(832,1216,2160),(1478,2160))
         self.assertEqual(target_size(1216,832,0),(1216,832))
+
+    def test_sdxl_upscaler_hires_tiles_vae_at_working_size(self):
+        from dreamhild_workflows import PROCEDURES, SDXL_MODELS
+        tiles = dict(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+        for key in SDXL_MODELS:
+            for output_upscaler in ('ultra', 'seedvr'):
+                with self.subTest(key=key, output_upscaler=output_upscaler):
+                    graph = output_graph(dict(RECIPE, model=key), 'base.png', FILES, 'ultra', 4320, True,
+                                         method=PROCEDURES[2], final_upscaler=output_upscaler)
+                    self.assert_connected(graph)
+                    self.assertEqual(graph['50']['inputs']['height'], 2160)
+                    self.assertEqual(graph['51'], dict(class_type='VAEEncodeTiled',
+                                     inputs=dict(pixels=['50', 0], vae=['1', 2], **tiles)))
+                    self.assertEqual(graph['53'], dict(class_type='VAEDecodeTiled',
+                                     inputs=dict(samples=['52', 0], vae=['1', 2], **tiles)))
+                    self.assertEqual(graph['52']['class_type'], 'KSampler')
+                    self.assertEqual(graph['54']['inputs']['height'], 4320)
+                    if output_upscaler == 'seedvr':
+                        self.assertEqual(graph['64']['class_type'], 'VAEEncodeTiled')
+                    else:
+                        self.assertEqual(graph['56']['class_type'], 'ImageUpscaleWithModel')
+
+    def test_seedvr_tiles_both_stages_in_both_orientations(self):
+        from dreamhild_workflows import PROCEDURES
+        for size in ((3840, 2160), (2160, 3840), (7680, 4320), (4320, 7680)):
+            with self.subTest(size=size):
+                graph = output_graph(RECIPE, 'source.png', FILES, 'seedvr', size[1], False,
+                                     method=PROCEDURES[1], upscale_target=size)
+                self.assertEqual(graph['44']['class_type'], 'VAEEncodeTiled')
+                self.assertEqual(graph['47']['class_type'], 'VAEDecodeTiled')
 
     def test_model_graphs_and_turbo(self):
         from dreamhild_workflows import MODELS, TURBO, LATENT, methods_for, BASE, Z_MODELS, sizes_for
@@ -238,7 +331,7 @@ class Workflows(unittest.TestCase):
     def test_vosr_factor_uses_the_image_sent_to_the_node(self):
         from dreamhild_workflows import LATENT, TURBO, PROCEDURES
         files = dict(FILES, dmd='dmd.safetensors')
-        for method in (LATENT, TURBO, PROCEDURES[1], PROCEDURES[2]):
+        for method in (LATENT, TURBO, PROCEDURES[1]):
             hires = method in (LATENT, TURBO)
             for fresh in (False, True):
                 for width,height,target,expected in [(1216,832,2160,2 if hires else 3),
@@ -249,16 +342,59 @@ class Workflows(unittest.TestCase):
                         recipe = dict(RECIPE,width=width,height=height,
                                       base_pass='dmd' if method==TURBO else 'normal')
                         graph = output_graph(recipe,'saved.png',files,'vosr',target,
-                                             method!=PROCEDURES[1],method=method,fresh=fresh)
+                                             method!=PROCEDURES[1],method=method,fresh=fresh,final_upscaler='vosr')
                         if expected == 1:
                             self.assertNotIn('21',graph)
-                            self.assertEqual(graph['50']['inputs']['image'],['17',0])
+                            if target == 1.5 * height:
+                                self.assertEqual(graph['99']['inputs']['images'],['17',0])
+                                self.assertNotIn('50',graph)
+                                continue
+                            else:
+                                self.assertEqual(graph['50']['inputs']['image'],['17',0])
                         else:
                             vosr = graph['21']['inputs']
                             self.assertEqual(vosr['image'], ['17' if hires else '8',0])
                             self.assertEqual(vosr['upscale'], expected)
                         self.assertEqual((graph['50']['inputs']['width'],graph['50']['inputs']['height']),
                                          target_size(width,height,target))
+
+    def test_sdxl_pixel_hires_refines_at_2160_before_output(self):
+        from dreamhild_workflows import PROCEDURES, uses_upscaler
+        from output_names import variant_label
+        from results import saved_variant
+        method = PROCEDURES[2]
+        files = dict(FILES, detail_foot='foot.pt')
+        for model in ('jug', 'pony', 'illsemi'):
+            for width, height in ((1216,832), (832,1216), (1024,1024)):
+                recipe = dict(RECIPE, model=model, width=width, height=height, feet=True)
+                working = target_size(width,height,2160)
+                for target in (1080,1440,2160,4320):
+                    with self.subTest(model=model, size=(width,height), output=target):
+                        graph = output_graph(recipe,'saved.png',files,'ultra',target,True,
+                                             method=method,final_upscaler='vosr')
+                        self.assert_connected(graph)
+                        before = graph['50']['inputs']
+                        self.assertEqual((before['width'],before['height']), working)
+                        self.assertTrue(uses_upscaler(method,width,height,target))
+                        self.assertEqual(graph['51']['inputs']['pixels'], ['50',0])
+                        self.assertEqual(graph['redraw-foot']['inputs']['image'], ['53',0])
+                        if target == 4320:
+                            node = graph['56']['inputs']
+                            self.assertEqual(node['image'], ['redraw-foot',0])
+                            self.assertEqual(graph['56']['class_type'], 'VOSR2Upscale')
+                        else:
+                            self.assertNotIn('56',graph)
+                        if target == 2160 and working[0] % 8 == 0:
+                            self.assertEqual(graph['99']['inputs']['images'], ['redraw-foot',0])
+                        else:
+                            end = graph['54']['inputs']
+                            self.assertEqual(end['upscale_method'], 'lanczos')
+                            self.assertEqual((end['width'],end['height']), target_size(width,height,target))
+                            self.assertEqual(end['image'], ['56' if target > 2160 else 'redraw-foot',0])
+        variant = dict(RECIPE, method=method, upscaler='ultra', final_upscaler='vosr')
+        restored = saved_variant(RECIPE,1,variant_label(variant))
+        self.assertEqual([restored[k] for k in ('method','upscaler','final_upscaler')],
+                         [method,'ultra','vosr'])
 
     def test_hires_output_and_selected_upscaler(self):
         from dreamhild_workflows import (LATENT, TURBO, SD15_LATENT, SD15_PIXEL, SIZES,
@@ -274,13 +410,13 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(uses_upscaler(method,w,h,target),expected)
                     graph=output_graph(recipe,'saved.png',dict(FILES,dmd='dmd'),'ultra',target,True,method=method)
                     self.assertEqual('20' in graph,expected)
-                    if sd15 and target==work:
+                    if target==work:
                         self.assertEqual(graph['99']['inputs']['images'],['53' if method==SD15_PIXEL else '17',0])
                     else:
                         self.assertEqual(graph['54' if method==SD15_PIXEL else '50']['inputs']['height'],target)
 
     def test_new_sd15_checkpoints_and_hires(self):
-        from dreamhild_workflows import (CLASSIC, SD15_LATENT, SD15_PIXEL, PROCEDURES,
+        from dreamhild_workflows import (SIGNATURE, SD15_LATENT, SD15_PIXEL, PROCEDURES,
                                          SD15_SIZES, methods_for, sizes_for, LCM_METHODS)
         for key, steps, cfg, sampler in (
                 ('rev',30,8.5,'dpmpp_2m'), ('cyber',30,5,'dpmpp_sde')):
@@ -289,7 +425,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
             files = dict(FILES, checkpoint=Path(spec['path']).name)
             self.assertEqual(sizes_for(key), SD15_SIZES)
-            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,*LCM_METHODS,CLASSIC))
+            self.assertEqual(methods_for(key), (*PROCEDURES[:2],SD15_LATENT,SD15_PIXEL,*LCM_METHODS,ULTIMATE,SIGNATURE))
             recipe = dict(RECIPE,model=key,width=768,height=512)
             for w,h in SD15_SIZES:
                 recipe.update(width=w, height=h)
@@ -330,29 +466,29 @@ class Workflows(unittest.TestCase):
                         self.assertEqual(graph['21']['inputs']['image'],['17',0])
 
     def test_original_sd15_chains(self):
-        from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
-        files=dict(FILES,classic_first='original.pth',siax='siax.pth')
-        for model,steps,cfg,sampler,strength,tile_steps,tile_strength in [
-                ('dream',15,9,'dpmpp_2m_sde',.5,15,.20), ('photon',10,6,'dpmpp_2m',.45,10,.20),
-                ('rev',36,8.5,'dpmpp_2m',.55,15,.20),
-                ('cyber',12,5,'dpmpp_sde',.30,12,.20)]:
+        from dreamhild_workflows import SIGNATURE,PROCEDURES,methods_for
+        files=dict(FILES,signature_first='original.pth',siax='siax.pth')
+        for model,steps,cfg,sampler,strength in [
+                ('dream',15,9,'dpmpp_2m_sde',.5), ('photon',10,6,'dpmpp_2m',.45),
+                ('rev',36,8.5,'dpmpp_2m',.55),
+                ('cyber',12,5,'dpmpp_sde',.30)]:
             recipe=dict(RECIPE,model=model,width=768,height=512)
-            self.assertIn(CLASSIC,methods_for(model))
-            g=output_graph(recipe,'saved.png',files,'vosr',1080,True,method=CLASSIC)
+            self.assertIn(SIGNATURE,methods_for(model))
+            g=output_graph(recipe,'saved.png',files,'vosr',2160,True,method=SIGNATURE)
             self.assert_connected(g)
             self.assertEqual((g['41']['inputs']['height'],g['48']['inputs']['height']),(1024,2160))
             self.assertEqual(g['45']['inputs']['model_name'],'original.pth')
             self.assertEqual(g['47']['class_type'],'UltimateSDUpscale')
             tile=g['47']['inputs']
-            self.assertEqual((tile['upscale_model'],tile['tile_width'],tile['tile_height'],tile['upscale_by'],tile['denoise']),
-                             (['40',0],768,768,1.5,tile_strength))
+            self.assertEqual((tile['upscale_model'],tile['upscale_by']),
+                             (['40',0],1.5))
             self.assertEqual(sum(n['class_type']=='UltimateSDUpscale' for n in g.values()),1)
             self.assertEqual(g['40']['inputs']['model_name'],'siax.pth')
             self.assertEqual(g['50']['inputs']['model_name'],files['ultra'])
             self.assertEqual((g['39']['inputs']['image'],g['42']['inputs']['pixels'],g['47']['inputs']['image'],
                               g['49']['inputs']['image'],g['48']['inputs']['image']),
                              (['8',0],['41',0],['20',0],['47',0],['49',0]))
-            fresh=output_graph(recipe,'unused.png',files,None,2160,True,method=CLASSIC,fresh=True)
+            fresh=output_graph(recipe,'unused.png',files,None,2160,True,method=SIGNATURE,fresh=True)
             self.assert_connected(fresh)
             self.assertNotIn('8',fresh)
             self.assertEqual(fresh['39']['inputs']['image'],['7',0])
@@ -360,17 +496,19 @@ class Workflows(unittest.TestCase):
             for graph in (fresh,g):
                 self.assertEqual(graph['3']['inputs']['clip'], ['2',0] if model=='rev' else ['1',1])
                 self.assertEqual(graph['10']['inputs']['steps'],steps)
-                self.assertEqual(graph['47']['inputs']['steps'],tile_steps)
+                siax = graph['47']['inputs']
+                self.assertEqual((siax['tile_width'], siax['tile_height'], siax['mode_type']), (512, 512, 'Chess'))
+                self.assertEqual((siax['steps'], siax['denoise']), (20, .20))
             for params in (tile,g['10']['inputs']):
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['seed']),
-                                 (tile_steps if params is tile else steps,cfg,sampler,'karras',recipe['seed']))
+                                 (20 if params is tile else steps,cfg,sampler,'karras',recipe['seed']))
             self.assertEqual(g['10']['inputs']['denoise'],strength)
             with self.assertRaises(ValueError):
                 output_graph(recipe,'saved.png',files,'vosr',2160,True)
 
     def test_sd15_aspect_ratios(self):
-        from dreamhild_workflows import CLASSIC, sizes_for
-        files=dict(FILES,classic_first='original.pth',siax='siax.pth')
+        from dreamhild_workflows import SIGNATURE, sizes_for
+        files=dict(FILES,signature_first='original.pth',siax='siax.pth')
         for model in ('dream','photon','rev','cyber'):
             self.assertEqual(sizes_for(model)[0],(768,512))
             for w,h,output_w in [(768,512,3240),(768,432,3840),(432,768,1215)]:
@@ -379,16 +517,16 @@ class Workflows(unittest.TestCase):
                 base=base_graph(recipe,files)['5']['inputs']
                 self.assertEqual((base['width'],base['height']),(w,h))
                 for fresh in (True,False):
-                    graph=output_graph(recipe,'saved.png',files,None,2160,True,method=CLASSIC,fresh=fresh)
+                    graph=output_graph(recipe,'saved.png',files,None,2160,True,method=SIGNATURE,fresh=fresh)
                     end=graph['48']['inputs']
                     self.assertEqual((end['width'],end['height'],end['crop']),(output_w,2160,'disabled'))
 
     def test_independent_sd15_upscalers(self):
-        from dreamhild_workflows import CLASSIC, SD15_PIXEL, UPSCALERS
+        from dreamhild_workflows import SIGNATURE, SD15_PIXEL, UPSCALERS
         recipe=dict(RECIPE,model='dream',width=768,height=512)
         files={key:key+'.pth' for key in UPSCALERS}
-        files.update(FILES,seed_model7='seed7.safetensors',classic_first=files['nmkd8'],esrplus2='2x',esrplus4='4x')
-        for method in (SD15_PIXEL,CLASSIC):
+        files.update(FILES,seed_model7='seed7.safetensors',signature_first=files['nmkd8'],esrplus2='2x',esrplus4='4x')
+        for method in (SD15_PIXEL,SIGNATURE):
             for first in (UPSCALERS if method==SD15_PIXEL else [None]):
                 for final in UPSCALERS:
                     with self.subTest(method=method,first=first,final=final):
@@ -404,7 +542,7 @@ class Workflows(unittest.TestCase):
                             pending-=ready
                         loaders=[json.dumps(n,sort_keys=True) for n in g.values() if 'Loader' in n['class_type']]
                         self.assertEqual(len(loaders),len(set(loaders)))
-                        classic=method==CLASSIC
+                        classic=method==SIGNATURE
                         out=g['48' if classic else '54']['inputs']
                         source=['47' if classic else '53',0]
                         self.assertEqual((out['width'],out['height']),(3240,2160))
@@ -425,16 +563,16 @@ class Workflows(unittest.TestCase):
                                 self.assertEqual(g[op['upscale_model'][0]]['inputs']['model_name'],name)
 
     def test_no_final_model_for_smaller_or_equal_sd15_target(self):
-        from dreamhild_workflows import CLASSIC, SD15_PIXEL
-        files=dict(checkpoint='a',classic_first='first',siax='second')
-        for method,height,target,source in [(CLASSIC,768,2160,'47'),(CLASSIC,720,2160,'47'),
+        from dreamhild_workflows import SIGNATURE, SD15_PIXEL
+        files=dict(checkpoint='a',signature_first='first',siax='second')
+        for method,height,target,source in [(SIGNATURE,768,2160,'47'),(SIGNATURE,720,2160,'47'),
                                             (SD15_PIXEL,768,1080,'53'),(SD15_PIXEL,768,1536,'53')]:
             recipe=dict(RECIPE,model='dream',width=512,height=height)
             g=output_graph(recipe,'image.png',files,'lanczos',target,True,method=method,final_upscaler='seedvr')
             self.assert_connected(g)
             self.assertNotIn('SeedVR2',str(g))
             saved=g['99']['inputs']['images'][0]
-            if height*(3 if method==CLASSIC else 2)==target:
+            if height*(3 if method==SIGNATURE else 2)==target:
                 self.assertEqual(saved,source)
             else:
                 self.assertEqual(g[saved]['inputs']['image'],[source,0])

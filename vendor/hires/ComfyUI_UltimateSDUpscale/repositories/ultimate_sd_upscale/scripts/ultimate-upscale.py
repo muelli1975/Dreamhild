@@ -1,4 +1,7 @@
+# Dreamhild: report linear and chess redraw progress to the active client (2026-12-18).
 import math
+from comfy_execution.utils import get_executing_context
+from server import PromptServer
 import gradio as gr
 from PIL import Image, ImageDraw, ImageOps
 from modules import processing, shared, images, devices, scripts
@@ -168,12 +171,23 @@ class USDURedraw():
 
         return x1, y1, x2, y2
 
+    @staticmethod
+    def report_tile(tile, total):
+        context = get_executing_context()
+        server = getattr(PromptServer, 'instance', None)
+        if context is not None and server is not None and server.client_id is not None:
+            server.send_sync('dreamhild_redraw_tile', {
+                'prompt_id': context.prompt_id, 'node': context.node_id,
+                'tile': tile, 'tiles': total,
+            }, server.client_id)
+
     def linear_process(self, p, image, rows, cols):
         mask, draw = self.init_draw(p, image.width, image.height)
         for yi in range(rows):
             for xi in range(cols):
                 if state.interrupted:
                     break
+                self.report_tile(yi * cols + xi + 1, rows * cols)
                 draw.rectangle(self.calc_rectangle(xi, yi), fill="white")
                 p.init_images = [image]
                 p.image_mask = mask
@@ -190,6 +204,7 @@ class USDURedraw():
 
     def chess_process(self, p, image, rows, cols):
         mask, draw = self.init_draw(p, image.width, image.height)
+        tile = 0
         tiles = []
         # calc tiles colors
         for yi in range(rows):
@@ -211,6 +226,8 @@ class USDURedraw():
                     tiles[yi][xi] = not tiles[yi][xi]
                     continue
                 tiles[yi][xi] = not tiles[yi][xi]
+                tile += 1
+                self.report_tile(tile, rows * cols)
                 draw.rectangle(self.calc_rectangle(xi, yi), fill="white")
                 p.init_images = [image]
                 p.image_mask = mask
@@ -225,6 +242,8 @@ class USDURedraw():
                     break
                 if not tiles[yi][xi]:
                     continue
+                tile += 1
+                self.report_tile(tile, rows * cols)
                 draw.rectangle(self.calc_rectangle(xi, yi), fill="white")
                 p.init_images = [image]
                 p.image_mask = mask

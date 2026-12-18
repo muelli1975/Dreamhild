@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from dreamhild_workflows import (CLASSIC, LATENT, LATENT_TWO_PASS, MODELS, PROCEDURES, SD15_LATENT, SD15_PIXEL,
+from dreamhild_workflows import (SIGNATURE, LATENT, LATENT_TWO_PASS, MODELS, PROCEDURES, SD15_LATENT, SD15_PIXEL,
                                  TURBO, UPSCALERS)
 from output_names import MODEL_NAMES, UPSCALER_NAMES, save_png, variant_label
 
@@ -37,8 +37,8 @@ class OutputNames(unittest.TestCase):
         self.assertTrue(self.save(model='dream').name.startswith('20261213_001_'))
         hires = self.save((1536,1024),source=first.name,method=SD15_LATENT)
         self.assertEqual(hires.name,'20261212_001_DreamShaper8_01_Hires_1536x1024.png')
-        self.assertEqual(self.save((3240,2160),source=first.name,method=CLASSIC).name,
-                         '20261212_001_DreamShaper8_02_Ultimate_3240x2160.png')
+        self.assertEqual(self.save((3240,2160),source=first.name,method=SIGNATURE).name,
+                         '20261212_001_DreamShaper8_02_Signature_3240x2160.png')
         scaled = self.save((3240,2160),original_base=first.name,source=hires.name,
                            method=PROCEDURES[1],upscaler='ultra')
         self.assertEqual(scaled.name,'20261212_001_DreamShaper8_03_UltraSharp-4x_3240x2160.png')
@@ -52,8 +52,8 @@ class OutputNames(unittest.TestCase):
         existing.write_bytes(b'preserve')
         (self.folder/'20261212_9999_Notes.png').touch()
         base = stem + '_00_Base_768x512.png'
-        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_100_Ultimate_768x512.png')
-        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_101_Ultimate_768x512.png')
+        self.assertEqual(self.save(source=base,method=SIGNATURE).name,stem+'_100_Signature_768x512.png')
+        self.assertEqual(self.save(source=base,method=SIGNATURE).name,stem+'_101_Signature_768x512.png')
         self.assertTrue(self.save(model='dream').name.startswith('20261212_1000_'))
         self.assertEqual(existing.read_bytes(),b'preserve')
 
@@ -84,7 +84,7 @@ class OutputNames(unittest.TestCase):
         with patch('language._current','en'):
             result=self.save(source=base.name,method='lut',lut=dict(id='portra160nc',strength=60))
             self.assertIn('_05_LUT-Soft-Analog-60_',result.name)
-            self.assertIn('_06_Ultimate_',self.save(source=base.name,method=CLASSIC).name)
+            self.assertIn('_06_Signature_',self.save(source=base.name,method=SIGNATURE).name)
 
     def test_labels(self):
         for names, choices in ((MODEL_NAMES,MODELS),(UPSCALER_NAMES,UPSCALERS)):
@@ -98,12 +98,13 @@ class OutputNames(unittest.TestCase):
                                 (LATENT,None,'Hires'),(TURBO,None,'DMD2'),
                                 (TURBO,'lite','DMD2-UltraSharp-V2-Lite'),
                                 (PROCEDURES[2],'clear','Refine-ClearRealityV1-SPAN-4x')):
-            self.assertEqual(variant_label(dict(method=method,upscaler=up)),label)
+            role = 'upscaler' if method in (SD15_PIXEL, PROCEDURES[2]) else 'final_upscaler'
+            self.assertEqual(variant_label(dict(method=method, **{role: up})),label)
 
     def test_separate_upscaler_names(self):
         self.assertEqual(variant_label(dict(method=SD15_PIXEL,upscaler='remacri',final_upscaler='seedvr')),
                          'Hires-Remacri-SeedVR2-3B-INT8')
-        self.assertEqual(variant_label(dict(method=CLASSIC,final_upscaler='vosr')), 'Ultimate-VOSR-2.0')
+        self.assertEqual(variant_label(dict(method=SIGNATURE,final_upscaler='vosr')), 'Signature-VOSR-2.0')
 
     def test_concurrent_saves_do_not_reuse_numbers(self):
         with ThreadPoolExecutor(max_workers=6) as pool:

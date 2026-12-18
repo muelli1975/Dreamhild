@@ -33,8 +33,11 @@ class Preloads(unittest.TestCase):
         self.assertEqual(dict(IMAGE_GROUPS)['Pony'],('pony','ponysemi','ponyultra'))
         self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('schnell','flux','flux3'))
-        self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr','seedvr7','kandinsky'))
-        self.assertEqual(EXTRAS,('glasses','dmd','lcm'))
+        self.assertEqual(OPTIONAL_UPSCALERS,('kandinsky','seedvr','seedvr7','vosr'))
+        expected_extras = ('glasses','dmd','lcm')
+        if not storage.UNIX_RUNTIME:
+            expected_extras += ('detail_face_hand', 'detail_sam', 'detail_foot', 'detailer')
+        self.assertEqual(EXTRAS, expected_extras)
         all_keys=images+list(OPTIONAL_UPSCALERS)+list(ASSISTANTS)+list(EXTRAS)
         self.assertTrue(set(all_keys) <= LABELS.keys())
         self.assertFalse(any(s['path'].startswith('models/upscale_models/') for k in all_keys for s in storage.CAT[k]))
@@ -60,11 +63,9 @@ class Preloads(unittest.TestCase):
 
     def test_shared_upscaler_order(self):
         from upscalers import GROUPS, UPSCALERS
-        self.assertEqual([heading for heading, _ in GROUPS], [
-            'Allrounder', 'Fotos und Porträts', 'Kleine und komprimierte Bilder',
-            'Zeichnungen und Anime', 'Detailrekonstruktion'])
+        self.assertEqual([heading for heading, _ in GROUPS], ['ESRGAN', 'DAT', 'MoSR', 'RealPLKSR', 'SPAN', 'SwinIR', 'Generative Upscaler'])
         self.assertCountEqual([key for _, group in GROUPS for key in group]+['lanczos'], UPSCALERS.keys())
-        self.assertEqual(GROUPS[-1][1], ('vosr','seedvr','seedvr7','kandinsky'))
+        self.assertEqual(GROUPS[-1][1], ('kandinsky','seedvr','seedvr7','vosr'))
 
     def test_included_files_cover_classic_and_ultimate(self):
         from dreamhild_workflows import SD15
@@ -106,7 +107,7 @@ class Preloads(unittest.TestCase):
 
     def test_original_hires_bundles(self):
         from app import App
-        from dreamhild_workflows import CLASSIC, output_graph
+        from dreamhild_workflows import SIGNATURE, output_graph
         from preload_models import LABELS
         from unittest.mock import Mock
         store = Mock()
@@ -115,13 +116,13 @@ class Preloads(unittest.TestCase):
             bundle = key+'_hires'
             self.assertIn(bundle,LABELS)
             paths = App.prepare(None,store,[key,bundle])
-            self.assertEqual(paths['classic_first'], Path(storage.CAT[first][0]['path']))
+            self.assertEqual(paths['signature_first'], Path(storage.CAT[first][0]['path']))
             self.assertEqual(paths['siax'], Path(storage.CAT['siax'][0]['path']))
             self.assertNotIn('ultra',paths)
             self.assertEqual(len(storage.CAT[bundle]),len(set(paths.values())-{paths['checkpoint']}))
             paths = App.prepare(None,store,[key,bundle,'ultra'])
             recipe=dict(model=key,seed=1,width=768,height=512,positive='sunset',negative='')
-            graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=CLASSIC)
+            graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=SIGNATURE)
             self.assertEqual(graph['49']['inputs']['upscale_model'],['50',0])
             self.assertEqual(sum(n['class_type']=='UpscaleModelLoader' for n in graph.values()),len(set(paths.values())-{paths['checkpoint']}))
 

@@ -10,7 +10,7 @@ from PIL import Image, PngImagePlugin
 from dreamhild_workflows import MODELS, DISTILLED, PROCEDURES, base_graph, sizes_for
 from engine import Engine
 from export_metadata import editable_workflow
-from results import read_base, SettingsOnly
+from results import forge_checkpoint, read_base, SettingsOnly
 from seeds import png_values, seed_from_metadata, MAX_SEED
 from storage import CAT
 
@@ -59,6 +59,54 @@ class ComfyPNG(unittest.TestCase):
         graph.pop('s')
         graph['hi']['inputs'].pop('latent_image')
         self.assertIsNone(seed_from_metadata({'prompt':json.dumps(graph)}))
+
+    def test_forge_parameters_and_finished_upscale(self):
+        params = ('a forest, in fog\nby moonlight\nNegative prompt: text, watermark\n'
+                  'Steps: 10, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2389646220, '
+                  'Size: 2304x1536, Model hash: ec41bd2a82, Model: photon_v1, Denoising strength: 0.2, '
+                  'Ultimate SD upscale upscaler: 4x_NMKD-Siax_200k, Ultimate SD upscale tile_width: 768, '
+                  'Ultimate SD upscale tile_height: 768, Ultimate SD upscale mask_blur: 8, '
+                  'Ultimate SD upscale padding: 32, Mask blur: 8, Inpaint area: Only masked, '
+                  'Masked area padding: 32, Version: f2.0.1v1.10.1-previous-669-gdfdcbab6')
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'forge.png'
+            info = PngImagePlugin.PngInfo()
+            info.add_text('parameters',params)
+            Image.new('RGB',(16,16)).save(path,pnginfo=info)
+            with self.assertRaises(SettingsOnly) as result:
+                read_base(path)
+        v = result.exception.values
+        self.assertEqual((v['seed'],v['positive'],v['negative']), (2389646220,'a forest, in fog\nby moonlight','text, watermark'))
+        self.assertEqual(forge_checkpoint(v['checkpoint'],v['forge']['Model hash']), 'photon')
+        self.assertIsNone(forge_checkpoint('photon_v1','0123456789'))
+        self.assertEqual(v['forge']['Ultimate SD upscale upscaler'],'4x_NMKD-Siax_200k')
+        self.assertEqual(v['forge']['Size'],'2304x1536')
+        self.assertNotIn('size',v)
+        self.assertNotIn('base',v)
+        plain = png_values({'parameters': 'forest\nSteps: 20, Sampler: Euler, Seed: 0, Size: 768x512, Info: "x, Seed: 7"'})
+        self.assertEqual((plain['seed'],plain['size']), (0,(768,512)))
+        self.assertNotIn('negative',plain)
+        self.assertEqual(png_values({'parameters':'a note about Seed: 42'}),{})
+
+    def test_external_upscale_with_or_without_api_prompt(self):
+        graph = {'5':node('LoadImage',image='00005-2809962939.png'),
+                 '3':node('UpscaleModelLoader',model_name='4x-UltraSharp.pth'),
+                 '2':node('ImageUpscaleWithModel',image=['5',0],upscale_model=['3',0]),
+                 '6':node('ImageScale',image=['2',0],width=0,height=2160,upscale_method='lanczos',crop='disabled'),
+                 '4':node('SaveImage',images=['6',0])}
+        def widget(i,kind,values,ports=()):
+            return dict(id=i,type=kind,widgets_values=values,inputs=[dict(name=k,link=n) for k,n in ports])
+        workflow = dict(nodes=[widget(5,'LoadImage',['00005-2809962939.png','image']),
+                               widget(3,'UpscaleModelLoader',['4x-UltraSharp.pth']),
+                               widget(2,'ImageUpscaleWithModel',[],[('upscale_model',1),('image',2)]),
+                               widget(6,'ImageScale',['lanczos',0,2160,'disabled'],[('image',4)]),
+                               widget(4,'SaveImage',['ComfyUI'],[('images',5)])],
+                        links=[[1,3,0,2,0,'UPSCALE_MODEL'],[2,5,0,2,1,'IMAGE'],[4,2,0,6,0,'IMAGE'],[5,6,0,4,0,'IMAGE']])
+        for data in ({'prompt':json.dumps(graph)}, {'workflow':json.dumps(workflow)}):
+            self.assertEqual(png_values(data), dict(source_image='00005-2809962939.png',upscale_file='4x-UltraSharp.pth',
+                                                    resize='lanczos · 0 × 2160 px',output_height=2160))
+        graph['4']['inputs']['images']=['5',0]
+        self.assertEqual(png_values({'prompt':json.dumps(graph)}),{})
 
     def test_workflow_links_not_stale_widgets(self):
         graph={'n':node('Seed (rgthree)',seed=0),'p':node('CLIPTextEncode',text='hello'),
@@ -109,5 +157,5 @@ class ComfyPNG(unittest.TestCase):
                 self.assertEqual(set(saved.text),{'prompt','workflow'})
             extra=engine.api.call_args_list[0].args[1]['extra_data']['extra_pnginfo']
             self.assertEqual(extra,{'workflow':editable_workflow(graph,engine.definitions,'sea.png')})
-            self.assertEqual(messages[:4],['Bild wird hochskaliert','Bild wird hochskaliert · Kachel 1 von 2',
+            self.assertEqual(messages[:4],['Bild wird mit VOSR 2.0 hochskaliert','Bild wird mit VOSR 2.0 hochskaliert · Kachel 1 von 2',
                                            'Bild wird dekodiert','Farben werden angeglichen'])

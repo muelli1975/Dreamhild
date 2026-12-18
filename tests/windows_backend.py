@@ -97,7 +97,7 @@ def generate_during_download():
 def check_classic_hires(store,event,report):
     # Use every original model and execute the real custom node on the CPU runner.
     # Reduce the intermediate canvas, tile size and sampling steps for this smoke image.
-    from dreamhild_workflows import CLASSIC
+    from dreamhild_workflows import SIGNATURE
     from app import App
     for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
                                           ('rev',128,72,3840),
@@ -114,7 +114,7 @@ def check_classic_hires(store,event,report):
             ImageDraw.Draw(im).ellipse((20,8,66,54),fill='gold')
             im.save(engine.input/'classic.png')
             recipe=dict(model=key,width=width,height=height,seed=12,positive='a red apple',negative='')
-            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC,final_upscaler=final)
+            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=SIGNATURE,final_upscaler=final)
             graph['41']['inputs']['height']=64
             if key not in ('rev','cyber'):
                 graph['10']['inputs']['steps']=2
@@ -127,12 +127,16 @@ def check_classic_hires(store,event,report):
                 if nodes:
                     latest=nodes[-1][0]
                     assert latest != tr('Bilddetails werden kachelweise verfeinert')
-                    assert not latest.startswith(tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',1,1,1).split('1')[0])
-            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=CLASSIC,final_upscaler=final),storage.ROOT/'work/qa',node_status,preview,event)
+                    assert not latest.startswith(tr('Kachel {} von {} wird verfeinert',1,1).split('1')[0])
+            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=SIGNATURE,final_upscaler=final),storage.ROOT/'work/qa',node_status,preview,event)
             first_step = tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,hires_steps)
             assert (first_step,100/hires_steps) in nodes,nodes
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes
-            assert any(title.startswith(tr('Bild wird hochskaliert')) and percent is not None for title,percent in nodes),nodes
+            assert any(title.startswith(tr('Kachel {} von {} · Schritt {:g} von {:g}',1,1,1,1).split('1')[0])
+                       and percent == 100 for title,percent in nodes),nodes
+            from upscalers import UPSCALERS
+            final_title = tr('Bild wird mit {} hochskaliert', UPSCALERS[final])
+            assert any(title.startswith(final_title) and percent is not None for title,percent in nodes),nodes
             assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')
             with Image.open(result) as image:
@@ -224,7 +228,7 @@ def check_lcm(store,event,report):
 
 def check_two_pass(store, event, report, key):
     """Render a small image with the actual checkpoint and verify the saved ComfyUI graphs on Windows."""
-    from dreamhild_workflows import BASE, LATENT_TWO_PASS
+    from dreamhild_workflows import BASE, LATENT_TWO_PASS, SDXL_MODELS
     from prompting import NEGATIVE, POSITIVE
     checkpoint, = store.ensure(key)
     steps, cfg, sampler, scheduler, _ = BASE[key]
@@ -243,7 +247,9 @@ def check_two_pass(store, event, report, key):
                 assert [graph[k]['inputs']['denoise'] for k in ('6','16','19')] == [1,.55,.45]
                 assert [graph[k]['inputs']['steps'] for k in ('6','16','19')] == [steps,15,15]
             else:
-                assert graph['51']['class_type']=='VAEEncode' and graph['53']['class_type']=='VAEDecode'
+                suffix = 'Tiled' if key in SDXL_MODELS else ''
+                assert graph['51']['class_type'] == 'VAEEncode' + suffix
+                assert graph['53']['class_type'] == 'VAEDecode' + suffix
             result,elapsed = engine.render(graph,dict(recipe,source='saved.png',method=method),
                                            storage.ROOT/'work/qa',lambda msg,percent:report(msg),lambda im:None,event)
             with Image.open(result) as image:
@@ -276,6 +282,39 @@ def check_two_pass(store, event, report, key):
         engine.stop()
 
 
+def check_seedvr_tiles(store, event, report):
+    # Both diffusion checkpoints share this VAE. Isolate its real encode/decode
+    # nodes so the progress check needs neither checkpoint nor a GPU.
+    from dreamhild_workflows import node, SEEDVR_VAE_TILES
+    from language import configure_language
+    configure_language('de')
+    vae = store.download(storage.CAT['seedvr'][1])
+    engine = Engine(storage.CPU)
+    try:
+        engine.start({'seed_vae': vae}, report, event)
+        Image.new('RGB', (896, 64), 'navy').save(engine.input / 'seedvr-progress.png')
+        graph = {
+            '8': node('LoadImage', image='seedvr-progress.png'),
+            '42': node('VAELoader', vae_name=vae.name),
+            '44': node('VAEEncodeTiled', pixels=['8', 0], vae=['42', 0], **SEEDVR_VAE_TILES),
+            '47': node('VAEDecodeTiled', samples=['44', 0], vae=['42', 0], **SEEDVR_VAE_TILES),
+            '99': node('SaveImage', images=['47', 0], filename_prefix='seedvr-progress'),
+        }
+        seen = []
+        def status(message, percent):
+            if ' · Kachel ' in message:
+                seen.append((message, percent))
+                print(message, percent, flush=True)
+
+        recipe = dict(source='seedvr-progress.png', upscaler='seedvr', method=PROCEDURES[1])
+        engine.render(graph, recipe, storage.ROOT / 'work/qa', status, lambda image: None, event)
+        expected = [(f'Bild wird kachelweise {phase} · Kachel {i} von 2', 50 * i)
+                    for phase in ('kodiert', 'dekodiert') for i in (1, 2)]
+        assert seen == expected, seen
+    finally:
+        engine.stop()
+
+
 def main():
     event=threading.Event()
     last_report=[0.0]
@@ -285,6 +324,9 @@ def main():
             last_report[0]=time.monotonic()
     store=storage.Store(report,event)
     store.runtime()
+    if '--seedvr-tiles' in sys.argv:
+        check_seedvr_tiles(store, event, report)
+        return
     if "--two-pass" in sys.argv:
         args = sys.argv[sys.argv.index("--two-pass")+1:]
         check_two_pass(store,event,report,args[0] if args else "illsemi")

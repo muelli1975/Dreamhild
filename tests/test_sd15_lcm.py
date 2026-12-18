@@ -38,6 +38,8 @@ class LCMWorkflowTests(unittest.TestCase):
         app = App.__new__(App)
         app.format = Mock()
         app.format.get.return_value = '768 × 512'
+        app.side_pixels = Mock()
+        app.side_pixels.get.return_value = "2160"
         app.height = Mock()
         app.height.get.return_value = WORK_SIZE
         app.up = Mock()

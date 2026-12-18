@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from language import lut_label
-from dreamhild_workflows import CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, SIGNATURE, ULTIMATE, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 
 MODEL_NAMES = {
     'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'anima':'Anima-Turbo',
@@ -57,23 +57,31 @@ def variant_label(recipe):
         from looks import catalog
         name = lut_label(catalog()[recipe['lut']['id']])
         return f"LUT-{'-'.join(name.split())}-{recipe['lut']['strength']}"
+    if recipe.get('detail') or recipe.get('feet'):
+        name = {BASE_METHODS[0]: 'Base', BASE_METHODS[1]: 'Base-LCM', BASE_METHODS[2]: 'Base-DMD2'}.get(method)
+        prefix = ('Detail-' if recipe.get('detail') else '') + ('Feet-' if recipe.get('feet') else '')
+        return prefix + (name or variant_label(dict(recipe, detail=False, feet=False)))
     final = recipe.get('final_upscaler')
     suffix = '-' + UPSCALER_NAMES[final] if final else ''
-    if method == CLASSIC:
-        return 'Ultimate' + suffix
+    if method == ULTIMATE:
+        primary = recipe['upscaler']
+        hires = '' if primary == 'ultra' else '-Hires-' + UPSCALER_NAMES[primary]
+        return 'UltimateSDUpscale' + hires + suffix
+    if method == SIGNATURE:
+        return 'Signature' + suffix
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']
     if method == PROCEDURES[1]:
-        return up
+        return 'Direct' if recipe.get('direct') else up
     if method == PROCEDURES[2]:
-        return 'Refine-' + up
+        return 'Refine-' + up + suffix
     if method == LCM_PIXEL:
         return 'LCM-Hires-Upscaler-' + up + suffix
     if method == LCM_LATENT:
-        return 'LCM-Hires-Latent' + ('-' + up if recipe.get('upscaler') else '')
+        return 'LCM-Hires-Latent' + suffix
     if method == SD15_PIXEL:
         return 'Hires-' + up + suffix
     prefix = {LATENT: 'Hires', LATENT_TWO_PASS: 'Hires-2-Pass', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
-    return prefix + '-' + up if recipe.get('upscaler') else prefix
+    return prefix + suffix
 
 
 # Serialize only the short reservation/rename phase within this process.

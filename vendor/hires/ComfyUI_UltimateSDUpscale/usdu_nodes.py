@@ -324,6 +324,21 @@ class UltimateSDUpscaleGuider:
         return (tensor,)
 
 
+# Dreamhild modification, 2026-12-18: allow guider-based redraw after a separate upscaler.
+class UltimateSDUpscaleGuiderNoUpscale(UltimateSDUpscaleGuider):
+    """Refine a pre-scaled image using the supplied guider and sigma schedule."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        required, optional = USDU_guider_inputs()
+        remove_input(required, "upscale_model")
+        remove_input(required, "upscale_by")
+        rename_input(required, "image", "upscaled_image")
+        return prepare_inputs(required, optional)
+
+    def upscale(self, upscaled_image, **inputs):
+        return super().upscale(image=upscaled_image, upscale_by=1., upscale_model=None, **inputs)
+
+
 # A dictionary that contains all nodes you want to export with their names
 # NOTE: names should be globally unique
 NODE_CLASS_MAPPINGS = {
@@ -331,6 +346,7 @@ NODE_CLASS_MAPPINGS = {
     "UltimateSDUpscaleNoUpscale": UltimateSDUpscaleNoUpscale,
     "UltimateSDUpscaleCustomSample": UltimateSDUpscaleCustomSample,
     "UltimateSDUpscaleGuider": UltimateSDUpscaleGuider,
+    "UltimateSDUpscaleGuiderNoUpscale": UltimateSDUpscaleGuiderNoUpscale,
 }
 
 # A dictionary that contains the friendly/humanly readable titles for the nodes
@@ -339,4 +355,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "UltimateSDUpscaleNoUpscale": "Ultimate SD Upscale (No Upscale)",
     "UltimateSDUpscaleCustomSample": "Ultimate SD Upscale (Custom Sample)",
     "UltimateSDUpscaleGuider": "Ultimate SD Upscale (Guider)",
+    "UltimateSDUpscaleGuiderNoUpscale": "Ultimate SD Upscale (Guider, No Upscale)",
 }

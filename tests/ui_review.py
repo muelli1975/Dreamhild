@@ -16,7 +16,8 @@ from PIL import Image, ImageGrab, ImageStat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
 from builtin_presets import preset_key
-from dreamhild_workflows import DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
+import upscale_sizes
+from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -88,7 +89,7 @@ def check_menu_text(box, name):
 
 
 def check_method_menu(app, win, sizes, folder):
-    from dreamhild_workflows import MODELS, LCM_PIXEL, TURBO_BASE, LCM_BASE, target_size
+    from dreamhild_workflows import MODELS, LCM_PIXEL, LCM_METHODS, target_size
     from language import tr
     from theme import GOLD
     from dreamhild_workflows import LATENT, TURBO, WORK_SIZE, SD15_LATENT, hires_size
@@ -99,10 +100,36 @@ def check_method_menu(app, win, sizes, folder):
         app.change_language(lang)
         for width, height, name in (sizes[0],sizes[-1]):
             win.geometry(f'{width}x{height}+0+0')
+            win.update()
+            opener, importer = app.open_image_button, app.png_settings_button
+            assert importer.cget('text') == tr('Einstellungen aus PNG …')
+            assert opener.winfo_rootx() + opener.winfo_width() <= importer.winfo_rootx()
+            assert opener.winfo_rooty() == importer.winfo_rooty()
+            assert importer.winfo_rootx() + importer.winfo_width() <= win.winfo_rootx() + win.winfo_width()
+            assert importer.winfo_width() == importer.winfo_reqwidth()
+            with patch('app.filedialog.askopenfilename',return_value='') as choose:
+                importer.invoke()
+                assert choose.call_args.kwargs['title'] == tr('Einstellungen aus PNG …')
             for key, label in MODELS.items():
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
+                available = key not in DISTILLED
+                assert bool(app.detail_check.winfo_ismapped()) == available
+                assert bool(app.feet_check.winfo_ismapped()) == available
+                if available:
+                    assert app.detail_check.cget('text') == tr('Gesichter und Hände verfeinern')
+                    assert not app.detail.get()
+                    app.detail_check.toggle()
+                    assert app.state()['detail'] is True
+                    app.detail_check.toggle()
+                    assert 'detail' not in app.state()
+                    assert app.feet_check.cget('text') == tr('Füße verfeinern')
+                    app.feet_check.toggle()
+                    assert app.state()['feet'] and 'detail' not in app.state()
+                    assert tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.') in app.detail_tooltip('feet')
+                    app.feet_check.toggle()
+                    assert 'feet' not in app.state()
                 assert str(menu.cget('disabledforeground')) == GOLD
                 index = 0
                 for heading, choices in method_groups(key):
@@ -113,26 +140,66 @@ def check_method_menu(app, win, sizes, folder):
                         index += 1
                     for method in choices:
                         assert menu.type(index) == 'radiobutton'
-                        assert menu.entrycget(index,'label') == METHOD_NAMES[method]
+                        assert menu.entrycget(index,'label') == tr(METHOD_NAMES[method])
                         assert menu.entrycget(index,'value') == method
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
+                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (available and method not in LCM_METHODS)
                         app.height.set('2160 px Höhe')
                         base_size = tuple(map(int,app.format.get().split(' × ')))
-                        output = base_size if method in (PROCEDURES[0], LCM_BASE, TURBO_BASE) else target_size(*base_size,2160)
+                        output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
                         assert app.summary.get() == tr('Ausgabe  {} × {} px',*output), (key,method,lang)
                         if method in (LATENT,LATENT_TWO_PASS,TURBO):
-                            assert app.up_label.cget('text') == tr('Ausgabe-Upscaler')
+                            assert app.final_label.cget('text') == tr('Ausgabe-Upscaler')
+                            app.up.set('4× UltraSharp')
+                            app.final_up.set('4× ClearRealityV1')
                             selected = app.final_up.get()
                             app.height.set(WORK_SIZE)
-                            assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == tr('Direkt speichern')
+                            assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == tr('Direkt speichern')
                             app.height.set('2160 px Höhe')
                             working_height = hires_size(method,*base_size)[1]
                             if working_height < 2160:
-                                assert app.upbox.instate(['!disabled']) and app.upbox.cget('text') == selected
+                                assert app.final_box.instate(['!disabled']) and app.final_box.cget('text') == selected
+                                assert selected in app.method_hint(method)
                             assert app.final_up.get() == selected
-                        check_menu_text(app.methodbox,METHOD_NAMES[method])
+                        check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
+                        if method not in BASE_METHODS:
+                            assert tuple(app.size_menu.choices)[:len(upscale_sizes.CHOICES)] == upscale_sizes.CHOICES
+                            app.height.set(upscale_sizes.QHD)
+                            assert app.output_height() == 1440
+                            app.height.set(upscale_sizes.UHD_8K)
+                            assert app.output_height() == 4320
+                            app.height.set(upscale_sizes.UHD)
+                        if method in (ULTIMATE, SIGNATURE):
+                            assert bool(app.upbox.winfo_ismapped()) == (method == ULTIMATE)
+                            app.height.set(WORK_SIZE)
+                            assert app.final_box.instate(['disabled'])
+                            assert app.final_box.cget('text') == tr('Direkt speichern')
+                            app.height.set(upscale_sizes.UHD_8K)
+                            assert app.final_box.instate(['!disabled'])
+                            if method == ULTIMATE:
+                                assert app.up_label.cget('text') == tr('Hires-Upscaler')
+                                previous = app.up.get()
+                                option, idx = app.up_menu.choices['SeedVR2 3B INT8']
+                                option.invoke(idx)
+                                assert app.upbox.cget('text') == 'SeedVR2 3B INT8'
+                                assert app.up.get() in app.method_hint(ULTIMATE)
+                                app.up.set(previous)
+                            else:
+                                assert 'Siax' in app.method_hint(SIGNATURE)
+                            app.height.set(upscale_sizes.UHD)
+                        if method == PROCEDURES[2]:
+                            assert app.up_label.cget('text') == tr('Hires-Upscaler')
+                            assert app.final_label.cget('text') == tr('Ausgabe-Upscaler')
+                            for choice, expected in ((upscale_sizes.QHD,'Lanczos'),
+                                                     (upscale_sizes.UHD,tr('Direkt speichern')),
+                                                     (upscale_sizes.UHD_8K,app.final_up.get())):
+                                app.height.set(choice)
+                                assert app.upbox.instate(['!disabled'])
+                                assert app.final_box.instate(['!disabled' if choice == upscale_sizes.UHD_8K else 'disabled'])
+                                assert app.final_box.cget('text') == expected
+                            app.height.set(upscale_sizes.UHD)
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z'):
@@ -142,12 +209,39 @@ def check_method_menu(app, win, sizes, folder):
                     time.sleep(.15)
                     win.update()
                     snapshot(win,folder/f'Dreamhild-method-{key}-{lang}-{width}.png')
+            app.restore(dict(model=MODELS['dream'],method=PROCEDURES[0]))
+            app.defaults_button.invoke()
+            win.update()
+            from tkinter import ttk
+            from theme import DISABLED, GOLD_LIGHT
+            reset = app.defaults_button
+            style = ttk.Style(win)
+            def reset_color():
+                return style.lookup(reset.cget('style'), 'foreground', reset.state())
+            assert reset.instate(['disabled']) and reset_color() == DISABLED
+            app.put_text(app.negative,'a retained negative prompt')
+            for method in LCM_METHODS:
+                app.prompt_tabs['Negativ'].invoke()
+                app.method.set(method)
+                win.update()
+                assert app.prompt_tab.get() == 'Positiv' and app.prompt.winfo_ismapped()
+                assert not app.prompt_tabs['Negativ'].winfo_ismapped() and not app.negative.winfo_ismapped()
+                assert reset.instate(['!disabled']) and reset_color() == GOLD_LIGHT
+                app.method.set(PROCEDURES[0])
+                win.update()
+                app.prompt_tabs['Negativ'].invoke()
+                assert app.negative.get('1.0','end-1c') == 'a retained negative prompt'
+            reset.invoke()
+            win.update()
+            assert reset.instate(['disabled']) and reset_color() == DISABLED
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
+            win.update()
+            assert not app.prompt_tabs['Negativ'].winfo_ismapped()
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
-            assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+            assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
     app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
-    assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == 'Lanczos'
+    assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == 'Lanczos'
     # Only the smaller source needs an output upscaler at the same target height.
     app.restore(dict(model=MODELS['dream'],size='512 × 768',method=SD15_LATENT,height='1080 px Höhe'))
     assert app.final_box.instate(['disabled'])
@@ -179,7 +273,122 @@ def main():
                 check_editor_translation(app,win)
             else:
                 check_method_menu(app,win,sizes,folder)
-            win.destroy()
+                original = app.state()
+                menu, index = app.profile_menu.choices[preset_key('StereoFine')]
+                menu.invoke(index)
+                win.update()
+                assert app.profile.get() == preset_key('StereoFine')
+                assert not app.upbox.winfo_ismapped()
+                assert app.final_box.instate(['!disabled']) and app.final_box.cget('text') == 'SeedVR2 3B INT8'
+                app.restore(original)
+                win.update()
+                from language import tr
+                source = Path(temp)/'single.webp'
+                Image.new('RGB',(480,320),'green').save(source)
+                with patch('app.filedialog.askopenfilename',return_value=str(source)):
+                    app.open_base()
+                app.height.set(upscale_sizes.SHORT)
+                for edge, label in ((240,'Lanczos'),(320,tr('Direkt speichern')),(720,app.final_up.get())):
+                    app.side_pixels.set(str(edge))
+                    win.update()
+                    assert app.start.instate(['!disabled']) and app.upbox.cget('text')==label
+                    assert app.upbox.instate(['!disabled' if edge>320 else 'disabled'])
+                app.height.set(upscale_sizes.DOUBLE)
+                win.update()
+                assert app.single_upscale() and app.base[0] == source
+                with patch('app.messagebox.showinfo') as show_info:
+                    app.info_button.invoke()
+                    assert show_info.call_args.args[0] == tr('Bildinformationen')
+                    assert 'single.webp' in show_info.call_args.args[1] and '480 × 320' in show_info.call_args.args[1]
+                assert app.start.cget('text') == tr('Skalieren')
+                assert app.upscale_size() == (960,640)
+                with patch.object(app,'submit') as submit:
+                    app.start.invoke()
+                    submit.assert_called_once_with(True)
+            from language import tr
+            from builtin_presets import BUILTIN_PRESETS
+            from app import DEFAULT_COMPUTE
+            from dreamhild_workflows import MODELS, UPSCALERS
+            from PIL.PngImagePlugin import PngInfo
+            from tkinter import ttk
+            def accept(dialog):
+                def apply_in(parent):
+                    for child in parent.winfo_children():
+                        if isinstance(child,ttk.Button) and child.cget('text')==tr('Übernehmen'):
+                            child.invoke()
+                            return True
+                        if apply_in(child):
+                            return True
+                    return False
+                assert apply_in(dialog)
+            app.up.set(UPSCALERS['clear'])
+            accept(app.import_values(dict(source_image='original.png',upscale_file='4x-UltraSharp.pth',output_height=2160),Path(temp)/'upscale.png'))
+            assert app.method.get()==PROCEDURES[1] and app.height.get()==upscale_sizes.UHD and app.final_up.get()==UPSCALERS['ultra'] and app.up.get()==UPSCALERS['clear']
+            source = Path(temp)/'forge.png'
+            info = PngInfo()
+            info.add_text('parameters','test forest\nNegative prompt: watermark\nSteps: 10, Seed: 2389646220, Model: photon_v1, Model hash: ec41bd2a82, Size: 768x512')
+            Image.new('RGB',(768,512)).save(source,pnginfo=info)
+            with patch('app.filedialog.askopenfilename',return_value=str(source)):
+                dialog = app.import_png_settings()
+            checks = {box.cget('text'): box for box in dialog.winfo_children()[0].winfo_children()
+                      if isinstance(box,ctk.CTkCheckBox)}
+            assert set(checks) == {MODELS['photon'],tr('Grundgröße')+' · 768 × 512',
+                                   'Seed · 2389646220',tr('Positiv'),tr('Negativ')}
+            assert all(box.get() for box in checks.values())
+            checks[tr('Negativ')].toggle()
+            app.put_text(app.negative,'keep this')
+            accept(dialog)
+            assert app.model.get()==MODELS['photon'] and app.seed.get()=='2389646220'
+            assert app.state()['prompt']=='test forest' and app.state()['negative']=='keep this'
+            assert app.format.get()=='768 × 512'
+            app.seed.set('8123')
+            app.settings['processing_by_compute'] = {'CPU': {'method': ULTIMATE}, 'gpu': {'method': SIGNATURE}}
+            assert app.persist()
+            settings = Path(temp) / 'settings.json'
+            session = Path(temp) / 'chat.json'
+            session.write_text('{"turns":[],"messages":[],"drafts":[],"entry":"previous chat"}', encoding='utf-8')
+            saved_session = session.read_bytes()
+            completed = []
+            def dismiss(dialog, window=None):
+                assert window is None or window is dialog
+                cancel = dialog.initial_focus
+                reset = cancel.master.children['accept']
+                assert (dialog.title(), cancel.cget('text'), reset.cget('text')) == labels
+                if action == 'close':
+                    dialog.tk.call(dialog.protocol('WM_DELETE_WINDOW'))
+                elif action == 'escape':
+                    reset.focus_force()
+                    dialog.update()
+                    reset.event_generate('<Escape>')
+                elif action == 'enter':
+                    cancel.focus_force()
+                    dialog.update()
+                    cancel.event_generate('<Return>')
+                else:
+                    (reset if action == 'reset' else cancel).invoke()
+                assert not dialog.winfo_exists()
+                completed.append((language, action))
+
+            for language, labels in [('de', ('Alle Einstellungen zurücksetzen?', 'Abbrechen', 'Alles zurücksetzen')),
+                                     ('en', ('Reset all settings?', 'Cancel', 'Reset all'))]:
+                app.change_language(language)
+                saved = settings.read_bytes()
+                for action in ('cancel', 'escape', 'close', 'enter'):
+                    with patch('app_dialogs.ActionDialog.wait_window', dismiss):
+                        app.profile_menu.invoke('end')
+                    assert completed[-1:] == [(language, action)]
+                    assert settings.read_bytes() == saved and app.seed.get() == '8123'
+                    assert session.read_bytes() == saved_session
+            action = 'reset'
+            with patch('app_dialogs.ActionDialog.wait_window', dismiss):
+                app.profile_menu.invoke('end')
+            assert app.restart_requested and not settings.exists() and not session.exists()
+            win = tk.Tk()
+            fresh = App(win)
+            assert fresh.state() == BUILTIN_PRESETS['Standard']
+            assert fresh.active_compute == DEFAULT_COMPUTE and fresh.look_controls.look().strength == 100
+            assert 'processing_by_compute' not in fresh.settings
+            fresh.close()
         else:
             check_interface()
 
@@ -214,6 +423,10 @@ def check_factory_presets(app, win, sizes, folder, root):
                 assert menu.entrycget(index,'label')==tr(name)
                 select(name)
                 assert app.state()==state
+                if name == 'StereoFine':
+                    assert not app.upbox.winfo_ismapped()
+                    assert app.final_box.instate(['!disabled'])
+                    assert app.final_box.cget('text') == 'SeedVR2 3B INT8'
                 assert json.loads((root/'settings.json').read_text(encoding='utf-8'))['preset_selection']==preset_key(name)
             select('Standard')
             for name,pair in BUILTIN_PROMPTS.items():
@@ -222,7 +435,7 @@ def check_factory_presets(app, win, sizes, folder, root):
                 assert app.state()==dict(BUILTIN_PRESETS['Standard'],**pair)
             assert app.delete_menu.index('end') is None
             assert app.delete_prompt_menu.index('end') is None
-            assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+            assert not load_files(root/'presets') and not load_files(root/'prompts')
             snapshot(win,folder/f'Dreamhild-presets-{lang}-{layout}.png')
 
     # Factory names cannot be created or removed through the custom-file actions.
@@ -232,7 +445,7 @@ def check_factory_presets(app, win, sizes, folder, root):
             app.save_profile(prompt_only)
             notice.assert_called_once()
         app.delete_profile(name,prompt_only)
-    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    assert not load_files(root/'presets') and not load_files(root/'prompts')
 
     # Copy an edited factory preset and prompt as ordinary user files.
     select('Standard')
@@ -246,23 +459,23 @@ def check_factory_presets(app, win, sizes, folder, root):
     win.update()
     assert app.profile.get()==preset_key('My copy',custom=True)
     own=app.state()
-    assert load_files(root/'presets','.json')=={'My copy':own}
-    assert load_files(root/'prompts','.json')=={'My copy':{'prompt':'my own prompt','negative':''}}
+    assert load_files(root/'presets')=={'My copy':own}
+    assert load_files(root/'prompts')=={'My copy':{'prompt':'my own prompt','negative':''}}
     select('Standard')
     select('My copy',custom=True)
     assert app.state()==own
     with patch('app.messagebox.askyesno', return_value=True):
         app.delete_menu.invoke('My copy')
         app.delete_prompt_menu.invoke('My copy')
-    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    assert not load_files(root/'presets') and not load_files(root/'prompts')
 
     # A same-named imported file is neither overwritten nor hidden.
     imported=dict(BUILTIN_PRESETS['Standard'],seed='17',prompt='imported subject')
     custom_prompt={'prompt':'imported fox prompt','negative':'imported negative'}
-    change_file(root/'presets','.json','Standard',imported,existing=False)
-    change_file(root/'prompts','.json','Fuchsfrau',custom_prompt,existing=False)
-    app.presets.update(load_files(root/'presets','.json'))
-    app.prompt_presets.update(load_files(root/'prompts','.json'))
+    change_file(root/'presets','Standard',imported,existing=False)
+    change_file(root/'prompts','Fuchsfrau',custom_prompt,existing=False)
+    app.presets.update(load_files(root/'presets'))
+    app.prompt_presets.update(load_files(root/'prompts'))
     for lang,preset_label in (
         ('de','Standard (eigenes Preset)'),
         ('en','Standard (custom preset)'),
@@ -281,13 +494,13 @@ def check_factory_presets(app, win, sizes, folder, root):
         assert app.state()==dict(imported,**custom_prompt)
         app.prompts_menu.invoke(tr('Fuchsfrau'))
         assert app.state()==dict(imported,**BUILTIN_PROMPTS['Fuchsfrau'])
-        assert load_files(root/'presets','.json')=={'Standard':imported}
-        assert load_files(root/'prompts','.json')=={'Fuchsfrau':custom_prompt}
+        assert load_files(root/'presets')=={'Standard':imported}
+        assert load_files(root/'prompts')=={'Fuchsfrau':custom_prompt}
     with patch('app.messagebox.askyesno',return_value=True):
         app.delete_menu.invoke('Standard')
         app.delete_prompt_menu.invoke('Fuchsfrau')
     select('Standard')
-    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    assert not load_files(root/'presets') and not load_files(root/'prompts')
     print('Factory and custom presets and prompts passed in both languages and sizes.')
 
 
@@ -518,7 +731,7 @@ def check_interface():
         empty_geometry[width,height]=panel_geometry()
         assert not app.history.get() and not app.caption.get()
         look=app.look_controls
-        for widget in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button,
+        for widget in (app.prev_button,app.next_button,app.history,app.info_button,app.zoom_button,app.fit_button,
                        app.apply,look.choose,look.save_button):
             assert widget.winfo_ismapped() and widget.instate(['disabled']),widget
         for widget in (look.check,look.keep_check,look.slider):
@@ -574,7 +787,7 @@ def check_interface():
         x, y = app.upbox.winfo_rootx() + 4, app.upbox.winfo_rooty() + 4
         with patch.object(app.upbox, 'winfo_pointerxy', return_value=(x,y)):
             app.up_hints.hide()
-            app.up_hints.schedule(app.upbox.cget('text'))
+            app.up_hints.schedule(app.up.get())
             deadline = time.monotonic() + 3
             while app.up_hints.window is None and time.monotonic() < deadline:
                 win.update()
@@ -610,7 +823,9 @@ def check_interface():
     win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
     assert app.prompts_button.grid_info()['column'] == 0
-    assert app.prompts_button.cget('style') == app.profilebox.cget('style') == 'Input.TMenubutton'
+    assert app.prompts_button.cget('style') == 'Prompt.Input.TMenubutton'
+    assert app.profilebox.cget('style') == 'Input.TMenubutton'
+    assert int(style.lookup('Prompt.Input.TMenubutton','width')) == 0
     assert as_font(style.lookup('Input.TMenubutton','font'))['weight'] == 'normal'
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
     assert as_font(by_text('Ausgabeordner').cget('font'))==as_font(('Segoe UI',10,'bold'))
@@ -1475,7 +1690,7 @@ def check_interface():
     assert not hasattr(app,'effective_prompts')
     from dreamhild_workflows import methods_for, sizes_for
     from dreamhild_workflows import LATENT
-    for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'Zielgröße')]:
+    for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'direkt speichern')]:
         app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
         win.update()
         app.methodbox.event_generate('<Enter>')
@@ -1486,7 +1701,7 @@ def check_interface():
         assert popup is not None
         tip,=popup.winfo_children()
         assert expected in tip.cget('text') and '3157 × 2160 px' in tip.cget('text')
-        assert app.upbox.cget('text') in tip.cget('text')
+        assert app.up.get() in tip.cget('text')
         app.methodbox.event_generate('<Leave>')
         win.update()
         assert app.method_hints.window is None
@@ -1496,18 +1711,18 @@ def check_interface():
             ('illsemi',LATENT_TWO_PASS,'1216 × 832',1664),('jug',TURBO,'1216 × 832',1248)]:
         app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
         win.update()
-        assert tuple(app.size_menu.choices)==('1080 px Höhe','2160 px Höhe',WORK_SIZE)
+        assert tuple(app.size_menu.choices)==(*upscale_sizes.CHOICES,WORK_SIZE)
         assert app.output_height()==expected
         assert app.size_button.cget('text')==('Hires · 1024 × 1536' if model=='dream' else
                                        'Hires · 2432 × 1664' if method==LATENT_TWO_PASS else 'Hires · 1824 × 1248')
         assert 'direkt speichern' in app.method_hint(method)
-        output_box=app.final_box if method in (SD15_PIXEL,SD15_LATENT) else app.upbox
+        output_box=app.final_box
         assert output_box.winfo_ismapped() and output_box.instate(['disabled'])
         if method==SD15_PIXEL:
             assert app.upbox.instate(['!disabled'])
         app.height.set('2160 px Höhe')
         assert output_box.instate(['!disabled'])
-    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS
+    from dreamhild_workflows import SIGNATURE, SD15, UPSCALERS, Z_MODELS
     original = app.state()
     from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
     app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL,size='768 × 512',height='2160 px Höhe'))
@@ -1564,7 +1779,7 @@ def check_interface():
                                  (app.final_box,app.final_menu,app.final_hints)):
             original_name = box.cget('text')
             from upscalers import GROUPS
-            assert list(menu.choices)==[UPSCALERS[k] for _, keys in GROUPS for k in keys]+['Lanczos']
+            assert list(menu.choices)==['Lanczos']+[UPSCALERS[k] for _, keys in GROUPS for k in keys]
             for name in UPSCALERS.values():
                 item, index = menu.choices[name]
                 assert item.entrycget(index, 'label') == name
@@ -1613,8 +1828,9 @@ def check_interface():
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
     app.height.set('1080 px Höhe')
-    assert 'größer' in app.method_hint(PROCEDURES[1])
-    for method in (PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
+    assert 'Lanczos' in app.method_hint(PROCEDURES[1])
+    assert 'Lanczos' in app.method_hint(PROCEDURES[2]) and app.up.get() in app.method_hint(PROCEDURES[2])
+    for method in (LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
     # Switching between equally structured procedures must leave the entire form still.
     import upscale_sizes as scale_sizes
@@ -1629,7 +1845,7 @@ def check_interface():
             scroll.yview_moveto(1)
             win.update()
             destination=app.scaling.master.grid_slaves(row=9)[0]
-            reference=None
+            references={}
             for index,(method,choice) in enumerate((
                     (PROCEDURES[2],scale_sizes.UHD),(PROCEDURES[1],scale_sizes.UHD),
                     (PROCEDURES[1],scale_sizes.LONG),(PROCEDURES[1],scale_sizes.SHORT),
@@ -1648,25 +1864,25 @@ def check_interface():
                 if choice in scale_sizes.CUSTOM:
                     assert app.side_entry.winfo_height()==app.size_button.winfo_height()
                 layout=[(w.winfo_rootx(),w.winfo_rooty(),w.winfo_height()) for w in
-                        (app.methodbox,app.upbox,app.height_label_widget,app.size_button,destination)]
-                if reference is None: reference=layout
+                        (app.methodbox,app.upbox if app.upbox.winfo_ismapped() else app.final_box,app.height_label_widget,app.size_button,destination)]
+                reference = references.setdefault(method == PROCEDURES[2], layout)
                 assert layout==reference,(lang,width,method,choice,reference,layout)
                 if index in (0,1,3,4):
                     snapshot(win,folder/f'Dreamhild-target-{lang}-{width}-{index}.png')
     win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-    assert app.method_menu.index('end') == 1
+    assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
+    assert app.method_menu.index('end') == 2
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']
     snapshot(win,folder/'Dreamhild-VOSR.png')
     assert tuple(app.size_menu.choices)==scale_sizes.CHOICES
-    assert app.size_menu.entrycget(2,'state')=='disabled'
+    assert app.size_menu.entrycget(2,'state')=='normal'
     for lang in ('en','de'):
         app.change_language(lang)
-        for choice in (scale_sizes.DOUBLE,scale_sizes.QUADRUPLE,scale_sizes.LONG,scale_sizes.SHORT):
+        for choice in (scale_sizes.DOUBLE,scale_sizes.QUADRUPLE,scale_sizes.UHD_8K,scale_sizes.LONG,scale_sizes.SHORT):
             app.size_menu.invoke(app.size_menu.choices[choice][1])
             win.update()
             assert app.size_button.cget('text')==tr(choice)
@@ -1685,7 +1901,9 @@ def check_interface():
             run.assert_not_called()
         app.size_menu.invoke(app.size_menu.choices[scale_sizes.SHORT][1])
         win.update()
-        app.side_pixels.set('1000')
+        app.side_pixels.set('720')
+        assert app.start.instate(['!disabled']) and app.upbox.cget('text')=='Lanczos'
+        app.side_pixels.set('0')
         assert app.start.instate(['disabled']) and app.start.cget('text')=='Start'
         # A variant or another valid operation can still use the same cancel button.
         app.run(lambda store: (app.cancel.wait(3), __import__('storage').check(app.cancel)))
@@ -1856,7 +2074,7 @@ def check_interface():
             app.seed.set('4711')
             app.count.set('3')
             app.method.set(PROCEDURES[1])
-            app.final_up.set(UPSCALERS['remacri'])
+            app.up.set(UPSCALERS['remacri'])
             app.height.set('1080 px Höhe')
             win.update()
             assert app.examples_menu.index('end')==(len(EXAMPLES[key])-1 if EXAMPLES[key] else None)
@@ -1906,17 +2124,17 @@ def check_interface():
         if key in SD15:
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_menu.choices
             assert app.up.get()==UPSCALERS['ultra']
-            assert CLASSIC in app.method_menu.choices
-            app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
-            assert app.method.get() == CLASSIC
+            assert SIGNATURE in app.method_menu.choices
+            app.restore(dict(model=label,method=SIGNATURE,size='768 × 512'))
+            assert app.method.get() == SIGNATURE
             first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',cyber='NickelbackFS 4×')[key]
-            assert method_groups(key)[0][1][-1] == CLASSIC
-            menu,index = app.method_menu.choices[CLASSIC]
-            assert menu.entrycget(index,'label') == 'Hires Fix · Ultimate'
-            assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
-            assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
+            assert method_groups(key)[0][1][-1] == SIGNATURE
+            menu,index = app.method_menu.choices[SIGNATURE]
+            assert menu.entrycget(index,'label') == 'Hires Fix · Signature'
+            assert first in app.method_hint(SIGNATURE) and label.split(' · ')[0] in app.method_hint(SIGNATURE)
+            assert 'Kacheldurchgang mit Siax' in app.method_hint(SIGNATURE)
             assert app.summary.get() == tr('Ausgabe  {} × {} px',3240,2160)
-            assert 'UltraSharp' in app.method_hint(CLASSIC)
+            assert 'UltraSharp' in app.method_hint(SIGNATURE)
             from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
             for method in (SD15_LATENT,SD15_PIXEL,LCM_LATENT,LCM_PIXEL):
                 app.method.set(method)
@@ -1927,25 +2145,26 @@ def check_interface():
                 assert app.final_box.winfo_ismapped()
             app.method.set(LCM_BASE);win.update()
             assert not app.scaling.winfo_ismapped() and app.output_height()==0
-            app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
-            assert app.output_height()==2160 and app.scaling.winfo_ismapped()
-            assert app.final_box.winfo_ismapped() and app.final_box.instate(['!disabled'])
-            assert not app.size_button.winfo_ismapped() and '4× UltraSharp' in app.method_hint(CLASSIC)
+            app.method.set(SIGNATURE);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
+            assert app.output_height()==1080 and app.scaling.winfo_ismapped()
+            assert app.final_box.winfo_ismapped()
+            assert app.size_button.winfo_ismapped()
+            app.height.set('2160 px Höhe')
             assert not app.upbox.winfo_ismapped() and tuple(app.method_menu.choices)==tuple(m for _,group in method_groups(key) for m in group)
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
-                app.restore(dict(model=label,size=size,method=CLASSIC))
+                app.restore(dict(model=label,size=size,method=SIGNATURE))
                 win.update()
                 assert app.formatbox.get()==f'{size} ({ratio})' and f'{width} × 2160' in app.summary.get()
                 assert app.final_box.instate(['disabled'])==(ratio=='9:16')
                 if ratio=='9:16':
-                    assert app.final_box.cget('text')=='Lanczos' and 'Lanczos' in app.method_hint(CLASSIC)
+                    assert app.final_box.cget('text')=='Lanczos' and 'Lanczos' in app.method_hint(SIGNATURE)
                 if key=='dream' and ratio=='16:9':
                     win.geometry('980x670+0+0')
                     win.update()
                     app.scaling.master.master.yview_moveto(1)
                     win.update()
-                    snapshot(win,folder/'Dreamhild-Ultimate-Hires.png')
+                    snapshot(win,folder/'Dreamhild-Signature-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in DISTILLED)
         if key in SD15 or key=='jug':
             app.profile_menu.invoke(0)
@@ -1956,8 +2175,8 @@ def check_interface():
             menu,index=app.up_menu.choices[UPSCALERS['remacri']]
             menu.invoke(index)
             win.update()
-            assert app.upbox.cget('text')==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
-            app.method.set(CLASSIC if key in SD15 else PROCEDURES[0])
+            assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
+            app.method.set(SIGNATURE if key in SD15 else PROCEDURES[0])
             app.persist()
             win.update()
             assert bool(app.scaling.winfo_ismapped())==(key in SD15)
@@ -1989,7 +2208,7 @@ def check_interface():
         app.put_text(app.prompt,'temporary subject')
         if key not in DISTILLED:app.put_text(app.negative,'temporary exclusion')
         app.method.set(PROCEDURES[1])
-        app.final_up.set(UPSCALERS['vosr'])
+        app.up.set(UPSCALERS['vosr'])
         app.height.set('1080 px Höhe')
         win.update()
         assert app.defaults_button.instate(['!disabled'])
@@ -2037,7 +2256,7 @@ def check_interface():
         app.delete_menu.invoke(0)
     assert 'Test' not in app.presets and 'Test' not in app.prompt_presets
     dialog=app.import_values(dict(seed=0,positive='a red scarf',negative='blur',size=(768,512),
-                                  checkpoint='revAnimated_V2_Rebirth_fp16_VAE.safetensors'),Path('ComfyUI.png'),seed_only=False)
+                                  checkpoint='revAnimated_V2_Rebirth_fp16_VAE.safetensors'),Path('ComfyUI.png'))
     win.update()
     snapshot(dialog,folder/'Dreamhild-PNG.png')
     next(w for w in descendants(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()
@@ -2318,7 +2537,7 @@ def check_interface():
         look.check.toggle()
         win.update()
         assert app.canvas.look is None and not app.canvas.coords('handle')
-        for control in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button):
+        for control in (app.prev_button,app.next_button,app.history,app.info_button,app.zoom_button,app.fit_button):
             assert control.winfo_ismapped() and control.winfo_width()>=control.winfo_reqwidth()
             assert control.winfo_rootx()+control.winfo_width()<=app.navigation.winfo_rootx()+app.navigation.winfo_width()
         for method in methods_for('illsemi'):
@@ -2337,7 +2556,7 @@ def check_interface():
         data=dict(recipe,method=method,width=1216,height=832,upscaler=up,final_upscaler=final)
         return app.result_label(app.base,(None,data,1.0),size)
     assert 'Lanczos' not in result_text(TURBO,(1824,1248))
-    assert 'Lanczos' in result_text(LATENT,(1578,1080))
+    assert 'Lanczos' in result_text(LATENT,(1578,1080),final='lanczos')
     assert 'VOSR 2.0 → 4× UltraSharp' in result_text(SD15_PIXEL,(3157,2160),'vosr','ultra')
     first,second=ROOT/'first.png',ROOT/'second.png'
     first_image=Image.new('RGB',fixture.size,'red')
@@ -2362,7 +2581,7 @@ def check_interface():
     view=preview_geometry()
     other=Image.new('RGB',fixture.size,'orange')
     other.save(second)
-    app.accept_variant((second,dict(recipe,method=LATENT,upscaler='ultra'),4.1),other)
+    app.accept_variant((second,dict(recipe,method=LATENT,final_upscaler='ultra'),4.1),other)
     win.update()
     assert preview_geometry()==view
     check_navigation(True,False)
@@ -2420,7 +2639,7 @@ def check_interface():
     app.history.current(1)
     app.select_variant()
     new_base = (second,dict(recipe,variation=2,variation_count=2,seed=13),0.2)
-    new_variant = (first,dict(new_base[1],method=LATENT,upscaler='ultra'),0.3)
+    new_variant = (first,dict(new_base[1],method=LATENT,final_upscaler='ultra'),0.3)
     app.accept_base(new_base,other)
     app.accept_variant(new_variant,first_image)
     assert app.results[-1]==(new_base,new_variant)
@@ -2498,7 +2717,7 @@ def check_interface():
         app.method.set(SD15_LATENT)
         assert not app.scale_variant()
         app.method.set(PROCEDURES[1])
-        app.final_up.set(UPSCALERS['ultra'])
+        app.up.set(UPSCALERS['ultra'])
         with TemporaryDirectory() as temp, ExitStack() as stack:
             stack.enter_context(patch('app.runtime_ready',return_value=True))
             stack.enter_context(patch('app.available_path',return_value=True))
@@ -2534,10 +2753,10 @@ def check_interface():
             app.height.set('1080 px Höhe')
             app.variant_image=Image.new('RGB',(720,1080))
             app.refresh()
-            assert app.apply.winfo_ismapped() and app.apply.instate(['disabled'])
+            assert app.apply.winfo_ismapped() and app.apply.instate(['!disabled'])
             render.reset_mock()
             app.submit(True)
-            render.assert_not_called()
+            assert render.call_args.args[1]['direct'] and '50' not in render.call_args.args[0]
             app.history.current(0)
             app.select_variant()
             assert not app.scale_variant() and 'Variante berechnen' in app.apply.cget('text')
@@ -2548,6 +2767,7 @@ def check_interface():
 
 
 def check_open_group(app, win):
+    from language import tr
     from test_groups import make_base, make_variant
     from dreamhild_workflows import SD15_PIXEL
     with TemporaryDirectory() as tmp:
@@ -2597,15 +2817,11 @@ def check_open_group(app, win):
                     patch.object(app,'import_values',side_effect=AssertionError('Variant imported as settings')):
                 app.open_base()
             win.update()
-            assert app.base is None and app.canvas.left is app.variant_image and app.canvas.right is None
-            assert app.history.current()==1 and len(app.results)==2 and app.variant[0]==final
-            assert ('Nur Ansicht' if language=='de' else 'View only') in app.caption.get()
+            assert app.single_upscale() and app.base[0]==final
+            assert app.history.current()==0 and len(app.results)==1
+            assert app.canvas.left is app.base_image and app.variant is None
             assert app.apply.instate(['disabled']) and app.seed_button.instate(['disabled'])
-            assert not app.look_controls.available and app.zoom_button.instate(['!disabled'])
-            app.prev_button.invoke()
-            assert app.history.current()==0 and app.variant[0]==hires and app.canvas.left is app.variant_image
-            app.next_button.invoke()
-            assert app.variant[0]==final and app.state()==unchanged
+            assert app.start.cget('text')==tr('Skalieren')
             snapshot(win,Path('work/ui')/f'Dreamhild-no-base-{language}.png')
 
 

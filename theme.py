@@ -1,7 +1,7 @@
 """Stereo-Tools colors and TransCora widget states for the photo app."""
 from language import tr
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font, ttk
 
 
 
@@ -96,7 +96,7 @@ def set_control_state(widget, state):
         widget.configure(state=state)
 
 
-def attach_tooltip(widget, text):
+def attach_tooltip(widget, text, *, wrap_to_screen=False):
     """Use the delayed tooltip treatment from StereoFine."""
     pending = None
     window = None
@@ -119,7 +119,8 @@ def attach_tooltip(widget, text):
         window = tk.Toplevel(widget)
         window.withdraw()
         window.overrideredirect(True)
-        tk.Label(window, text=message, justify='left', bg=PANEL_BG, fg=TEXT, padx=10, pady=8).pack()
+        tk.Label(window, text=message, justify='left', bg=PANEL_BG, fg=TEXT, padx=10, pady=8,
+                 wraplength=max(1, widget.winfo_screenwidth() - 30) if wrap_to_screen else 0).pack()
         window.update_idletasks()
         x = min(widget.winfo_rootx(), widget.winfo_screenwidth() - window.winfo_reqwidth())
         y = widget.winfo_rooty() + widget.winfo_height() + 6
@@ -161,6 +162,19 @@ def apply_theme(window):
               bordercolor=[('active', GOLD)])
     for input_style in ('Input.TButton', 'Input.Primary.TButton', 'Input.TMenubutton'):
         style.configure(input_style, padding=(5, 2))
+    style.configure('Prompt.Input.TMenubutton', width=0, padding=(2, 2))
+    style.configure('ModelReset.Input.TButton', foreground=GOLD_LIGHT)
+    info_font = ('Segoe UI Symbol', 16)
+    # Match the neighbouring input buttons' height, allowing for the symbol font's line spacing.
+    row_font = font.Font(root=window, font=style.lookup('Input.TButton', 'font'))
+    symbol_font = font.Font(root=window, font=info_font)
+    space = 4 + row_font.metrics('linespace') - symbol_font.metrics('linespace')
+    top = space // 2
+    if window.tk.call('tk', 'windowingsystem') == 'win32':
+        # The Segoe UI Symbol circle sits just below the centre of its line box.
+        top -= window.winfo_pixels('0.75p')
+    style.configure('ResultInfo.Input.TButton', font=info_font, anchor='center',
+                    padding=(5, top, 5, space - top))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])

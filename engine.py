@@ -18,38 +18,73 @@ import uuid
 from PIL import Image
 import websocket
 from upscalers import UPSCALERS
-from storage import ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
+from storage import CAT, ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
 from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
+TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale', 'UltimateSDUpscaleGuider',
+                'UltimateSDUpscaleGuiderNoUpscale')
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
     'CLIPLoader': 'Textencoder wird geladen', 'TextGenerateV2': 'Prompt wird erweitert',
     'LoraLoaderModelOnly': 'Lightning-LoRA wird geladen', 'VAELoader': 'Bilddecoder wird geladen',
     'LoraLoader': 'DMD2-LoRA wird geladen', 'ImageScale': 'Ausgabegröße wird angepasst',
-    'ImageUpscaleWithModel': 'Bild wird hochskaliert',
-    'UltimateSDUpscale': 'Bilddetails werden kachelweise verfeinert',
-    'VOSR2Upscale': 'Bild wird hochskaliert', 'SaveImage': 'Bild wird gespeichert',
-    'VAEDecode': 'Bild wird dekodiert',
-    'VAEEncode': 'Bild wird kodiert',
-    'DreamhildKandinskySR': 'Bild wird mit Kandinsky ImageSR vergrößert',
+    **dict.fromkeys(TILED_STAGES, 'Bilddetails werden kachelweise verfeinert'),
+    'SAMLoader': 'SAM für die Gesichtsmaske wird geladen',
+    'SaveImage': 'Bild wird gespeichert',
+    'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird kachelweise dekodiert',
+    'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kachelweise kodiert',
     'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
     'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
     'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
 }
 
 
-def stage_label(node_id, node, recipe):
+CLASSIC_MODEL_NAMES = {
+    Path(spec['path']).name: label
+    for key, label in UPSCALERS.items()
+    for spec in CAT.get(key, ())
+    if Path(spec['path']).parent == Path('models/upscale_models')
+}
+
+
+def linked_upscaler(node, graph):
+    link = node.get('inputs', {}).get('upscale_model')
+    if link and graph:
+        filename = graph[link[0]]['inputs']['model_name']
+        return tr('Bild wird mit {} hochskaliert', CLASSIC_MODEL_NAMES.get(filename, Path(filename).stem))
+    return tr('Bild wird hochskaliert')
+
+
+def stage_label(node_id, node, recipe, graph=None):
     kind = node['class_type']
+    if kind == 'ImageUpscaleWithModel':
+        return linked_upscaler(node, graph)
+    if kind in ('VOSR2Upscale', 'DreamhildKandinskySR'):
+        key = 'vosr' if kind == 'VOSR2Upscale' else 'kandinsky'
+        return tr('Bild wird mit {} hochskaliert', UPSCALERS[key])
+    if kind == 'UltralyticsDetectorProvider':
+        label = {'detect-face': 'Gesichtsdetektor wird geladen', 'detect-hand': 'Handdetektor wird geladen',
+                 'detect-foot': 'Fußdetektor wird geladen'}.get(node_id)
+        if label:
+            return tr(label)
+    if kind=='FaceDetailer':
+        return tr({'redraw-hand':'Hände werden verfeinert', 'redraw-foot':'Füße werden verfeinert'}.get(
+            node_id, 'Gesichter werden verfeinert'))
     if kind=='LoraLoaderModelOnly' and node_id=='80':
         return tr('LCM-LoRA wird geladen')
     if kind=='LoraLoader' and node_id=='9':
         return tr('3D-Brillen-LoRA wird geladen')
     if kind in SAMPLERS:
+        positive = node.get('inputs', {}).get('positive')
+        if graph and positive and graph.get(positive[0], {}).get('class_type') == 'SeedVR2Conditioning':
+            return tr('Bild wird mit {} hochskaliert', 'SeedVR2')
+        if graph and node_id in ('16', '19') and graph.get('18', {}).get('class_type') == 'LatentUpscale' and graph.get('19', {}).get('class_type') == 'KSampler':
+            return tr('Verfeinerung im Latentraum · Durchgang {} von 2', 1 if node_id == '16' else 2)
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
-        name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
+        name = 'SeedVR2' if node_id in ('43', '63', '103') else recipe.get('checkpoint', tr('Bildmodell'))
         return tr('{} wird geladen', name)
     if kind == 'LatentUpscale':
         return tr('Bild wird auf {} × {} px vergrößert', node['inputs']['width'], node['inputs']['height'])
@@ -95,12 +130,12 @@ class Engine:
             detail = exc.read().decode(errors='replace')[:1800]
             raise RuntimeError(f'ComfyUI {exc.code}: {detail}') from exc
 
-    def start(self, files, status, event):
+    def start(self, files, status, event, *, ultimate=False):
         # A VOSR bundle must live below models/vosr2 for its upstream loader.
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
-        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),
-                               ('classic_first','upscale_models'),('siax','upscale_models'),
+        for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),
+                               ('signature_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),('lcm','loras'),
                                ('modern_model','diffusion_models'),('modern_text','text_encoders'),('modern_vae','vae'),
@@ -110,7 +145,10 @@ class Engine:
         for role in (*UPSCALERS,'esrplus2','esrplus4'):
             if role in files:
                 config[role]={'base_path':str(files[role].parent),'upscale_models':'.'}
-        if 'classic_first' in files:
+        if 'detail_runtime' in files:
+            config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
+            config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
+        if ultimate or 'signature_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
@@ -120,7 +158,6 @@ class Engine:
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
-        status(tr('Bildgenerierung wird vorbereitet …'))
         work = ROOT/'work'
         static = work/'frontend'
         for path in (static,self.input,self.tempout,work/'temp',work/'user',ROOT/'models'):
@@ -143,8 +180,12 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if 'classic_first' in files:
+        if ultimate or 'signature_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
+        if 'detail_runtime' in files:
+            entry = args.index(main)
+            args[entry:entry] = [RES/'assets/detail_backend.py', 'run', files['detail_runtime']]
+            custom_nodes.extend(['ComfyUI-Impact-Pack', 'ComfyUI-Impact-Subpack'])
         if sr_env:
             custom_nodes.append('DreamhildSR')
         if custom_nodes:
@@ -167,6 +208,7 @@ class Engine:
             check(event)
             if threads is not None:
                 env.update(dict.fromkeys(THREAD_VARIABLES, str(threads)))
+        status(tr('ComfyUI wird gestartet …'))
         self.process = start_logged(ROOT/'logs/backend.log', [str(x) for x in args],
                                     cwd=main.parent, env=env, creationflags=NO_WINDOW)
         deadline = time.monotonic()+240
@@ -183,6 +225,10 @@ class Engine:
                             expected = device_type(self.compute)
                             if not devices or devices[0].get('type') != expected:
                                 raise RuntimeError(tr('ComfyUI verwendet ein anderes Gerät als ausgewählt. Details in logs/backend.log.'))
+                            if 'detail_runtime' in files:
+                                for kind in ('FaceDetailer', 'UltralyticsDetectorProvider', 'SAMLoader'):
+                                    if kind not in self.api('/object_info/'+kind):
+                                        raise RuntimeError(tr('ComfyUI konnte {} nicht laden. Details in logs/backend.log.', kind))
                             self.signature=signature
                             return
                 except (OSError,ValueError):
@@ -194,8 +240,8 @@ class Engine:
             raise
 
     def render(self, graph, recipe, outdir, status, preview, event):
-        titles = {n:stage_label(n,node,recipe) for n,node in graph.items()}
-        tile_number, last_tile_step = 0, None
+        titles = {n:stage_label(n,node,recipe,graph) for n,node in graph.items()}
+        redraw_tiles = {}
         active_node = None
         client = uuid.uuid4().hex
         ws = websocket.create_connection(self.wsurl+'?clientId='+client, timeout=15,
@@ -239,6 +285,13 @@ class Engine:
                                 active_node = str(data.get('node'))
                             if active_node in titles:
                                 status(titles[active_node], None)
+                        elif kind == 'dreamhild_redraw_tile':
+                            node_id = str(data.get('node'))
+                            tile, tiles = data.get('tile'), data.get('tiles')
+                            if (graph.get(node_id, {}).get('class_type') in TILED_STAGES
+                                    and isinstance(tile, int) and isinstance(tiles, int) and 1 <= tile <= tiles):
+                                redraw_tiles[node_id] = (tile, tiles)
+                                status(tr('Kachel {} von {} wird verfeinert', tile, tiles), 100 * (tile - 1) / tiles)
                         elif kind == 'restorenate_vosr_phase':
                             node = graph.get(str(data.get('node')), {})
                             label = VOSR_PHASES.get(data.get('phase'))
@@ -254,18 +307,21 @@ class Engine:
                             value, total = data.get('value'), data.get('max')
                             if title and isinstance(value, (int,float)) and isinstance(total, (int,float)) and total > 0:
                                 stage = graph[node_id]['class_type']
-                                if stage=='UltimateSDUpscale':
-                                    if last_tile_step is None or value<=last_tile_step:
-                                        tile_number+=1
-                                    last_tile_step=value
-                                    message=tr('Kachel {} wird verfeinert · Schritt {:g} von {:g}',tile_number,value,total)
+                                percent = 100 * value / total
+                                if stage in TILED_STAGES and node_id in redraw_tiles:
+                                    tile, tiles = redraw_tiles[node_id]
+                                    message = tr('Kachel {} von {} · Schritt {:g} von {:g}', tile, tiles, value, total)
+                                    percent = 100 * (tile - 1 + value / total) / tiles
+                                elif stage in TILED_STAGES:
+                                    # Ultimate's built-in model upscaler reports tiles before redraw starts.
+                                    message = tr('{} · Kachel {:g} von {:g}', linked_upscaler(graph[node_id], graph), value, total)
                                 elif stage in SAMPLERS:
                                     message=tr('{} · Schritt {:g} von {:g}',title,value,total)
-                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR'):
+                                elif stage in ('VOSR2Upscale','ImageUpscaleWithModel','DreamhildKandinskySR','VAEEncodeTiled','VAEDecodeTiled'):
                                     message=tr('{} · Kachel {:g} von {:g}',title,value,total)
                                 else:
                                     message=tr('{} · {:g} von {:g}',title,value,total)
-                                status(message, 100 * value / total)
+                                status(message, percent)
                         elif kind == 'execution_error':
                             raise RuntimeError(str(data.get('exception_message',tr('Fehler bei der Berechnung'))))
                         finished = kind == 'execution_success' or (kind == 'executing' and data.get('node') is None)

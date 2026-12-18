@@ -1,4 +1,4 @@
-# Dreamhild 1.0
+# Dreamhild 1.1
 
 ## Setup
 
@@ -16,14 +16,30 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 
 1. Choose an image model and aspect ratio. **Prompt → Examples** offers three templates per model. Selecting one loads its prompt text and preserves the seed and image size. FLUX, Z-Image, Qwen-Image and Anima use a positive prompt only.
 2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
-3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
+3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image. With two or more variants, use the top-left menu to choose the left comparison image. The result selector below the image sets the right side. The ⓘ beside it opens information about the selected file.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
 
-**Hires Fix · Upscaler** refines the upscaled image with the selected image model: at the target size for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. **Hires Fix · Latent** refines in latent space.
+Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Resize only**. Hires and standalone resizing offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for resizing. Smaller targets use Lanczos, larger targets use the selected upscaler, and images at the target size are saved directly.
 
-SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Upscaler** and **LCM · Hires Fix · Latent**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. Negative prompts have no effect. The conventional methods are unchanged.
+**Export copy …** saves the selected result at full resolution. PNG copies the original file including its ComfyUI workflow. JPEG, TIFF, AVIF and WebP export a separate file without generation data.
+
+**Refine faces and hands** and **Refine feet** are independent options on Windows for SD 1.5, SDXL, Illustrious and Pony. The original image model redraws detected faces at denoise 0.35, hands at 0.50 and feet at 0.40. Each processed region uses 20 steps. SAM ViT-B refines the face mask. Hands and feet use a rectangular mask with feathered edges. First use downloads the required detectors and extensions. Only foot refinement needs the foot detector (137 MB).
+
+The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Resize only** refines before resizing. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
+
+**Hires Fix · Signature** processes 512 × 512 tiles in a checkerboard pattern for the final Siax pass in all four SD 1.5 profiles, with 20 steps per tile at 0.20 denoise.
+
+**Ultimate SD Upscale** uses the selected Hires upscaler (4× UltraSharp by default) to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.25 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
+
+**Hires Fix · Upscaler** refines the upscaled image with the selected image model: at a height of 2160 px for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. Select an output upscaler for larger targets. Smaller exports use Lanczos. **Hires Fix · Latent** refines in latent space.
+
+SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Upscaler** and **LCM · Hires Fix · Latent**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. LCM hides the Negative tab. Switching back to a method that uses a negative prompt restores access to the text.
 
 ## Prompts, presets and colour looks
+
+In the Presets menu, “Reset all settings …” restores application defaults, including settings for every model and compute device. After confirmation the window reopens with the initial settings. Custom presets, saved prompts, images and installed models are kept.
+
+“Settings from PNG …” next to “Open image …” also reads Forge/AUTOMATIC1111 PNGs. All available fields are preselected, including the prompt, negative prompt, seed, recognized model and compatible base size when present. Clear individual fields before applying if desired. Sampling and tile settings are shown for reference. For a ComfyUI upscale-only image, the dialog can apply the upscaler and a supported target height. The named input image may contain the original generation settings.
 
 **Prompt → Snippets** inserts text at the cursor. Every model can access snippets from every model family. **General → Image medium** always inserts the selected description at the beginning of the positive prompt. **Fooocus styles …** applies a style template to the current prompt. The optional **Prompt Assistant** drafts descriptions locally. **Prompt → Translate prompt** translates the positive prompt into English without applying creative revision. Selected drafts can be loaded into the prompt fields or generated as a series.
 

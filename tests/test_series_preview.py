@@ -9,7 +9,7 @@ from app import App, EVENT_DRAIN_SECONDS
 class SeriesPreview(TestCase):
     def setUp(self):
         self.ui=Mock(events=Queue(),follow_latest=True,closing=False,busy=False,cancel=Event(),
-                     pending_preview=None,preview_after=0.0)
+                     pending_preview=None,preview_selection=None,preview_after=0.0)
         self.ui.events.put(('next_image',None))
 
     def drain(self,now):
@@ -43,7 +43,7 @@ class SeriesPreview(TestCase):
             self.ui.events.put(('preview',('intermediate',(1216,832))))
             self.drain(15)
             self.ui.events.put((kind,('picture.png',{},0.3)))
-            with patch('app.Image.open',return_value=Image.new('RGB',(16,16))):
+            with patch.object(self.ui.result_images,'read',return_value=Image.new('RGB',(16,16))):
                 self.drain(15.1)
             getattr(self.ui,'accept_'+kind).assert_called_once()
             self.drain(18)
@@ -78,7 +78,7 @@ class SeriesPreview(TestCase):
         self.ui.events.put(('preview',('late',(1216,832))))
         self.ui.events.put(('base',('picture.png',{},0.3)))
         self.ui.events.put(('done','Gestoppt'))
-        with patch('app.Image.open',return_value=Image.new('RGB',(16,16))):
+        with patch.object(self.ui.result_images,'read',return_value=Image.new('RGB',(16,16))):
             self.drain(12)
         self.ui.accept_base.assert_called_once()
         self.ui.canvas.set_images.assert_not_called()

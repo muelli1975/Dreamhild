@@ -315,7 +315,7 @@ class TestUpdates(unittest.TestCase):
         self.assertEqual(graph['56']['inputs']['upscale_model'],['55',0])
         self.assertEqual(graph['50']['inputs']['width'],864)
         self.assertEqual(graph['54']['inputs']['width'],1215)
-        graph=output_graph(recipe,'saved.png',files,'esrplus',target,True,method=SD15_LATENT)
+        graph=output_graph(recipe,'saved.png',files,'ultra',target,True,method=SD15_LATENT,final_upscaler='esrplus')
         self.assertEqual(graph['20']['inputs']['model_name'],'2x')
         self.assertEqual(graph['15']['inputs']['scale_by'],2)
         self.assertEqual(selected_height(TURBO_BASE,'2160 px Höhe',432,768),0)
@@ -323,6 +323,6 @@ class TestUpdates(unittest.TestCase):
 
     def test_model_sampler_in_sdxl_hires(self):
         for key in ('real','jug','ill','pony','illsemi'):
-            graph=output_graph(dict(RECIPE,model=key),'base.png',FILES,'lanczos',2160,True,method=LATENT)
+            graph=output_graph(dict(RECIPE,model=key),'base.png',FILES,None,2160,True,method=LATENT,final_upscaler='lanczos')
             node=graph['16']['inputs']
             self.assertEqual((node['cfg'],node['sampler_name'],node['scheduler']),BASE[key][1:4])

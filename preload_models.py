@@ -19,9 +19,10 @@ from assistant_backend import prepare_assistant
 from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
 
-LABELS = {'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
+LABELS = {'detail_sam':'Segment Anything · ViT-B', 'detailer':'ComfyUI · Impact Pack', 'detail_face_hand':'Gesichter und Hände · Detektoren',
+          'detail_foot':'Füße · Detektor', 'runtime':'ComfyUI · Windows NVIDIA / CPU', 'runtime_amd':'ComfyUI · Windows AMD (ROCm)', **MODELS, 'dream_checkpoint':MODELS['dream'],
           **{key:'Embedding · '+EMBEDDING_LABELS.get(key,key) for key in NAMES}, 'dmd':'DMD2 · SDXL (LoRA)', 'lcm':'LCM · SD 1.5 (LoRA)', 'glasses':'3D Glasses · SDXL (LoRA)',
-          **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Ultimate' for key in SD15},
+          **{key+'_hires': MODELS[key].split(' · ')[0]+' · Hires Fix · Signature' for key in SD15},
           **{key:label for key,label in UPSCALERS.items() if key != 'lanczos'},
           'assistant':'Qwen3.5-4B · Q4_K_M', 'assistant_gemma':'Gemma 4 E4B · Q4_0'}
 LABELS.update({'runtime_linux_cpu':'ComfyUI · Linux CPU', 'runtime_linux_cuda':'ComfyUI · Linux CUDA',
@@ -43,11 +44,16 @@ IMAGE_GROUPS = (
     ('Anima', ('anima',)),
 )
 EXTRAS = ('glasses','dmd','lcm')
+if not storage.UNIX_RUNTIME:
+    EXTRAS += ('detail_face_hand', 'detail_sam',
+               'detail_foot', 'detailer')
 BUNDLED_UPSCALERS = tuple(key for _, keys in UPSCALER_GROUPS[:-1] for key in keys)
 OPTIONAL_UPSCALERS = UPSCALER_GROUPS[-1][1]
 ASSISTANTS = ('assistant','assistant_gemma')
 # Shared upscalers use the same license labels as RestoRenate.
 NOTES = {
+    'detail_face_hand':'Apache 2.0', 'detail_sam':'Apache 2.0', 'detail_foot':'OpenRAIL',
+    'detailer':'GPL-3.0 / AGPL-3.0',
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
     'anima':'CircleStone Non-Commercial License 1.2',
     'kandinsky':'MIT / Apache 2.0',
@@ -87,6 +93,8 @@ LICENSE_TIPS = {
 }
 
 MODEL_PAGES = {
+    'detail_sam':'https://github.com/facebookresearch/segment-anything',
+    'detailer':'https://github.com/ltdrdata/ComfyUI-Impact-Pack',
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
     'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
     'anima':'https://huggingface.co/circlestone-labs/Anima',
@@ -210,7 +218,7 @@ class PreloadDialog(tk.Toplevel):
 
         def options(panel,keys):
             for key in keys:
-                display=LABELS[key]
+                display=tr(LABELS[key])
                 if key.startswith('assistant'):
                     key = app.assistant_bundle('qwen' if key == 'assistant' else key.removeprefix('assistant_'))
                 row=tk.Frame(panel,bg=PANEL_BG)
@@ -513,6 +521,7 @@ class ModelDownloads:
         def work():
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
             failures=[]
+            detail_archives = None
             try:
                 if storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
                     self.events.put(('name',LABELS[self.app.runtime_key]))
@@ -523,11 +532,13 @@ class ModelDownloads:
                     if k.endswith('_custom'):
                         label=tr('Sprachmodell-Laufzeit')
                     else:
-                        label = LABELS[k.removesuffix('_cuda')]
+                        label = tr(LABELS[k.removesuffix('_cuda')])
                     self.events.put(('name',label))
                     try:
                         if k.startswith('assistant'):
                             prepare_assistant(store, k)
+                        elif k == 'detailer':
+                            detail_archives = store.ensure(k)
                         else:
                             store.ensure(k)
                     except (OSError,ValueError,RuntimeError) as exc:
@@ -536,6 +547,10 @@ class ModelDownloads:
                 if not storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
                     self.events.put(('name',LABELS[self.app.runtime_key]))
                     store.runtime(self.app.runtime_key)
+                    if detail_archives is not None:
+                        check(self.cancel)
+                        self.events.put(('name', LABELS['detailer']))
+                        store.detail_runtime(self.app.runtime_key, detail_archives)
             except Cancelled:
                 pass
             except Exception as exc:
