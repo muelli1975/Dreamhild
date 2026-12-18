@@ -277,10 +277,9 @@ def main():
             from builtin_presets import BUILTIN_PRESETS
             from app import DEFAULT_COMPUTE
             from dreamhild_workflows import MODELS, UPSCALERS
-            from seeds import png_values
+            from PIL.PngImagePlugin import PngInfo
             from tkinter import ttk
-            def accept(values):
-                dialog = app.import_values(values,Path(temp)/'external.png',seed_only=False)
+            def accept(dialog):
                 def apply_in(parent):
                     for child in parent.winfo_children():
                         if isinstance(child,ttk.Button) and child.cget('text')==tr('Übernehmen'):
@@ -291,11 +290,25 @@ def main():
                     return False
                 assert apply_in(dialog)
             app.up.set(UPSCALERS['clear'])
-            accept(dict(source_image='original.png',upscale_file='4x-UltraSharp.pth',output_height=2160))
+            accept(app.import_values(dict(source_image='original.png',upscale_file='4x-UltraSharp.pth',output_height=2160),Path(temp)/'upscale.png'))
             assert app.method.get()==PROCEDURES[1] and app.height.get()==upscale_sizes.UHD and app.up.get()==UPSCALERS['ultra']
-            accept(png_values({'parameters':'test forest\nNegative prompt: watermark\nSteps: 10, Seed: 2389646220, Model: photon_v1, Model hash: ec41bd2a82, Size: 2304x1536, Denoising strength: 0.2'}))
+            source = Path(temp)/'forge.png'
+            info = PngInfo()
+            info.add_text('parameters','test forest\nNegative prompt: watermark\nSteps: 10, Seed: 2389646220, Model: photon_v1, Model hash: ec41bd2a82, Size: 768x512')
+            Image.new('RGB',(768,512)).save(source,pnginfo=info)
+            with patch('app.filedialog.askopenfilename',return_value=str(source)):
+                dialog = app.import_png_settings()
+            checks = {box.cget('text'): box for box in dialog.winfo_children()[0].winfo_children()
+                      if isinstance(box,ctk.CTkCheckBox)}
+            assert set(checks) == {MODELS['photon'],tr('Grundgröße')+' · 768 × 512',
+                                   'Seed · 2389646220',tr('Positiv'),tr('Negativ')}
+            assert all(box.get() for box in checks.values())
+            checks[tr('Negativ')].toggle()
+            app.put_text(app.negative,'keep this')
+            accept(dialog)
             assert app.model.get()==MODELS['photon'] and app.seed.get()=='2389646220'
-            assert app.state()['prompt']=='test forest' and app.state()['negative']=='watermark'
+            assert app.state()['prompt']=='test forest' and app.state()['negative']=='keep this'
+            assert app.format.get()=='768 × 512'
             app.seed.set('8123')
             app.settings['processing_by_compute'] = {'CPU': {'method': ULTIMATE}, 'gpu': {'method': SIGNATURE}}
             assert app.persist()
@@ -2205,7 +2218,7 @@ def check_interface():
         app.delete_menu.invoke(0)
     assert 'Test' not in app.presets and 'Test' not in app.prompt_presets
     dialog=app.import_values(dict(seed=0,positive='a red scarf',negative='blur',size=(768,512),
-                                  checkpoint='revAnimated_V2_Rebirth_fp16_VAE.safetensors'),Path('ComfyUI.png'),seed_only=False)
+                                  checkpoint='revAnimated_V2_Rebirth_fp16_VAE.safetensors'),Path('ComfyUI.png'))
     win.update()
     snapshot(dialog,folder/'Dreamhild-PNG.png')
     next(w for w in descendants(dialog) if w.winfo_class()=='TButton' and w.cget('text')=='Übernehmen').invoke()

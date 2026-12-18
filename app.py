@@ -1442,9 +1442,9 @@ class App:
         except (OSError,ValueError,SyntaxError,Image.DecompressionBombError) as exc:
             messagebox.showinfo(tr('Einstellungen aus PNG …'),str(exc),parent=self.win)
             return
-        return self.import_values(values,Path(path),seed_only=True)
+        return self.import_values(values,Path(path))
 
-    def import_values(self,values,path,*,seed_only):
+    def import_values(self,values,path):
         # Import supported values without executing any external graph.
         filename=values.get('checkpoint','')
         forge = values.get('forge', {})
@@ -1460,7 +1460,7 @@ class App:
         panel.pack(fill='both',expand=True)
         checks={}
         def option(key,label):
-            var=tk.BooleanVar(dialog,value=not seed_only or key=='seed' or 'seed' not in values)
+            var=tk.BooleanVar(dialog,value=True)
             checks[key]=var
             box=checkbox(panel,label,var)
             box.pack(anchor='w',pady=3)

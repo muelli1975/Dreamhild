@@ -419,7 +419,7 @@
   "Vorheriges / nächstes Ergebnis": "Previous / next result",
   "Bedienhilfe öffnen oder schließen": "Open or close controls",
   "Bildreihen": "Image series",
-  "„Generieren“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ zeigt die gespeicherten Werte zur Auswahl.": "Generate starts a new image series. Calculate variant adds to the current series. Open image loads a saved series or a single image for resizing. Settings from PNG lets individual saved values be selected for import.",
+  "„Generieren“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor.": "Generate starts a new image series. Calculate variant adds to the current series. Open image loads a saved series or a single image for resizing. Settings from PNG preselects all settings available for import.",
   "LUT-Stärke um 5 Prozentpunkte ändern": "Adjust LUT strength by 5 percentage points",
   "Umschalt + Mausrad über dem Regler": "Shift + mouse wheel over the slider",
   "Prompt-Vorlagen speichern die Prompttexte. Presets speichern zusätzlich Modell, Generierungs- und Ausgabeeinstellungen.": "Prompt templates store the prompt texts. Presets also store the model, generation and output settings.",
