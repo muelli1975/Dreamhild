@@ -83,7 +83,9 @@ class RenderUpscalerSelection(unittest.TestCase):
                              expected_final)
             if method == ULTIMATE:
                 node = graph['47']['inputs']['upscale_model'][0]
-                self.assertEqual(graph[node]['inputs']['model_name'], Path(app.CAT['ultra'][0]['path']).name)
+                self.assertEqual(graph[node]['inputs']['model_name'], primary_file)
+                self.assertEqual(variant['upscaler'], 'clear')
+                self.assertNotIn('ultra', ui.job_keys)
             self.assertEqual(len(self.graphs), 1 if reuse else 2)
         self.assertEqual('clear' in ui.job_keys, expected_primary)
         self.assertEqual('seedvr' in ui.job_keys, expected_final)
@@ -102,7 +104,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                         change_file(self.root, '.json', 'test', preset, existing=True)
                         stored = load_files(self.root, '.json')['test']
                         larger = side > min(work_w, work_h)
-                        pixel = ordinary_method(method) in (SD15_PIXEL, PROCEDURES[2])
+                        pixel = ordinary_method(method) in (SD15_PIXEL, PROCEDURES[2], ULTIMATE)
                         primary = (method == PROCEDURES[1] and larger) or (pixel and work_h > h)
                         final = larger and (pixel or method in (*LATENT_METHODS, SIGNATURE, ULTIMATE))
                         source = self.check_submission(stored, reuse=False, expected_primary=primary,
@@ -134,7 +136,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                     ui.upbox.reset_mock()
                     ui.final_box.reset_mock()
                     ui.refresh()
-                    hidden_primary = method in (*LATENT_METHODS, SIGNATURE, ULTIMATE)
+                    hidden_primary = method in (*LATENT_METHODS, SIGNATURE)
                     self.assertEqual(ui.upbox.grid_remove.called, hidden_primary)
                     has_final = method not in (*BASE_METHODS, PROCEDURES[1])
                     self.assertEqual(ui.final_box.grid.called, has_final)
@@ -157,7 +159,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                     preset = dict(BUILTIN_PRESETS['Standard'], method=method, size='1344 × 576',
                                   height=LONG, side_pixels=str(work_w + delta),
                                   up=UPSCALERS['clear'], final_up=UPSCALERS['seedvr'])
-                    self.check_submission(preset, reuse=False, expected_primary=method == PROCEDURES[2],
+                    self.check_submission(preset, reuse=False, expected_primary=method in (PROCEDURES[2], ULTIMATE),
                                           expected_final=delta > 0)
                     graph, _ = self.graphs[-1]
                     end = graph[graph['99']['inputs']['images'][0]]
@@ -166,6 +168,47 @@ class RenderUpscalerSelection(unittest.TestCase):
                         self.assertEqual((end['inputs']['width'], end['inputs']['height']),
                                          (work_w + delta, work_h))
                     self.assertEqual('SeedVR2' in self.ui.method_hint(method), delta > 0)
+
+    def test_ultimate_hires_and_output_choices(self):
+        from output_names import variant_label
+        from results import saved_variant
+
+        ui = self.ui
+        for model in MODELS:
+            width, height = sizes_for(model)[0]
+            for primary, label in UPSCALERS.items():
+                with self.subTest(model=model, primary=primary):
+                    preset = dict(BUILTIN_PRESETS['Standard'], model=MODELS[model], method=ULTIMATE,
+                                  size=f'{width} × {height}', height='4×',
+                                  up=label, final_up=UPSCALERS['seedvr'])
+                    ui.restore(preset)
+                    self.assertEqual(ui.state(), preset)
+                    self.graphs = []
+                    ui.submit(False)
+                    graph, variant = self.graphs[-1]
+                    tile = graph['47']
+                    params = tile['inputs']
+                    self.assertEqual('ultra' in ui.job_keys, primary == 'ultra')
+                    if primary in ('lanczos', 'vosr', 'kandinsky', 'seedvr', 'seedvr7'):
+                        self.assertTrue(tile['class_type'].endswith('NoUpscale'))
+                        self.assertNotIn('upscale_model', params)
+                        working = graph[params['upscaled_image'][0]]['inputs']
+                        self.assertEqual((working['width'], working['height']), (2 * width, 2 * height))
+                        before = graph[working['image'][0]]
+                        expected = {'lanczos': 'LoadImage', 'vosr': 'VOSR2Upscale',
+                                    'kandinsky': 'DreamhildKandinskySR'}.get(primary, 'SeedVR2PostProcessing')
+                        self.assertEqual(before['class_type'], expected)
+                        if primary in ('seedvr', 'seedvr7'):
+                            self.assertEqual(graph['103']['inputs']['unet_name'], Path(app.CAT[primary][0]['path']).name)
+                    else:
+                        loader = graph[params['upscale_model'][0]]['inputs']
+                        self.assertEqual(loader['model_name'], Path(app.CAT[primary][0]['path']).name)
+                        self.assertEqual(params['upscale_by'], 2.)
+                    self.assertEqual(graph['60']['inputs']['image'], ['47', 0])
+                    self.assertEqual(graph['54']['inputs']['image'], ['68', 0])
+                    self.assertEqual('Guider' in tile['class_type'], model == 'flux')
+                    reopened = saved_variant({'model': model}, 1, variant_label(variant))
+                    self.assertEqual((reopened['upscaler'], reopened['final_upscaler']), (primary, 'seedvr'))
 
     def test_stereofine_final_stage(self):
         self.check_submission(BUILTIN_PRESETS['StereoFine'], reuse=False, expected_primary=False,

@@ -171,14 +171,20 @@ def check_method_menu(app, win, sizes, folder):
                             assert app.output_height() == 4320
                             app.height.set(upscale_sizes.UHD)
                         if method in (ULTIMATE, SIGNATURE):
-                            assert not app.upbox.winfo_ismapped()
+                            assert bool(app.upbox.winfo_ismapped()) == (method == ULTIMATE)
                             app.height.set(WORK_SIZE)
                             assert app.final_box.instate(['disabled'])
                             assert app.final_box.cget('text') == tr('Direkt speichern')
                             app.height.set(upscale_sizes.UHD_8K)
                             assert app.final_box.instate(['!disabled'])
                             if method == ULTIMATE:
-                                assert 'UltraSharp' in app.method_hint(ULTIMATE)
+                                assert app.up_label.cget('text') == tr('Hires-Upscaler')
+                                previous = app.up.get()
+                                option, idx = app.up_menu.choices['SeedVR2 3B INT8']
+                                option.invoke(idx)
+                                assert app.upbox.cget('text') == 'SeedVR2 3B INT8'
+                                assert app.up.get() in app.method_hint(ULTIMATE)
+                                app.up.set(previous)
                             else:
                                 assert 'Siax' in app.method_hint(SIGNATURE)
                             app.height.set(upscale_sizes.UHD)

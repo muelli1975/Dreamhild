@@ -60,7 +60,7 @@ class Workflows(unittest.TestCase):
             for factor, final in ((1, 'lanczos'), (2, None), (3, 'clear')):
                 for fresh in (True, False):
                     with self.subTest(model=key, factor=factor, fresh=fresh):
-                        graph = output_graph(recipe, 'saved.png', files, 'lanczos', h * factor,
+                        graph = output_graph(recipe, 'saved.png', files, 'ultra', h * factor,
                                              True, method=ULTIMATE, fresh=fresh, final_upscaler=final)
                         self.assert_connected(graph)
                         params = graph['47']['inputs']
@@ -99,7 +99,7 @@ class Workflows(unittest.TestCase):
                             resize = graph['54']['inputs']
                             self.assertEqual((resize['width'], resize['height']), (w*factor, h*factor))
                             self.assertEqual(resize['image'], ['47' if factor == 1 else '56', 0])
-                        label = variant_label(dict(recipe, final_upscaler=final))
+                        label = variant_label(dict(recipe, upscaler='ultra', final_upscaler=final))
                         reopened = saved_variant({'model': key}, 1, label)
                         self.assertEqual((reopened['method'], reopened.get('final_upscaler')), (ULTIMATE, final))
 

@@ -64,7 +64,9 @@ def variant_label(recipe):
     final = recipe.get('final_upscaler')
     suffix = '-' + UPSCALER_NAMES[final] if final else ''
     if method == ULTIMATE:
-        return 'UltimateSDUpscale' + suffix
+        primary = recipe['upscaler']
+        hires = '' if primary == 'ultra' else '-Hires-' + UPSCALER_NAMES[primary]
+        return 'UltimateSDUpscale' + hires + suffix
     if method == SIGNATURE:
         return 'Signature' + suffix
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']

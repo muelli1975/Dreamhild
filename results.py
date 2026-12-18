@@ -97,6 +97,9 @@ def saved_variant(base, number, label, *, latent=False):
             method, rest = operation, label[len(prefix):].lstrip('-')
             break
     # A name may contain a Hires upscaler and a separate output upscaler.
+    explicit_hires = method == ULTIMATE and rest.startswith('Hires-')
+    if explicit_hires:
+        rest = rest[len('Hires-'):]
     keys = []
     for _ in range(2):
         if not rest:
@@ -107,12 +110,14 @@ def saved_variant(base, number, label, *, latent=False):
             break
         keys.append(match[0])
         rest = rest[len(match[1]):].lstrip('-')
-    if rest or method not in methods_for(base['model']):
+    if rest or method not in methods_for(base['model']) or (explicit_hires and not keys):
         # Unrecognized file labels are view-only, never mapped to a current operation.
         return dict(method='view', file_number=number, saved_label=label)
     if method == SD15_LATENT and keys and not latent:
         method = SD15_PIXEL
-    if keys and method not in (SIGNATURE, ULTIMATE, *LATENT_METHODS):
+    if method == ULTIMATE:
+        recipe['upscaler'] = keys.pop(0) if explicit_hires else 'ultra'
+    elif keys and method not in (SIGNATURE, *LATENT_METHODS):
         recipe['upscaler'] = keys.pop(0)
     if keys:
         recipe['final_upscaler'] = keys[0]

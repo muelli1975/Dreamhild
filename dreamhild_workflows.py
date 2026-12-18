@@ -368,7 +368,7 @@ def ultimate_node(*, tile_size, mode_type, kind='UltimateSDUpscale', **inputs):
                 force_uniform_tiles=True, tiled_decode=False, batch_size=1)
 
 
-def ultimate_graph(recipe, filename, files, height, final_upscaler, target):
+def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, target):
     key = recipe['model']
     # Use the checkpoint's own conditioning, guidance and VAE. The actual saved
     # base image is the input, including when opening a previous generation.
@@ -379,7 +379,6 @@ def ultimate_graph(recipe, filename, files, height, final_upscaler, target):
     tile = 512 if key in SD15 else 1024
     denoise = .30
     graph['8'] = node('LoadImage', image=filename)
-    graph['40'] = node('UpscaleModelLoader', model_name=files['ultra'])
     if key == 'flux':
         # FLUX.2 Klein uses a resolution-dependent Flux2Scheduler. Match
         # KSampler img2img: calculate the longer schedule and take its last
@@ -390,14 +389,28 @@ def ultimate_graph(recipe, filename, files, height, final_upscaler, target):
         full_steps = int(steps / denoise)
         schedule.update(steps=full_steps, width=tile + 32, height=tile + 32)
         graph['16'] = node('SplitSigmas', sigmas=sampling['sigmas'], step=full_steps - steps)
-        params = dict(kind='UltimateSDUpscaleGuider', guider=sampling['guider'],
+        kind = 'UltimateSDUpscaleGuider'
+        params = dict(guider=sampling['guider'],
                       sampler=sampling['sampler'], sigmas=['16', 1])
     else:
+        kind = 'UltimateSDUpscale'
         params = {name: sampling[name] for name in
                   ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
         params.update(steps=sampling['steps'] if key in DISTILLED else 20, denoise=denoise)
-    graph['47'] = ultimate_node(image=['8',0], vae=vae, upscale_model=['40',0],
-                                upscale_by=2., seed=recipe['seed'], tile_size=tile, mode_type='Chess', **params)
+    source_size = recipe['width'], recipe['height']
+    working = hires_size(ULTIMATE, *source_size)
+    if upscaler in ('lanczos', 'seedvr', 'seedvr7', 'vosr', 'kandinsky'):
+        # These choices produce an image, while the combined Ultimate node takes model weights.
+        image = upscale_stage(graph, ['8', 0], files, upscaler, *source_size, *working, recipe,
+                              upscale_needed=True, seed_start=100)
+        graph['39'] = resize(image, *working)
+        kind += 'NoUpscale'
+        params['upscaled_image'] = ['39', 0]
+    else:
+        role = weight_role(upscaler, *source_size, *working)
+        graph['40'] = node('UpscaleModelLoader', model_name=files[role])
+        params.update(image=['8', 0], upscale_by=2., upscale_model=['40', 0])
+    graph['47'] = ultimate_node(kind=kind, vae=vae, seed=recipe['seed'], tile_size=tile, mode_type='Chess', **params)
     image = detail_regions(graph, ['47',0], recipe, files)
     return finish_hires(graph, image, recipe, files, ULTIMATE, height, final_upscaler, target)
 
@@ -427,12 +440,12 @@ def uses_upscaler(method, width, height, output_height, output_width=0):
     method = ordinary_method(method)
     if method == PROCEDURES[1]:
         return enlarges((width, height), (output_width, output_height))
-    if method in (SIGNATURE, ULTIMATE, PROCEDURES[0], TURBO_BASE):
+    if method in (SIGNATURE, PROCEDURES[0], TURBO_BASE):
         return False
     if method == PROCEDURES[2]:
         return height < hires_size(method, width, height)[1]
     working = hires_size(method, width, height)
-    return method == SD15_PIXEL or enlarges(working, (output_width, output_height))
+    return method in (SD15_PIXEL, ULTIMATE) or enlarges(working, (output_width, output_height))
 
 def weight_role(upscaler, width, height, target_w, target_h):
     if upscaler == 'esrplus':
@@ -473,7 +486,7 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
         return image
 
     def load(slot, kind, **inputs):
-        # Reuse the actual weights, including Ultimate's fixed loaders. Real-ESRGAN
+        # Reuse weights shared by the Hires and output stages. Real-ESRGAN
         # can resolve to different files for the two enlargement factors.
         spec = node(kind, **inputs)
         for key, existing in graph.items():
@@ -528,7 +541,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['99'] = save(image, 'variant')
         return graph
     if method == ULTIMATE:
-        return ultimate_graph(recipe, filename, files, height, final_upscaler, upscale_target)
+        return ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, upscale_target)
     if method in LCM_METHODS:
         if recipe['model'] not in SD15 or method == LCM_BASE:
             raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))

@@ -1361,9 +1361,7 @@ class App:
             return f"{number}LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
         method=recipe['method']
         label = tr(METHOD_NAMES.get(method, method))
-        if method == ULTIMATE:
-            label += ' · ' + UPSCALERS['ultra']
-        elif method == SIGNATURE:
+        if method == SIGNATURE:
             label += ' · ' + ORIGINAL_HIRES[recipe['model']].first + ' → Siax'
         else:
             up=recipe.get('upscaler')
@@ -1723,7 +1721,7 @@ class App:
         target = '{} × {} px'.format(*dimensions)
         if method == ULTIMATE:
             work_w, work_h = working
-            hint = tr('Mit UltraSharp auf {} × {} px skalieren und kachelweise verfeinern.', work_w, work_h)
+            hint = tr('Mit {0} auf {1} × {2} px skalieren und kachelweise verfeinern.', self.up.get(), work_w, work_h)
             if dimensions == working:
                 return hint + ' ' + tr('Bei {} direkt speichern.', target)
             return hint + ' ' + tr('Ausgabe mit {} · {}', final, target)
@@ -1850,17 +1848,17 @@ class App:
         else:
             self.scaling.grid_remove()
         up_label = 'Upscaler'
-        if ordinary in (SD15_PIXEL,PROCEDURES[2]):
+        if ordinary in (SD15_PIXEL,ULTIMATE,PROCEDURES[2]):
             up_label = 'Hires-Upscaler'
         self.up_label.configure(text=tr(up_label))
         for control in (self.up_label,self.upbox):
-            if ordinary in (SIGNATURE,ULTIMATE,*LATENT_METHODS):
+            if ordinary in (SIGNATURE,*LATENT_METHODS):
                 control.grid_remove()
             else:
                 control.grid()
         for control in (self.final_label,self.final_box):
             if separate_output:
-                control.grid(pady=(4,0) if ordinary in (SD15_PIXEL,PROCEDURES[2]) else (0,0))
+                control.grid(pady=(4,0) if ordinary in (SD15_PIXEL,ULTIMATE,PROCEDURES[2]) else (0,0))
             else:
                 control.grid_remove()
         self.height_label_widget.grid()
@@ -1992,7 +1990,6 @@ class App:
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method in LCM_METHODS:keys.append('lcm')
         if method==SIGNATURE:keys.append(recipe['model']+'_hires')
-        elif method == ULTIMATE:keys.append('ultra')
         elif method not in LATENT_METHODS and up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height,exact[0] if exact else 0):keys.append(up)
         final_up = None
         if method in (*HIRES_SIZES, PROCEDURES[2]):
@@ -2003,7 +2000,7 @@ class App:
         applied_up = None
         if ordinary == PROCEDURES[2]:
             applied_up = up if uses_upscaler(method,*source_size,height) else 'lanczos'
-        elif ordinary == SD15_PIXEL or (method == PROCEDURES[1] and up in keys):
+        elif ordinary in (SD15_PIXEL, ULTIMATE) or (method == PROCEDURES[1] and up in keys):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]

@@ -29,7 +29,7 @@ Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer ode
 
 **Hires Fix · Signature** verwendet beim abschließenden Siax-Durchgang in allen vier SD-1.5-Profilen 20 Schritte je Kachel bei Denoise 0,20.
 
-**Ultimate SD Upscale** vergrößert das Grundbild mit 4× UltraSharp auf die doppelte Breite und Höhe. Das gewählte Bildmodell verfeinert die Kacheln mit Denoise 0,30. SD 1.5 verwendet 512-Pixel-Kacheln, alle anderen Modelle 1024-Pixel-Kacheln. Die Kacheln werden im Schachbrettmuster mit 32 Pixeln Kontext und 8 Pixeln Maskenweichzeichnung bearbeitet. Die zusätzliche Nahtkorrektur ist ausgeschaltet. Bei der Arbeitsgröße wird direkt gespeichert. Für eine größere Ausgabe lässt sich der Ausgabe-Upscaler wählen, kleinere Ausgaben werden mit Lanczos skaliert.
+**Ultimate SD Upscale** vergrößert das Grundbild mit dem gewählten Hires-Upscaler auf die doppelte Breite und Höhe. Voreingestellt ist 4× UltraSharp. Das gewählte Bildmodell verfeinert die Kacheln mit Denoise 0,30. SD 1.5 verwendet 512-Pixel-Kacheln, alle anderen Modelle 1024-Pixel-Kacheln. Die Kacheln werden im Schachbrettmuster mit 32 Pixeln Kontext und 8 Pixeln Maskenweichzeichnung bearbeitet. Die zusätzliche Nahtkorrektur ist ausgeschaltet. Bei der Arbeitsgröße wird direkt gespeichert. Für eine größere Ausgabe lässt sich der Ausgabe-Upscaler wählen, kleinere Ausgaben werden mit Lanczos skaliert.
 
 **Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf 2160 px Höhe, bei SD 1.5 auf der doppelten Grundgröße. Für größere Ausgabeziele ist der Ausgabe-Upscaler wählbar. Kleinere Ausgaben werden mit Lanczos verkleinert. **Hires Fix · Latent** verfeinert im Latentraum.
 

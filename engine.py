@@ -22,7 +22,8 @@ from storage import CAT, ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime
 from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
-TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleGuider')
+TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale', 'UltimateSDUpscaleGuider',
+                'UltimateSDUpscaleGuiderNoUpscale')
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',
@@ -83,7 +84,7 @@ def stage_label(node_id, node, recipe, graph=None):
             return tr('Verfeinerung im Latentraum · Durchgang {} von 2', 1 if node_id == '16' else 2)
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')
     if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
-        name = 'SeedVR2' if node_id in ('43', '63') else recipe.get('checkpoint', tr('Bildmodell'))
+        name = 'SeedVR2' if node_id in ('43', '63', '103') else recipe.get('checkpoint', tr('Bildmodell'))
         return tr('{} wird geladen', name)
     if kind == 'LatentUpscale':
         return tr('Bild wird auf {} × {} px vergrößert', node['inputs']['width'], node['inputs']['height'])
