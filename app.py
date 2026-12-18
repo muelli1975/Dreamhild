@@ -52,6 +52,7 @@ from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORD
                    GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars
 from progress_track import ProgressTrack
+from output_names import result_group, variant_pattern
 # Presets store just the pixel dimensions. Ratios belong to the display label.
 def size_label(width, height):
     divisor = gcd(width, height)
@@ -132,6 +133,7 @@ class App:
         self.results = []
         self.result_sizes = []
         self.result_images = ResultImageCache()
+        self.reference_index = self.reference_image = None
         self.stop_after=threading.Event()
         self.variant_count=1
         self.count=tk.StringVar(win,value='1')
@@ -475,9 +477,24 @@ class App:
         view_labels = ttk.Frame(view_head)
         view_labels.grid(row=0,column=0,sticky='w')
         self.view_title = label(view_labels,tr('Vorschau'),True)
-        self.view_title.pack(side='left')
+        self.view_title.grid(row=0,column=0,sticky='w')
+        self.reference_button = ttk.Menubutton(view_labels, style='Prompt.Input.TMenubutton')
+        self.reference_choice = tk.StringVar(win)
+        self.reference_menu = SelectionMenu(self.reference_button, self.reference_choice,
+                                            postcommand=self.fill_reference_menu, **grouped_options)
+        self.reference_button.configure(menu=self.reference_menu)
+        # Reserve the complete field, including the native arrow, even before a series exists.
+        reference_font = font.Font(root=win, font=ttk.Style(win).lookup('Prompt.Input.TMenubutton', 'font'))
+        samples = ['Base', 'Vorschau', ENGLISH['Vorschau'], 'Einzelbild', ENGLISH['Einzelbild']]
+        for name in {*METHOD_NAMES.values(), 'LUT', 'Variante'}:
+            samples.extend(f'99999 · {text}' for text in (name, ENGLISH.get(name, name)))
+        self.reference_button.configure(width=ceil(max(reference_font.measure(s) for s in samples)
+                                                   / reference_font.measure('0')) + 1)
+        view_labels.columnconfigure(0, minsize=self.reference_button.winfo_reqwidth())
+        view_labels.rowconfigure(0, minsize=self.reference_button.winfo_reqheight())
+        attach_tooltip(self.reference_button, lambda:tr('Linkes Vergleichsbild auswählen.'))
         self.compare_title = label(view_labels,'',muted=True)
-        self.compare_title.pack(side='left',padx=6)
+        self.compare_title.grid(row=0,column=1,sticky='w',padx=6)
         view_head.columnconfigure(0,weight=1)
         image_actions = ttk.Frame(view_head)
         image_actions.grid(row=0,column=1,sticky='e')
@@ -1238,6 +1255,7 @@ class App:
             return
         self.settings['input_folder'] = str(path.parent)
         self.result_images.clear()
+        self.reference_index = self.reference_image = None
         self.pending_preview = None
         self.follow_latest = True
         self.base, self.base_image = group.base, group.image
@@ -1303,6 +1321,7 @@ class App:
             # browsing a previous job while waiting. Keep the rest of a series.
             self.follow_latest = True
             self.result_images.clear()
+            self.reference_index = self.reference_image = None
             self.results.clear()
             self.result_sizes.clear()
             self.history.configure(values=())
@@ -1312,7 +1331,7 @@ class App:
             reset = first and (not self.busy or self.base_image is None or self.base_image.size != image.size)
             self.base, self.base_image = result, image
             self.variant = self.variant_image = None
-            self.canvas.set_images(image, reset=reset)
+            self.display_result(reset=reset)
             self.show_caption()
         self.refresh()
 
@@ -1328,13 +1347,19 @@ class App:
         base, base_image = self.job_source or (self.base, self.base_image)
         if base is None:
             return
+        match = variant_pattern(result_group(base[0])).fullmatch(result[0].name)
+        if match:
+            path, recipe, elapsed = result
+            result = (path, dict(recipe, file_number=int(match[1])), elapsed)
         self.add_result(base, result, image.size)
         if self.follow_latest:
             self.look_controls.load_input(use_kept=result[1]['method']!='lut')
             self.base, self.base_image = base, base_image
             self.variant, self.variant_image = result, image
-            self.canvas.set_images(base_image, image)
+            self.display_result()
             self.show_caption()
+        else:
+            self.update_reference_selector()
         self.refresh()
 
     def result_label(self, base, variant, size):
@@ -2188,13 +2213,73 @@ class App:
         except (ImportError, OSError, RuntimeError):
             self.win.bell()
 
+    def reference_variants(self):
+        choices = {}
+        for index, (base, variant) in enumerate(self.results):
+            if variant and base == self.base:
+                choices[index] = variant[1].get('file_number', len(choices) + 1)
+        return choices
+
+    def update_reference_selector(self):
+        variants = self.reference_variants()
+        if self.base and len(variants) >= 2:
+            title = 'Base'
+            if self.reference_index is not None:
+                method = self.results[self.reference_index][1][1]['method']
+                name = 'LUT' if method == 'lut' else METHOD_NAMES.get(method, 'Variante')
+                title = f'{variants[self.reference_index]:02d} · {tr(name)}'
+            self.reference_button.configure(text=title)
+            self.view_title.grid_remove()
+            self.reference_button.grid(row=0, column=0, sticky='ew')
+        else:
+            self.reference_button.grid_remove()
+            self.view_title.grid()
+
+    def fill_reference_menu(self):
+        self.reference_menu.clear_entries()
+        base = self.base
+        self.reference_choice.set('' if self.reference_index is None else str(self.reference_index))
+        self.reference_menu.add_choice('Base', '', lambda:self.select_reference(base, None), menu=self.reference_menu)
+        labels = self.history['values']
+        for index, number in self.reference_variants().items():
+            label = labels[index]
+            if 'file_number' not in self.results[index][1][1]:
+                label = f'{number:02d} · {label}'
+            self.reference_menu.add_choice(label, str(index), lambda i=index:self.select_reference(base, i),
+                                           menu=self.reference_menu)
+        self.reference_menu.update_marks()
+
+    def select_reference(self, base, index):
+        if base != self.base or (index is not None and index not in self.reference_variants()):
+            return
+        try:
+            image = None
+            if index is not None:
+                result = self.results[index][1]
+                image = self.variant_image if result == self.variant else self.result_images.read(result[0])
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            messagebox.showerror(tr('Ergebnis öffnen'), str(exc), parent=self.win)
+            return
+        self.reference_index, self.reference_image = index, image
+        self.pending_preview = None
+        if self.busy:
+            self.follow_latest = False
+        self.display_result()
+        self.show_caption()
+        self.look_controls.update_image()
+
     def display_result(self, *, reset=False):
-        if self.base is None:
+        if self.reference_index is not None and self.results[self.reference_index][0] != self.base:
+            self.reference_index = self.reference_image = None
+        if self.reference_image is not None:
+            self.canvas.set_images(self.reference_image, self.variant_image or self.base_image, reset=reset)
+        elif self.base is None:
             self.canvas.set_images(self.variant_image, reset=reset)
         else:
             self.canvas.set_images(self.base_image, self.variant_image, reset=reset)
 
     def show_caption(self):
+        self.update_reference_selector()
         if not self.base:
             if self.variant:
                 self.view_title.configure(text=tr('Variante'))

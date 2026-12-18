@@ -472,5 +472,8 @@
   "{} Schritte": "{} steps",
   "Upscaler": "Upscaler",
   "Sampler": "Sampler",
-  "Denoise {},{}": "Denoise {}.{}"
+  "Denoise {},{}": "Denoise {}.{}",
+  "Linkes Vergleichsbild auswählen.": "Select the left comparison image.",
+  "Vergleichsbild": "Comparison image",
+  "Ab zwei Varianten bestimmt die Auswahl oben links das linke Bild am Schieber. Die Ergebnisauswahl bestimmt das rechte Bild.": "With two or more variants, the top-left selector sets the left side of the divider. The result selector sets the right side."
 }
