@@ -296,6 +296,10 @@ def main():
                 app.height.set(upscale_sizes.DOUBLE)
                 win.update()
                 assert app.single_upscale() and app.base[0] == source
+                with patch('app.messagebox.showinfo') as show_info:
+                    app.info_button.invoke()
+                    assert show_info.call_args.args[0] == tr('Bildinformationen')
+                    assert 'single.webp' in show_info.call_args.args[1] and '480 × 320' in show_info.call_args.args[1]
                 assert app.start.cget('text') == tr('Skalieren')
                 assert app.upscale_size() == (960,640)
                 with patch.object(app,'submit') as submit:
@@ -727,7 +731,7 @@ def check_interface():
         empty_geometry[width,height]=panel_geometry()
         assert not app.history.get() and not app.caption.get()
         look=app.look_controls
-        for widget in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button,
+        for widget in (app.prev_button,app.next_button,app.history,app.info_button,app.zoom_button,app.fit_button,
                        app.apply,look.choose,look.save_button):
             assert widget.winfo_ismapped() and widget.instate(['disabled']),widget
         for widget in (look.check,look.keep_check,look.slider):
@@ -2533,7 +2537,7 @@ def check_interface():
         look.check.toggle()
         win.update()
         assert app.canvas.look is None and not app.canvas.coords('handle')
-        for control in (app.prev_button,app.next_button,app.history,app.zoom_button,app.fit_button):
+        for control in (app.prev_button,app.next_button,app.history,app.info_button,app.zoom_button,app.fit_button):
             assert control.winfo_ismapped() and control.winfo_width()>=control.winfo_reqwidth()
             assert control.winfo_rootx()+control.winfo_width()<=app.navigation.winfo_rootx()+app.navigation.winfo_width()
         for method in methods_for('illsemi'):

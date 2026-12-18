@@ -17,7 +17,7 @@ GUIDE_COLUMNS = (
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
-            ('Bildreihen', '„Generieren“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor.'),
+            ('Bildreihen', '„Generieren“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor. ⓘ zeigt die gespeicherten Werte des ausgewählten Bildes.'),
         )),
     ),
     (

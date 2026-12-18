@@ -7,6 +7,7 @@ from technical_logs import TechnicalLog, prepare_technical_logs
 import queue
 import upscale_sizes as sizes
 import image_export
+from image_info import image_information
 from seeds import MAX_SEED, MAX_VARIANTS, VARIANT_COUNTS, parse_seed, png_values, variation_seeds
 import shutil
 import sys
@@ -526,10 +527,13 @@ class App:
             label = self.history.get()
             return label if field_font.measure(label) + 24 > self.history.winfo_width() else ''
         attach_tooltip(self.history,result_hint)
+        self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
+        self.info_button.grid(row=0,column=1,padx=(4,0))
+        attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
-        self.zoom_button.grid(row=0,column=1,padx=(6,0))
+        self.zoom_button.grid(row=0,column=2,padx=(6,0))
         self.fit_button = button(tools,tr('Einpassen'),self.fit_view,lock=False)
-        self.fit_button.grid(row=0,column=2,padx=(4,0))
+        self.fit_button.grid(row=0,column=3,padx=(4,0))
         def browsing_width():
             return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 8
 
@@ -1166,6 +1170,17 @@ class App:
         directory=filedialog.askdirectory(title=tr('Ausgabeordner wählen'),initialdir=self.output)
         if directory:self.output=Path(directory);self.destination.set(str(self.output));self.persist()
 
+    def show_image_information(self):
+        selected = self.variant or self.base
+        if selected is None:
+            return
+        try:
+            details = image_information(selected[0])
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            messagebox.showerror(tr('Bildinformationen'), str(exc), parent=self.win)
+            return
+        messagebox.showinfo(tr('Bildinformationen'), details, parent=self.win)
+
     def export_copy(self):
         if self.busy or not self.base or ('model' not in self.base[1] and not self.variant):
             return
@@ -1783,6 +1798,7 @@ class App:
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
 
     def refresh(self):
+        self.info_button.configure(state='normal' if self.variant or self.base else 'disabled')
         exportable = self.base and ('model' in self.base[1] or self.variant)
         self.export_button.configure(state='normal' if exportable and not self.busy else 'disabled')
         self.embeddings.refresh()

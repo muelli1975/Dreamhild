@@ -116,7 +116,7 @@ class RenderUpscalerSelection(unittest.TestCase):
     def test_selector_bindings_for_every_procedure(self):
         # Exercise the actual refresh logic with widget calls recorded headlessly.
         ui = self.ui
-        for field in ('export_button', 'embeddings', 'formatbox', 'detail_check', 'feet_check',
+        for field in ('export_button', 'info_button', 'embeddings', 'formatbox', 'detail_check', 'feet_check',
                       'size_menu', 'size_button', 'side_entry', 'side_unit', 'start', 'scaling',
                       'up_label', 'upbox', 'final_label', 'final_box', 'height_label_widget',
                       'size_row', 'summary', 'apply', 'inactive_output', 'seed_button',
