@@ -23,7 +23,7 @@ from PIL import Image
 from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
-from results import open_image, checkpoint_key, forge_checkpoint
+from results import ResultImageCache, open_image, checkpoint_key, forge_checkpoint
 from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import HeadingMenu, SelectionMenu
@@ -130,6 +130,7 @@ class App:
         self.last_seed=None
         self.results = []
         self.result_sizes = []
+        self.result_images = ResultImageCache()
         self.stop_after=threading.Event()
         self.variant_count=1
         self.count=tk.StringVar(win,value='1')
@@ -1221,6 +1222,7 @@ class App:
             messagebox.showerror(tr('Bild öffnen'), str(exc))
             return
         self.settings['input_folder'] = str(path.parent)
+        self.result_images.clear()
         self.pending_preview = None
         self.follow_latest = True
         self.base, self.base_image = group.base, group.image
@@ -1285,6 +1287,7 @@ class App:
             # The first completed base starts a new job, even if the user was
             # browsing a previous job while waiting. Keep the rest of a series.
             self.follow_latest = True
+            self.result_images.clear()
             self.results.clear()
             self.result_sizes.clear()
             self.history.configure(values=())
@@ -1379,11 +1382,11 @@ class App:
         image=None
         try:
             if base!=self.base:
-                with Image.open(base[0]) as source:base_image=source.convert('RGB')
+                base_image = self.result_images.read(base[0])
             else:
                 base_image=self.base_image
             if result:
-                with Image.open(result[0]) as source:image=source.convert('RGB')
+                image = self.result_images.read(result[0])
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             self.history.current(self.results.index((self.base,self.variant)))
             messagebox.showerror(tr('Ergebnis öffnen'),str(exc),parent=self.win)
@@ -2118,8 +2121,7 @@ class App:
                 self.pending_preview=None
                 self.preview_after=0.0
                 try:
-                    with Image.open(value[0]) as source:
-                        picture = source.convert('RGB')
+                    picture = self.result_images.read(value[0])
                 except OSError as exc:
                     if kind == 'base':
                         # Never associate the next variant with the previous base.

@@ -1,5 +1,7 @@
 """Open compatible ComfyUI base images and their numbered Dreamhild variants."""
+import os
 import re
+from collections import OrderedDict
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
@@ -9,6 +11,43 @@ from storage import CAT
 from pathlib import Path
 from PIL import Image, ImageOps
 from dreamhild_workflows import sizes_for, MODELS, GLASSES_MODELS, methods_for
+
+
+class ResultImageCache:
+    """Keep recently decoded RGB images for navigation within one result series."""
+
+    def __init__(self, max_bytes=256 * 1024**2):
+        self.max_bytes = max_bytes
+        self.entries = OrderedDict()
+
+    @staticmethod
+    def _stamp(stat):
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+    def clear(self):
+        self.entries.clear()
+
+    def read(self, path):
+        path = Path(path)
+        # Compare the identity of the open file so replacements and deletions
+        # are visible even when the previous image is still cached.
+        with path.open('rb') as stream:
+            stamp = self._stamp(os.fstat(stream.fileno()))
+            previous = self.entries.pop(path, None)
+            if previous is not None and previous[0] == stamp:
+                self.entries[path] = previous
+                return previous[1]
+            with Image.open(stream) as source:
+                image = source.convert('RGB')
+        # Pillow's RGB pixel buffer uses four bytes per pixel.
+        size = image.width * image.height * 4
+        if size <= self.max_bytes:
+            self.entries[path] = (stamp, image, size)
+            used = sum(entry[2] for entry in self.entries.values())
+            while used > self.max_bytes or len(self.entries) > 4:
+                _, (_, _, evicted_size) = self.entries.popitem(last=False)
+                used -= evicted_size
+        return image
 
 
 def checkpoint_key(filename):
