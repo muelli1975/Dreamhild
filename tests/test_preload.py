@@ -33,7 +33,7 @@ class Preloads(unittest.TestCase):
         self.assertEqual(dict(IMAGE_GROUPS)['Pony'],('pony','ponysemi','ponyultra'))
         self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('schnell','flux','flux3'))
-        self.assertEqual(OPTIONAL_UPSCALERS,('vosr','seedvr','seedvr7','kandinsky'))
+        self.assertEqual(OPTIONAL_UPSCALERS,('kandinsky','seedvr','seedvr7','vosr'))
         expected_extras = ('glasses','dmd','lcm')
         if not storage.UNIX_RUNTIME:
             expected_extras += ('detail_face_hand', 'detail_sam', 'detail_foot', 'detailer')
@@ -63,11 +63,9 @@ class Preloads(unittest.TestCase):
 
     def test_shared_upscaler_order(self):
         from upscalers import GROUPS, UPSCALERS
-        self.assertEqual([heading for heading, _ in GROUPS], [
-            'Allrounder', 'Fotos und Porträts', 'Kleine und komprimierte Bilder',
-            'Zeichnungen und Anime', 'Detailrekonstruktion'])
+        self.assertEqual([heading for heading, _ in GROUPS], ['ESRGAN', 'DAT', 'MoSR', 'RealPLKSR', 'SPAN', 'SwinIR', 'Generative Upscaler'])
         self.assertCountEqual([key for _, group in GROUPS for key in group]+['lanczos'], UPSCALERS.keys())
-        self.assertEqual(GROUPS[-1][1], ('vosr','seedvr','seedvr7','kandinsky'))
+        self.assertEqual(GROUPS[-1][1], ('kandinsky','seedvr','seedvr7','vosr'))
 
     def test_included_files_cover_classic_and_ultimate(self):
         from dreamhild_workflows import SD15

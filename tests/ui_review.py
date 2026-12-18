@@ -1612,7 +1612,7 @@ def check_interface():
                                  (app.final_box,app.final_menu,app.final_hints)):
             original_name = box.cget('text')
             from upscalers import GROUPS
-            assert list(menu.choices)==[UPSCALERS[k] for _, keys in GROUPS for k in keys]+['Lanczos']
+            assert list(menu.choices)==['Lanczos']+[UPSCALERS[k] for _, keys in GROUPS for k in keys]
             for name in UPSCALERS.values():
                 item, index = menu.choices[name]
                 assert item.entrycget(index, 'label') == name

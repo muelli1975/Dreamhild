@@ -26,9 +26,12 @@ UPSCALERS = {'clear': '4× ClearRealityV1',
  'nmkd8': '8× NMKD Superscale'}
 
 GROUPS = (
-    ('Allrounder', ('ultra', 'sharpv2', 'lite', 'esrplus', 'siax', 'remacri', 'swin')),
-    ('Fotos und Porträts', ('clear', 'pure', 'esr4', 'nomos2', 'face', 'nmkd8', 'nickel')),
-    ('Kleine und komprimierte Bilder', ('nomos8', 'webphoto', 'multi', 'supersp')),
-    ('Zeichnungen und Anime', ('animeplus', 'anime')),
-    ('Detailrekonstruktion', ('vosr', 'seedvr', 'seedvr7', 'kandinsky')),
+    ('ESRGAN', ('anime', 'remacri', 'nickel', 'siax', 'nmkd8',
+                'supersp', 'esr4', 'esrplus', 'animeplus', 'ultra')),
+    ('DAT', ('face', 'nomos8', 'webphoto', 'sharpv2')),
+    ('MoSR', ('nomos2',)),
+    ('RealPLKSR', ('lite',)),
+    ('SPAN', ('clear', 'multi', 'pure')),
+    ('SwinIR', ('swin',)),
+    ('Generative Upscaler', ('kandinsky', 'seedvr', 'seedvr7', 'vosr')),
 )

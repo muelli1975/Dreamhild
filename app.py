@@ -598,14 +598,16 @@ class App:
 
     def populate_upscalers(self,menu):
         menu.clear_entries()
-        for group,keys in UPSCALE_GROUPS:
+        menu.add_choice('Lanczos','Lanczos',self.refresh,menu=menu)
+        menu.add_separator()
+        for group, keys in UPSCALE_GROUPS:
+            available = [key for key in keys if key in self.available_upscalers]
+            if not available:
+                continue
             menu.add_heading(tr(group))
-            for key in keys:
-                if key not in self.available_upscalers:continue
+            for key in available:
                 name=UPSCALERS[key]
                 menu.add_choice(name,name,self.refresh,menu=menu)
-        menu.add_separator()
-        menu.add_choice('Lanczos','Lanczos',self.refresh,menu=menu)
         menu.update_marks()
 
     def update_compute_label(self):

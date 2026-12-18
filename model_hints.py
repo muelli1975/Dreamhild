@@ -111,24 +111,24 @@ DESCRIPTIONS = {
 
     # https://openmodeldb.info/models/4x-ClearRealityV1
     UPSCALERS['clear']: (
-        'Für weiche, natürliche Porträts und Naturmotive mit wenig Korn. Bei unscharfen Hintergründen können störende Muster entstehen.',
-        'For soft, natural portraits and nature scenes with little grain. Blurred backgrounds can develop unwanted patterns.'),
+        "Für relativ klare Aufnahmen mit wenig Korn, besonders Gesichter, Haare und Naturmotive. Zeichnet eher weich und natürlich. In unscharfen Hintergründen können Artefakte entstehen.",
+        "For fairly clear images with little grain, especially faces, hair and nature scenes. Produces a soft, natural look. Out-of-focus backgrounds may develop artifacts."),
     # https://openmodeldb.info/models/4x-PurePhoto-span
     UPSCALERS['pure']: (
         'Für fotorealistische Porträts und Tierbilder. Arbeitet besonders feine Haarsträhnen und Fellstrukturen heraus.',
         'For photorealistic portraits and animals. Especially suited to bringing out fine strands of hair and fur.'),
     # https://openmodeldb.info/models/4x-FaceUpDAT
     UPSCALERS['face']: (
-        'Für Porträts und Nahaufnahmen, bei denen das Gesicht im Grundbild bereits klar und gut ausgearbeitet ist.',
-        'For portraits and close-ups where facial features are already clear and well defined in the base image.'),
+        "Für Gesichter auf Fotos mit guter Ausgangsqualität. Auf Porträtaufnahmen trainiert.",
+        "For faces in good-quality photos. Trained on portrait images."),
     # https://openmodeldb.info/models/4x-Nomos2-hq-mosr
     UPSCALERS['nomos2']: (
         'Für saubere, fotorealistische Grundbilder direkt aus der Generierung. Am besten bei klaren Konturen ohne sichtbare Kompressionsspuren.',
         'For clean, photorealistic images straight from generation. Best with well-defined edges and no visible compression artifacts.'),
     # https://openmodeldb.info/models/4x-RealWebPhoto-v4-dat2
     UPSCALERS['webphoto']: (
-        'Für fotorealistische Bilder mit Rauschen, Unschärfe oder Kompressionsspuren, auch nach mehrfachem Skalieren und Speichern als JPEG oder WebP.',
-        'For photorealistic images with noise, blur or compression artifacts, even after repeated resizing and saving as JPEG or WebP.'),
+        "Für Fotos aus dem Web, besonders nach mehrfachem Skalieren oder erneuter JPEG- oder WebP-Kompression.",
+        "For photos from the web, especially after repeated resizing or JPEG or WebP recompression."),
     # https://openmodeldb.info/models/4x-NomosUni-span-multijpg
     UPSCALERS['multi']: (
         'Schneller Allrounder für unterschiedliche Bildstile. Besonders geeignet, wenn ein Bild schon skaliert oder als JPEG gespeichert wurde.',
