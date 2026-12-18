@@ -1,10 +1,10 @@
-# Festlegung der Bildmodelle für Dreamhild 1.0
+# Bildmodelle in Dreamhild 1.1
 
 24 Bildmodelle in acht Familien: SDXL 7, Illustrious 3, Pony 3, SD 1.5 4, Z-Image 2, FLUX 3, Qwen-Image 1, Anima 1. Kein zusätzlicher Download oder aktiver Workflow für die entfernten Checkpoints und das verworfene Modell. Vorhandene private Modelldateien und PNGs werden nicht ungefragt gelöscht.
 
 ## Quellen und Workflows
 
-Die Schritte sind die tatsächlichen Inferenzschritte. Die destillierten neuen Modelle verwenden CFG 1; ein negativer Prompt wäre wirkungslos. Das Menü bietet für diese Modelle Grundbild und anschließend unabhängiges Hochskalieren an. Die exakten Dateinamen, Byte-Größen, SHA-256-Prüfsummen und festgeschriebenen Quellrevisionen befinden sich in `assets/downloads.json`.
+Die Schritte sind die tatsächlichen Inferenzschritte. Die destillierten neuen Modelle verwenden CFG 1; ein negativer Prompt wäre wirkungslos. Für diese Modelle stehen **Base**, **Nur hochskalieren** und **Ultimate SD Upscale** zur Wahl. Ultimate SD Upscale verwendet für die Kachelverfeinerung dieselben Sampler, Scheduler und Schrittzahlen wie das jeweilige Modellprofil. Die Kacheln werden bei doppelter Grundgröße mit Denoise 0,30 verfeinert. Die Ausgabegröße ist separat wählbar. Die exakten Dateinamen, Byte-Größen, SHA-256-Prüfsummen und festgeschriebenen Quellrevisionen befinden sich in `assets/downloads.json`.
 
 | Modell | Modell-/Downloadquelle | ComfyUI / Sampling | Basisgröße |
 |---|---|---|---|
