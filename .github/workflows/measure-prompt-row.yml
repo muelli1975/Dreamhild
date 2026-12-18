@@ -24,3 +24,6 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
+
+      - name: Check method menus and model resets
+        run: python tests/ui_review.py --method-menu-only

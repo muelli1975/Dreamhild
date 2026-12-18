@@ -34,4 +34,39 @@ with TemporaryDirectory() as temp, patch("app.ROOT", Path(temp)):
         assert prompt.winfo_rootx() + prompt.winfo_width() <= app.prompt_tabs['Positiv'].winfo_rootx()
         assert neg.winfo_rootx() + neg.winfo_width() <= assistant.winfo_rootx()
         print('WIDTH', lang, scale, width, plain.winfo_reqwidth(), prompt.winfo_width(),flush=True)
+    from dreamhild_workflows import PROCEDURES
+    from theme import GOLD_LIGHT, DISABLED
+    from threading import Event
+    import time
+    button = app.defaults_button
+    def verify_button(color):
+        assert str(style.lookup(button.cget("style"), "foreground", button.state())) == color
+    assert not neg.winfo_ismapped()
+    app.method.set(PROCEDURES[0])
+    win.update()
+    assert neg.winfo_ismapped()
+    neg.invoke()
+    app.put_text(app.negative,"keep across LCM")
+    app.method.set(BUILTIN_PRESETS[CPU_PRESETS[0]]["method"])
+    win.update()
+    assert app.prompt_tab.get() == "Positiv" and not neg.winfo_ismapped()
+    verify_button(GOLD_LIGHT)
+    block = Event()
+    app.run(lambda _: block.wait(10))
+    try:
+        verify_button(DISABLED)
+    finally:
+        block.set()
+    deadline = time.monotonic() + 10
+    while app.busy and time.monotonic() < deadline:
+        win.update()
+        time.sleep(.02)
+    win.update()
+    verify_button(GOLD_LIGHT)
+    app.method.set(PROCEDURES[0])
+    win.update()
+    assert app.negative.get('1.0','end-1c') == "keep across LCM"
+    button.invoke()
+    win.update()
+    verify_button(DISABLED)
     win.destroy()

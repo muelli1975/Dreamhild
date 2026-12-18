@@ -323,6 +323,7 @@ class App:
         self.preload_button=button(head,tr('Modelle vorab laden …'),self.downloads,lock=False)
         self.preload_button.pack(side='right')
         self.defaults_button=button(head,tr('Auf Modellvorgabe zurücksetzen'),self.reset_model)
+        self.defaults_button.configure(style='ModelReset.Input.TButton')
         self.defaults_button.pack(side='right',padx=(5,5))
         attach_tooltip(self.defaults_button,lambda:tr(
             'Ersetzt beide Promptfelder und setzt Grundgröße, Variantenanzahl und Seed zurück.\nAuch Verfahren, Upscaler und Zielgröße werden zurückgesetzt.'))
@@ -421,7 +422,7 @@ class App:
         method_row.columnconfigure(0, minsize=label_width)
         label(method_row,tr('Verfahren')).grid(row=0,column=0,sticky='w')
         self.method_display = tk.StringVar(value=tr(METHOD_NAMES[self.method.get()]))
-        self.method.trace_add('write', lambda *_: self.method_display.set(tr(METHOD_NAMES[self.method.get()])))
+        self.method.trace_add('write', self.update_method_display)
         self.methodbox = ttk.Menubutton(method_row,textvariable=self.method_display,style='Target.TCombobox')
         self.controls.append((self.methodbox,'normal'))
         # Match the target-size field and reserve the widest method at the active font/DPI.
@@ -636,8 +637,21 @@ class App:
                 menu.add_choice(tr(METHOD_NAMES[method]),method,None,menu=menu)
         if self.method.get() not in methods:
             self.method.set(methods[0])
-        self.method_display.set(tr(METHOD_NAMES[self.method.get()]))
+        self.update_method_display()
         menu.update_marks()
+
+    def update_method_display(self, *_):
+        method = self.method.get()
+        self.method_display.set(tr(METHOD_NAMES[method]))
+        negative_tab = self.prompt_tabs['Negativ']
+        negative_tab.master.columnconfigure(2, minsize=negative_tab.winfo_reqwidth()+2)
+        if self.prompt_model in DISTILLED or method in LCM_METHODS:
+            negative_tab.grid_remove()
+            if self.prompt_tab.get() == 'Negativ':
+                self.prompt_tab.set('Positiv')
+                self.switch_prompt()
+        else:
+            negative_tab.grid()
 
     def fill_upscale_menu(self):
         for menu in (self.up_menu,self.final_menu):
@@ -831,14 +845,6 @@ class App:
             self.size_explicit=False
             self.format.set(options[0])
         self.populate_methods(key)
-        negative_tab=self.prompt_tabs['Negativ']
-        negative_tab.master.columnconfigure(2,minsize=negative_tab.winfo_reqwidth()+2)
-        if key in DISTILLED:
-            negative_tab.grid_remove()
-            self.prompt_tab.set('Positiv')
-            self.switch_prompt()
-        else:
-            negative_tab.grid()
 
     @property
     def use_custom_gguf(self):
