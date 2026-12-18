@@ -124,14 +124,14 @@ def check_method_menu(app, win, sizes, folder):
                         assert app.summary.get() == tr('Ausgabe  {} × {} px',*output), (key,method,lang)
                         if method in (LATENT,LATENT_TWO_PASS,TURBO):
                             assert app.up_label.cget('text') == tr('Ausgabe-Upscaler')
-                            selected = app.up.get()
+                            selected = app.final_up.get()
                             app.height.set(WORK_SIZE)
                             assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == tr('Direkt speichern')
                             app.height.set('2160 px Höhe')
                             working_height = hires_size(method,*base_size)[1]
                             if working_height < 2160:
                                 assert app.upbox.instate(['!disabled']) and app.upbox.cget('text') == selected
-                            assert app.up.get() == selected
+                            assert app.final_up.get() == selected
                         check_menu_text(app.methodbox,METHOD_NAMES[method])
                         index += 1
                 assert menu.index('end') == index-1
@@ -574,7 +574,7 @@ def check_interface():
         x, y = app.upbox.winfo_rootx() + 4, app.upbox.winfo_rooty() + 4
         with patch.object(app.upbox, 'winfo_pointerxy', return_value=(x,y)):
             app.up_hints.hide()
-            app.up_hints.schedule(app.up.get())
+            app.up_hints.schedule(app.upbox.cget('text'))
             deadline = time.monotonic() + 3
             while app.up_hints.window is None and time.monotonic() < deadline:
                 win.update()
@@ -1486,7 +1486,7 @@ def check_interface():
         assert popup is not None
         tip,=popup.winfo_children()
         assert expected in tip.cget('text') and '3157 × 2160 px' in tip.cget('text')
-        assert app.up.get() in tip.cget('text')
+        assert app.upbox.cget('text') in tip.cget('text')
         app.methodbox.event_generate('<Leave>')
         win.update()
         assert app.method_hints.window is None
@@ -1608,6 +1608,7 @@ def check_interface():
     win.update()
     for up in ('vosr','ultra'):
         app.up.set(UPSCALERS[up])
+        app.final_up.set(UPSCALERS[up])
         for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
@@ -1855,7 +1856,7 @@ def check_interface():
             app.seed.set('4711')
             app.count.set('3')
             app.method.set(PROCEDURES[1])
-            app.up.set(UPSCALERS['remacri'])
+            app.final_up.set(UPSCALERS['remacri'])
             app.height.set('1080 px Höhe')
             win.update()
             assert app.examples_menu.index('end')==(len(EXAMPLES[key])-1 if EXAMPLES[key] else None)
@@ -1955,7 +1956,7 @@ def check_interface():
             menu,index=app.up_menu.choices[UPSCALERS['remacri']]
             menu.invoke(index)
             win.update()
-            assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
+            assert app.upbox.cget('text')==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
             app.method.set(CLASSIC if key in SD15 else PROCEDURES[0])
             app.persist()
             win.update()
@@ -1988,7 +1989,7 @@ def check_interface():
         app.put_text(app.prompt,'temporary subject')
         if key not in DISTILLED:app.put_text(app.negative,'temporary exclusion')
         app.method.set(PROCEDURES[1])
-        app.up.set(UPSCALERS['vosr'])
+        app.final_up.set(UPSCALERS['vosr'])
         app.height.set('1080 px Höhe')
         win.update()
         assert app.defaults_button.instate(['!disabled'])
@@ -2497,7 +2498,7 @@ def check_interface():
         app.method.set(SD15_LATENT)
         assert not app.scale_variant()
         app.method.set(PROCEDURES[1])
-        app.up.set(UPSCALERS['ultra'])
+        app.final_up.set(UPSCALERS['ultra'])
         with TemporaryDirectory() as temp, ExitStack() as stack:
             stack.enter_context(patch('app.runtime_ready',return_value=True))
             stack.enter_context(patch('app.available_path',return_value=True))

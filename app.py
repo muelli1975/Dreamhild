@@ -69,7 +69,15 @@ SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES,
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
 
-OUTPUT_KEYS = ('method', 'height', 'side_pixels', 'up', 'final_up')
+OUTPUT_KEYS = ('method', 'height', 'side_pixels', 'up', 'final_up', 'hires_up')
+# These methods used the first selector for the output stage in earlier 1.0 builds.
+PRIMARY_IS_OUTPUT = (PROCEDURES[1], LATENT, LATENT_TWO_PASS, TURBO)
+
+
+def upscaler_roles(settings):
+    if settings and settings.get('method') in PRIMARY_IS_OUTPUT and 'up' in settings and 'hires_up' not in settings:
+        return dict(settings, hires_up=UPSCALERS['ultra'], final_up=settings['up'])
+    return settings
 
 
 def processing_settings(settings):
@@ -854,21 +862,29 @@ class App:
         self.switch_prompt()
 
     def state(self):
+        scalers = dict(up=self.up.get(), final_up=self.final_up.get())
+        if self.method.get() in PRIMARY_IS_OUTPUT:
+            if scalers["up"] != UPSCALERS["ultra"] or scalers["final_up"] != UPSCALERS["ultra"]:
+                scalers.update(up=self.final_up.get(), hires_up=self.up.get())
         return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),glasses=self.glasses.get(),
-                    height=self.height.get(),**({'side_pixels':self.side_pixels.get()} if self.height.get() in sizes.CUSTOM else {}),up=self.up.get(),final_up=self.final_up.get(),seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
+                    height=self.height.get(),**({'side_pixels':self.side_pixels.get()} if self.height.get() in sizes.CUSTOM else {}),**scalers,seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
 
     def unavailable_choice(self,state):
+        state = upscaler_roles(state)
         return (('model' in state and state['model'] not in self.available_models.values()) or
-                any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up')))
+                any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up','hires_up')))
 
     def restore(self, d, *, size_explicit=None):
+        d = upscaler_roles(d)
+        hires_key = 'hires_up' if d.get('method') in PRIMARY_IS_OUTPUT else 'up'
         previous = self.prompt_model
         self.side_pixels.set(str(d.get('side_pixels','2160')))
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
         for key,var,allowed in [('model',self.model,self.available_models.values()),('size',self.format,SIZE_LABELS),
-                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE,*sizes.CHOICES)),('up',self.up,self.available_upscalers.values()),
+                                ('method',self.method,METHOD_NAMES),('height',self.height,(*HEIGHTS,WORK_SIZE,*sizes.CHOICES)),
+                                (hires_key,self.up,self.available_upscalers.values()),
                                 ('final_up',self.final_up,self.available_upscalers.values())]:
             if d.get(key) in allowed:var.set(d[key])
         self.prompt_model=identity(MODELS,self.model.get())
@@ -908,7 +924,7 @@ class App:
         self.defaults_button.configure(state='disabled' if self.busy or defaults else 'normal')
         saved=self.profile.get()
         # Editing a setting must not silently activate a different named preset.
-        if selected_preset(saved, self.presets) == current:
+        if upscaler_roles(selected_preset(saved, self.presets)) == upscaler_roles(current):
             return
         self.profile.set('Modellvorgabe' if defaults else 'Eigene Einstellungen')
 
@@ -997,7 +1013,7 @@ class App:
     def persist(self):
         current=self.state()
         active=self.profile.get()
-        if selected_preset(active,self.presets)!=current:
+        if upscaler_roles(selected_preset(active,self.presets)) != upscaler_roles(current):
             active=''
         groups=processing_settings(self.settings)
         groups[self.processing_group]={k:current[k] for k in OUTPUT_KEYS if k in current}
@@ -1534,7 +1550,7 @@ class App:
                 target='{} × {} px'.format(*self.upscale_size((width,height),choice))
             except ValueError as exc:
                 return str(exc)
-            return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
+            return tr('{} vergrößert das Bild auf {}.', self.final_up.get(), target)
         if choice == WORK_SIZE and method not in HIRES_SIZES:
             choice = '2160 px Höhe'
         output = selected_height(method, choice, width, height)
@@ -1557,7 +1573,7 @@ class App:
             hint = tr('Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.',w,h)
             if output == h:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
-            return hint + ' ' + tr('Ausgabe mit {} · {}', self.up.get() if output > h else 'Lanczos',target)
+            return hint + ' ' + tr('Ausgabe mit {} · {}', self.final_up.get() if output > h else 'Lanczos',target)
         if method in HIRES_SIZES and output == hires_size(method,width,height)[1]:
             if method == SD15_PIXEL:
                 return tr('{} vergrößert das Bild. Bei {} verfeinern und direkt speichern.',self.up.get(),target)
@@ -1569,8 +1585,7 @@ class App:
                 return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern, dann mit {} auf {} vergrößern.',self.up.get(),width*2,height*2,self.final_up.get(),target)
             return tr('{} vergrößert das Bild. Bei {} × {} px verfeinern und mit Lanczos auf {} skalieren.',self.up.get(),width*2,height*2,target)
         w,h = hires_size(method,width,height)
-        choice = self.final_up if method==SD15_LATENT else self.up
-        final = choice.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
+        final = self.final_up.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
         if method == TURBO:
             return tr('DMD2 generiert in 8 Schritten. Latent auf {} × {} px vergrößern und in 4 Schritten verfeinern. Ausgabe mit {} · {}', w,h,final,target)
         return tr('Im Latentraum auf {} × {} px vergrößern und dort verfeinern. Ausgabe mit {} · {}',w,h,final,target)
@@ -1688,7 +1703,9 @@ class App:
         self.apply.configure(text=variant_text,
                              state='normal' if can_apply and not self.busy else 'disabled')
         self.inactive_output.set(tr('Direkt speichern') if target==hires_size(method,w,h)[1] else 'Lanczos')
-        self.upbox.configure(textvariable=self.inactive_output if output_only and not needs_up else self.up,
+        primary = self.final_up if method in PRIMARY_IS_OUTPUT else self.up
+        self.up_menu.set_selection(primary)
+        self.upbox.configure(textvariable=self.inactive_output if output_only and not needs_up else primary,
                              state='normal' if needs_up and not self.busy else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
                                  state='normal' if needs_output and not self.busy else 'disabled')
@@ -1764,7 +1781,7 @@ class App:
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
         ordinary = ordinary_method(method)
-        up=identity(UPSCALERS,(self.final_up if ordinary==SD15_LATENT else self.up).get())
+        up=identity(UPSCALERS,(self.final_up if method in PRIMARY_IS_OUTPUT or ordinary==SD15_LATENT else self.up).get())
         keys=[self.runtime_key]
         if not reuse or refine:
             keys.append('dream_checkpoint' if recipe['model']=='dream' else recipe['model'])
