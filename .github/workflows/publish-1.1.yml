@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: dreamhild-release-1-1
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   native:
     strategy:
@@ -18,9 +18,6 @@ jobs:
           - os: ubuntu-24.04
             filename: Dreamhild_1.1_Linux_x64.tar.gz
             compute: cpu
-          - os: macos-15
-            filename: Dreamhild_1.1_macOS_AppleSilicon.zip
-            compute: mps
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:
@@ -39,7 +36,7 @@ jobs:
       - name: Test source contracts with the packaged interpreter
         run: |
           gui=()
-          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a); fi
+          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a -s "-screen 0 2560x1600x24"); fi
           "${gui[@]}" package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
       - name: Archive and extract into a fresh path with spaces
         run: |
@@ -99,23 +96,29 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm the Windows test and packaged startup for this commit
-        id: windows
+        with:
+          fetch-depth: 0
+      - name: Confirm the matching Windows and macOS package checks
+        env:
+          PACKAGE_SOURCE: 02d9e893fd75ad0ddaaa95560079d210023d34dd
         run: |
           set -eu
-          run=$(gh api "repos/$GH_REPO/actions/workflows/test-windows.yml/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[0].id')
-          test -n "$run" && test "$run" != null
-          gh run watch "$run" --exit-status
-          gh api "repos/$GH_REPO/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .name == "portable" and .conclusion == "success")'
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          git diff --exit-code "$PACKAGE_SOURCE" HEAD -- . ':!.github/workflows'
+          for run in 50386893317 50386893318; do
+            gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$PACKAGE_SOURCE" '.head_sha == $sha'
+          done
+          gh api "repos/$GH_REPO/actions/runs/50386893317/jobs" | jq -e 'any(.jobs[]; .name == "portable" and .conclusion == "success")'
+          gh api "repos/$GH_REPO/actions/runs/50386893318/jobs" | jq -e 'any(.jobs[]; (.name | startswith("native (macos-15,")) and .conclusion == "success")'
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ steps.windows.outputs.run }}
+          run-id: 50386893317
           name: Dreamhild_1.1_Test_Windows_x64
           path: windows
       - uses: actions/download-artifact@v4
         with:
+          run-id: 50386893318
+          github-token: ${{ github.token }}
           name: Dreamhild_1.1_macOS_AppleSilicon.zip
           path: mac
       - uses: actions/download-artifact@v4
