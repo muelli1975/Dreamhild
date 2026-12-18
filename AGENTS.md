@@ -86,4 +86,4 @@ Record intermediate cleanup and development milestones as source commits on the 
 
 ## Release notes
 
-Compare against the previous public release, including published updates to it. Describe what people can now do and which visible problems were fixed, in German and English. Record workflow parameters, tile sizes and individual preset settings in the technical documentation. Keep those details out of release notes unless Christoph explicitly requests them.
+Compare against the previous public release, including published updates to it. Describe what people can now do and which visible problems were fixed, in German first and English second, in the same file, docs/releases/<version>.md. Use this file for the public release description. Record workflow parameters, tile sizes and individual preset settings in the technical documentation. Keep those details out of release notes unless Christoph explicitly requests them.

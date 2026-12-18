@@ -134,7 +134,7 @@ jobs:
             test "$(gh release view v1.1 --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)')" = true
             gh release upload v1.1 release/* --clobber
           else
-            gh release create v1.1 --draft --target "$GITHUB_SHA" --title 'Dreamhild 1.1' --notes-file docs/release-1.1.md release/*
+            gh release create v1.1 --draft --target "$GITHUB_SHA" --title 'Dreamhild 1.1' --notes-file docs/releases/1.1.md release/*
           fi
           gh api "$(gh release view v1.1 --json apiUrl --jq .apiUrl)/assets" > assets.json
           python - <<'PY'

@@ -261,7 +261,7 @@ jobs:
             echo "v1.0 already exists; refusing to overwrite an existing release."
             exit 1
           fi
-          gh release create v1.0 --target "$GITHUB_SHA" --title "Dreamhild 1.0" --draft --notes-file docs/release-1.0.md release/Dreamhild_1.0_Windows_x64.zip release/SHA256SUMS.txt
+          gh release create v1.0 --target "$GITHUB_SHA" --title "Dreamhild 1.0" --draft --notes-file docs/releases/1.0.md release/Dreamhild_1.0_Windows_x64.zip release/SHA256SUMS.txt
           gh release view v1.0 --json assets,isDraft,tagName | jq -e '.isDraft and .tagName == "v1.0" and ([.assets[] | select(.size > 0) | .name] | sort == ["Dreamhild_1.0_Windows_x64.zip","SHA256SUMS.txt"])'
           gh release edit v1.0 --draft=false --latest
           gh release view v1.0 --json url,isDraft,assets | jq -e 'if .isDraft then error("Release is still draft") else .url end'

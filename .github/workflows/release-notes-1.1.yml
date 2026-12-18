@@ -2,7 +2,7 @@ name: Update Dreamhild 1.1 release notes
 on:
   push:
     branches: [main]
-    paths: [docs/release-1.1.md]
+    paths: [docs/releases/1.1.md]
 permissions:
   contents: write
 jobs:
@@ -17,6 +17,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release edit v1.1 --notes-file docs/release-1.1.md
+          gh release edit v1.1 --notes-file docs/releases/1.1.md
           gh release view v1.1 --json body --jq .body > /tmp/published-notes.md
-          python -c "from pathlib import Path; assert Path('/tmp/published-notes.md').read_text().rstrip() == Path('docs/release-1.1.md').read_text().rstrip()"
+          python -c "from pathlib import Path; assert Path('/tmp/published-notes.md').read_text().rstrip() == Path('docs/releases/1.1.md').read_text().rstrip()"
