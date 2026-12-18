@@ -76,7 +76,7 @@ def saved_variant(base, number, label, *, latent=False):
     method = PROCEDURES[1]
     rest = label
     for prefix, operation in [('LCM-Hires-Latent',LCM_LATENT), ('LCM-Hires-Upscaler',LCM_PIXEL), ('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
-                              ('UltimateSDUpscale',ULTIMATE), ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
+                              ('UltimateSDUpscale',ULTIMATE), ('Signature',CLASSIC), ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
         if label == prefix or label.startswith(prefix+'-'):
             method, rest = operation, label[len(prefix):].lstrip('-')
             break

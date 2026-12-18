@@ -65,7 +65,7 @@ SDXL_HIRES_VAE_TILES = dict(tile_size=512, overlap=64, temporal_size=64, tempora
 LATENT = 'Latent verfeinern und hochskalieren'
 LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
-CLASSIC = 'Hires Fix · Ultimate'
+CLASSIC = 'Hires Fix · Ultimate'  # Stable key for saved presets.
 ULTIMATE = 'Ultimate SD Upscale'
 TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
@@ -142,7 +142,7 @@ METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Nur hochskalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
-    CLASSIC: 'Hires Fix · Ultimate', ULTIMATE: ULTIMATE,
+    CLASSIC: 'Hires Fix · Signature', ULTIMATE: ULTIMATE,
     **{method: method for method in LCM_METHODS},
 }
 
@@ -342,7 +342,7 @@ def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",hei
     """Model-specific 2× refinement, tiled Siax pass and selectable output scaling."""
     key=recipe['model']
     if key not in ORIGINAL_HIRES:
-        raise ValueError(tr('Hires Fix · Ultimate ist nur für SD 1.5 verfügbar.'))
+        raise ValueError(tr('Hires Fix · Signature ist nur für SD 1.5 verfügbar.'))
     if fresh:
         graph=base_graph(recipe,files)
         del graph['99']

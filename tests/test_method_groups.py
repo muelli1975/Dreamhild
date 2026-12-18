@@ -34,7 +34,7 @@ class MethodGroups(unittest.TestCase):
                     expected = ['Base', 'Nur hochskalieren', 'Ultimate SD Upscale']
                 elif key in SD15:
                     expected = ['Base', 'Nur hochskalieren', 'Hires Fix · Upscaler',
-                                'Hires Fix · Latent', 'Ultimate SD Upscale', 'Hires Fix · Ultimate',
+                                'Hires Fix · Latent', 'Ultimate SD Upscale', 'Hires Fix · Signature',
                                 'LCM · Base', 'LCM · Hires Fix · Upscaler', 'LCM · Hires Fix · Latent']
                 else:
                     expected = ['Base', 'Nur hochskalieren', 'Hires Fix · Upscaler',

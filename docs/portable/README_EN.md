@@ -25,7 +25,7 @@ Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Upscale only**. Hires and
 
 **Refine faces and hands** and **Refine feet** are independent options on Windows for SD 1.5, SDXL, Illustrious and Pony. The original image model redraws detected faces at denoise 0.35, hands at 0.50 and feet at 0.40. Each processed region uses 20 steps. SAM ViT-B refines the face mask. Hands and feet use a rectangular mask with feathered edges. First use downloads the required detectors and extensions. Only foot refinement needs the foot detector (137 MB).
 
-The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Upscale only** refines before upscaling. **Hires Fix · Ultimate** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
+The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Upscale only** refines before upscaling. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
 
 **Ultimate SD Upscale** uses 4× UltraSharp to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.30 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
 

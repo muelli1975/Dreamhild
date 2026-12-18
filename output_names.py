@@ -66,7 +66,7 @@ def variant_label(recipe):
     if method == ULTIMATE:
         return 'UltimateSDUpscale' + suffix
     if method == CLASSIC:
-        return 'Ultimate' + suffix
+        return 'Signature' + suffix
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']
     if method == PROCEDURES[1]:
         return up

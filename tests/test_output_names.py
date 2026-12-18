@@ -38,7 +38,7 @@ class OutputNames(unittest.TestCase):
         hires = self.save((1536,1024),source=first.name,method=SD15_LATENT)
         self.assertEqual(hires.name,'20261212_001_DreamShaper8_01_Hires_1536x1024.png')
         self.assertEqual(self.save((3240,2160),source=first.name,method=CLASSIC).name,
-                         '20261212_001_DreamShaper8_02_Ultimate_3240x2160.png')
+                         '20261212_001_DreamShaper8_02_Signature_3240x2160.png')
         scaled = self.save((3240,2160),original_base=first.name,source=hires.name,
                            method=PROCEDURES[1],upscaler='ultra')
         self.assertEqual(scaled.name,'20261212_001_DreamShaper8_03_UltraSharp-4x_3240x2160.png')
@@ -52,8 +52,8 @@ class OutputNames(unittest.TestCase):
         existing.write_bytes(b'preserve')
         (self.folder/'20261212_9999_Notes.png').touch()
         base = stem + '_00_Base_768x512.png'
-        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_100_Ultimate_768x512.png')
-        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_101_Ultimate_768x512.png')
+        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_100_Signature_768x512.png')
+        self.assertEqual(self.save(source=base,method=CLASSIC).name,stem+'_101_Signature_768x512.png')
         self.assertTrue(self.save(model='dream').name.startswith('20261212_1000_'))
         self.assertEqual(existing.read_bytes(),b'preserve')
 
@@ -84,7 +84,7 @@ class OutputNames(unittest.TestCase):
         with patch('language._current','en'):
             result=self.save(source=base.name,method='lut',lut=dict(id='portra160nc',strength=60))
             self.assertIn('_05_LUT-Soft-Analog-60_',result.name)
-            self.assertIn('_06_Ultimate_',self.save(source=base.name,method=CLASSIC).name)
+            self.assertIn('_06_Signature_',self.save(source=base.name,method=CLASSIC).name)
 
     def test_labels(self):
         for names, choices in ((MODEL_NAMES,MODELS),(UPSCALER_NAMES,UPSCALERS)):
@@ -103,7 +103,7 @@ class OutputNames(unittest.TestCase):
     def test_separate_upscaler_names(self):
         self.assertEqual(variant_label(dict(method=SD15_PIXEL,upscaler='remacri',final_upscaler='seedvr')),
                          'Hires-Remacri-SeedVR2-3B-INT8')
-        self.assertEqual(variant_label(dict(method=CLASSIC,final_upscaler='vosr')), 'Ultimate-VOSR-2.0')
+        self.assertEqual(variant_label(dict(method=CLASSIC,final_upscaler='vosr')), 'Signature-VOSR-2.0')
 
     def test_concurrent_saves_do_not_reuse_numbers(self):
         with ThreadPoolExecutor(max_workers=6) as pool:

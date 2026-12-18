@@ -1969,9 +1969,9 @@ def check_interface():
             first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',cyber='NickelbackFS 4×')[key]
             assert method_groups(key)[0][1][-1] == CLASSIC
             menu,index = app.method_menu.choices[CLASSIC]
-            assert menu.entrycget(index,'label') == 'Hires Fix · Ultimate'
+            assert menu.entrycget(index,'label') == 'Hires Fix · Signature'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
-            assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
+            assert 'Kacheldurchgang mit Siax' in app.method_hint(CLASSIC)
             assert app.summary.get() == tr('Ausgabe  {} × {} px',3240,2160)
             assert 'UltraSharp' in app.method_hint(CLASSIC)
             from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
@@ -2003,7 +2003,7 @@ def check_interface():
                     win.update()
                     app.scaling.master.master.yview_moveto(1)
                     win.update()
-                    snapshot(win,folder/'Dreamhild-Ultimate-Hires.png')
+                    snapshot(win,folder/'Dreamhild-Signature-Hires.png')
         assert app.prompt_tabs['Negativ'].winfo_ismapped()==(key not in DISTILLED)
         if key in SD15 or key=='jug':
             app.profile_menu.invoke(0)

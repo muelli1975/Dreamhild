@@ -1617,7 +1617,7 @@ class App:
         if method == CLASSIC:
             checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
-            hint = tr('Auf {} abgestimmt. Mit {} auf die doppelte Grundgröße verfeinern, dann mit Ultimate SD Upscale (Siax) um 1,5× vergrößern.',checkpoint,first)
+            hint = tr('Für ein persönliches Projekt entwickelt. Bei {} vergrößert {} das Grundbild auf die doppelte Breite und Höhe. Nach der Verfeinerung des ganzen Bildes folgt der Kacheldurchgang mit Siax auf die dreifache Breite und Höhe.',checkpoint,first)
             if output == height*3:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
             final = self.final_up.get() if output > height*3 else 'Lanczos'
@@ -1664,7 +1664,7 @@ class App:
         if method == PROCEDURES[1]:
             timing = tr('Die Korrektur erfolgt vor dem Hochskalieren.')
         elif method == CLASSIC:
-            timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Ultimate-Kacheldurchgang.')
+            timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Siax-Kacheldurchgang.')
         else:
             timing = tr('Die Korrektur erfolgt nach dem letzten Hires-Samplerschritt.')
         return ' '.join((action, timing, tr('Die fertige Variante enthält die Korrektur. Das Grundbild bleibt zum Vergleich erhalten.')))
