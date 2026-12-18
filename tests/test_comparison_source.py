@@ -68,7 +68,7 @@ class ComparisonSource(unittest.TestCase):
                     app.canvas.divider = .37
                     choose(1)
                     self.assertIn('Signature', app.reference_menu.entrycget(1, 'label'))
-                    self.assertEqual(app.reference_button.cget('text'), '01 · Hires Fix · Signature')
+                    self.assertEqual(app.reference_title,app.reference_menu.entrycget(1,'label'))
                     self.assertEqual(app.variant[0], second)
                     self.assertEqual(app.canvas.left.getpixel((0,0)), (255,0,0))
                     self.assertEqual(app.canvas.right.getpixel((0,0)), (0,128,0))
@@ -151,4 +151,58 @@ class ComparisonSource(unittest.TestCase):
             self.assertIsNone(app.reference_image)
             self.assertFalse(app.reference_button.winfo_ismapped())
             self.assertIs(app.canvas.left, app.base_image)
+            from dreamhild_workflows import LATENT_TWO_PASS, UPSCALERS
+            new_base = make_base(Path(temp), key='jug', seed=13)
+            detailed = make_variant(new_base, method=LATENT_TWO_PASS, detail=True, final_upscaler='seedvr')
+            other = make_variant(new_base, method=LATENT_TWO_PASS, final_upscaler='ultra')
+            open_image(other)
+            for lang in ('de','en'):
+                app.change_language(lang)
+                choose(1)
+                name = app.reference_menu.entrycget(1, 'label')
+                self.assertEqual(app.results[1][1][0], detailed)
+                self.assertEqual(app.reference_title, name)
+                app.history.current(1)
+                app.select_variant()
+                self.assertEqual(app.history.title, name)
+                self.assertIn(tr('Gesichter und Hände'), name)
+                self.assertIn(UPSCALERS['seedvr'], name)
+                probe = ttk.Menubutton(window, text=name, width=0, style=app.prompts_button.cget('style'))
+                window.geometry(f'{window.minsize()[0]}x740')
+                window.update()
+                compact = app.reference_button.winfo_width()
+                if compact < probe.winfo_reqwidth():
+                    visible = app.reference_button.cget('text')
+                    self.assertTrue(visible.endswith('…'))
+                    self.assertTrue(name.startswith(visible[:-1]))
+                self.assertEqual(app.reference_menu.entrycget(1,'label'),name)
+                self.assertEqual(app.history['values'][1], name)
+                if app.history.text_font.measure(name) > app.history.winfo_width() - app.history.inset:
+                    self.assertTrue(app.history.get().endswith('…'))
+                    self.assertTrue(name.startswith(app.history.get()[:-1]))
+                self.assertEqual(app.history.current(), 1)
+                # Posting must retain the real index even when the closed field
+                # contains only its shortened display text.
+                if window.tk.call('tk','windowingsystem') != 'aqua':
+                    combo = str(app.history)
+                    window.tk.call('ttk::combobox::Post',combo)
+                    lb = window.tk.call('ttk::combobox::PopdownWindow',combo) + '.f.l'
+                    self.assertEqual(window.tk.call(lb,'get',1),name)
+                    self.assertEqual(tuple(map(int,window.tk.call(lb,'curselection'))),(1,))
+                    window.tk.call('ttk::combobox::Unpost',combo)
+                    window.tk.call('ttk::combobox::SelectEntry',combo,2)
+                    window.update()
+                    self.assertEqual(app.variant[0],other)
+                    self.assertEqual(app.history.current(),2)
+                    app.history.current(1)
+                    app.select_variant()
+                window.geometry(f'{window.winfo_screenwidth()}x740+0+0')
+                window.update()
+                self.assertGreater(app.reference_button.winfo_width(), compact)
+                if app.canvas.winfo_width() >= probe.winfo_reqwidth() + app.export_button.winfo_reqwidth() + app.open_image_button.master.winfo_reqwidth() + 4:
+                    self.assertGreaterEqual(app.reference_button.winfo_width(), probe.winfo_reqwidth())
+                    self.assertEqual(app.reference_button.cget('text'), name)
+                if app.history.text_font.measure(name) <= app.history.winfo_width() - app.history.inset:
+                    self.assertEqual(app.history.get(),name)
+                probe.destroy()
             app.engine.stop()

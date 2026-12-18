@@ -90,6 +90,62 @@ def processing_settings(settings):
             for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
 
 
+def fit_result_name(title, measure, width):
+    if measure(title) <= width:
+        return title
+    if measure('…') > width:
+        return ''
+    low, high = 0, len(title)
+    while low < high:
+        mid = (low + high + 1) // 2
+        if measure(title[:mid] + '…') <= width:
+            low = mid
+        else:
+            high = mid - 1
+    return title[:low].rstrip() + '…'
+
+
+class ResultCombobox(ttk.Combobox):
+    """Keep the native list and selected index independent of the visible caption."""
+    def __init__(self, parent):
+        super().__init__(parent, state='disabled', width=6, postcommand=self.prepare_native_selection)
+        self.selected = -1
+        self.title = ''
+        self.text_font = font.Font(root=self, font=self.cget('font'))
+        self.inset = self.winfo_reqwidth() - 6 * self.text_font.measure('0')
+        self.bind('<Configure>', self.fit_caption)
+        self.bind('<<ComboboxSelected>>', self.capture_selection)
+        # Native wheel scrolling and the popdown look up the current full value.
+        for event in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+            self.bind(event, self.prepare_native_selection)
+
+    def prepare_native_selection(self, _event=None):
+        if self.selected >= 0 and self.get() != self.title:
+            super().current(self.selected)
+            self.after_idle(self.fit_caption)
+
+    def capture_selection(self, _event=None):
+        self.selected = super().current()
+        self.title = self.get()
+        self.fit_caption()
+
+    def current(self, newindex=None):
+        if newindex is None:
+            return self.selected
+        super().current(newindex)
+        self.capture_selection()
+
+    def set(self, value):
+        super().set(value)
+        self.capture_selection()
+
+    def fit_caption(self, _event=None):
+        text = fit_result_name(self.title, self.text_font.measure, self.winfo_width() - self.inset)
+        if self.get() != text:
+            super().set(text)
+        self.xview_moveto(0)
+
+
 class App:
     def __init__(self, win):
         self.win=win
@@ -483,7 +539,7 @@ class App:
         view_head = ttk.Frame(right)
         view_head.grid(row=0,column=0,sticky='ew',pady=(0,5))
         view_labels = ttk.Frame(view_head)
-        view_labels.grid(row=0,column=0,sticky='w')
+        view_labels.grid(row=0,column=0,sticky='ew')
         self.view_title = label(view_labels,tr('Vorschau'),True)
         self.view_title.grid(row=0,column=0,sticky='w')
         self.reference_button = ttk.Menubutton(view_labels, style='Prompt.Input.TMenubutton')
@@ -498,9 +554,18 @@ class App:
             samples.extend(f'99999 · {text}' for text in (name, ENGLISH.get(name, name)))
         self.reference_button.configure(width=ceil(max(reference_font.measure(s) for s in samples)
                                                    / reference_font.measure('0')) + 1)
-        view_labels.columnconfigure(0, minsize=self.reference_button.winfo_reqwidth())
-        view_labels.rowconfigure(0, minsize=self.reference_button.winfo_reqheight())
-        attach_tooltip(self.reference_button, lambda:tr('Linkes Vergleichsbild auswählen.'))
+        view_labels.configure(width=self.reference_button.winfo_reqwidth(), height=self.reference_button.winfo_reqheight())
+        view_labels.grid_propagate(False)
+        view_labels.columnconfigure(0, weight=1)
+        view_labels.rowconfigure(0, weight=1)
+        self.reference_button.configure(width=0, text='0')
+        self.reference_font = reference_font
+        self.reference_inset = self.reference_button.winfo_reqwidth() - reference_font.measure('0')
+        self.reference_title = 'Base'
+        self.reference_button.bind('<Configure>', self.fit_reference_title)
+        attach_tooltip(self.reference_button, lambda: self.reference_title
+                       if self.reference_button.cget('text') != self.reference_title else tr('Linkes Vergleichsbild auswählen.'),
+                       wrap_to_screen=True)
         view_head.columnconfigure(0,weight=1)
         image_actions = ttk.Frame(view_head)
         image_actions.grid(row=0,column=1,sticky='e')
@@ -550,13 +615,11 @@ class App:
         tools = ttk.Frame(nav)
         tools.grid(row=0,column=3,sticky='ew',padx=(6,0))
         tools.columnconfigure(0,weight=1)
-        self.history = ttk.Combobox(tools,state='disabled',width=6)
+        self.history = ResultCombobox(tools)
         self.history.grid(row=0,column=0,sticky='ew')
-        self.history.bind('<<ComboboxSelected>>',self.select_variant)
-        def result_hint():
-            label = self.history.get()
-            return label if field_font.measure(label) + 24 > self.history.winfo_width() else ''
-        attach_tooltip(self.history,result_hint)
+        self.history.bind('<<ComboboxSelected>>',self.select_variant,add='+')
+        attach_tooltip(self.history, lambda: self.history.title if self.history.get() != self.history.title else '',
+                       wrap_to_screen=True)
         self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
         self.info_button.configure(style='ResultInfo.Input.TButton')
         self.info_button.grid(row=0,column=1,padx=(4,0))
@@ -2253,15 +2316,25 @@ class App:
                 choices[index] = int(match[1]) if match else variant[1].get('file_number', len(choices) + 1)
         return choices
 
+    def reference_label(self, index, number):
+        base, variant = self.results[index]
+        label = self.result_label(base, variant, self.result_sizes[index])
+        return label if 'file_number' in variant[1] else f'{number:02d} · {label}'
+
+    def fit_reference_title(self, _event=None):
+        title = fit_result_name(self.reference_title, self.reference_font.measure,
+                                self.reference_button.winfo_width() - self.reference_inset)
+        if self.reference_button.cget('text') != title:
+            self.reference_button.configure(text=title)
+
     def update_reference_selector(self):
         variants = self.reference_variants()
         if self.base and len(variants) >= 2:
             title = 'Base'
             if self.reference_index is not None:
-                method = self.results[self.reference_index][1][1]['method']
-                name = 'LUT' if method == 'lut' else METHOD_NAMES.get(method, 'Variante')
-                title = f'{variants[self.reference_index]:02d} · {tr(name)}'
-            self.reference_button.configure(text=title)
+                title = self.reference_label(self.reference_index, variants[self.reference_index])
+            self.reference_title = title
+            self.fit_reference_title()
             self.view_title.grid_remove()
             self.reference_button.grid(row=0, column=0, sticky='ew')
         else:
@@ -2277,11 +2350,8 @@ class App:
 
         self.reference_menu.add_choice('Base', '', lambda:self.select_reference(base, None), menu=self.reference_menu,
                                        state=choice_state(None))
-        labels = self.history['values']
         for index, number in self.reference_variants().items():
-            label = labels[index]
-            if 'file_number' not in self.results[index][1][1]:
-                label = f'{number:02d} · {label}'
+            label = self.reference_label(index, number)
             self.reference_menu.add_choice(label, str(index), lambda i=index:self.select_reference(base, i),
                                            menu=self.reference_menu, state=choice_state(index))
         self.reference_menu.update_marks()

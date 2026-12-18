@@ -96,7 +96,7 @@ def set_control_state(widget, state):
         widget.configure(state=state)
 
 
-def attach_tooltip(widget, text):
+def attach_tooltip(widget, text, *, wrap_to_screen=False):
     """Use the delayed tooltip treatment from StereoFine."""
     pending = None
     window = None
@@ -119,7 +119,8 @@ def attach_tooltip(widget, text):
         window = tk.Toplevel(widget)
         window.withdraw()
         window.overrideredirect(True)
-        tk.Label(window, text=message, justify='left', bg=PANEL_BG, fg=TEXT, padx=10, pady=8).pack()
+        tk.Label(window, text=message, justify='left', bg=PANEL_BG, fg=TEXT, padx=10, pady=8,
+                 wraplength=max(1, widget.winfo_screenwidth() - 30) if wrap_to_screen else 0).pack()
         window.update_idletasks()
         x = min(widget.winfo_rootx(), widget.winfo_screenwidth() - window.winfo_reqwidth())
         y = widget.winfo_rooty() + widget.winfo_height() + 6
