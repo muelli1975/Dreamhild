@@ -1,4 +1,4 @@
-# Dreamhild 1.0 · Plattformen
+# Dreamhild 1.1 · Plattformen
 
 | Zielplattform | Start | Bildgenerierung | Prompt-Assistenz |
 | --- | --- | --- | --- |

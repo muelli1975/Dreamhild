@@ -4,7 +4,7 @@
 
 Dreamhild is a portable application for generating images locally with ComfyUI. Choose an image model, write a prompt and generate a base image. You can refine or upscale the result, compare variants side by side and save a colour look. An optional local prompt assistant helps draft image descriptions.
 
-Version 1.0 supports Windows x64, macOS 15 or later on Apple Silicon, and Ubuntu 24.04 x86-64. Available model families depend on the platform. [Platform overview](docs/platform-compatibility.md)
+Version 1.1 supports Windows x64, macOS 15 or later on Apple Silicon, and Ubuntu 24.04 x86-64. Available model families depend on the platform. [Platform overview](docs/platform-compatibility.md)
 
 ## Quick start
 

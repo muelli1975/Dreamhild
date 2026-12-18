@@ -1,0 +1,148 @@
+name: Publish Dreamhild 1.1
+on:
+  push:
+    branches: [checks/tiled-1.1]
+    paths: [.github/workflows/publish-1.1.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: dreamhild-release-1-1
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filename: Dreamhild_1.1_Linux_x64.tar.gz
+            compute: cpu
+          - os: macos-15
+            filename: Dreamhild_1.1_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Build native portable package
+        run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
+      - name: Test source contracts with the packaged interpreter
+        run: |
+          gui=()
+          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a); fi
+          "${gui[@]}" package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp LICENSE "$root/LICENSE"
+          while IFS= read -r -d '' file; do
+            cmp "$file" "$root/_internal/$file"
+          done < <(find notices -type f -print0)
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Verify the packaged Hires nodes and platform version
+        run: |
+          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+          if [[ $RUNNER_OS == macOS ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.1
+  publish:
+    needs: native
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      WINDOWS_RUN: '50385773324'
+      WINDOWS_SOURCE: a83f99f1b530ad82fb8b98c69ff83bcb875a0d52
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm the tested Windows source and build
+        run: |
+          set -eu
+          gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN" | jq -e --arg sha "$WINDOWS_SOURCE" '.head_sha == $sha and .conclusion == "success"'
+          git diff --exit-code "$WINDOWS_SOURCE" HEAD -- '*.py' assets vendor notices requirements-build.txt LICENSE docs/portable docs/model-licenses.md docs/embeddings.md docs/generation-models.md docs/upscaler-licenses.md ':!tests'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50385773324
+          name: Dreamhild_1.1_Test_Windows_x64
+          path: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.1_macOS_AppleSilicon.zip
+          path: mac
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.1_Linux_x64.tar.gz
+          path: linux
+      - name: Publish the three checked packages together
+        run: |
+          set -euo pipefail
+          for directory in windows mac linux; do (cd "$directory" && sha256sum -c SHA256SUMS.txt); done
+          mkdir release
+          mv windows/Dreamhild_1.1_Test_Windows_x64.zip release/Dreamhild_1.1_Windows_x64.zip
+          mv mac/Dreamhild_1.1_macOS_AppleSilicon.zip linux/Dreamhild_1.1_Linux_x64.tar.gz release/
+          (cd release && sha256sum Dreamhild_* > SHA256SUMS.txt)
+          if gh release view v1.1 --json isDraft >/dev/null 2>&1; then
+            test "$(gh release view v1.1 --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)')" = true
+            gh release upload v1.1 release/* --clobber
+          else
+            gh release create v1.1 --draft --target "$GITHUB_SHA" --title 'Dreamhild 1.1' --notes-file docs/release-1.1.md release/*
+          fi
+          gh api "$(gh release view v1.1 --json apiUrl --jq .apiUrl)/assets" > assets.json
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          assets = {a['name']: a['digest'] for a in json.loads(Path('assets.json').read_text())}
+          expected = {}
+          for path in Path('release').iterdir():
+              with path.open('rb') as f:
+                  expected[path.name] = 'sha256:' + hashlib.file_digest(f, 'sha256').hexdigest()
+          assert len(expected) == 4 and assets == expected, (assets, expected)
+          PY
+          gh release edit v1.1 --draft=false --latest
+          gh release view v1.1 --json isDraft,isPrerelease,url --jq 'if .isDraft or .isPrerelease then error("Release not public") else .url end'
