@@ -4,7 +4,7 @@
 
 ## Quellen und Workflows
 
-Die Schritte sind die tatsächlichen Inferenzschritte. Die destillierten neuen Modelle verwenden CFG 1; ein negativer Prompt wäre wirkungslos. Für diese Modelle stehen **Base**, **Nur skalieren** und **Ultimate SD Upscale** zur Wahl. Ultimate SD Upscale verwendet für die Kachelverfeinerung dieselben Sampler, Scheduler und Schrittzahlen wie das jeweilige Modellprofil. Die Kacheln werden bei doppelter Grundgröße mit Denoise 0,30 verfeinert. Die Ausgabegröße ist separat wählbar. Die exakten Dateinamen, Byte-Größen, SHA-256-Prüfsummen und festgeschriebenen Quellrevisionen befinden sich in `assets/downloads.json`.
+Die Schritte sind die tatsächlichen Inferenzschritte. Die destillierten neuen Modelle verwenden CFG 1; ein negativer Prompt wäre wirkungslos. Für diese Modelle stehen **Base**, **Nur skalieren** und **Ultimate SD Upscale** zur Wahl. Ultimate SD Upscale verwendet für die Kachelverfeinerung dieselben Sampler, Scheduler und Schrittzahlen wie das jeweilige Modellprofil. Die Kacheln werden bei doppelter Grundgröße mit Denoise 0,25 verfeinert. Die Ausgabegröße ist separat wählbar. Die exakten Dateinamen, Byte-Größen, SHA-256-Prüfsummen und festgeschriebenen Quellrevisionen befinden sich in `assets/downloads.json`.
 
 | Modell | Modell-/Downloadquelle | ComfyUI / Sampling | Basisgröße |
 |---|---|---|---|

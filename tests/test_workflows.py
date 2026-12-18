@@ -85,12 +85,12 @@ class Workflows(unittest.TestCase):
                             self.assertEqual(graph['13'], base['13'])
                             self.assertEqual(graph['14'], base['14'])
                             self.assertEqual(graph['15']['class_type'], 'Flux2Scheduler')
-                            self.assertEqual(graph['15']['inputs']['steps'], 13)
-                            self.assertEqual(graph['16']['inputs']['step'], 9)
+                            self.assertEqual(graph['15']['inputs']['steps'], 16)
+                            self.assertEqual(graph['16']['inputs']['step'], 12)
                             self.assertEqual(params['sigmas'], ['16', 1])
                         else:
                             self.assertEqual(params['steps'], steps.get(key, 20))
-                            self.assertEqual(params['denoise'], .30)
+                            self.assertEqual(params['denoise'], .25)
                             for field in ('model', 'positive', 'negative', 'sampler_name', 'scheduler', 'cfg'):
                                 self.assertEqual(params[field], base['6']['inputs'][field])
                         if factor == 2:

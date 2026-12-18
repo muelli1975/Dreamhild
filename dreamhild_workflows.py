@@ -377,7 +377,7 @@ def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, ta
     sampling = graph.pop('6')['inputs']
     del graph['5'], graph['99']
     tile = 512 if key in SD15 else 1024
-    denoise = .30
+    denoise = .25
     graph['8'] = node('LoadImage', image=filename)
     if key == 'flux':
         # FLUX.2 Klein uses a resolution-dependent Flux2Scheduler. Match

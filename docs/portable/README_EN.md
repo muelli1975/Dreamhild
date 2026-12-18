@@ -29,7 +29,7 @@ The base image is kept for comparison. With either or both options, **Base** als
 
 **Hires Fix · Signature** uses 20 steps per tile at 0.20 denoise for the final Siax pass in all four SD 1.5 profiles.
 
-**Ultimate SD Upscale** uses the selected Hires upscaler (4× UltraSharp by default) to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.30 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
+**Ultimate SD Upscale** uses the selected Hires upscaler (4× UltraSharp by default) to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.25 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
 
 **Hires Fix · Upscaler** refines the upscaled image with the selected image model: at a height of 2160 px for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. Select an output upscaler for larger targets. Smaller exports use Lanczos. **Hires Fix · Latent** refines in latent space.
 
