@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from PIL import Image
 from app import App
+from language import tr
 from dreamhild_workflows import SIGNATURE, SD15_PIXEL
 from test_groups import make_base, make_variant
 
@@ -51,6 +52,17 @@ class ComparisonSource(unittest.TestCase):
                     self.assertGreaterEqual(app.reference_button.winfo_width(), probe.winfo_reqwidth())
                     probe.destroy()
                     geometry = app.reference_button.winfo_width(), app.canvas.winfo_geometry()
+                    for active in (False, True, False):
+                        app.look_controls.enabled.set(active)
+                        app.look_controls.refresh()
+                        window.update()
+                        caption = app.compare_title
+                        self.assertEqual(caption.cget('text'), tr('LUT-Vorschau' if active else 'Variante'))
+                        self.assertEqual(caption.winfo_rootx() + caption.winfo_width(),
+                                         app.canvas.winfo_rootx() + app.canvas.winfo_width())
+                        self.assertGreaterEqual(caption.winfo_rootx(),
+                                                app.export_button.winfo_rootx() + app.export_button.winfo_width())
+                        self.assertEqual((app.reference_button.winfo_width(), app.canvas.winfo_geometry()), geometry)
                     app.canvas.set_zoom(True)
                     app.canvas.divider = .37
                     choose(1)
@@ -70,6 +82,19 @@ class ComparisonSource(unittest.TestCase):
                     self.assertEqual(app.canvas.divider,.37)
                     choose('')
                     self.assertIs(app.canvas.left,app.base_image)
+            # A newly generated variant keeps the ordinary result label while the
+            # comparison menu uses its on-disk number, including gaps in the series.
+            fresh = make_variant(base, method=SD15_PIXEL, upscaler='ultra')
+            numbered = fresh.with_name(fresh.name.replace('_03_', '_07_'))
+            fresh.rename(numbered)
+            recipe = dict(app.results[2][1][1])
+            recipe.pop('file_number')
+            with Image.open(numbered) as source:
+                app.accept_variant((numbered, recipe, 1.0), source.copy())
+            self.assertFalse(app.history['values'][3].startswith('07 · '))
+            self.assertEqual(app.reference_variants()[3], 7)
+            app.fill_reference_menu()
+            self.assertTrue(app.reference_menu.entrycget(3, 'label').startswith('07 · '))
             choose(2)
             open_image(make_base(Path(temp), seed=12))
             self.assertIsNone(app.reference_image)

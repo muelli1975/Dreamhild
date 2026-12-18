@@ -493,8 +493,13 @@ class App:
         view_labels.columnconfigure(0, minsize=self.reference_button.winfo_reqwidth())
         view_labels.rowconfigure(0, minsize=self.reference_button.winfo_reqheight())
         attach_tooltip(self.reference_button, lambda:tr('Linkes Vergleichsbild auswählen.'))
-        self.compare_title = label(view_labels,'',muted=True)
-        self.compare_title.grid(row=0,column=1,sticky='w',padx=6)
+        self.compare_title = label(view_head, '', muted=True)
+        self.compare_title.configure(anchor='e')
+        self.compare_title.grid(row=0, column=3, sticky='e', padx=(6, 0))
+        caption_font = font.nametofont('TkDefaultFont', root=win)
+        captions = ('Base', 'Variante', ENGLISH['Variante'], 'LUT-Vorschau', ENGLISH['LUT-Vorschau'])
+        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + 6
+        view_head.columnconfigure(3, minsize=caption_width)
         view_head.columnconfigure(0,weight=1)
         image_actions = ttk.Frame(view_head)
         image_actions.grid(row=0,column=1,sticky='e')
@@ -507,11 +512,11 @@ class App:
         self.export_button.grid(row=0,column=2,sticky='e',padx=(4,0))
         attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
         def fit_image_actions(_event=None):
-            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 10
+            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + caption_width + 10
             compact = view_head.winfo_width() < required
             if int(image_actions.grid_info()['row']) != int(compact):
                 image_actions.grid_configure(row=int(compact),column=0 if compact else 1,
-                                             columnspan=3 if compact else 1,pady=(4 if compact else 0,0))
+                                             columnspan=4 if compact else 1,pady=(4 if compact else 0,0))
         view_head.bind('<Configure>',fit_image_actions)
         image_actions.bind('<Configure>',fit_image_actions)
         view_labels.bind('<Configure>',fit_image_actions)
@@ -604,7 +609,7 @@ class App:
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
-                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
+                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + caption_width + 4)
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
             if minimum != win.minsize()[0]:
@@ -1347,10 +1352,6 @@ class App:
         base, base_image = self.job_source or (self.base, self.base_image)
         if base is None:
             return
-        match = variant_pattern(result_group(base[0])).fullmatch(result[0].name)
-        if match:
-            path, recipe, elapsed = result
-            result = (path, dict(recipe, file_number=int(match[1])), elapsed)
         self.add_result(base, result, image.size)
         if self.follow_latest:
             self.look_controls.load_input(use_kept=result[1]['method']!='lut')
@@ -2215,9 +2216,13 @@ class App:
 
     def reference_variants(self):
         choices = {}
+        if self.base is None:
+            return choices
+        pattern = variant_pattern(result_group(self.base[0]))
         for index, (base, variant) in enumerate(self.results):
             if variant and base == self.base:
-                choices[index] = variant[1].get('file_number', len(choices) + 1)
+                match = pattern.fullmatch(Path(variant[0]).name)
+                choices[index] = int(match[1]) if match else variant[1].get('file_number', len(choices) + 1)
         return choices
 
     def update_reference_selector(self):
