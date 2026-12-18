@@ -3,7 +3,7 @@ import re
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
-from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, CLASSIC, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, CLASSIC, ULTIMATE, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 from seeds import png_values, _json_object
 from storage import CAT
 from pathlib import Path
@@ -76,7 +76,7 @@ def saved_variant(base, number, label, *, latent=False):
     method = PROCEDURES[1]
     rest = label
     for prefix, operation in [('LCM-Hires-Latent',LCM_LATENT), ('LCM-Hires-Upscaler',LCM_PIXEL), ('Hires-2-Pass',LATENT_TWO_PASS), ('Hires',SD15_LATENT if sd15 else LATENT),
-                              ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
+                              ('UltimateSDUpscale',ULTIMATE), ('Ultimate',CLASSIC), ('DMD2',TURBO), ('Refine',PROCEDURES[2])]:
         if label == prefix or label.startswith(prefix+'-'):
             method, rest = operation, label[len(prefix):].lstrip('-')
             break
@@ -96,7 +96,7 @@ def saved_variant(base, number, label, *, latent=False):
         return dict(method='view', file_number=number, saved_label=label)
     if method == SD15_LATENT and keys and not latent:
         method = SD15_PIXEL
-    if keys and method != CLASSIC:
+    if keys and method not in (CLASSIC, ULTIMATE):
         recipe['upscaler'] = keys.pop(0)
     if keys:
         recipe['final_upscaler'] = keys[0]

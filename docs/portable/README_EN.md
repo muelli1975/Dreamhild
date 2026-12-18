@@ -27,6 +27,8 @@ Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Upscale only**. Hires and
 
 The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Upscale only** refines before upscaling. **Hires Fix · Ultimate** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
 
+**Ultimate SD Upscale** uses 4× UltraSharp to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.30 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
+
 **Hires Fix · Upscaler** refines the upscaled image with the selected image model: at a height of 2160 px for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. Select an output upscaler for larger targets. Smaller exports use Lanczos. **Hires Fix · Latent** refines in latent space.
 
 SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Upscaler** and **LCM · Hires Fix · Latent**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. Negative prompts have no effect. The conventional methods are unchanged.

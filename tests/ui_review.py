@@ -17,7 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
 from builtin_presets import preset_key
 import upscale_sizes
-from dreamhild_workflows import BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
+from dreamhild_workflows import ULTIMATE, BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -157,6 +157,15 @@ def check_method_menu(app, win, sizes, folder):
                             app.height.set(upscale_sizes.UHD_8K)
                             assert app.output_height() == 4320
                             app.height.set(upscale_sizes.UHD)
+                        if method == ULTIMATE:
+                            assert not app.upbox.winfo_ismapped()
+                            app.height.set(WORK_SIZE)
+                            assert app.final_box.instate(['disabled'])
+                            assert app.final_box.cget('text') == tr('Direkt speichern')
+                            app.height.set(upscale_sizes.UHD_8K)
+                            assert app.final_box.instate(['!disabled'])
+                            assert 'UltraSharp' in app.method_hint(ULTIMATE)
+                            app.height.set(upscale_sizes.UHD)
                         if method == PROCEDURES[2]:
                             assert app.up_label.cget('text') == tr('Hires-Upscaler')
                             assert app.final_label.cget('text') == tr('Ausgabe-Upscaler')
@@ -180,7 +189,7 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
-            assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+            assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
     app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
     assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == 'Lanczos'
     # Only the smaller source needs an output upscaler at the same target height.
@@ -1704,8 +1713,8 @@ def check_interface():
     win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-    assert app.method_menu.index('end') == 1
+    assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
+    assert app.method_menu.index('end') == 2
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']

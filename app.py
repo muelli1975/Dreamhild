@@ -41,7 +41,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, BASE_METHODS, DETAIL_MODELS, LATENT, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import CLASSIC, ULTIMATE, BASE_METHODS, DETAIL_MODELS, LATENT, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -1290,7 +1290,9 @@ class App:
             return f"{number}LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
         method=recipe['method']
         label = tr(METHOD_NAMES.get(method, method))
-        if method == CLASSIC:
+        if method == ULTIMATE:
+            label += ' · ' + UPSCALERS['ultra']
+        elif method == CLASSIC:
             label += ' · ' + ORIGINAL_HIRES[recipe['model']].first + ' → Siax'
         else:
             up=recipe.get('upscaler')
@@ -1605,6 +1607,13 @@ class App:
             return str(exc)
         output = dimensions[1]
         target = '{} × {} px'.format(*dimensions)
+        if method == ULTIMATE:
+            work_w, work_h = hires_size(method, width, height)
+            hint = tr('Mit UltraSharp auf {} × {} px skalieren und kachelweise verfeinern.', work_w, work_h)
+            if output == work_h:
+                return hint + ' ' + tr('Bei {} direkt speichern.', target)
+            final = self.final_up.get() if output > work_h else 'Lanczos'
+            return hint + ' ' + tr('Ausgabe mit {} · {}', final, target)
         if method == CLASSIC:
             checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
@@ -1722,7 +1731,7 @@ class App:
         if not self.busy:
             self.start.configure(text=tr('Hochskalieren' if single else 'Start'),state='disabled' if error else 'normal')
         ordinary = ordinary_method(method)
-        separate_output = method in (*SD15_HIRES,CLASSIC,PROCEDURES[2])
+        separate_output = method in (*SD15_HIRES,CLASSIC,ULTIMATE,PROCEDURES[2])
         if target or shared_targets:
             self.scaling.grid()
         else:
@@ -1735,7 +1744,7 @@ class App:
             up_label = 'Ausgabe-Upscaler'
         self.up_label.configure(text=tr(up_label))
         for control in (self.up_label,self.upbox):
-            if ordinary in (CLASSIC,SD15_LATENT):
+            if ordinary in (CLASSIC,ULTIMATE,SD15_LATENT):
                 control.grid_remove()
             else:
                 control.grid()
@@ -1869,9 +1878,10 @@ class App:
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method in LCM_METHODS:keys.append('lcm')
         if method==CLASSIC:keys.append(recipe['model']+'_hires')
+        elif method == ULTIMATE:keys.append('ultra')
         elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height):keys.append(up)
         final_up = None
-        if ordinary in (SD15_PIXEL,CLASSIC,PROCEDURES[2]):
+        if ordinary in (SD15_PIXEL,CLASSIC,ULTIMATE,PROCEDURES[2]):
             final_up = output_scaler(method,recipe['width'],recipe['height'],height,
                                      identity(UPSCALERS,self.final_up.get()))
             if final_up and final_up!='lanczos' and final_up not in keys:
@@ -1879,7 +1889,7 @@ class App:
         applied_up = None
         if ordinary == PROCEDURES[2]:
             applied_up = up if uses_upscaler(method,*source_size,height) else 'lanczos'
-        elif method!=CLASSIC and (up in keys or ordinary==SD15_PIXEL):
+        elif method not in (CLASSIC, ULTIMATE) and (up in keys or ordinary==SD15_PIXEL):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]
@@ -1901,7 +1911,7 @@ class App:
                 render(store, files)
 
         def render(store, files):
-            self.engine.start(files,store.status,self.cancel)
+            self.engine.start(files,store.status,self.cancel,ultimate=method == ULTIMATE)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',(im,preview_size)))
             for n,(index,subject,current_seed) in enumerate(jobs,1):
