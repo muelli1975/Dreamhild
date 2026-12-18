@@ -557,6 +557,7 @@ class App:
             return label if field_font.measure(label) + 24 > self.history.winfo_width() else ''
         attach_tooltip(self.history,result_hint)
         self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
+        self.info_button.configure(style='ResultInfo.Input.TButton')
         self.info_button.grid(row=0,column=1,padx=(4,0))
         attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)

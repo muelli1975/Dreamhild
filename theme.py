@@ -163,6 +163,7 @@ def apply_theme(window):
         style.configure(input_style, padding=(5, 2))
     style.configure('Prompt.Input.TMenubutton', width=0, padding=(2, 2))
     style.configure('ModelReset.Input.TButton', foreground=GOLD_LIGHT)
+    style.configure('ResultInfo.Input.TButton', font=('Segoe UI Symbol', 12), anchor='center', padding=(5, 0))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])
