@@ -239,6 +239,15 @@ def main():
                 check_editor_translation(app,win)
             else:
                 check_method_menu(app,win,sizes,folder)
+                original = app.state()
+                menu, index = app.profile_menu.choices[preset_key('StereoFine')]
+                menu.invoke(index)
+                win.update()
+                assert app.profile.get() == preset_key('StereoFine')
+                assert not app.upbox.winfo_ismapped()
+                assert app.final_box.instate(['!disabled']) and app.final_box.cget('text') == 'SeedVR2 3B INT8'
+                app.restore(original)
+                win.update()
                 from language import tr
                 source = Path(temp)/'single.webp'
                 Image.new('RGB',(480,320),'green').save(source)
