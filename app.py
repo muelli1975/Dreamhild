@@ -11,7 +11,8 @@ import shutil
 import sys
 import threading
 import tkinter as tk
-from tkinter import font, ttk, filedialog, messagebox, simpledialog
+from tkinter import font, ttk, filedialog
+import app_dialogs as messagebox
 import traceback
 import uuid
 from time import monotonic
@@ -106,6 +107,7 @@ class App:
         self.cancel=threading.Event()
         self.busy=False
         self.closing=False
+        self.restart_requested = False
         self.job_keys=()
         self.preloader=ModelDownloads(self)
         self.assistant=None
@@ -197,7 +199,7 @@ class App:
         self.update_compute_label()
         self.controls.append((self.compute_button,'normal'))
         grouped_options=dict(options,disabledforeground=GOLD)
-        self.profile_menu=SelectionMenu(self.profilebox,self.profile,**options)
+        self.profile_menu=SelectionMenu(self.profilebox,self.profile,postcommand=self.update_reset_entry,**options)
         self.profilebox.configure(menu=self.profile_menu)
         self.delete_menu=tk.Menu(self.profile_menu,**options)
         self.controls.append((self.profilebox,'normal'))
@@ -928,6 +930,8 @@ class App:
             for name in self.presets:
                 self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
+        menu.add_separator()
+        menu.add_command(label=tr('Alle Einstellungen zurücksetzen …'), command=self.reset_settings)
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=tr('Prompt übersetzen'),command=self.translate_prompt)
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
@@ -965,6 +969,30 @@ class App:
         if self.prompt_presets:
             prompts.add_cascade(label=tr('Eigenen Prompt löschen'),menu=self.delete_prompt_menu)
         menu.update_marks()
+
+    def update_reset_entry(self):
+        self.profile_menu.entryconfigure('end', state='normal' if self.can_reset_settings() else 'disabled')
+
+    def can_reset_settings(self):
+        return not (self.closing or self.busy or self.preloader.active or (self.assistant is not None and self.assistant.working))
+
+    def reset_settings(self):
+        if not self.can_reset_settings():
+            return
+        message = tr('Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.') + '\n\n' + tr('Der Chatverlauf wird gelöscht. Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.')
+        if not messagebox.askyesno(tr('Alle Einstellungen zurücksetzen?'), message, parent=self.win,
+                                   language=self.language, action=('Alles zurücksetzen', 'Reset all')):
+            return
+        try:
+            (ROOT / 'chat.json').unlink(missing_ok=True)
+            (ROOT / 'settings.json').unlink(missing_ok=True)
+        except OSError as exc:
+            messagebox.showerror(tr('Alle Einstellungen zurücksetzen'),
+                                 tr('Die Einstellungen konnten nicht zurückgesetzt werden.') + '\n' + str(exc), parent=self.win)
+            return
+        self.restart_requested = True
+        self.closing = True
+        self.finish_close()
 
     def persist(self):
         current=self.state()
@@ -1008,13 +1036,13 @@ class App:
             messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.',MAX_SEED),parent=self.win)
             return
         label='Name für den Prompt' if prompt_only else 'Name für das Preset'
-        name=(simpledialog.askstring(title,tr(label),parent=self.win) or '').strip()
+        name=(messagebox.askstring(title,tr(label),parent=self.win, language=self.language) or '').strip()
         if not name:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries and reserved_name(name,prompt_only=prompt_only):
             messagebox.showinfo(title,tr('Bitte einen eigenen Namen verwenden.'),parent=self.win)
             return
-        if name in entries and not messagebox.askyesno(title,tr('„{}“ ersetzen?',name),parent=self.win):
+        if name in entries and not messagebox.askyesno(title,tr('„{}“ ersetzen?',name),parent=self.win, language=self.language, action=('Ersetzen', 'Replace')):
             return
         self.change_saved(entries,name,state)
 
@@ -1022,7 +1050,7 @@ class App:
         if self.busy and not prompt_only:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries:return
-        if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win):
+        if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win, language=self.language, action=(('Prompt löschen', 'Delete prompt') if prompt_only else ('Preset löschen', 'Delete preset'))):
             self.change_saved(entries,name,None)
 
     def change_saved(self,entries,name,state):
@@ -1763,7 +1791,7 @@ class App:
         if self.preloader.active and overlapping.intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return
-        if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(LABELS[k] for k in missing),parent=self.win):
+        if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(LABELS[k] for k in missing),parent=self.win, language=self.language, action=('Vorbereiten', 'Prepare')):
             return
         self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
         look=self.look_controls.armed()
@@ -1956,7 +1984,7 @@ class App:
     def close(self):
         if self.closing:return
         if self.busy or self.preloader.active:
-            if not messagebox.askyesno('Dreamhild',tr('Laufende Aufträge beenden und das Fenster schließen?'),parent=self.win):
+            if not messagebox.askyesno('Dreamhild',tr('Laufende Aufträge beenden und das Fenster schließen?'),parent=self.win, language=self.language, action=('Beenden und schließen', 'Stop and close')):
                 return
             self.closing=True
             self.cancel.set()
@@ -1967,9 +1995,10 @@ class App:
 
     def finish_close(self):
         if self.assistant is not None:
-            self.assistant.shutdown()
+            self.assistant.shutdown(save_session=not self.restart_requested)
         self.assistant_runtime.stop()
-        self.persist()
+        if not self.restart_requested:
+            self.persist()
         self.engine.stop()
         self.win.destroy()
 
@@ -1987,6 +2016,14 @@ def main():
     except OSError:
         lock.close()
         win.withdraw();messagebox.showinfo('Dreamhild',tr('Dreamhild ist bereits geöffnet.'));win.destroy();return
+    try:
+        while run_window(win):
+            win = tk.Tk()
+    finally:
+        lock.close()
+
+
+def run_window(win):
     app=App(win)
     if '--smoke-test' in sys.argv:
         def smoke():
@@ -2020,6 +2057,7 @@ def main():
             app.close()
         win.after(250,smoke)
     win.mainloop()
+    return app.restart_requested
 if __name__=='__main__':
     from contextlib import redirect_stderr, redirect_stdout
     prepare_technical_logs(ROOT/'logs')

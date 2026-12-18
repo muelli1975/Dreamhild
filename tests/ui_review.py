@@ -163,7 +163,7 @@ def check_method_menu(app, win, sizes, folder):
 def main():
     with (TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)),
           patch('prompt_assistant.ROOT', Path(temp)),
-          patch('tkinter.messagebox._show', side_effect=AssertionError('Unexpected modal dialog'))):
+          patch('app_dialogs.ActionDialog.wait_window', side_effect=AssertionError('Unexpected modal dialog'))):
         if '--method-menu-only' in sys.argv or '--preset-menu-only' in sys.argv:
             win = tk.Tk()
             app = App(win)
@@ -228,7 +228,7 @@ def check_factory_presets(app, win, sizes, folder, root):
     # Factory names cannot be created or removed through the custom-file actions.
     select('Standard')
     for prompt_only,name in ((False,'Standard'),(True,'Fuchsfrau')):
-        with patch('app.simpledialog.askstring',return_value=name), patch('app.messagebox.showinfo') as notice:
+        with patch('app.messagebox.askstring',return_value=name), patch('app.messagebox.showinfo') as notice:
             app.save_profile(prompt_only)
             notice.assert_called_once()
         app.delete_profile(name,prompt_only)
@@ -240,7 +240,7 @@ def check_factory_presets(app, win, sizes, folder, root):
     app.put_text(app.prompt,'my own prompt')
     win.update()
     assert app.profile.get()=='Eigene Einstellungen'
-    with patch('app.simpledialog.askstring',return_value='My copy'):
+    with patch('app.messagebox.askstring',return_value='My copy'):
         app.save_profile()
         app.save_profile(True)
     win.update()
@@ -2018,7 +2018,7 @@ def check_interface():
         app.save_profile(True)
         notice.assert_called_once()
     app.put_text(app.prompt,'a red kite above the sea')
-    with patch('app.simpledialog.askstring',return_value='Test'):
+    with patch('app.messagebox.askstring',return_value='Test'):
         app.save_profile()
         app.save_profile(True)
     win.update()
@@ -2148,12 +2148,12 @@ def check_interface():
         assert ('embedding:BadDream' in app.state()['negative'])==checked
     picker.close()
     app.prompt_tabs['Positiv'].invoke()
-    with patch('app.simpledialog.askstring',return_value='Both'):
+    with patch('app.messagebox.askstring',return_value='Both'):
         app.save_profile(True)
     assert app.prompt_presets['Both']==dict(prompt='sea cliffs',negative='(embedding:UnrealisticDream:1.2)')
     app.model.set(MODELS['flux']);app.change_model()
     assert app.embeddings.button.instate(['disabled'])
-    with patch('app.simpledialog.askstring',return_value='One'):
+    with patch('app.messagebox.askstring',return_value='One'):
         app.save_profile(True)
     assert app.prompt_presets['One']==dict(prompt='sea cliffs')
     app.model.set(MODELS['dream']);app.change_model()

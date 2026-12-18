@@ -419,5 +419,11 @@
   "Das native ComfyUI-Paket fehlt.": "The native ComfyUI package is missing.",
   "Dieses Modell ist auf dieser Plattform noch nicht freigegeben.": "This model is not yet enabled on this platform.",
   "Die native Prompt-Assistenz fehlt.": "The native prompt assistant is missing.",
-  "NVIDIA (CUDA) · experimentell": "NVIDIA (CUDA) · experimental"
+  "NVIDIA (CUDA) · experimentell": "NVIDIA (CUDA) · experimental",
+  "Alle Einstellungen zurücksetzen": "Reset all settings",
+  "Alle Einstellungen zurücksetzen …": "Reset all settings …",
+  "Alle Einstellungen zurücksetzen?": "Reset all settings?",
+  "Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.": "All application settings and the settings for each model and compute device will return to their defaults. The application window will then reopen.",
+  "Die Einstellungen konnten nicht zurückgesetzt werden.": "The settings could not be reset.",
+  "Der Chatverlauf wird gelöscht. Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.": "The chat history will be deleted and unsaved input discarded. Your custom presets, saved prompts, images and installed models will be kept."
 }

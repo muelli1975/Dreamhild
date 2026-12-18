@@ -80,7 +80,7 @@ def review(folder,index):
         if index==1:
             app.glasses_check.toggle()
             assert app.glasses.get()
-            with patch('app.simpledialog.askstring',return_value='3D'):
+            with patch('app.messagebox.askstring',return_value='3D'):
                 app.save_profile()
                 app.save_profile(prompt_only=True)
             assert app.presets['3D']['glasses'] is True
