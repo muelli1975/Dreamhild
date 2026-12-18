@@ -107,7 +107,7 @@ class Preloads(unittest.TestCase):
 
     def test_original_hires_bundles(self):
         from app import App
-        from dreamhild_workflows import CLASSIC, output_graph
+        from dreamhild_workflows import SIGNATURE, output_graph
         from preload_models import LABELS
         from unittest.mock import Mock
         store = Mock()
@@ -116,13 +116,13 @@ class Preloads(unittest.TestCase):
             bundle = key+'_hires'
             self.assertIn(bundle,LABELS)
             paths = App.prepare(None,store,[key,bundle])
-            self.assertEqual(paths['classic_first'], Path(storage.CAT[first][0]['path']))
+            self.assertEqual(paths['signature_first'], Path(storage.CAT[first][0]['path']))
             self.assertEqual(paths['siax'], Path(storage.CAT['siax'][0]['path']))
             self.assertNotIn('ultra',paths)
             self.assertEqual(len(storage.CAT[bundle]),len(set(paths.values())-{paths['checkpoint']}))
             paths = App.prepare(None,store,[key,bundle,'ultra'])
             recipe=dict(model=key,seed=1,width=768,height=512,positive='sunset',negative='')
-            graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=CLASSIC)
+            graph=output_graph(recipe,'saved.png',{k:v.name for k,v in paths.items()},None,2160,True,method=SIGNATURE)
             self.assertEqual(graph['49']['inputs']['upscale_model'],['50',0])
             self.assertEqual(sum(n['class_type']=='UpscaleModelLoader' for n in graph.values()),len(set(paths.values())-{paths['checkpoint']}))
 

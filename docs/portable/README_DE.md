@@ -37,6 +37,10 @@ Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler**
 
 ## Prompts, Presets und Farblooks
 
+Im Menü „Presets“ setzt „Alle Einstellungen zurücksetzen …“ die Programmeinstellungen und die Auswahl für sämtliche Modelle und Berechnungsgeräte zurück. Nach der Bestätigung öffnet sich das Programmfenster mit den Startvorgaben. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.
+
+„Aus PNG übernehmen …“ beim Seed liest auch Forge-/AUTOMATIC1111-PNGs. Die gewünschten Felder (Prompt, Negativprompt, Seed, bekanntes Modell und gegebenenfalls passende Grundgröße) im Dialog markieren. Sampler- und Kachelparameter stehen dort zur Ansicht. Bei einem reinen ComfyUI-Upscale kann der Dialog Upscaler und unterstützte Zielhöhe übernehmen. Die ursprünglichen Generierungsdaten können in der genannten Eingabedatei stehen.
+
 **Prompt → Textbausteine** ergänzt Text an der Einfügemarke. Die Bausteine aller Modellfamilien sind bei jedem Modell zugänglich. **Allgemein → Bildmedium** fügt die gewählte Beschreibung stets am Anfang des positiven Prompts ein. **Fooocus-Stile …** setzt den vorhandenen Bildprompt in die gewählte Stilvorlage ein. Die optionale **Prompt-Assistenz** erstellt lokal Entwürfe. **Prompt → Prompt übersetzen** übersetzt den positiven Prompt ins Englische, ohne die kreative Überarbeitung anzuwenden. Ausgewählte Entwürfe lassen sich in die Promptfelder übernehmen oder als Serie generieren.
 
 Promptvorlagen speichern die Texte, Presets zusätzlich die Generierungseinstellungen. Die mitgelieferten Vorlagen sind fest integriert. Zum Übertragen eigener Promptvorlagen oder Presets die betreffende JSON-Datei nach `prompts` beziehungsweise `presets` kopieren und Dreamhild neu starten.

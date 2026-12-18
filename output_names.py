@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 
 from language import lut_label
-from dreamhild_workflows import BASE_METHODS, CLASSIC, ULTIMATE, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, SIGNATURE, ULTIMATE, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 
 MODEL_NAMES = {
     'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'anima':'Anima-Turbo',
@@ -65,7 +65,7 @@ def variant_label(recipe):
     suffix = '-' + UPSCALER_NAMES[final] if final else ''
     if method == ULTIMATE:
         return 'UltimateSDUpscale' + suffix
-    if method == CLASSIC:
+    if method == SIGNATURE:
         return 'Signature' + suffix
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']
     if method == PROCEDURES[1]:

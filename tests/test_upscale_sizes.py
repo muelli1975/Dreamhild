@@ -49,10 +49,10 @@ class UpscaleSizeTest(unittest.TestCase):
             self.assertEqual(tuple(graph['50']['inputs'][k] for k in ('width','height')),target)
 
     def test_exact_hires_output(self):
-        from dreamhild_workflows import CLASSIC, LATENT_TWO_PASS, SD15_PIXEL, output_size
+        from dreamhild_workflows import SIGNATURE, LATENT_TWO_PASS, SD15_PIXEL, output_size
         source = (768, 512)
-        files = dict(ultra='up.pth', classic_first='first.pth', siax='siax.pth', checkpoint='model')
-        for method, model in [(CLASSIC,'dream'),(SD15_PIXEL,'dream'),(LATENT_TWO_PASS,'jug'),(PROCEDURES[2],'jug')]:
+        files = dict(ultra='up.pth', signature_first='first.pth', siax='siax.pth', checkpoint='model')
+        for method, model in [(SIGNATURE,'dream'),(SD15_PIXEL,'dream'),(LATENT_TWO_PASS,'jug'),(PROCEDURES[2],'jug')]:
             recipe = dict(width=768,height=512,seed=1,model=model,positive='',negative='')
             for choice in CHOICES:
                 target = output_size(method, choice, *source, 2501)
@@ -61,7 +61,7 @@ class UpscaleSizeTest(unittest.TestCase):
                 end = graph[graph['99']['inputs']['images'][0]]
                 if end['class_type'] == 'ImageScale':
                     self.assertEqual((end['inputs']['width'],end['inputs']['height']),target)
-                if method == CLASSIC and choice == UHD_8K:
+                if method == SIGNATURE and choice == UHD_8K:
                     self.assertEqual(graph['49']['class_type'],'VOSR2Upscale')
 
     def test_import_single_images(self):

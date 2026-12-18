@@ -134,7 +134,7 @@ class Engine:
         model_root = files.get('vosr_root',ROOT/'models')
         config = {}
         for role, category in [('checkpoint','checkpoints'),('ultra','upscale_models'),('detail_sam','sams'),
-                               ('classic_first','upscale_models'),('siax','upscale_models'),
+                               ('signature_first','upscale_models'),('siax','upscale_models'),
                                ('flux_clip','text_encoders'),('flux_vae','vae'),('flux_text','text_encoders'),('flux_model','diffusion_models'),
                                ('z_vae','vae'),('z_text','text_encoders'),('z_model','diffusion_models'),('dmd','loras'),('glasses','loras'),('lcm','loras'),
                                ('modern_model','diffusion_models'),('modern_text','text_encoders'),('modern_vae','vae'),
@@ -147,7 +147,7 @@ class Engine:
         if 'detail_runtime' in files:
             config['dreamhild_detail_nodes'] = {'base_path':str(files['detail_runtime']), 'custom_nodes':'nodes'}
             config['detail_bbox'] = {'base_path':str((files.get('detail_face') or files['detail_foot']).parent), 'ultralytics_bbox':'.'}
-        if ultimate or 'classic_first' in files:
+        if ultimate or 'signature_first' in files:
             config['dreamhild_hires_nodes']={'base_path':str(RES/'vendor/hires'),'custom_nodes':'.'}
         sr_env = {'DREAMHILD_'+key.upper():str(files[key]) for key in
                   ('sr_tools','kandinsky_root') if key in files}
@@ -179,7 +179,7 @@ class Engine:
                 '--temp-directory',work/'temp','--user-directory',work/'user',
                 '--extra-model-paths-config',config_file,'--disable-all-custom-nodes']
         custom_nodes = [] if UNIX_RUNTIME else ['ComfyUI-VOSR2']
-        if ultimate or 'classic_first' in files:
+        if ultimate or 'signature_first' in files:
             custom_nodes.append('ComfyUI_UltimateSDUpscale')
         if 'detail_runtime' in files:
             entry = args.index(main)

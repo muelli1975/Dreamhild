@@ -1,7 +1,7 @@
 """Grouping must change the presentation, never the saved workflows."""
 import unittest
 from dreamhild_workflows import (
-    CLASSIC, ULTIMATE, DISTILLED, LATENT, LATENT_TWO_PASS, LCM_BASE, LCM_LATENT, LCM_PIXEL,
+    SIGNATURE, ULTIMATE, DISTILLED, LATENT, LATENT_TWO_PASS, LCM_BASE, LCM_LATENT, LCM_PIXEL,
     METHOD_NAMES, MODELS, PROCEDURES,
     SD15, SD15_LATENT, SD15_PIXEL, TURBO, TURBO_BASE, method_groups, methods_for,
 )
@@ -17,7 +17,7 @@ class MethodGroups(unittest.TestCase):
                     self.assertEqual(groups, ((None, (*PROCEDURES[:2], ULTIMATE)),))
                 elif key in SD15:
                     self.assertEqual(groups, (
-                        ('Standardverfahren', (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, ULTIMATE, CLASSIC)),
+                        ('Standardverfahren', (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, ULTIMATE, SIGNATURE)),
                         ('Beschleunigte Verfahren', (LCM_BASE, LCM_PIXEL, LCM_LATENT)),
                     ))
                 else:

@@ -6,7 +6,7 @@ import unittest
 
 from PIL import Image, PngImagePlugin
 
-from dreamhild_workflows import (base_graph, CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
+from dreamhild_workflows import (base_graph, SIGNATURE, LATENT_TWO_PASS, MODELS, PROCEDURES,
                                  SD15_LATENT, SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
 from results import read_base, read_group, SettingsOnly
@@ -64,6 +64,14 @@ class ResultGroups(unittest.TestCase):
         self.assertEqual(exc.exception.values['positive'], 'a blue glass apple')
         self.assertEqual(exc.exception.values['seed'], 11)
 
+    def test_signature_and_ultimate_names_are_distinct(self):
+        from results import saved_variant
+        from dreamhild_workflows import METHOD_NAMES, ULTIMATE
+        self.assertNotIn('Hires Fix · Ultimate', METHOD_NAMES)
+        base = {'model': 'dream'}
+        for label, method in [('Signature', SIGNATURE), ('UltimateSDUpscale', ULTIMATE), ('Ultimate', 'view')]:
+            self.assertEqual(saved_variant(base, 1, label)['method'], method)
+
     def test_numeric_order_gaps_invalid_files_and_unknown_label(self):
         base = make_base(self.folder)
         prefix = result_group(base)
@@ -95,7 +103,7 @@ class ResultGroups(unittest.TestCase):
 
     def test_reopened_refinements_and_separate_upscalers(self):
         for model,method,up,final in [('illsemi',LATENT_TWO_PASS,'ultra',None),
-                                      ('dream',CLASSIC,None,'seedvr'),
+                                      ('dream',SIGNATURE,None,'seedvr'),
                                       ('dream',SD15_PIXEL,'remacri','seedvr7'),
                                       ('real',PROCEDURES[2],'clear',None)]:
             base = make_base(self.folder,model)
@@ -134,12 +142,12 @@ class ResultGroups(unittest.TestCase):
         from dreamhild_workflows import (UPSCALERS, LATENT, SD15_LATENT, TURBO, output_graph)
         from seeds import png_values
         for key,methods in [('real',[PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO]),
-                            ('dream',[SD15_PIXEL,SD15_LATENT,CLASSIC])]:
+                            ('dream',[SD15_PIXEL,SD15_LATENT,SIGNATURE])]:
             base=make_base(self.folder,key)
             recipe=read_base(base)[0]
             files=defaultdict(lambda:'test.pth',checkpoint=Path(CAT[key][0]['path']).name,
                               seed_model='seedvr2_3b.safetensors',seed_model7='seedvr2_7b.safetensors')
-            cases=[(m,None if m==CLASSIC else 'ultra') for m in methods]
+            cases=[(m,None if m==SIGNATURE else 'ultra') for m in methods]
             if key=='real':
                 cases.extend((PROCEDURES[1],up) for up in UPSCALERS)
             variants=[]

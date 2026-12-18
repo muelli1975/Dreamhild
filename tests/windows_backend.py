@@ -97,7 +97,7 @@ def generate_during_download():
 def check_classic_hires(store,event,report):
     # Use every original model and execute the real custom node on the CPU runner.
     # Reduce the intermediate canvas, tile size and sampling steps for this smoke image.
-    from dreamhild_workflows import CLASSIC
+    from dreamhild_workflows import SIGNATURE
     from app import App
     for key,width,height,output_width in [('dream',128,72,3840),('photon',72,128,1215),
                                           ('rev',128,72,3840),
@@ -114,7 +114,7 @@ def check_classic_hires(store,event,report):
             ImageDraw.Draw(im).ellipse((20,8,66,54),fill='gold')
             im.save(engine.input/'classic.png')
             recipe=dict(model=key,width=width,height=height,seed=12,positive='a red apple',negative='')
-            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=CLASSIC,final_upscaler=final)
+            graph=output_graph(recipe,'classic.png',{k:p.name for k,p in paths.items()},None,2160,True,method=SIGNATURE,final_upscaler=final)
             graph['41']['inputs']['height']=64
             if key not in ('rev','cyber'):
                 graph['10']['inputs']['steps']=2
@@ -128,7 +128,7 @@ def check_classic_hires(store,event,report):
                     latest=nodes[-1][0]
                     assert latest != tr('Bilddetails werden kachelweise verfeinert')
                     assert not latest.startswith(tr('Kachel {} von {} wird verfeinert',1,1).split('1')[0])
-            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=CLASSIC,final_upscaler=final),storage.ROOT/'work/qa',node_status,preview,event)
+            result,duration=engine.render(graph,dict(recipe,source='classic.png',method=SIGNATURE,final_upscaler=final),storage.ROOT/'work/qa',node_status,preview,event)
             first_step = tr('{} · Schritt {:g} von {:g}',tr('Bilddetails werden verfeinert'),1,hires_steps)
             assert (first_step,100/hires_steps) in nodes,nodes
             assert any(title == tr('Bilddetails werden kachelweise verfeinert') for title,_ in nodes),nodes

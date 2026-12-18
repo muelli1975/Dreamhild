@@ -65,7 +65,7 @@ SDXL_HIRES_VAE_TILES = dict(tile_size=512, overlap=64, temporal_size=64, tempora
 LATENT = 'Latent verfeinern und hochskalieren'
 LATENT_TWO_PASS = 'Hires Fix · Latent 2-Pass'
 TURBO = 'DMD2 · Hires Fix'
-CLASSIC = 'Hires Fix · Ultimate'  # Stable key for saved presets.
+SIGNATURE = 'Hires Fix · Signature'
 ULTIMATE = 'Ultimate SD Upscale'
 TURBO_BASE = 'DMD2 · Base'
 SD15_LATENT = 'Latent vergrößern und verfeinern'
@@ -85,7 +85,7 @@ def use_lcm(recipe):
     return recipe['model'] in SD15 and recipe.get('base_pass') == 'lcm'
 
 LATENT_METHODS = (LATENT, LATENT_TWO_PASS, TURBO, SD15_LATENT, LCM_LATENT)
-HIRES_SIZES = (ULTIMATE, *SD15_HIRES, LATENT, LATENT_TWO_PASS, TURBO)
+HIRES_SIZES = (SIGNATURE, ULTIMATE, *SD15_HIRES, LATENT, LATENT_TWO_PASS, TURBO)
 
 
 class OriginalHires(NamedTuple):
@@ -138,7 +138,7 @@ METHOD_NAMES = {
     PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Nur hochskalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
-    CLASSIC: 'Hires Fix · Signature', ULTIMATE: ULTIMATE,
+    SIGNATURE: SIGNATURE, ULTIMATE: ULTIMATE,
     **{method: method for method in LCM_METHODS},
 }
 
@@ -152,7 +152,7 @@ def methods_for(key):
     if key in DISTILLED:
         return (*PROCEDURES[:2], ULTIMATE)
     if key in SD15:
-        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, CLASSIC)
+        return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, SIGNATURE)
     return (*PROCEDURES, LATENT, LATENT_TWO_PASS, ULTIMATE, TURBO_BASE, TURBO)
 
 
@@ -166,7 +166,7 @@ def method_groups(key):
     # Place pixel-space refinement before latent refinement in every family.
     # Keep methods_for() and all canonical workflow keys unchanged.
     if key in SD15:
-        ordinary = (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, ULTIMATE, CLASSIC)
+        ordinary = (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, ULTIMATE, SIGNATURE)
         accelerated = (LCM_BASE, LCM_PIXEL, LCM_LATENT)
     return (('Standardverfahren', ordinary), ('Beschleunigte Verfahren', accelerated))
 
@@ -214,7 +214,7 @@ def conditioning(recipe, files, turbo=False):
 def sample(recipe, latent, *, second_pass=None, turbo=False, pass_index=0):
     key = recipe['model']
     steps,cfg,sampler,scheduler,denoise = BASE[key]
-    if second_pass == CLASSIC:
+    if second_pass == SIGNATURE:
         preset = ORIGINAL_HIRES[key]
         steps,denoise = preset.steps,preset.denoise
     elif second_pass in SD15_PASSES:
@@ -334,7 +334,7 @@ def detail_regions(graph, image, recipe, files):
     return image
 
 
-def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",height=2160,upscale_target=None):
+def signature_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",height=2160,upscale_target=None):
     """Model-specific 2× refinement, tiled Siax pass and selectable output scaling."""
     key=recipe['model']
     if key not in ORIGINAL_HIRES:
@@ -347,11 +347,11 @@ def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",hei
         graph=conditioning(recipe,files)
         graph['8']=node('LoadImage',image=filename)
         image=['8',0]
-    graph['45']=node('UpscaleModelLoader',model_name=files['classic_first'])
+    graph['45']=node('UpscaleModelLoader',model_name=files['signature_first'])
     graph['39']=node('ImageUpscaleWithModel',image=image,upscale_model=['45',0])
     graph['41']=resize(['39',0],0,recipe['height']*2)
     graph['42']=node('VAEEncode',pixels=['41',0],vae=['1',2])
-    graph['10']=sample(recipe,['42',0],second_pass=CLASSIC)
+    graph['10']=sample(recipe,['42',0],second_pass=SIGNATURE)
     graph['20']=node('VAEDecode',samples=['10',0],vae=['1',2])
     graph['40']=node('UpscaleModelLoader',model_name=files['siax'])
     _,cfg,sampler,scheduler,_=BASE[key]
@@ -361,7 +361,7 @@ def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",hei
                                 steps=20, cfg=cfg, sampler_name=sampler, scheduler=scheduler,
                                 denoise=.20, tile_size=768, mode_type='Linear')
     image = ['47',0]
-    return finish_hires(graph, image, recipe, files, CLASSIC, height, final_upscaler, upscale_target)
+    return finish_hires(graph, image, recipe, files, SIGNATURE, height, final_upscaler, upscale_target)
 
 def ultimate_node(*, tile_size, mode_type, kind='UltimateSDUpscale', **inputs):
     return node(kind, **inputs, mode_type=mode_type, tile_width=tile_size, tile_height=tile_size,
@@ -411,7 +411,7 @@ def sdxl_hires_size(width, height):
 def hires_size(method, width, height):
     if method == PROCEDURES[2]:
         return target_size(width, height, 2160)
-    if method == CLASSIC:
+    if method == SIGNATURE:
         # Model-specific 2x pass followed by Ultimate SD Upscale at 1.5x.
         return width * 3, height * 3
     if method in (*SD15_HIRES, LATENT_TWO_PASS, ULTIMATE):
@@ -423,7 +423,7 @@ def hires_size(method, width, height):
 def uses_upscaler(method, width, height, output_height):
     """Whether the primary upscaler is needed for this procedure."""
     method = ordinary_method(method)
-    if method in (CLASSIC, ULTIMATE, PROCEDURES[0], TURBO_BASE):
+    if method in (SIGNATURE, ULTIMATE, PROCEDURES[0], TURBO_BASE):
         return False
     if method == PROCEDURES[2]:
         return height < hires_size(method, width, height)[1]
@@ -449,7 +449,7 @@ def finish_hires(graph, image, recipe, files, method, height, choice, target=Non
     target = target or target_size(width, base_height, height)
     final = output_scaler(method, width, base_height, target[1], choice)
     if final is not None:
-        loader, operation, scale = ('50','49','48') if method == CLASSIC else ('55','56','54')
+        loader, operation, scale = ('50','49','48') if method == SIGNATURE else ('55','56','54')
         image = upscale_stage(graph, image, files, final, *working, *target, recipe,
                               upscale_needed=True, loader=loader, operation=operation, seed_start=60)
         graph[scale] = resize(image, *target)
@@ -515,6 +515,8 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
+    if method is not None and method not in METHOD_NAMES:
+        raise ValueError(tr('Unbekanntes Verfahren: {}', method))
     if method in BASE_METHODS and (recipe.get('detail') or recipe.get('feet')):
         graph = {'8': node('LoadImage', image=filename)}
         image = detail_regions(graph, ['8', 0], recipe, files)
@@ -531,8 +533,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         recipe = dict(recipe)
         recipe.pop('base_pass')
     method = ordinary_method(method)
-    if method==CLASSIC:
-        return classic_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler,height=height,upscale_target=upscale_target)
+    if method==SIGNATURE:
+        return signature_graph(recipe,filename,files,fresh=fresh,final_upscaler=final_upscaler,height=height,upscale_target=upscale_target)
     if recipe.get('model') in SD15 and method not in (PROCEDURES[1], *SD15_HIRES):
         raise ValueError(tr('Dieses Modell unterstützt den gewählten Hires-Durchgang nicht.'))
     if method is None:

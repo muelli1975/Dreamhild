@@ -36,7 +36,7 @@ CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
 # Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
 CAT['schnell'].append(CAT['z'][2])
 CAT['kandinsky'].extend(CAT['sr_tools'])
-# Only the fixed Ultimate passes belong in these bundles.
+# Only the fixed Signature passes belong in these bundles.
 CAT['photon_hires'] = CAT['esr4'] + CAT['siax']
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
 CAT['rev_hires'] = CAT['remacri'] + CAT['siax']

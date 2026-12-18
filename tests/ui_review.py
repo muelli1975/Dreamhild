@@ -17,7 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
 from builtin_presets import preset_key
 import upscale_sizes
-from dreamhild_workflows import ULTIMATE, BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
+from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
 
 
 def window_icon(window):
@@ -140,15 +140,18 @@ def check_method_menu(app, win, sizes, folder):
                         output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
                         assert app.summary.get() == tr('Ausgabe  {} × {} px',*output), (key,method,lang)
                         if method in (LATENT,LATENT_TWO_PASS,TURBO):
-                            assert app.up_label.cget('text') == tr('Ausgabe-Upscaler')
-                            selected = app.up.get()
+                            assert app.final_label.cget('text') == tr('Ausgabe-Upscaler')
+                            app.up.set('4× UltraSharp')
+                            app.final_up.set('4× ClearRealityV1')
+                            selected = app.final_up.get()
                             app.height.set(WORK_SIZE)
-                            assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == tr('Direkt speichern')
+                            assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == tr('Direkt speichern')
                             app.height.set('2160 px Höhe')
                             working_height = hires_size(method,*base_size)[1]
                             if working_height < 2160:
-                                assert app.upbox.instate(['!disabled']) and app.upbox.cget('text') == selected
-                            assert app.up.get() == selected
+                                assert app.final_box.instate(['!disabled']) and app.final_box.cget('text') == selected
+                                assert selected in app.method_hint(method)
+                            assert app.final_up.get() == selected
                         check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
                         if method not in BASE_METHODS:
                             assert tuple(app.size_menu.choices)[:len(upscale_sizes.CHOICES)] == upscale_sizes.CHOICES
@@ -157,14 +160,17 @@ def check_method_menu(app, win, sizes, folder):
                             app.height.set(upscale_sizes.UHD_8K)
                             assert app.output_height() == 4320
                             app.height.set(upscale_sizes.UHD)
-                        if method == ULTIMATE:
+                        if method in (ULTIMATE, SIGNATURE):
                             assert not app.upbox.winfo_ismapped()
                             app.height.set(WORK_SIZE)
                             assert app.final_box.instate(['disabled'])
                             assert app.final_box.cget('text') == tr('Direkt speichern')
                             app.height.set(upscale_sizes.UHD_8K)
                             assert app.final_box.instate(['!disabled'])
-                            assert 'UltraSharp' in app.method_hint(ULTIMATE)
+                            if method == ULTIMATE:
+                                assert 'UltraSharp' in app.method_hint(ULTIMATE)
+                            else:
+                                assert 'Siax' in app.method_hint(SIGNATURE)
                             app.height.set(upscale_sizes.UHD)
                         if method == PROCEDURES[2]:
                             assert app.up_label.cget('text') == tr('Hires-Upscaler')
@@ -191,7 +197,7 @@ def check_method_menu(app, win, sizes, folder):
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
     app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
-    assert app.upbox.instate(['disabled']) and app.upbox.cget('text') == 'Lanczos'
+    assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == 'Lanczos'
     # Only the smaller source needs an output upscaler at the same target height.
     app.restore(dict(model=MODELS['dream'],size='512 × 768',method=SD15_LATENT,height='1080 px Höhe'))
     assert app.final_box.instate(['disabled'])
@@ -236,7 +242,47 @@ def main():
                 with patch.object(app,'submit') as submit:
                     app.start.invoke()
                     submit.assert_called_once_with(True)
-            win.destroy()
+            from language import tr
+            from builtin_presets import BUILTIN_PRESETS
+            from app import DEFAULT_COMPUTE
+            from dreamhild_workflows import MODELS, UPSCALERS
+            from seeds import png_values
+            from tkinter import ttk
+            def accept(values):
+                dialog = app.import_values(values,Path(temp)/'external.png',seed_only=False)
+                def apply_in(parent):
+                    for child in parent.winfo_children():
+                        if isinstance(child,ttk.Button) and child.cget('text')==tr('Übernehmen'):
+                            child.invoke()
+                            return True
+                        if apply_in(child):
+                            return True
+                    return False
+                assert apply_in(dialog)
+            app.up.set(UPSCALERS['clear'])
+            accept(dict(source_image='original.png',upscale_file='4x-UltraSharp.pth',output_height=2160))
+            assert app.method.get()==PROCEDURES[1] and app.height.get()==upscale_sizes.UHD and app.up.get()==UPSCALERS['ultra']
+            accept(png_values({'parameters':'test forest\nNegative prompt: watermark\nSteps: 10, Seed: 2389646220, Model: photon_v1, Model hash: ec41bd2a82, Size: 2304x1536, Denoising strength: 0.2'}))
+            assert app.model.get()==MODELS['photon'] and app.seed.get()=='2389646220'
+            assert app.state()['prompt']=='test forest' and app.state()['negative']=='watermark'
+            app.seed.set('8123')
+            app.settings['processing_by_compute'] = {'CPU': {'method': ULTIMATE}, 'gpu': {'method': SIGNATURE}}
+            assert app.persist()
+            settings = Path(temp) / 'settings.json'
+            saved = settings.read_bytes()
+            assert app.profile_menu.entrycget('end','label') == tr('Alle Einstellungen zurücksetzen …')
+            with patch('app.messagebox.askyesno',return_value=False):
+                app.profile_menu.invoke('end')
+            assert settings.read_bytes() == saved and app.seed.get() == '8123'
+            with patch('app.messagebox.askyesno',return_value=True):
+                app.profile_menu.invoke('end')
+            assert app.restart_requested and not settings.exists()
+            win = tk.Tk()
+            fresh = App(win)
+            assert fresh.state() == BUILTIN_PRESETS['Standard']
+            assert fresh.active_compute == DEFAULT_COMPUTE and fresh.look_controls.look().strength == 100
+            assert 'processing_by_compute' not in fresh.settings
+            fresh.close()
         else:
             check_interface()
 
@@ -1558,13 +1604,13 @@ def check_interface():
         assert app.size_button.cget('text')==('Hires · 1024 × 1536' if model=='dream' else
                                        'Hires · 2432 × 1664' if method==LATENT_TWO_PASS else 'Hires · 1824 × 1248')
         assert 'direkt speichern' in app.method_hint(method)
-        output_box=app.final_box if method in (SD15_PIXEL,SD15_LATENT) else app.upbox
+        output_box=app.final_box
         assert output_box.winfo_ismapped() and output_box.instate(['disabled'])
         if method==SD15_PIXEL:
             assert app.upbox.instate(['!disabled'])
         app.height.set('2160 px Höhe')
         assert output_box.instate(['!disabled'])
-    from dreamhild_workflows import CLASSIC, SD15, UPSCALERS, Z_MODELS
+    from dreamhild_workflows import SIGNATURE, SD15, UPSCALERS, Z_MODELS
     original = app.state()
     from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
     app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL,size='768 × 512',height='2160 px Höhe'))
@@ -1665,6 +1711,7 @@ def check_interface():
     win.update()
     for up in ('vosr','ultra'):
         app.up.set(UPSCALERS[up])
+        app.final_up.set(UPSCALERS[up])
         for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
@@ -1705,7 +1752,7 @@ def check_interface():
                 if choice in scale_sizes.CUSTOM:
                     assert app.side_entry.winfo_height()==app.size_button.winfo_height()
                 layout=[(w.winfo_rootx(),w.winfo_rooty(),w.winfo_height()) for w in
-                        (app.methodbox,app.upbox,app.height_label_widget,app.size_button,destination)]
+                        (app.methodbox,app.upbox if app.upbox.winfo_ismapped() else app.final_box,app.height_label_widget,app.size_button,destination)]
                 reference = references.setdefault(method == PROCEDURES[2], layout)
                 assert layout==reference,(lang,width,method,choice,reference,layout)
                 if index in (0,1,3,4):
@@ -1963,17 +2010,17 @@ def check_interface():
         if key in SD15:
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_menu.choices
             assert app.up.get()==UPSCALERS['ultra']
-            assert CLASSIC in app.method_menu.choices
-            app.restore(dict(model=label,method=CLASSIC,size='768 × 512'))
-            assert app.method.get() == CLASSIC
+            assert SIGNATURE in app.method_menu.choices
+            app.restore(dict(model=label,method=SIGNATURE,size='768 × 512'))
+            assert app.method.get() == SIGNATURE
             first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',cyber='NickelbackFS 4×')[key]
-            assert method_groups(key)[0][1][-1] == CLASSIC
-            menu,index = app.method_menu.choices[CLASSIC]
+            assert method_groups(key)[0][1][-1] == SIGNATURE
+            menu,index = app.method_menu.choices[SIGNATURE]
             assert menu.entrycget(index,'label') == 'Hires Fix · Signature'
-            assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
-            assert 'Kacheldurchgang mit Siax' in app.method_hint(CLASSIC)
+            assert first in app.method_hint(SIGNATURE) and label.split(' · ')[0] in app.method_hint(SIGNATURE)
+            assert 'Kacheldurchgang mit Siax' in app.method_hint(SIGNATURE)
             assert app.summary.get() == tr('Ausgabe  {} × {} px',3240,2160)
-            assert 'UltraSharp' in app.method_hint(CLASSIC)
+            assert 'UltraSharp' in app.method_hint(SIGNATURE)
             from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
             for method in (SD15_LATENT,SD15_PIXEL,LCM_LATENT,LCM_PIXEL):
                 app.method.set(method)
@@ -1984,7 +2031,7 @@ def check_interface():
                 assert app.final_box.winfo_ismapped()
             app.method.set(LCM_BASE);win.update()
             assert not app.scaling.winfo_ismapped() and app.output_height()==0
-            app.method.set(CLASSIC);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
+            app.method.set(SIGNATURE);app.height.set('1080 px Höhe');app.up.set('VOSR 2.0');win.update()
             assert app.output_height()==1080 and app.scaling.winfo_ismapped()
             assert app.final_box.winfo_ismapped()
             assert app.size_button.winfo_ismapped()
@@ -1992,12 +2039,12 @@ def check_interface():
             assert not app.upbox.winfo_ismapped() and tuple(app.method_menu.choices)==tuple(m for _,group in method_groups(key) for m in group)
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
-                app.restore(dict(model=label,size=size,method=CLASSIC))
+                app.restore(dict(model=label,size=size,method=SIGNATURE))
                 win.update()
                 assert app.formatbox.get()==f'{size} ({ratio})' and f'{width} × 2160' in app.summary.get()
                 assert app.final_box.instate(['disabled'])==(ratio=='9:16')
                 if ratio=='9:16':
-                    assert app.final_box.cget('text')=='Lanczos' and 'Lanczos' in app.method_hint(CLASSIC)
+                    assert app.final_box.cget('text')=='Lanczos' and 'Lanczos' in app.method_hint(SIGNATURE)
                 if key=='dream' and ratio=='16:9':
                     win.geometry('980x670+0+0')
                     win.update()
@@ -2015,7 +2062,7 @@ def check_interface():
             menu.invoke(index)
             win.update()
             assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
-            app.method.set(CLASSIC if key in SD15 else PROCEDURES[0])
+            app.method.set(SIGNATURE if key in SD15 else PROCEDURES[0])
             app.persist()
             win.update()
             assert bool(app.scaling.winfo_ismapped())==(key in SD15)

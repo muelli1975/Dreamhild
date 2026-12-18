@@ -1,11 +1,11 @@
 from unittest import TestCase
-from dreamhild_workflows import (BASE_METHODS, CLASSIC, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, LCM_METHODS,
+from dreamhild_workflows import (BASE_METHODS, SIGNATURE, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, LCM_METHODS,
                                  PROCEDURES, SD15_PIXEL, methods_for, output_graph,
                                  ordinary_method, sizes_for)
 from output_names import variant_label
 from results import saved_variant
 
-FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', classic_first='first',
+FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax='siax', signature_first='first',
              dmd='dmd', lcm='lcm', detail_face='face_yolov8m.pt', detail_hand='hand_yolov8s.pt',
              detail_sam='sam_vit_b_01ec64.pth', detail_foot='foot_yolov8x_v2.pt')
 
@@ -81,7 +81,7 @@ class Detailer(TestCase):
                         self.assertEqual(sum(n['class_type']=='FaceDetailer' for n in graph.values()),3)
                         if method in (*BASE_METHODS, PROCEDURES[1]):
                             self.assertEqual(graph['redraw-hand']['inputs']['image'],['8',0])
-                        if method == CLASSIC:
+                        if method == SIGNATURE:
                             self.assertIn('redraw-hand',ancestors('47'))
                             self.assertIn('redraw-foot',ancestors('47'))
                             self.assertEqual(graph['redraw-hand']['inputs']['image'], ['20', 0])

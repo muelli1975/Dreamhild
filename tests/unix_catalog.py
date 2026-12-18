@@ -19,7 +19,7 @@ device, group = args.device, args.group
 sys.path.insert(0, str(root / '_internal'))
 import storage
 from app import App
-from dreamhild_workflows import (CLASSIC, LATENT_TWO_PASS, MODELS, PROCEDURES,
+from dreamhild_workflows import (SIGNATURE, LATENT_TWO_PASS, MODELS, PROCEDURES,
                                  SD15, SDXL_MODELS, ILLUSTRIOUS_MODELS, PONY_MODELS,
                                  UPSCALERS, base_graph, output_graph)
 from engine import Engine
@@ -65,11 +65,11 @@ def checkpoint(key, temp):
             graph = output_graph(recipe, 'qa.png', names, 'ultra', 256, True, method=LATENT_TWO_PASS)
             render(graph, dict(recipe, source=base.name, method=LATENT_TWO_PASS), (384, 256))
         if key == 'dream':
-            graph = output_graph(recipe, 'qa.png', names, 'ultra', 2160, True, method=CLASSIC)
+            graph = output_graph(recipe, 'qa.png', names, 'ultra', 2160, True, method=SIGNATURE)
             # Exercise the actual tiled node and final upscaler on a compact QA canvas.
             graph['47']['inputs'].update(tile_width=128, tile_height=128, tile_padding=8)
             graph['48']['inputs'].update(width=576, height=384)
-            render(graph, dict(recipe, source=base.name, method=CLASSIC), (576, 384))
+            render(graph, dict(recipe, source=base.name, method=SIGNATURE), (576, 384))
         print('Checkpoint passed:', device, MODELS[key], flush=True)
     finally:
         engine.stop()

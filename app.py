@@ -22,7 +22,7 @@ from PIL import Image
 from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
-from results import open_image, checkpoint_key
+from results import open_image, checkpoint_key, forge_checkpoint
 from assistant_backend import AssistantRuntime, cuda_available
 from prompt_assistant import PromptAssistant
 from selection_menu import HeadingMenu, SelectionMenu
@@ -41,7 +41,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import CLASSIC, ULTIMATE, BASE_METHODS, DETAIL_MODELS, LATENT, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DETAIL_MODELS, LATENT, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -107,6 +107,7 @@ class App:
         self.cancel=threading.Event()
         self.busy=False
         self.closing=False
+        self.restart_requested = False
         self.job_keys=()
         self.preloader=ModelDownloads(self)
         self.assistant=None
@@ -200,7 +201,7 @@ class App:
         self.update_compute_label()
         self.controls.append((self.compute_button,'normal'))
         grouped_options=dict(options,disabledforeground=GOLD)
-        self.profile_menu=SelectionMenu(self.profilebox,self.profile,**options)
+        self.profile_menu=SelectionMenu(self.profilebox,self.profile,postcommand=self.update_reset_entry,**options)
         self.profilebox.configure(menu=self.profile_menu)
         self.delete_menu=tk.Menu(self.profile_menu,**options)
         self.controls.append((self.profilebox,'normal'))
@@ -547,7 +548,7 @@ class App:
             last.update(groups.get(self.processing_group,{}))
         self.restore(last, size_explicit=self.settings.get('size_explicit'))
         if self.unavailable_choice(last):
-            self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell und Upscaler prüfen.'))
+            self.status.set(tr('Gespeicherte Auswahl nicht verfügbar. Bitte Modell, Verfahren und Upscaler prüfen.'))
         self.refresh()
         self.preset_update=None
         for variable in (self.model,self.method,self.format,self.up,self.final_up,self.height,self.side_pixels,self.seed,self.count,self.glasses,self.detail,self.feet):
@@ -885,7 +886,8 @@ class App:
                     negative=self.negative.get('1.0','end-1c'))
 
     def unavailable_choice(self,state):
-        return (('model' in state and state['model'] not in self.available_models.values()) or
+        return (('method' in state and state['method'] not in METHOD_NAMES) or
+                ('model' in state and state['model'] not in self.available_models.values()) or
                 any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up')))
 
     def restore(self, d, *, size_explicit=None):
@@ -958,6 +960,8 @@ class App:
             for name in self.presets:
                 self.delete_menu.add_command(label=name,command=lambda n=name:self.delete_profile(n))
             menu.add_cascade(label=tr('Eigenes Preset löschen'),menu=self.delete_menu)
+        self.profile_menu.add_separator()
+        self.profile_menu.add_command(label=tr('Alle Einstellungen zurücksetzen …'), command=self.reset_settings)
         prompts.add_command(label=tr('Prompt verbessern'),command=self.improve_prompt)
         prompts.add_command(label=tr('Prompt übersetzen'),command=self.translate_prompt)
         prompts.add_command(label=self.prompt_reset_label(),command=self.prompt_defaults)
@@ -995,6 +999,30 @@ class App:
         if self.prompt_presets:
             prompts.add_cascade(label=tr('Eigenen Prompt löschen'),menu=self.delete_prompt_menu)
         menu.update_marks()
+
+    def update_reset_entry(self):
+        self.profile_menu.entryconfigure('end', state='normal' if self.can_reset_settings() else 'disabled')
+
+    def can_reset_settings(self):
+        return not (self.closing or self.busy or self.preloader.active or (self.assistant is not None and self.assistant.working))
+
+    def reset_settings(self):
+        if not self.can_reset_settings():
+            return
+        if not messagebox.askyesno(tr('Alle Einstellungen zurücksetzen'),
+                                   tr('Alle Programmeinstellungen zurücksetzen und für jedes Modell wieder die Modellvorgaben verwenden?'),
+                                   detail=tr('Das Programmfenster öffnet sich neu. Ungespeicherte Eingaben werden verworfen. Gespeicherte Presets, Prompts, Bilder und installierte Modelle bleiben erhalten.'),
+                                   default=messagebox.NO, parent=self.win):
+            return
+        try:
+            (ROOT / 'settings.json').unlink(missing_ok=True)
+        except OSError as exc:
+            messagebox.showerror(tr('Alle Einstellungen zurücksetzen'),
+                                 tr('Die Einstellungen konnten nicht zurückgesetzt werden.') + '\n' + str(exc), parent=self.win)
+            return
+        self.restart_requested = True
+        self.closing = True
+        self.finish_close()
 
     def persist(self):
         current=self.state()
@@ -1094,7 +1122,7 @@ class App:
         elif (preset := selected_preset(name,self.presets)) is not None:
             if self.unavailable_choice(preset):
                 self.match_preset()
-                self.status.set(tr('Preset nicht geladen. Modell oder Upscaler nicht mehr verfügbar.'))
+                self.status.set(tr('Preset nicht geladen. Modell, Verfahren oder Upscaler nicht verfügbar.'))
                 return
             self.restore(preset)
         self.refresh()
@@ -1292,7 +1320,7 @@ class App:
         label = tr(METHOD_NAMES.get(method, method))
         if method == ULTIMATE:
             label += ' · ' + UPSCALERS['ultra']
-        elif method == CLASSIC:
+        elif method == SIGNATURE:
             label += ' · ' + ORIGINAL_HIRES[recipe['model']].first + ' → Siax'
         else:
             up=recipe.get('upscaler')
@@ -1378,10 +1406,11 @@ class App:
     def import_values(self,values,path,*,seed_only):
         # Import supported values without executing any external graph.
         filename=values.get('checkpoint','')
-        model=checkpoint_key(filename)
+        forge = values.get('forge', {})
+        model = forge_checkpoint(filename, forge.get('Model hash','')) if forge else checkpoint_key(filename)
         size=values.get('size')
-        if not (model or 'seed' in values or values.get('positive') or values.get('negative') or size):
-            messagebox.showinfo('ComfyUI',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
+        if not values:
+            messagebox.showinfo('Dreamhild',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
             return
         dialog=tk.Toplevel(self.win)
         dialog.title(tr('Aus PNG übernehmen …')+' · '+path.name)
@@ -1402,6 +1431,35 @@ class App:
         elif filename:
             tk.Label(panel,text=tr('Unbekannter Checkpoint · {}',filename[:100]),bg=PANEL,fg=MUTED,
                      wraplength=480).pack(anchor='w')
+        if forge:
+            # Show the source's exact settings even when a model profile uses fixed values.
+            details = [f'{key}: {value[:180]}' for key,value in forge.items()]
+            tk.Label(panel,text=tr('In der PNG dokumentiert'),bg=PANEL,fg=MUTED).pack(anchor='w')
+            row=ttk.Frame(panel)
+            row.pack(fill='x',pady=3)
+            field=tk.Text(row,bg=SECONDARY_BG,fg=TEXT,relief='flat',height=min(4,len(details)),width=60,wrap='word')
+            scroll=ttk.Scrollbar(row,command=field.yview)
+            scroll.pack(side='right',fill='y')
+            field.pack(fill='x',expand=True)
+            field.insert('1.0','\n'.join(details))
+            field.configure(state='disabled',yscrollcommand=scroll.set)
+        upscale_file = values.get('upscale_file')
+        if upscale_file:
+            name = next((name for key,name in UPSCALERS.items() if key in self.available_upscalers and
+                         any(Path(spec['path']).name.casefold()==upscale_file.casefold()
+                             for spec in CAT.get(key,[]) if '/upscale_models/' in spec['path'])), None)
+            height = next((label for label,px in sizes.FIXED_HEIGHTS.items() if px==values.get('output_height')), None)
+            source = values['source_image']
+            tk.Label(panel,text=tr('Nur Hochskalierung dokumentiert. Generierungsdaten können in der Eingabedatei „{}“ stehen.',source[:150]),
+                     bg=PANEL,fg=MUTED,wraplength=480,justify='left').pack(anchor='w')
+            if name:
+                option('upscale',tr('Nur hochskalieren')+' · '+name)
+            else:
+                tk.Label(panel,text=upscale_file[:150],bg=PANEL,fg=MUTED).pack(anchor='w')
+            if height:
+                option('output_height',tr(height)+' · Lanczos')
+            elif 'resize' in values:
+                tk.Label(panel,text=values['resize'][:150],bg=PANEL,fg=MUTED).pack(anchor='w')
         if size:
             size_label=tr('Grundgröße')+f' · {size[0]} × {size[1]}'
             size_box=option('size',size_label)
@@ -1450,6 +1508,12 @@ class App:
             if 'size' in selected:
                 self.size_explicit=True
                 self.format.set(f'{size[0]} × {size[1]}')
+            if 'upscale' in selected or 'output_height' in selected:
+                self.method.set(PROCEDURES[1])
+                if 'upscale' in selected:
+                    self.up.set(name)
+                if 'output_height' in selected:
+                    self.height.set(height)
             if 'seed' in selected:
                 self.seed.set(str(values['seed']))
             for key,field in (('positive',self.prompt),('negative',self.negative)):
@@ -1463,7 +1527,8 @@ class App:
             dialog.destroy()
         actions=tk.Frame(panel,bg=PANEL)
         actions.pack(fill='x',pady=(10,0))
-        ttk.Button(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
+        if checks:
+            ttk.Button(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
         ttk.Button(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
         dialog.bind('<Escape>',lambda _:dialog.destroy())
         dialog.grab_set()
@@ -1509,7 +1574,7 @@ class App:
                 family = 'z' if k in Z_MODELS else 'flux'
                 files.update(zip((family+'_model',family+'_text',family+'_vae'),paths,strict=True))
             elif k.endswith('_hires'):
-                files['classic_first'],files['siax']=paths
+                files['signature_first'],files['siax']=paths
             elif k in ('dmd','glasses','lcm','detail_sam','detail_foot'):files[k]=paths[0]
             elif k in MODELS or k=='dream_checkpoint':files['checkpoint']=paths[0]
             elif k=='esrplus':files.update(zip(('esrplus2','esrplus4'),paths,strict=True))
@@ -1614,7 +1679,7 @@ class App:
                 return hint + ' ' + tr('Bei {} direkt speichern.', target)
             final = self.final_up.get() if output > work_h else 'Lanczos'
             return hint + ' ' + tr('Ausgabe mit {} · {}', final, target)
-        if method == CLASSIC:
+        if method == SIGNATURE:
             checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
             hint = tr('Für ein persönliches Projekt entwickelt. Bei {} vergrößert {} das Grundbild auf die doppelte Breite und Höhe. Nach der Verfeinerung des ganzen Bildes folgt der Kacheldurchgang mit Siax auf die dreifache Breite und Höhe.',checkpoint,first)
@@ -1635,14 +1700,13 @@ class App:
             hint = tr('Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.',w,h)
             if output == h:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
-            return hint + ' ' + tr('Ausgabe mit {} · {}', self.up.get() if output > h else 'Lanczos',target)
+            return hint + ' ' + tr('Ausgabe mit {} · {}', self.final_up.get() if output > h else 'Lanczos',target)
         if method in HIRES_SIZES and output == hires_size(method,width,height)[1]:
             if method == TURBO:
                 return tr('DMD2 generiert in 8 Schritten. Bei {} in 4 Schritten verfeinern und direkt speichern.',target)
             return tr('Im Latentraum auf {} vergrößern, verfeinern und direkt speichern.',target)
         w,h = hires_size(method,width,height)
-        choice = self.final_up if method==SD15_LATENT else self.up
-        final = choice.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
+        final = self.final_up.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
         if method == TURBO:
             return tr('DMD2 generiert in 8 Schritten. Latent auf {} × {} px vergrößern und in 4 Schritten verfeinern. Ausgabe mit {} · {}', w,h,final,target)
         return tr('Im Latentraum auf {} × {} px vergrößern und dort verfeinern. Ausgabe mit {} · {}',w,h,final,target)
@@ -1663,7 +1727,7 @@ class App:
             return action + ' ' + tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.')
         if method == PROCEDURES[1]:
             timing = tr('Die Korrektur erfolgt vor dem Hochskalieren.')
-        elif method == CLASSIC:
+        elif method == SIGNATURE:
             timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Siax-Kacheldurchgang.')
         else:
             timing = tr('Die Korrektur erfolgt nach dem letzten Hires-Samplerschritt.')
@@ -1671,7 +1735,7 @@ class App:
 
     def scale_variant(self):
         return (self.method.get()==PROCEDURES[1] and self.variant is not None
-                and (self.single_upscale() or self.variant[1]['method'] in (*HIRES_SIZES,CLASSIC,PROCEDURES[2]) or
+                and (self.single_upscale() or self.variant[1]['method'] in (*HIRES_SIZES,PROCEDURES[2]) or
                      ((self.variant[1].get('detail') or self.variant[1].get('feet')) and self.variant[1]['method'] in BASE_METHODS
                       and not (self.detail.get() or self.feet.get()))))
 
@@ -1731,20 +1795,17 @@ class App:
         if not self.busy:
             self.start.configure(text=tr('Hochskalieren' if single else 'Start'),state='disabled' if error else 'normal')
         ordinary = ordinary_method(method)
-        separate_output = method in (*SD15_HIRES,CLASSIC,ULTIMATE,PROCEDURES[2])
+        separate_output = method in (*HIRES_SIZES,PROCEDURES[2])
         if target or shared_targets:
             self.scaling.grid()
         else:
             self.scaling.grid_remove()
-        output_only = method in (LATENT, LATENT_TWO_PASS, TURBO)
         up_label = 'Upscaler'
         if ordinary in (SD15_PIXEL,PROCEDURES[2]):
             up_label = 'Hires-Upscaler'
-        elif output_only:
-            up_label = 'Ausgabe-Upscaler'
         self.up_label.configure(text=tr(up_label))
         for control in (self.up_label,self.upbox):
-            if ordinary in (CLASSIC,ULTIMATE,SD15_LATENT):
+            if ordinary in (SIGNATURE,ULTIMATE,*LATENT_METHODS):
                 control.grid_remove()
             else:
                 control.grid()
@@ -1759,7 +1820,7 @@ class App:
         a,b=self.upscale_size() if shared_targets and not error else target_size(w,h,target)
         self.summary.set(error or tr('Ausgabe  {} × {} px', a, b))
         can_apply = bool(self.base and self.base[1].get('model') in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
-                         and (method!=CLASSIC or self.base[1]['model']==identity(MODELS,self.model.get())))
+                         and (method!=SIGNATURE or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target)
         needs_output = separate_output and target > hires_size(method,w,h)[1]
         variant_text=tr('Variante berechnen')
@@ -1780,8 +1841,7 @@ class App:
         self.apply.configure(text=variant_text,
                              state='normal' if can_apply and not self.busy else 'disabled')
         self.inactive_output.set(tr('Direkt speichern') if target==hires_size(method,w,h)[1] else 'Lanczos')
-        self.upbox.configure(textvariable=self.inactive_output if output_only and not needs_up else self.up,
-                             state='normal' if needs_up and not self.busy else 'disabled')
+        self.upbox.configure(state='normal' if needs_up and not self.busy else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
                                  state='normal' if needs_output and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.last_seed is not None else 'disabled')
@@ -1859,11 +1919,11 @@ class App:
         supported = recipe.get('model') in DETAIL_MODELS and not UNIX_RUNTIME
         detail, feet = self.detail.get() and supported, self.feet.get() and supported
         has_variant = bool(height or detail or feet)
-        refine=method in (PROCEDURES[2],CLASSIC,*HIRES_SIZES)
+        refine=method in (PROCEDURES[2],*HIRES_SIZES)
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
         ordinary = ordinary_method(method)
-        up=identity(UPSCALERS,(self.final_up if ordinary==SD15_LATENT else self.up).get())
+        up=identity(UPSCALERS,(self.final_up if method in LATENT_METHODS else self.up).get())
         keys=[self.runtime_key]
         if detail or feet:
             keys.append('detailer')
@@ -1877,11 +1937,11 @@ class App:
             if use_glasses(recipe):keys.append('glasses')
         if method in (TURBO,TURBO_BASE):keys.append('dmd')
         if method in LCM_METHODS:keys.append('lcm')
-        if method==CLASSIC:keys.append(recipe['model']+'_hires')
+        if method==SIGNATURE:keys.append(recipe['model']+'_hires')
         elif method == ULTIMATE:keys.append('ultra')
         elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height):keys.append(up)
         final_up = None
-        if ordinary in (SD15_PIXEL,CLASSIC,ULTIMATE,PROCEDURES[2]):
+        if ordinary in (SD15_PIXEL,SIGNATURE,ULTIMATE,PROCEDURES[2]):
             final_up = output_scaler(method,recipe['width'],recipe['height'],height,
                                      identity(UPSCALERS,self.final_up.get()))
             if final_up and final_up!='lanczos' and final_up not in keys:
@@ -1889,7 +1949,7 @@ class App:
         applied_up = None
         if ordinary == PROCEDURES[2]:
             applied_up = up if uses_upscaler(method,*source_size,height) else 'lanczos'
-        elif method not in (CLASSIC, ULTIMATE) and (up in keys or ordinary==SD15_PIXEL):
+        elif method not in (SIGNATURE, ULTIMATE) and (up in keys or ordinary==SD15_PIXEL):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]
@@ -1938,7 +1998,7 @@ class App:
                     try:
                         if input_image is not None:
                             input_image.save(inputfile,format='PNG')
-                        elif reuse or method not in (CLASSIC,*LATENT_METHODS):
+                        elif reuse or method not in (SIGNATURE,*LATENT_METHODS):
                             shutil.copyfile(base,inputfile)
                         report(tr('{} wird vorbereitet …', tr(METHOD_NAMES[method])))
                         graph=output_graph(dict(current,detail=detail,feet=feet),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
@@ -2117,7 +2177,8 @@ class App:
         if self.assistant is not None:
             self.assistant.shutdown()
         self.assistant_runtime.stop()
-        self.persist()
+        if not self.restart_requested:
+            self.persist()
         self.engine.stop()
         self.win.destroy()
 
@@ -2135,6 +2196,14 @@ def main():
     except OSError:
         lock.close()
         win.withdraw();messagebox.showinfo('Dreamhild',tr('Dreamhild ist bereits geöffnet.'));win.destroy();return
+    try:
+        while run_window(win):
+            win = tk.Tk()
+    finally:
+        lock.close()
+
+
+def run_window(win):
     app=App(win)
     if '--smoke-test' in sys.argv:
         def smoke():
@@ -2168,6 +2237,9 @@ def main():
             app.close()
         win.after(250,smoke)
     win.mainloop()
+    return app.restart_requested
+
+
 if __name__=='__main__':
     from contextlib import redirect_stderr, redirect_stdout
     prepare_technical_logs(ROOT/'logs')

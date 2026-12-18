@@ -1,5 +1,6 @@
 """Seed parsing and variation sequence follow RestoRenate 1.5."""
 import json
+import re
 import secrets
 
 MAX_SEED=2**64-1
@@ -56,6 +57,12 @@ def _workflow_graph(workflow):
                 inputs.update(lora_name=widgets[0],strength_model=widgets[1])
             elif kind=='LoraLoader' and len(widgets)>=3:
                 inputs.update(lora_name=widgets[0],strength_model=widgets[1],strength_clip=widgets[2])
+            elif kind=='LoadImage':
+                inputs['image']=widgets[0]
+            elif kind=='UpscaleModelLoader':
+                inputs['model_name']=widgets[0]
+            elif kind=='ImageScale' and len(widgets)>=4:
+                inputs.update(zip(('upscale_method','width','height','crop'),widgets))
             elif kind in ('CheckpointLoaderSimple','UNETLoader'):
                 inputs['ckpt_name' if kind=='CheckpointLoaderSimple' else 'unet_name']=widgets[0]
             elif kind.startswith('Empty') and 'Latent' in kind and len(widgets)>1:
@@ -211,13 +218,95 @@ def _comfy_values(graph):
     return {k:v for k,v in rows[0].items() if v is not None and all(row.get(k)==v for row in rows)}
 
 
+def _image_upscale(graph):
+    """Recognize only the chain connected to a single saved output."""
+    def linked(inputs, port, kind):
+        edge = inputs.get(port)
+        if isinstance(edge, list) and len(edge) == 2 and edge[1] == 0:
+            node, fields = graph.get(str(edge[0]), ('', {}))
+            if node == kind:
+                return fields
+        return {}
+
+    outputs = [inputs for kind, inputs in graph.values() if kind == 'SaveImage']
+    if len(outputs) != 1:
+        return {}
+    scale = linked(outputs[0], 'images', 'ImageScale')
+    upscale = linked(scale, 'image', 'ImageUpscaleWithModel') if scale else linked(outputs[0], 'images', 'ImageUpscaleWithModel')
+    image = linked(upscale, 'image', 'LoadImage').get('image')
+    model = linked(upscale, 'upscale_model', 'UpscaleModelLoader').get('model_name')
+    if not all(isinstance(s, str) and s for s in (image, model)):
+        return {}
+    result = {'source_image': image.replace('\\', '/').split('/')[-1],
+              'upscale_file': model.replace('\\', '/').split('/')[-1]}
+    if scale:
+        w, h = scale.get('width'), scale.get('height')
+        filt = scale.get('upscale_method')
+        if type(w) is int and type(h) is int and isinstance(filt,str):
+            result['resize'] = f'{filt} · {w} × {h} px'
+            if w == 0 and h > 0 and filt == 'lanczos' and scale.get('crop') == 'disabled':
+                result['output_height'] = h
+    return result
+
+
+# Forge/A1111 uses comma-separated fields. Quoted values may themselves contain commas.
+_FIELD = re.compile(r'\s*([\w][\w /_-]*):\s*("(?:\\.|[^"\\])*"|[^,]*)(?:,|$)')
+
+
+def _forge_values(raw):
+    if not isinstance(raw, str) or len(raw) > 262144:
+        return {}
+    body, _, last = raw.strip().replace('\r\n', '\n').rpartition('\n')
+    if not re.match(r'^Steps:\s*\d+(?:,|$)', last):
+        return {}
+    fields = {}
+    pos = 0
+    while pos < len(last):
+        match = _FIELD.match(last, pos)
+        if not match or match[1] in fields:
+            return {}
+        key, val = match[1], match[2].strip()
+        if val.startswith('"'):
+            try:
+                val = json.loads(val)
+            except ValueError:
+                return {}
+        fields[key] = val
+        pos = match.end()
+    if not {'Sampler','Seed'} & fields.keys():
+        return {}
+    result = {}
+    parts = re.split(r'^Negative prompt:[ \t]*', body, maxsplit=1, flags=re.M)
+    if parts[0].strip():
+        result['positive'] = parts[0].strip()
+    if len(parts) == 2:
+        result['negative'] = parts[1].strip()
+    seed = parse_seed(fields.get('Seed'))
+    if seed is not None:
+        result['seed'] = seed
+    model = fields.get('Model')
+    if model:
+        result['checkpoint'] = model.replace('\\', '/').split('/')[-1]
+    result['forge'] = {key: fields[key] for key in (
+        'Steps','Sampler','Schedule type','CFG scale','Size','Model hash','Denoising strength',
+        'Hires upscale','Hires upscaler','Ultimate SD upscale upscaler','Ultimate SD upscale tile_width',
+        'Ultimate SD upscale tile_height','Ultimate SD upscale mask_blur','Ultimate SD upscale padding',
+        'Mask blur','Inpaint area','Masked area padding') if key in fields}
+    size = re.fullmatch(r'([1-9][0-9]{0,4})[xX×]([1-9][0-9]{0,4})', fields.get('Size', ''))
+    if size and 'Denoising strength' not in fields and not any(k.startswith(('Ultimate SD upscale','Hires ')) for k in fields):
+        result['size'] = tuple(map(int,size.groups()))
+    return result
+
+
 def png_values(metadata):
     data=_json_object(metadata.get('prompt'))
     graph={key:(node['class_type'],node['inputs']) for key,node in data.items()
            if isinstance(node,dict) and isinstance(node.get('class_type'),str) and isinstance(node.get('inputs'),dict)}
-    if not graph:
-        graph=_workflow_graph(_json_object(metadata.get('workflow')))
-    return _comfy_values(graph)
+    found = _comfy_values(graph) or _image_upscale(graph)
+    if not found:
+        workflow = _workflow_graph(_json_object(metadata.get('workflow')))
+        found = _comfy_values(workflow) or _image_upscale(workflow)
+    return found or _forge_values(metadata.get('parameters'))
 
 
 def seed_from_metadata(metadata):
