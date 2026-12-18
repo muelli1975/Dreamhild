@@ -17,6 +17,7 @@ class InfoButton(unittest.TestCase):
     def test_symbol_at_desktop_scales(self):
         from ui_review import snapshot
 
+        self.enterContext(patch('language._current', 'de'))
         for scale in (1, 1.5):
             with self.subTest(scale=scale), TemporaryDirectory() as tmp, patch('app.ROOT', Path(tmp)):
                 window = tk.Tk()

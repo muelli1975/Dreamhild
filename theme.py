@@ -169,8 +169,12 @@ def apply_theme(window):
     row_font = font.Font(root=window, font=style.lookup('Input.TButton', 'font'))
     symbol_font = font.Font(root=window, font=info_font)
     space = 4 + row_font.metrics('linespace') - symbol_font.metrics('linespace')
+    top = space // 2
+    if window.tk.call('tk', 'windowingsystem') == 'win32':
+        # The Segoe UI Symbol circle sits just below the centre of its line box.
+        top -= window.winfo_pixels('0.75p')
     style.configure('ResultInfo.Input.TButton', font=info_font, anchor='center',
-                    padding=(5, space // 2, 5, space - space // 2))
+                    padding=(5, top, 5, space - top))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])
