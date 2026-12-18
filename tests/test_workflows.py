@@ -463,10 +463,10 @@ class Workflows(unittest.TestCase):
     def test_original_sd15_chains(self):
         from dreamhild_workflows import CLASSIC,PROCEDURES,methods_for
         files=dict(FILES,classic_first='original.pth',siax='siax.pth')
-        for model,steps,cfg,sampler,strength,tile_steps,tile_strength in [
-                ('dream',15,9,'dpmpp_2m_sde',.5,15,.20), ('photon',10,6,'dpmpp_2m',.45,10,.20),
-                ('rev',36,8.5,'dpmpp_2m',.55,15,.20),
-                ('cyber',12,5,'dpmpp_sde',.30,12,.20)]:
+        for model,steps,cfg,sampler,strength in [
+                ('dream',15,9,'dpmpp_2m_sde',.5), ('photon',10,6,'dpmpp_2m',.45),
+                ('rev',36,8.5,'dpmpp_2m',.55),
+                ('cyber',12,5,'dpmpp_sde',.30)]:
             recipe=dict(RECIPE,model=model,width=768,height=512)
             self.assertIn(CLASSIC,methods_for(model))
             g=output_graph(recipe,'saved.png',files,'vosr',2160,True,method=CLASSIC)
@@ -476,7 +476,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(g['47']['class_type'],'UltimateSDUpscale')
             tile=g['47']['inputs']
             self.assertEqual((tile['upscale_model'],tile['tile_width'],tile['tile_height'],tile['upscale_by'],tile['denoise']),
-                             (['40',0],768,768,1.5,tile_strength))
+                             (['40',0],768,768,1.5,.20))
             self.assertEqual(sum(n['class_type']=='UltimateSDUpscale' for n in g.values()),1)
             self.assertEqual(g['40']['inputs']['model_name'],'siax.pth')
             self.assertEqual(g['50']['inputs']['model_name'],files['ultra'])
@@ -491,10 +491,10 @@ class Workflows(unittest.TestCase):
             for graph in (fresh,g):
                 self.assertEqual(graph['3']['inputs']['clip'], ['2',0] if model=='rev' else ['1',1])
                 self.assertEqual(graph['10']['inputs']['steps'],steps)
-                self.assertEqual(graph['47']['inputs']['steps'],tile_steps)
+                self.assertEqual(graph['47']['inputs']['steps'],20)
             for params in (tile,g['10']['inputs']):
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['seed']),
-                                 (tile_steps if params is tile else steps,cfg,sampler,'karras',recipe['seed']))
+                                 (20 if params is tile else steps,cfg,sampler,'karras',recipe['seed']))
             self.assertEqual(g['10']['inputs']['denoise'],strength)
             with self.assertRaises(ValueError):
                 output_graph(recipe,'saved.png',files,'vosr',2160,True)

@@ -93,10 +93,6 @@ class OriginalHires(NamedTuple):
     steps: int
     denoise: float
 
-    @property
-    def tile_steps(self):
-        return min(self.steps, 15)
-
 
 # Individual workflows keep the checkpoint's sampler, scheduler and CFG.
 ORIGINAL_HIRES = {
@@ -358,12 +354,11 @@ def classic_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",hei
     graph['10']=sample(recipe,['42',0],second_pass=CLASSIC)
     graph['20']=node('VAEDecode',samples=['10',0],vae=['1',2])
     graph['40']=node('UpscaleModelLoader',model_name=files['siax'])
-    preset=ORIGINAL_HIRES[key]
     _,cfg,sampler,scheduler,_=BASE[key]
     image = detail_regions(graph, ['20',0], recipe, files)
     graph['47'] = ultimate_node(image=image, model=['1',0], positive=['3',0], negative=['4',0],
                                 vae=['1',2], upscale_model=['40',0], upscale_by=1.5, seed=recipe['seed'],
-                                steps=preset.tile_steps, cfg=cfg, sampler_name=sampler, scheduler=scheduler,
+                                steps=20, cfg=cfg, sampler_name=sampler, scheduler=scheduler,
                                 denoise=.20, tile_size=768, mode_type='Linear')
     image = ['47',0]
     return finish_hires(graph, image, recipe, files, CLASSIC, height, final_upscaler, upscale_target)
