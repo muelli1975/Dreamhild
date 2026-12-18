@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 import tkinter as tk
-from tkinter import messagebox
+import app_dialogs as messagebox
 from unittest.mock import patch
 
 from PIL import Image, ImageStat

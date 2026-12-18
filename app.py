@@ -12,7 +12,8 @@ import shutil
 import sys
 import threading
 import tkinter as tk
-from tkinter import font, ttk, filedialog, messagebox, simpledialog
+from tkinter import font, ttk, filedialog
+import app_dialogs as messagebox
 import traceback
 import uuid
 from time import monotonic
@@ -78,37 +79,6 @@ def processing_settings(settings):
         return {}
     return {group: {k: options[k] for k in OUTPUT_KEYS if isinstance(options.get(k), bool if k in ('detail','feet') else str)}
             for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
-
-
-class ResetSettingsDialog(simpledialog.Dialog):
-    def body(self, master):
-        self.configure(background=PANEL)
-        master.configure(background=PANEL)
-        self.resizable(False, False)
-        first = tr('Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.')
-        second = tr('Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.')
-        ttk.Label(master, text=f'{first}\n\n{second}', wraplength='300p', justify='left', background=PANEL).pack(padx=12, pady=(12, 4))
-
-    def buttonbox(self):
-        actions = tk.Frame(self, background=PANEL)
-        actions.pack(anchor='e', padx=17, pady=(4, 14))
-        cancel = ttk.Button(actions, name='cancel', text=tr('Abbrechen'), command=self.cancel)
-        reset = ttk.Button(actions, name='reset', text=tr('Alles zurücksetzen'), command=self.ok)
-        cancel.pack(side='left', padx=(0, 8))
-        reset.pack(side='left')
-        self.initial_focus = cancel
-        for button in (cancel, reset):
-            button.bind('<Return>', self.activate_button)
-            button.bind('<KP_Enter>', self.activate_button)
-        self.bind('<Escape>', self.cancel)
-
-    @staticmethod
-    def activate_button(event):
-        event.widget.invoke()
-        return 'break'
-
-    def apply(self):
-        self.result = True
 
 
 class App:
@@ -1061,9 +1031,12 @@ class App:
     def reset_settings(self):
         if not self.can_reset_settings():
             return
-        if not ResetSettingsDialog(self.win, tr('Alle Einstellungen zurücksetzen?')).result:
+        message = tr('Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.') + '\n\n' + tr('Der Chatverlauf wird gelöscht. Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.')
+        if not messagebox.askyesno(tr('Alle Einstellungen zurücksetzen?'), message, parent=self.win,
+                                   language=self.language, action=('Alles zurücksetzen', 'Reset all')):
             return
         try:
+            (ROOT / 'chat.json').unlink(missing_ok=True)
             (ROOT / 'settings.json').unlink(missing_ok=True)
         except OSError as exc:
             messagebox.showerror(tr('Alle Einstellungen zurücksetzen'),
@@ -1115,13 +1088,13 @@ class App:
             messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.',MAX_SEED),parent=self.win)
             return
         label='Name für den Prompt' if prompt_only else 'Name für das Preset'
-        name=(simpledialog.askstring(title,tr(label),parent=self.win) or '').strip()
+        name=(messagebox.askstring(title,tr(label),parent=self.win, language=self.language) or '').strip()
         if not name:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries and reserved_name(name,prompt_only=prompt_only):
             messagebox.showinfo(title,tr('Bitte einen eigenen Namen verwenden.'),parent=self.win)
             return
-        if name in entries and not messagebox.askyesno(title,tr('„{}“ ersetzen?',name),parent=self.win):
+        if name in entries and not messagebox.askyesno(title,tr('„{}“ ersetzen?',name),parent=self.win, language=self.language, action=('Ersetzen', 'Replace')):
             return
         self.change_saved(entries,name,state)
 
@@ -1129,7 +1102,7 @@ class App:
         if self.busy and not prompt_only:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries:return
-        if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win):
+        if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win, language=self.language, action=(('Prompt löschen', 'Delete prompt') if prompt_only else ('Preset löschen', 'Delete preset'))):
             self.change_saved(entries,name,None)
 
     def change_saved(self,entries,name,state):
@@ -1214,7 +1187,7 @@ class App:
         if not dest.suffix:
             dest = dest.with_suffix(suffix)
             if dest.exists() and not messagebox.askyesno(tr('Kopie exportieren …'),
-                    tr('Vorhandene Datei ersetzen?'),parent=self.win):
+                    tr('Vorhandene Datei ersetzen?'),parent=self.win, language=self.language, action=('Ersetzen', 'Replace')):
                 return
         if image_export.SUFFIX_ALIASES.get(dest.suffix.lower(), dest.suffix.lower()) != suffix:
             messagebox.showerror(tr('Kopie exportieren …'),tr('Die Dateiendung passt nicht zum gewählten Format.'),parent=self.win)
@@ -2016,7 +1989,7 @@ class App:
         if self.preloader.active and overlapping.intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return
-        if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(tr(LABELS[k]) for k in missing),parent=self.win):
+        if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(tr(LABELS[k]) for k in missing),parent=self.win, language=self.language, action=('Vorbereiten', 'Prepare')):
             return
         self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
         look=None if single else self.look_controls.armed()
@@ -2223,7 +2196,7 @@ class App:
     def close(self):
         if self.closing:return
         if self.busy or self.preloader.active:
-            if not messagebox.askyesno('Dreamhild',tr('Laufende Aufträge beenden und das Fenster schließen?'),parent=self.win):
+            if not messagebox.askyesno('Dreamhild',tr('Laufende Aufträge beenden und das Fenster schließen?'),parent=self.win, language=self.language, action=('Beenden und schließen', 'Stop and close')):
                 return
             self.closing=True
             self.cancel.set()
@@ -2234,7 +2207,7 @@ class App:
 
     def finish_close(self):
         if self.assistant is not None:
-            self.assistant.shutdown()
+            self.assistant.shutdown(save_session=not self.restart_requested)
         self.assistant_runtime.stop()
         if not self.restart_requested:
             self.persist()

@@ -113,7 +113,7 @@ def check_stream(root, app, model, *, short_brief=False):
 def main():
     language_model = 'gemma' if '--gemma' in sys.argv else 'qwen'
     with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)), \
-            patch('tkinter.messagebox._show', side_effect=AssertionError('Unexpected dialog')):
+            patch('app_dialogs.ActionDialog', side_effect=AssertionError('Unexpected dialog')):
         root = tk.Tk()
         app = App(root)
         app.assistant_device = 'CPU'

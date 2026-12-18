@@ -9,7 +9,8 @@ from tempfile import NamedTemporaryFile
 from queue import Queue, Empty
 from threading import Event, Thread
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
+import app_dialogs as messagebox
 
 from dreamhild_workflows import DISTILLED, MODELS
 
@@ -598,7 +599,7 @@ class PromptAssistant(tk.Toplevel):
         if self.working:
             return
         if (self.turns or self.drafts or self.entry.get('1.0','end-1c')) and not messagebox.askyesno(
-                tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self):
+                tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self, language=self.app.language, action=('Neuen Chat beginnen', 'Start new chat')):
             return
         self.include_prompt.set(False)
         self.follow_reply = False
@@ -809,7 +810,7 @@ class PromptAssistant(tk.Toplevel):
         missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec))
         editor_translation = isinstance(transfer, EditorTranslation)
         parent = self.app.win if editor_translation else self
-        if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=parent):
+        if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=parent, language=self.app.language, action=('Herunterladen', 'Download')):
             return
         self.transfer = transfer
         translations = [transfer.original] if editor_translation else transfer[2] if transfer else None
@@ -919,8 +920,12 @@ class PromptAssistant(tk.Toplevel):
         if self.app.assistant_runtime.process is not None and not self.working and self.state()=='withdrawn':
             self.app.assistant_runtime.stop()
 
-    def shutdown(self):
-        self.save_session()
+    def shutdown(self, *, save_session=True):
+        if save_session:
+            self.save_session()
+        elif self.save_timer is not None:
+            self.after_cancel(self.save_timer)
+            self.save_timer = None
         self.cancel.set()
         self.after_cancel(self.timer)
         self.destroy()
