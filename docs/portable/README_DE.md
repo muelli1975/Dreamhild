@@ -27,7 +27,7 @@ Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur skalieren** geöf
 
 Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer oder beiden Korrekturen eine verfeinerte Variante in derselben Größe. Bei **Nur skalieren** erfolgt die Korrektur vor dem Skalieren, bei **Hires Fix · Signature** am 2×-Zwischenbild vor dem Kacheldurchgang. Die anderen Hires-Verfahren korrigieren nach dem letzten Hires-Samplerschritt. Alle gewählten Korrekturen werden in der fertigen Variante gespeichert.
 
-**Hires Fix · Signature** verwendet beim abschließenden Siax-Durchgang in allen vier SD-1.5-Profilen 20 Schritte je Kachel bei Denoise 0,20.
+**Hires Fix · Signature** verwendet beim abschließenden Siax-Durchgang in allen vier SD-1.5-Profilen 512 × 512 Pixel große Kacheln im Schachbrettmuster. Pro Kachel werden 20 Schritte mit Denoise 0,20 berechnet.
 
 **Ultimate SD Upscale** vergrößert das Grundbild mit dem gewählten Hires-Upscaler auf die doppelte Breite und Höhe. Voreingestellt ist 4× UltraSharp. Das gewählte Bildmodell verfeinert die Kacheln mit Denoise 0,25. SD 1.5 verwendet 512-Pixel-Kacheln, alle anderen Modelle 1024-Pixel-Kacheln. Die Kacheln werden im Schachbrettmuster mit 32 Pixeln Kontext und 8 Pixeln Maskenweichzeichnung bearbeitet. Die zusätzliche Nahtkorrektur ist ausgeschaltet. Bei der Arbeitsgröße wird direkt gespeichert. Für eine größere Ausgabe lässt sich der Ausgabe-Upscaler wählen, kleinere Ausgaben werden mit Lanczos skaliert.
 

@@ -480,8 +480,8 @@ class Workflows(unittest.TestCase):
             self.assertEqual(g['45']['inputs']['model_name'],'original.pth')
             self.assertEqual(g['47']['class_type'],'UltimateSDUpscale')
             tile=g['47']['inputs']
-            self.assertEqual((tile['upscale_model'],tile['tile_width'],tile['tile_height'],tile['upscale_by'],tile['denoise']),
-                             (['40',0],768,768,1.5,.20))
+            self.assertEqual((tile['upscale_model'],tile['upscale_by']),
+                             (['40',0],1.5))
             self.assertEqual(sum(n['class_type']=='UltimateSDUpscale' for n in g.values()),1)
             self.assertEqual(g['40']['inputs']['model_name'],'siax.pth')
             self.assertEqual(g['50']['inputs']['model_name'],files['ultra'])
@@ -496,7 +496,9 @@ class Workflows(unittest.TestCase):
             for graph in (fresh,g):
                 self.assertEqual(graph['3']['inputs']['clip'], ['2',0] if model=='rev' else ['1',1])
                 self.assertEqual(graph['10']['inputs']['steps'],steps)
-                self.assertEqual(graph['47']['inputs']['steps'],20)
+                siax = graph['47']['inputs']
+                self.assertEqual((siax['tile_width'], siax['tile_height'], siax['mode_type']), (512, 512, 'Chess'))
+                self.assertEqual((siax['steps'], siax['denoise']), (20, .20))
             for params in (tile,g['10']['inputs']):
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['seed']),
                                  (20 if params is tile else steps,cfg,sampler,'karras',recipe['seed']))

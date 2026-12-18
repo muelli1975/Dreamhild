@@ -2763,6 +2763,7 @@ def check_interface():
 
 
 def check_open_group(app, win):
+    from language import tr
     from test_groups import make_base, make_variant
     from dreamhild_workflows import SD15_PIXEL
     with TemporaryDirectory() as tmp:

@@ -101,6 +101,7 @@ ORIGINAL_HIRES = {
     'cyber': OriginalHires('NickelbackFS 4×', 12, .30),
 }
 SD15 = tuple(ORIGINAL_HIRES)
+SD15_ULTIMATE_TILE = 512
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,576), (576,768), (768,432), (432,768)]
 # Selection order: 3:2 first (model default pair), square, then other ratios
 # from narrower to wider. Each supported landscape/portrait pair stays together.
@@ -357,12 +358,12 @@ def signature_graph(recipe,filename,files,*,fresh=False,final_upscaler="ultra",h
     graph['47'] = ultimate_node(image=image, model=['1',0], positive=['3',0], negative=['4',0],
                                 vae=['1',2], upscale_model=['40',0], upscale_by=1.5, seed=recipe['seed'],
                                 steps=20, cfg=cfg, sampler_name=sampler, scheduler=scheduler,
-                                denoise=.20, tile_size=768, mode_type='Linear')
+                                denoise=.20, tile_size=SD15_ULTIMATE_TILE)
     image = ['47',0]
     return finish_hires(graph, image, recipe, files, SIGNATURE, height, final_upscaler, upscale_target)
 
-def ultimate_node(*, tile_size, mode_type, kind='UltimateSDUpscale', **inputs):
-    return node(kind, **inputs, mode_type=mode_type, tile_width=tile_size, tile_height=tile_size,
+def ultimate_node(*, tile_size, kind='UltimateSDUpscale', **inputs):
+    return node(kind, **inputs, mode_type='Chess', tile_width=tile_size, tile_height=tile_size,
                 mask_blur=8, tile_padding=32, seam_fix_mode='None', seam_fix_denoise=1.,
                 seam_fix_width=64, seam_fix_mask_blur=8, seam_fix_padding=16,
                 force_uniform_tiles=True, tiled_decode=False, batch_size=1)
@@ -376,7 +377,7 @@ def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, ta
     vae = graph.pop('7')['inputs']['vae']
     sampling = graph.pop('6')['inputs']
     del graph['5'], graph['99']
-    tile = 512 if key in SD15 else 1024
+    tile = SD15_ULTIMATE_TILE if key in SD15 else 1024
     denoise = .25
     graph['8'] = node('LoadImage', image=filename)
     if key == 'flux':
@@ -410,7 +411,7 @@ def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, ta
         role = weight_role(upscaler, *source_size, *working)
         graph['40'] = node('UpscaleModelLoader', model_name=files[role])
         params.update(image=['8', 0], upscale_by=2., upscale_model=['40', 0])
-    graph['47'] = ultimate_node(kind=kind, vae=vae, seed=recipe['seed'], tile_size=tile, mode_type='Chess', **params)
+    graph['47'] = ultimate_node(kind=kind, vae=vae, seed=recipe['seed'], tile_size=tile, **params)
     image = detail_regions(graph, ['47',0], recipe, files)
     return finish_hires(graph, image, recipe, files, ULTIMATE, height, final_upscaler, target)
 
