@@ -475,5 +475,5 @@
   "Denoise {},{}": "Denoise {}.{}",
   "Linkes Vergleichsbild auswählen.": "Select the left comparison image.",
   "Vergleichsbild": "Comparison image",
-  "Ab zwei Varianten bestimmt die Auswahl oben links das linke Bild am Schieber. Die Ergebnisauswahl bestimmt das rechte Bild.": "With two or more variants, the top-left selector sets the left side of the divider. The result selector sets the right side."
+  "Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.": "With two or more variants, the top-left menu selects the left image and the result selector below selects the right. With the same image on both sides, the divider appears only for a LUT preview."
 }

@@ -140,6 +140,7 @@ class App:
         self.results = []
         self.result_sizes = []
         self.result_images = ResultImageCache()
+        self.preview_selection = None
         self.reference_index = self.reference_image = None
         self.stop_after=threading.Event()
         self.variant_count=1
@@ -488,7 +489,7 @@ class App:
         self.reference_button = ttk.Menubutton(view_labels, style='Prompt.Input.TMenubutton')
         self.reference_choice = tk.StringVar(win)
         self.reference_menu = SelectionMenu(self.reference_button, self.reference_choice,
-                                            postcommand=self.fill_reference_menu, **grouped_options)
+                                            postcommand=self.fill_reference_menu, **options)
         self.reference_button.configure(menu=self.reference_menu)
         # Reserve the complete field, including the native arrow, even before a series exists.
         reference_font = font.Font(root=win, font=ttk.Style(win).lookup('Prompt.Input.TMenubutton', 'font'))
@@ -500,30 +501,30 @@ class App:
         view_labels.columnconfigure(0, minsize=self.reference_button.winfo_reqwidth())
         view_labels.rowconfigure(0, minsize=self.reference_button.winfo_reqheight())
         attach_tooltip(self.reference_button, lambda:tr('Linkes Vergleichsbild auswählen.'))
-        self.compare_title = label(view_head, '', muted=True)
-        self.compare_title.configure(anchor='e')
-        self.compare_title.grid(row=0, column=3, sticky='e', padx=(6, 0))
-        caption_font = font.nametofont('TkDefaultFont', root=win)
-        captions = ('Base', 'Variante', ENGLISH['Variante'], 'LUT-Vorschau', ENGLISH['LUT-Vorschau'])
-        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + 6
-        view_head.columnconfigure(3, minsize=caption_width)
         view_head.columnconfigure(0,weight=1)
         image_actions = ttk.Frame(view_head)
         image_actions.grid(row=0,column=1,sticky='e')
+        self.compare_title = label(image_actions, '', muted=True)
+        self.compare_title.configure(anchor='e')
+        self.compare_title.grid(row=0, column=0, sticky='e', padx=(0, 6))
+        caption_font = font.nametofont('TkDefaultFont', root=win)
+        captions = ('Base', 'Variante', ENGLISH['Variante'], 'LUT-Vorschau', ENGLISH['LUT-Vorschau'])
+        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + 6
+        image_actions.columnconfigure(0, minsize=caption_width)
         self.open_image_button=button(image_actions,tr('Bild öffnen …'),self.open_base)
-        self.open_image_button.pack(side='left')
+        self.open_image_button.grid(row=0,column=1)
         self.png_settings_button=button(image_actions,tr('Einstellungen aus PNG …'),self.import_png_settings)
-        self.png_settings_button.pack(side='left',padx=(4,0))
+        self.png_settings_button.grid(row=0,column=2,padx=(4,0))
         attach_tooltip(self.png_settings_button,lambda:tr('Prompt, Seed, Modell und weitere gespeicherte Einstellungen zur Übernahme auswählen.'))
         self.export_button = button(view_head,tr('Kopie exportieren …'),self.export_copy,lock=False)
         self.export_button.grid(row=0,column=2,sticky='e',padx=(4,0))
         attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
         def fit_image_actions(_event=None):
-            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + caption_width + 10
+            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4
             compact = view_head.winfo_width() < required
             if int(image_actions.grid_info()['row']) != int(compact):
                 image_actions.grid_configure(row=int(compact),column=0 if compact else 1,
-                                             columnspan=4 if compact else 1,pady=(4 if compact else 0,0))
+                                             columnspan=3 if compact else 1,pady=(4 if compact else 0,0))
         view_head.bind('<Configure>',fit_image_actions)
         image_actions.bind('<Configure>',fit_image_actions)
         view_labels.bind('<Configure>',fit_image_actions)
@@ -617,7 +618,7 @@ class App:
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
-                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + caption_width + 4)
+                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
             if minimum != win.minsize()[0]:
@@ -1292,7 +1293,6 @@ class App:
         self.variant_image = group.selected_image
         self.look_controls.load_input(use_kept=bool(self.base) and (not self.variant or self.variant[1]['method']!='lut'))
         self.display_result(reset=True)
-        self.show_caption()
         self.status.set(tr('Bild geöffnet · ') + path.name)
         if 'model' not in group.base[1]:
             self.method.set(PROCEDURES[1])
@@ -1353,7 +1353,6 @@ class App:
             self.base, self.base_image = result, image
             self.variant = self.variant_image = None
             self.display_result(reset=reset)
-            self.show_caption()
         self.refresh()
 
     def add_result(self, base, variant, size):
@@ -1374,7 +1373,6 @@ class App:
             self.base, self.base_image = base, base_image
             self.variant, self.variant_image = result, image
             self.display_result()
-            self.show_caption()
         else:
             self.update_reference_selector()
         self.refresh()
@@ -1426,7 +1424,8 @@ class App:
         return 'break'
 
     def move_result(self, delta):
-        index = self.history.current() + delta
+        current = self.history.current() if self.preview_selection is None else self.preview_selection
+        index = current + delta
         if 0 <= index < len(self.results):
             self.history.current(index)
             self.select_variant()
@@ -1445,7 +1444,10 @@ class App:
             if result:
                 image = self.result_images.read(result[0])
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-            self.history.current(self.results.index((self.base,self.variant)))
+            if self.preview_selection is None:
+                self.history.current(self.results.index((self.base,self.variant)))
+            else:
+                self.history.set('')
             messagebox.showerror(tr('Ergebnis öffnen'),str(exc),parent=self.win)
             return
         self.pending_preview = None
@@ -1454,7 +1456,6 @@ class App:
         self.base,self.base_image=base,base_image
         self.variant,self.variant_image=result,image
         self.display_result()
-        self.show_caption()
         self.refresh()
 
     def finish_count(self,_=None):
@@ -1840,7 +1841,7 @@ class App:
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
 
     def refresh(self):
-        self.info_button.configure(state='normal' if self.variant or self.base else 'disabled')
+        self.info_button.configure(state='normal' if self.preview_selection is None and (self.variant or self.base) else 'disabled')
         exportable = self.base and ('model' in self.base[1] or self.variant)
         self.export_button.configure(state='normal' if exportable and not self.busy else 'disabled')
         self.embeddings.refresh()
@@ -1944,7 +1945,7 @@ class App:
         # Showing the scaling rows changes the requested form height without
         # resizing the canvas window. Recompute its scroll region after layout.
         self.win.after_idle(self.fit_sidebar)
-        index = self.history.current()
+        index = self.history.current() if self.preview_selection is None else self.preview_selection
         available = len(self.results)>1
         self.prev_button.configure(state='normal' if available and index>0 else 'disabled')
         self.next_button.configure(state='normal' if available and 0<=index<len(self.results)-1 else 'disabled')
@@ -2201,6 +2202,7 @@ class App:
                 self.job_source=None
                 self.follow_latest=True
                 for widget,state in self.controls:set_control_state(widget,state)
+                self.display_result()
                 self.schedule_preset_update()
                 self.start.configure(text=tr('Start'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
                 if value == 'Fertig':
@@ -2208,7 +2210,6 @@ class App:
                 else:
                     self.status.set(tr(value))
                 self.progress.set(100 if value == 'Fertig' else 0)
-                self.display_result()
                 if self.closing:
                     continue
                 if kind=='error':messagebox.showerror('Dreamhild',value)
@@ -2218,6 +2219,15 @@ class App:
                     self.play_ready_sound()
         if self.pending_preview is not None and not self.cancel.is_set() and monotonic()>=self.preview_after:
             image, reference_size = self.pending_preview
+            if self.preview_selection is None:
+                self.preview_selection = self.history.current()
+                self.history.set('')
+                self.reference_button.grid_remove()
+                self.view_title.configure(text=tr('Vorschau'))
+                self.view_title.grid()
+                self.compare_title.configure(text='')
+                self.caption.set('')
+                self.info_button.state(['disabled'])
             self.canvas.set_images(image, reference_size=reference_size)
             self.pending_preview=None
         if self.closing and not self.busy and not self.preloader.active:
@@ -2262,18 +2272,29 @@ class App:
         self.reference_menu.clear_entries()
         base = self.base
         self.reference_choice.set('' if self.reference_index is None else str(self.reference_index))
-        self.reference_menu.add_choice('Base', '', lambda:self.select_reference(base, None), menu=self.reference_menu)
+        def choice_state(index):
+            return 'disabled' if self.reference_matches_result(index) and not self.canvas.look else 'normal'
+
+        self.reference_menu.add_choice('Base', '', lambda:self.select_reference(base, None), menu=self.reference_menu,
+                                       state=choice_state(None))
         labels = self.history['values']
         for index, number in self.reference_variants().items():
             label = labels[index]
             if 'file_number' not in self.results[index][1][1]:
                 label = f'{number:02d} · {label}'
             self.reference_menu.add_choice(label, str(index), lambda i=index:self.select_reference(base, i),
-                                           menu=self.reference_menu)
+                                           menu=self.reference_menu, state=choice_state(index))
         self.reference_menu.update_marks()
 
+    def reference_matches_result(self, index):
+        if index is None:
+            return self.variant is None
+        return self.variant is not None and self.results[index][1][0] == self.variant[0]
+
     def select_reference(self, base, index):
-        if base != self.base or (index is not None and index not in self.reference_variants()):
+        if (self.preview_selection is not None or base != self.base
+                or (index is not None and index not in self.reference_variants())
+                or (self.reference_matches_result(index) and not self.canvas.look)):
             return
         try:
             image = None
@@ -2288,18 +2309,23 @@ class App:
         if self.busy:
             self.follow_latest = False
         self.display_result()
-        self.show_caption()
         self.look_controls.update_image()
 
     def display_result(self, *, reset=False):
+        if self.preview_selection is not None:
+            if self.history.current() < 0 and 0 <= self.preview_selection < len(self.results):
+                self.history.current(self.preview_selection)
+            self.preview_selection = None
         if self.reference_index is not None and self.results[self.reference_index][0] != self.base:
             self.reference_index = self.reference_image = None
         if self.reference_image is not None:
-            self.canvas.set_images(self.reference_image, self.variant_image or self.base_image, reset=reset)
+            right = None if self.reference_matches_result(self.reference_index) else self.variant_image or self.base_image
+            self.canvas.set_images(self.reference_image, right, reset=reset)
         elif self.base is None:
             self.canvas.set_images(self.variant_image, reset=reset)
         else:
             self.canvas.set_images(self.base_image, self.variant_image, reset=reset)
+        self.show_caption()
 
     def show_caption(self):
         self.update_reference_selector()
@@ -2307,6 +2333,9 @@ class App:
             if self.variant:
                 self.view_title.configure(text=tr('Variante'))
                 self.caption.set(tr('Kein eindeutiges Grundbild im Ordner · Nur Ansicht'))
+            else:
+                self.view_title.configure(text=tr('Vorschau'))
+                self.caption.set('')
             return
         self.view_title.configure(text='Base')
         recipe = self.base[1]

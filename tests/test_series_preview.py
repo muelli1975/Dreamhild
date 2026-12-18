@@ -9,7 +9,7 @@ from app import App, EVENT_DRAIN_SECONDS
 class SeriesPreview(TestCase):
     def setUp(self):
         self.ui=Mock(events=Queue(),follow_latest=True,closing=False,busy=False,cancel=Event(),
-                     pending_preview=None,preview_after=0.0)
+                     pending_preview=None,preview_selection=None,preview_after=0.0)
         self.ui.events.put(('next_image',None))
 
     def drain(self,now):

@@ -15,7 +15,7 @@ GUIDE_COLUMNS = (
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
-            ('Vergleichsbild', 'Ab zwei Varianten bestimmt die Auswahl oben links das linke Bild am Schieber. Die Ergebnisauswahl bestimmt das rechte Bild.'),
+            ('Vergleichsbild', 'Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
             ('Bildreihen', '„Generieren“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor. ⓘ zeigt die gespeicherten Werte des ausgewählten Bildes.'),

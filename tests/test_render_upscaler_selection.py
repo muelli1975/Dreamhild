@@ -125,6 +125,7 @@ class RenderUpscalerSelection(unittest.TestCase):
             setattr(ui, field, Mock())
         ui.size_menu.choices = {}
         ui.results = []
+        ui.preview_selection = None
         ui.last_seed = None
         ui.fit_sidebar = Mock()
         ui.look_controls.update_image = lambda: None

@@ -273,9 +273,13 @@ class LookControls:
                               button_hover_color=GOLD_LIGHT if active else DISABLED)
         self.value.configure(text=f'{round(self.strength.get())} %', text_color=TEXT if active else DISABLED)
         self.save_button.configure(state='normal' if active and not self.app.busy and round(self.strength.get()) else 'disabled')
-        look = Look(self.hover or self.key.get(), round(self.strength.get())) if active else None
+        strength = round(self.strength.get())
+        look = Look(self.hover or self.key.get(), strength) if active and strength else None
         self.view.preview_look(look)
-        self.app.compare_title.configure(text=tr('LUT-Vorschau') if active else
-                                         (tr('Variante') if self.app.base and self.app.variant else
-                                          'Base' if self.app.reference_image is not None else ''),
-                                         fg=GOLD_LIGHT if active else MUTED)
+        caption = ''
+        if self.app.preview_selection is None:
+            if look:
+                caption = tr('LUT-Vorschau')
+            elif self.view.right is not None:
+                caption = tr('Variante') if self.app.variant else 'Base'
+        self.app.compare_title.configure(text=caption, fg=GOLD_LIGHT if look else MUTED)
