@@ -2347,15 +2347,11 @@ class App:
         self.reference_menu.clear_entries()
         base = self.base
         self.reference_choice.set('' if self.reference_index is None else str(self.reference_index))
-        def choice_state(index):
-            return 'disabled' if self.reference_matches_result(index) and not self.canvas.look else 'normal'
-
-        self.reference_menu.add_choice('Base', '', lambda:self.select_reference(base, None), menu=self.reference_menu,
-                                       state=choice_state(None))
+        self.reference_menu.add_choice('Base', '', lambda:self.select_reference(base, None), menu=self.reference_menu)
         for index, number in self.reference_variants().items():
             label = self.reference_label(index, number)
             self.reference_menu.add_choice(label, str(index), lambda i=index:self.select_reference(base, i),
-                                           menu=self.reference_menu, state=choice_state(index))
+                                           menu=self.reference_menu)
         self.reference_menu.update_marks()
 
     def reference_matches_result(self, index):
@@ -2365,8 +2361,7 @@ class App:
 
     def select_reference(self, base, index):
         if (self.preview_selection is not None or base != self.base
-                or (index is not None and index not in self.reference_variants())
-                or (self.reference_matches_result(index) and not self.canvas.look)):
+                or (index is not None and index not in self.reference_variants())):
             return
         try:
             image = None
