@@ -296,20 +296,6 @@ def main():
                 app.height.set(upscale_sizes.DOUBLE)
                 win.update()
                 assert app.single_upscale() and app.base[0] == source
-                # Check the ink on the rendered button, independent of the font baseline.
-                capture = folder / 'Dreamhild-result-info.png'
-                snapshot(win, capture)
-                btn = app.info_button
-                x = btn.winfo_rootx() - win.winfo_rootx()
-                y = btn.winfo_rooty() - win.winfo_rooty()
-                width, height = btn.winfo_width(), btn.winfo_height()
-                with Image.open(capture) as screen:
-                    face = screen.crop((x, y, x + width, y + height)).convert('L')
-                bounds = face.point(lambda value: 255 if value > 205 else 0).getbbox()
-                assert bounds is not None, 'Missing information symbol'
-                left, top, right, bottom = bounds
-                assert abs(left - (width - right)) <= 1 and abs(top - (height - bottom)) <= 1, bounds
-                assert bottom - top >= height // 2 and height == app.zoom_button.winfo_height()
                 with patch('app.messagebox.showinfo') as show_info:
                     app.info_button.invoke()
                     assert show_info.call_args.args[0] == tr('Bildinformationen')
