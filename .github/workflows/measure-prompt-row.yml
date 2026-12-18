@@ -1,0 +1,26 @@
+name: Measure compact prompt controls
+on:
+  push:
+    branches: [checks/prompt-row-measurement]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Measure German and English controls at three Tk scales
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8='1'
+          foreach ($language in @('de','en')) {
+            foreach ($scale in @(100,125,150)) {
+              python measure_prompt_row.py $language $scale
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
