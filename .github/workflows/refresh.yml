@@ -5,35 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  windows-refinement:
-    runs-on: windows-2022
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 1641b729f20ddddfa8d9853c96b40261bac2f16b
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r requirements-build.txt
-      - name: Fetch and authenticate the pinned Illustrious checkpoint
-        shell: pwsh
-        run: |
-          if (-not (Get-Command aria2c -ErrorAction SilentlyContinue)) {
-            choco install aria2 -y --no-progress
-            if ($LASTEXITCODE -ne 0) { throw 'Could not install aria2' }
-          }
-          $entry = (Get-Content assets/downloads.json -Raw | ConvertFrom-Json).illsemi[0]
-          $target = Join-Path $PWD $entry.path
-          $folder = Split-Path $target
-          New-Item -ItemType Directory -Force $folder | Out-Null
-          aria2c --max-connection-per-server=12 --split=12 --min-split-size=16M --file-allocation=none --summary-interval=15 --max-tries=4 --retry-wait=5 "--checksum=sha-256=$($entry.sha256)" "--dir=$folder" "--out=$(Split-Path $target -Leaf)" $entry.url
-          if ($LASTEXITCODE -ne 0 -or (Get-Item $target).Length -ne $entry.size) { throw 'Checkpoint download failed' }
-      - name: Render both refinement workflows on Windows CPU
-        run: python tests/windows_backend.py --two-pass illsemi
   publish:
-    needs: windows-refinement
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     permissions:
@@ -51,6 +23,8 @@ jobs:
           set -eu
           test "$(gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN" --jq .head_sha)" = "$SOURCE_SHA"
           test "$(gh api "repos/$GH_REPO/actions/runs/50290578477" --jq .head_sha)" = '382bedcd56289f981cca44f91eee2c9fde7ba9c5'
+          test "$(gh api "repos/$GH_REPO/actions/runs/50296023530" --jq .head_sha)" = '6b1f85221b813b953ac54518d914e1e189b94f0e'
+          test "$(gh api "repos/$GH_REPO/actions/runs/50296023530/jobs" --jq '.jobs[] | select(.name == "windows-refinement") | .conclusion')" = 'success'
           gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN/jobs" --jq '.jobs[] | [.name, .conclusion] | @tsv' > windows-results
           gh api "repos/$GH_REPO/actions/runs/50290578477/jobs" --jq '.jobs[] | [.name, .conclusion] | @tsv' > unix-results
           python - <<'PYCODE'
@@ -60,6 +34,7 @@ jobs:
           win = results('windows-results')
           assert win.pop('two-pass (illsemi)') in ('cancelled', 'timed_out', 'failure', 'success')
           assert win.pop('flux-schnell') == 'skipped'
+          assert win.pop('publish-windows-1-0') == 'skipped'
           assert win.get('portable') == 'success' and set(win.values()) == {'success'}
           native = {k:v for k,v in results('unix-results').items() if k.startswith('native (')}
           assert len(native) == 2 and set(native.values()) == {'success'}
