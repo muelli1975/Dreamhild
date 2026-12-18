@@ -2464,7 +2464,7 @@ def check_interface():
         data=dict(recipe,method=method,width=1216,height=832,upscaler=up,final_upscaler=final)
         return app.result_label(app.base,(None,data,1.0),size)
     assert 'Lanczos' not in result_text(TURBO,(1824,1248))
-    assert 'Lanczos' in result_text(LATENT,(1578,1080))
+    assert 'Lanczos' in result_text(LATENT,(1578,1080),final='lanczos')
     assert 'VOSR 2.0 → 4× UltraSharp' in result_text(SD15_PIXEL,(3157,2160),'vosr','ultra')
     first,second=ROOT/'first.png',ROOT/'second.png'
     first_image=Image.new('RGB',fixture.size,'red')
@@ -2489,7 +2489,7 @@ def check_interface():
     view=preview_geometry()
     other=Image.new('RGB',fixture.size,'orange')
     other.save(second)
-    app.accept_variant((second,dict(recipe,method=LATENT,upscaler='ultra'),4.1),other)
+    app.accept_variant((second,dict(recipe,method=LATENT,final_upscaler='ultra'),4.1),other)
     win.update()
     assert preview_geometry()==view
     check_navigation(True,False)
@@ -2547,7 +2547,7 @@ def check_interface():
     app.history.current(1)
     app.select_variant()
     new_base = (second,dict(recipe,variation=2,variation_count=2,seed=13),0.2)
-    new_variant = (first,dict(new_base[1],method=LATENT,upscaler='ultra'),0.3)
+    new_variant = (first,dict(new_base[1],method=LATENT,final_upscaler='ultra'),0.3)
     app.accept_base(new_base,other)
     app.accept_variant(new_variant,first_image)
     assert app.results[-1]==(new_base,new_variant)

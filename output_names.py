@@ -75,11 +75,11 @@ def variant_label(recipe):
     if method == LCM_PIXEL:
         return 'LCM-Hires-Upscaler-' + up + suffix
     if method == LCM_LATENT:
-        return 'LCM-Hires-Latent' + ('-' + up if recipe.get('upscaler') else '')
+        return 'LCM-Hires-Latent' + suffix
     if method == SD15_PIXEL:
         return 'Hires-' + up + suffix
     prefix = {LATENT: 'Hires', LATENT_TWO_PASS: 'Hires-2-Pass', SD15_LATENT: 'Hires', TURBO: 'DMD2'}[method]
-    return prefix + '-' + up if recipe.get('upscaler') else prefix
+    return prefix + suffix
 
 
 # Serialize only the short reservation/rename phase within this process.

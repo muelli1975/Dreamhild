@@ -50,13 +50,13 @@ class Glasses(unittest.TestCase):
 
     def test_refine_and_dmd(self):
         for method,fresh in [(LATENT,True),(LATENT,False),(LATENT_TWO_PASS,True),(LATENT_TWO_PASS,False),(TURBO,True),(TURBO,False),(PROCEDURES[2],False)]:
-            with self.subTest(method=method,fresh=fresh):
+            with self.subTest(method=method,fresh=fresh,final_upscaler='lanczos'):
                 recipe = dict(self.recipe,positive='forest, (3DGlasses:1.1)')
                 turbo = method==TURBO
                 if turbo:
                     recipe['base_pass']='dmd'
                 graph = output_graph(recipe,'saved.png',self.files,'lanczos',2160,True,
-                                     method=method,fresh=fresh)
+                                     method=method,fresh=fresh,final_upscaler='lanczos')
                 last = '10' if turbo else '9'
                 self.assertEqual(graph['3']['inputs']['text'],recipe['positive'])
                 for n in ('3','4'):

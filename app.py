@@ -1341,7 +1341,7 @@ class App:
             up=recipe.get('upscaler')
             if up:
                 label += ' · ' + UPSCALERS[up]
-            elif size!=hires_size(method,recipe['width'],recipe['height']):
+            elif method not in LATENT_METHODS and size!=hires_size(method,recipe['width'],recipe['height']):
                 label += ' · Lanczos'
         if recipe.get('detail'):
             label += ' · ' + tr('Gesichter und Hände')
@@ -1949,7 +1949,7 @@ class App:
         if method in (TURBO,TURBO_BASE) and not reuse:recipe['base_pass']='dmd'
         if method in LCM_METHODS and not reuse:recipe['base_pass']='lcm'
         ordinary = ordinary_method(method)
-        up=identity(UPSCALERS,(self.final_up if method in LATENT_METHODS else self.up).get())
+        up=identity(UPSCALERS,self.up.get())
         keys=[self.runtime_key]
         if detail or feet:
             keys.append('detailer')
@@ -1965,9 +1965,9 @@ class App:
         if method in LCM_METHODS:keys.append('lcm')
         if method==SIGNATURE:keys.append(recipe['model']+'_hires')
         elif method == ULTIMATE:keys.append('ultra')
-        elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height,exact[0] if exact else 0):keys.append(up)
+        elif method not in LATENT_METHODS and up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height,exact[0] if exact else 0):keys.append(up)
         final_up = None
-        if ordinary in (SD15_PIXEL,SIGNATURE,ULTIMATE,PROCEDURES[2]):
+        if method in (*HIRES_SIZES, PROCEDURES[2]):
             final_up = output_scaler(method,*source_size,exact,
                                      identity(UPSCALERS,self.final_up.get()))
             if final_up and final_up!='lanczos' and final_up not in keys:
@@ -1975,9 +1975,7 @@ class App:
         applied_up = None
         if ordinary == PROCEDURES[2]:
             applied_up = up if uses_upscaler(method,*source_size,height) else 'lanczos'
-        elif method in LATENT_METHODS:
-            applied_up = output_scaler(method,*source_size,exact,up)
-        elif method not in (SIGNATURE, ULTIMATE) and (up in keys or ordinary==SD15_PIXEL):
+        elif ordinary == SD15_PIXEL or (method == PROCEDURES[1] and up in keys):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else
                  any(not available_path(spec) for spec in CAT[k]))]

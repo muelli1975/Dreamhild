@@ -579,6 +579,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         graph['17']=node('VAEDecode',samples=latent,vae=['1',2])
         image = detail_regions(graph, ['17',0], recipe, files)
         input_width, input_height = hires_size(method, input_width, input_height)
+        upscaler = final_upscaler
     if method in (SD15_PIXEL, PROCEDURES[2]):
         working = hires_size(method, input_width, input_height)
         image = upscale_stage(graph, image, files, upscaler, input_width, input_height,

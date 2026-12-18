@@ -215,7 +215,7 @@ class Workflows(unittest.TestCase):
         for up in ('ultra','seedvr','vosr','lanczos'):
             for target in (1080,2160):
                 recipe = dict(RECIPE, model='illsemi')
-                graph = output_graph(recipe,'unused.png',FILES,up,target,True,method=LATENT_TWO_PASS,fresh=True)
+                graph = output_graph(recipe,'unused.png',FILES,'ultra',target,True,method=LATENT_TWO_PASS,fresh=True,final_upscaler=up)
                 self.assert_connected(graph)
                 for k in ('6','16','19'):
                     values=graph[k]['inputs']
@@ -342,7 +342,7 @@ class Workflows(unittest.TestCase):
                         recipe = dict(RECIPE,width=width,height=height,
                                       base_pass='dmd' if method==TURBO else 'normal')
                         graph = output_graph(recipe,'saved.png',files,'vosr',target,
-                                             method!=PROCEDURES[1],method=method,fresh=fresh)
+                                             method!=PROCEDURES[1],method=method,fresh=fresh,final_upscaler='vosr')
                         if expected == 1:
                             self.assertNotIn('21',graph)
                             if target == 1.5 * height:

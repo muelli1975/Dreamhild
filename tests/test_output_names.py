@@ -98,7 +98,8 @@ class OutputNames(unittest.TestCase):
                                 (LATENT,None,'Hires'),(TURBO,None,'DMD2'),
                                 (TURBO,'lite','DMD2-UltraSharp-V2-Lite'),
                                 (PROCEDURES[2],'clear','Refine-ClearRealityV1-SPAN-4x')):
-            self.assertEqual(variant_label(dict(method=method,upscaler=up)),label)
+            role = 'upscaler' if method in (SD15_PIXEL, PROCEDURES[2]) else 'final_upscaler'
+            self.assertEqual(variant_label(dict(method=method, **{role: up})),label)
 
     def test_separate_upscaler_names(self):
         self.assertEqual(variant_label(dict(method=SD15_PIXEL,upscaler='remacri',final_upscaler='seedvr')),

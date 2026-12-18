@@ -3,7 +3,7 @@ import re
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
-from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, SIGNATURE, ULTIMATE, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
+from dreamhild_workflows import BASE_METHODS, DETAIL_MODELS, SIGNATURE, ULTIMATE, LATENT, LATENT_METHODS, LATENT_TWO_PASS, PROCEDURES, SD15, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 from seeds import png_values, _json_object
 from storage import CAT
 from pathlib import Path
@@ -112,7 +112,7 @@ def saved_variant(base, number, label, *, latent=False):
         return dict(method='view', file_number=number, saved_label=label)
     if method == SD15_LATENT and keys and not latent:
         method = SD15_PIXEL
-    if keys and method not in (SIGNATURE, ULTIMATE):
+    if keys and method not in (SIGNATURE, ULTIMATE, *LATENT_METHODS):
         recipe['upscaler'] = keys.pop(0)
     if keys:
         recipe['final_upscaler'] = keys[0]

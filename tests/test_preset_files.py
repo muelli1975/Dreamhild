@@ -62,8 +62,8 @@ class PresetFilesTest(unittest.TestCase):
             height = selected_height(method, entry['height'], 768, 512)
             self.assertEqual(target_size(768, 512, height), expected)
             self.assertEqual(uses_upscaler(method, 768, 512, height), method == LCM_LATENT)
-        graph = output_graph(recipe, 'base.png', files, 'clear', 2160, True,
-                             method=LCM_LATENT, fresh=True)
+        graph = output_graph(recipe, 'base.png', files, None, 2160, True,
+                             method=LCM_LATENT, fresh=True, final_upscaler='clear')
         self.assertEqual(graph['16']['inputs']['steps'], 4)
         self.assertEqual(graph['16']['inputs']['denoise'], .55)
         self.assertEqual(graph['20']['inputs']['model_name'], files['clear'])

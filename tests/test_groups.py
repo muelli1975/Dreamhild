@@ -102,7 +102,7 @@ class ResultGroups(unittest.TestCase):
         self.assertEqual(group.selected_image.size,sizes_for('dream')[0])
 
     def test_reopened_refinements_and_separate_upscalers(self):
-        for model,method,up,final in [('illsemi',LATENT_TWO_PASS,'ultra',None),
+        for model,method,up,final in [('illsemi',LATENT_TWO_PASS,None,'ultra'),
                                       ('dream',SIGNATURE,None,'seedvr'),
                                       ('dream',SD15_PIXEL,'remacri','seedvr7'),
                                       ('real',PROCEDURES[2],'clear',None)]:
@@ -121,12 +121,13 @@ class ResultGroups(unittest.TestCase):
                     meta = PngImagePlugin.PngInfo()
                     meta.add_text('prompt', json.dumps({'15': {'class_type': node}}))
                     Image.new('RGB', (16, 12)).save(source, pnginfo=meta)
-                    recipe = dict(source=base.name, method=method, upscaler='ultra', detail=detail, feet=True)
+                    role = 'final_upscaler' if method == SD15_LATENT else 'upscaler'
+                    recipe = dict(source=base.name, method=method, detail=detail, feet=True, **{role: 'ultra'})
                     path = save_png(source, self.folder, recipe, (16, 12))
                     group = read_group(path)
                     saved = group.variants[group.selected - 1][0][1]
                     self.assertEqual(saved['method'], method)
-                    self.assertEqual(saved['upscaler'], 'ultra')
+                    self.assertEqual(saved[role], 'ultra')
                     self.assertTrue(saved['feet'])
                     self.assertEqual(saved.get('detail', False), detail)
                     self.assertEqual(path.read_bytes(), source.read_bytes())
@@ -139,7 +140,7 @@ class ResultGroups(unittest.TestCase):
 
     def test_all_upscalers_and_methods_with_and_without_base(self):
         from collections import defaultdict
-        from dreamhild_workflows import (UPSCALERS, LATENT, SD15_LATENT, TURBO, output_graph)
+        from dreamhild_workflows import (UPSCALERS, LATENT, LATENT_METHODS, SD15_LATENT, TURBO, output_graph)
         from seeds import png_values
         for key,methods in [('real',[PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO]),
                             ('dream',[SD15_PIXEL,SD15_LATENT,SIGNATURE])]:
@@ -160,7 +161,8 @@ class ResultGroups(unittest.TestCase):
                     self.assertEqual(png_values({'prompt':data}),{'seed':11})
                 source=self.folder/'render.png'
                 Image.new('RGB',(16,12),'orange').save(source,pnginfo=meta)
-                variants.append(save_png(source,self.folder,dict(source=base.name,method=method,upscaler=up),(16,12)))
+                role = 'final_upscaler' if method in LATENT_METHODS else 'upscaler'
+                variants.append(save_png(source,self.folder,dict(source=base.name,method=method,**{role:up}),(16,12)))
             for missing in (False,True):
                 if missing:
                     base.unlink()

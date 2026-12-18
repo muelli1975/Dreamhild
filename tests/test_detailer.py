@@ -23,8 +23,8 @@ class Detailer(TestCase):
                     with self.subTest(choice=choice, fresh=fresh, feet=feet, height=height):
                         recipe = dict(model='art', seed=17, width=1216, height=832,
                                       positive='photo', negative='', detail=True, feet=feet)
-                        graph = output_graph(recipe, 'base.png', files, choice, height, True,
-                                             method=LATENT_TWO_PASS, fresh=fresh)
+                        graph = output_graph(recipe, 'base.png', files, 'ultra', height, True,
+                                             method=LATENT_TWO_PASS, fresh=fresh, final_upscaler=choice)
                         resize = graph['40']['inputs']
                         self.assertEqual(resize['image'], ['redraw-foot' if feet else 'redraw-face', 0])
                         self.assertEqual((resize['width'], resize['height'], resize['upscale_method']),

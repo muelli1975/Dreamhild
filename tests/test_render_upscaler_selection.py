@@ -174,4 +174,5 @@ class RenderUpscalerSelection(unittest.TestCase):
         self.assertEqual(sum(n['class_type'] == 'LatentUpscale' for n in graph.values()), 2)
         self.assertNotIn('ultra', self.ui.job_keys)
         self.assertEqual(graph['40']['inputs']['image'], ['redraw-face', 0])
-        self.assertEqual(variant['upscaler'], 'seedvr')
+        self.assertIsNone(variant['upscaler'])
+        self.assertEqual(variant['final_upscaler'], 'seedvr')
