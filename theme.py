@@ -1,7 +1,7 @@
 """Stereo-Tools colors and TransCora widget states for the photo app."""
 from language import tr
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font, ttk
 
 
 
@@ -164,7 +164,13 @@ def apply_theme(window):
         style.configure(input_style, padding=(5, 2))
     style.configure('Prompt.Input.TMenubutton', width=0, padding=(2, 2))
     style.configure('ModelReset.Input.TButton', foreground=GOLD_LIGHT)
-    style.configure('ResultInfo.Input.TButton', font=('Segoe UI Symbol', 12), anchor='center', padding=(5, 0))
+    info_font = ('Segoe UI Symbol', 16)
+    # Match the neighbouring input buttons' height, allowing for the symbol font's line spacing.
+    row_font = font.Font(root=window, font=style.lookup('Input.TButton', 'font'))
+    symbol_font = font.Font(root=window, font=info_font)
+    space = 4 + row_font.metrics('linespace') - symbol_font.metrics('linespace')
+    style.configure('ResultInfo.Input.TButton', font=info_font, anchor='center',
+                    padding=(5, space // 2, 5, space - space // 2))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])
