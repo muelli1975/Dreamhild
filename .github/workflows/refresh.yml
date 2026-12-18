@@ -5,110 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  native:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            filename: Dreamhild_1.0_Linux_x64.tar.gz
-            compute: cpu
-          - os: macos-15
-            filename: Dreamhild_1.0_macOS_AppleSilicon.zip
-            compute: mps
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
-    env:
-      ARCHIVE: ${{ matrix.filename }}
-      COMPUTE: ${{ matrix.compute }}
-    defaults:
-      run:
-        shell: bash
+  windows-refinement:
+    runs-on: windows-2022
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           ref: 1641b729f20ddddfa8d9853c96b40261bac2f16b
           persist-credentials: false
-      - name: Install virtual display for Ubuntu
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
-      - name: Build native portable package
-        run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
-      - name: Test source contracts with the packaged interpreter
-        run: package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
-      - name: Archive and extract into a fresh path with spaces
-        run: |
-          set -eu
-          mkdir -p dist extracted
-          if [[ $RUNNER_OS == Linux ]]; then
-            tar -C package -czf "dist/$ARCHIVE" Dreamhild
-            tar -C extracted -xzf "dist/$ARCHIVE"
-          else
-            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
-            ditto -x -k "dist/$ARCHIVE" extracted
-            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
-          fi
-          rm -rf package/Dreamhild
-          mv extracted/Dreamhild 'extracted/Dreamhild portable'
-          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
-          root="$PWD/extracted/Dreamhild portable"
-          echo "PACKAGE=$root" >> "$GITHUB_ENV"
-          cmp LICENSE "$root/LICENSE"
-          while IFS= read -r -d '' file; do
-            cmp "$file" "$root/_internal/$file"
-          done < <(find notices -type f -print0)
-          test -s "$root/_internal/notices/runtime/INDEX.md"
-          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
-          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
-          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
-          test ! -e "$root/presets" && test ! -e "$root/prompts"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: ${{ matrix.filename }}
-          path: dist/*
-          if-no-files-found: error
-      - name: Launch the extracted application and check its controls
-        timeout-minutes: 5
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Fetch and authenticate the pinned Illustrious checkpoint
+        shell: pwsh
         run: |
-          if [[ $RUNNER_OS == Linux ]]; then
-            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
-          else
-            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
-          fi
-          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.0
-      - name: Render base images and both LCM refinements on the native device
-        run: |
-          "$PACKAGE/runtime/python/bin/python3.12" tests/unix_smoke.py "$PACKAGE" --compute "$COMPUTE"
-          if [[ $RUNNER_OS == macOS ]]; then
-            "$PACKAGE/runtime/python/bin/python3.12" tests/unix_smoke.py "$PACKAGE" --compute cpu
-          fi
-      - name: Check native controls, cancellation and real Qwen and Gemma translation
-        run: |
-          gui=()
-          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a); fi
-          ${gui[@]:+"${gui[@]}"} "$PACKAGE/runtime/python/bin/python3.12" tests/unix_gui.py "$PACKAGE"
-      - name: Verify that the initialized application can move
-        run: |
-          mv "$PACKAGE" 'extracted/Dreamhild moved'
-          root="$PWD/extracted/Dreamhild moved"
-          "$root/runtime/python/bin/python3.12" -I - "$root" <<'PYTHON'
-          import subprocess, sys
-          from pathlib import Path
-          root = Path(sys.argv[1])
-          sys.path.insert(0, str(root / '_internal'))
-          import storage
-          from platform_runtime import compute_probe
-          for device, key in storage.RUNTIMES.items():
-              assert storage.runtime_ready(key), key
-              probe = 'import sys; from pathlib import Path; assert Path(sys.base_prefix) == Path(sys.argv[1]); '
-              subprocess.run([storage.runtime_python(key), '-I', '-c', probe + compute_probe(device),
-                              root / 'runtime/python'], check=True)
-          PYTHON
-      - name: Show diagnostics
-        if: failure()
-        run: tail -n 65 extracted/Dreamhild*/logs/*.log || true
+          if (-not (Get-Command aria2c -ErrorAction SilentlyContinue)) {
+            choco install aria2 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Could not install aria2' }
+          }
+          $entry = (Get-Content assets/downloads.json -Raw | ConvertFrom-Json).illsemi[0]
+          $target = Join-Path $PWD $entry.path
+          $folder = Split-Path $target
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          aria2c --max-connection-per-server=12 --split=12 --min-split-size=16M --file-allocation=none --summary-interval=15 --max-tries=4 --retry-wait=5 "--checksum=sha-256=$($entry.sha256)" "--dir=$folder" "--out=$(Split-Path $target -Leaf)" $entry.url
+          if ($LASTEXITCODE -ne 0 -or (Get-Item $target).Length -ne $entry.size) { throw 'Checkpoint download failed' }
+      - name: Render both refinement workflows on Windows CPU
+        run: python tests/windows_backend.py --two-pass illsemi
   publish:
-    needs: native
+    needs: windows-refinement
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     permissions:
@@ -121,11 +46,24 @@ jobs:
       SOURCE_SHA: 1641b729f20ddddfa8d9853c96b40261bac2f16b
       WINDOWS_RUN: '50290398901'
     steps:
-      - name: Confirm the matching Windows release build passed
+      - name: Verify the original package runs and matching source
         run: |
           set -eu
           test "$(gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN" --jq .head_sha)" = "$SOURCE_SHA"
-          gh run watch "$WINDOWS_RUN" --repo "$GH_REPO" --interval 45 --exit-status > /tmp/windows-status || { tail -30 /tmp/windows-status; exit 1; }
+          test "$(gh api "repos/$GH_REPO/actions/runs/50290578477" --jq .head_sha)" = '382bedcd56289f981cca44f91eee2c9fde7ba9c5'
+          gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN/jobs" --jq '.jobs[] | [.name, .conclusion] | @tsv' > windows-results
+          gh api "repos/$GH_REPO/actions/runs/50290578477/jobs" --jq '.jobs[] | [.name, .conclusion] | @tsv' > unix-results
+          python - <<'PYCODE'
+          from pathlib import Path
+          def results(path):
+              return dict(line.split('\t') for line in Path(path).read_text().splitlines())
+          win = results('windows-results')
+          assert win.pop('two-pass (illsemi)') in ('cancelled', 'timed_out', 'failure', 'success')
+          assert win.pop('flux-schnell') == 'skipped'
+          assert win.get('portable') == 'success' and set(win.values()) == {'success'}
+          native = {k:v for k,v in results('unix-results').items() if k.startswith('native (')}
+          assert len(native) == 2 and set(native.values()) == {'success'}
+          PYCODE
       - uses: actions/download-artifact@v4
         with:
           run-id: 50290398901
@@ -134,10 +72,14 @@ jobs:
           path: release
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 50290578477
           name: Dreamhild_1.0_macOS_AppleSilicon.zip
           path: mac
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 50290578477
           name: Dreamhild_1.0_Linux_x64.tar.gz
           path: linux
       - name: Verify and replace public packages
