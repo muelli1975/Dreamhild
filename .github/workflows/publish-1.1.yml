@@ -6,7 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: dreamhild-release-1-1
+concurrency:
+  group: dreamhild-release-1-1
+  cancel-in-progress: true
 jobs:
   native:
     strategy:
@@ -91,24 +93,25 @@ jobs:
     permissions:
       contents: write
       actions: read
+      checks: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      WINDOWS_RUN: '50385773324'
-      WINDOWS_SOURCE: a83f99f1b530ad82fb8b98c69ff83bcb875a0d52
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Confirm the tested Windows source and build
+      - name: Confirm the Windows test and packaged startup for this commit
+        id: windows
         run: |
           set -eu
-          gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN" | jq -e --arg sha "$WINDOWS_SOURCE" '.head_sha == $sha and .conclusion == "success"'
-          git diff --exit-code "$WINDOWS_SOURCE" HEAD -- '*.py' assets vendor notices requirements-build.txt LICENSE docs/portable docs/model-licenses.md docs/embeddings.md docs/generation-models.md docs/upscaler-licenses.md ':!tests'
+          run=$(gh api "repos/$GH_REPO/actions/workflows/test-windows.yml/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[0].id')
+          test -n "$run" && test "$run" != null
+          gh run watch "$run" --exit-status
+          gh api "repos/$GH_REPO/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .name == "portable" and .conclusion == "success")'
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 50385773324
+          run-id: ${{ steps.windows.outputs.run }}
           name: Dreamhild_1.1_Test_Windows_x64
           path: windows
       - uses: actions/download-artifact@v4

@@ -6,7 +6,7 @@ Dreamhild 1.1 ist für Windows x64, macOS 15 oder neuer auf Apple Silicon und Ub
 - Hires- und Ausgabe-Upscaler lassen sich unabhängig wählen. Ein Wechsel über Base merkt sich auch die gewählte Zielgröße.
 - Ab zwei Varianten lässt sich links ein Vergleichsbild auswählen. Beide Auswahlfelder zeigen lange Namen bei ausreichendem Platz vollständig und sonst gekürzt mit Tooltip. Über ⓘ lassen sich die gespeicherten Bildinformationen lesen.
 - Die Ergebnisansicht hält zuletzt geöffnete Bilder für das Blättern im Speicher. Beim Öffnen eines gewöhnlichen PNGs werden die Bilddaten einmal dekodiert.
-- Unter Windows stehen für die unterstützten Modelle lokale Korrekturen von Gesichtern, Händen und Füßen zur Verfügung.
+- Unter Windows stehen für die unterstützten Modelle lokale Korrekturen von Gesichtern, Händen und Füßen zur Verfügung. Das StereoFine-Preset nutzt unter Windows SeedVR2 und die Korrektur von Gesichtern und Händen, auf macOS und Ubuntu 4× UltraSharp.
 
 ## English
 
@@ -16,6 +16,6 @@ Dreamhild 1.1 is available for Windows x64, macOS 15 or later on Apple Silicon, 
 - Hires and output upscalers can be selected independently. Switching through Base preserves the output size.
 - With at least two variants, the left comparison image can be selected independently. Both selectors show full names when space permits and provide a tooltip for shortened names. The ⓘ button displays recorded image information.
 - Recently opened results are cached for browsing. Opening an ordinary PNG decodes its pixels once.
-- On Windows, supported models can redraw faces, hands and feet locally.
+- On Windows, supported models can redraw faces, hands and feet locally. The StereoFine preset uses SeedVR2 and face and hand refinement on Windows, and 4× UltraSharp on macOS and Ubuntu.
 
 SHA256SUMS.txt enthält die SHA-256-Prüfsummen aller drei Pakete. / SHA256SUMS.txt lists the SHA-256 checksums for all three packages.

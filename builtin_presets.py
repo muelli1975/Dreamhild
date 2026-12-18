@@ -4,6 +4,7 @@ from unicodedata import normalize
 from dreamhild_workflows import LCM_BASE, LCM_LATENT, LATENT_TWO_PASS, MODELS, PROCEDURES, UPSCALERS
 from language import ENGLISH, tr
 from prompting import START_PROMPT
+from storage import UNIX_RUNTIME
 
 
 BUILTIN_PROMPTS = {
@@ -32,6 +33,11 @@ BUILTIN_PRESETS = {
                        prompt="1girl, looking at viewer, flirty expression, smiling, curly red hair, freckles, decent makeup, chubby, big breasts, big ass, red-white-striped sweater, blue latex leggings, short white gloves, from the top of a hill, meadow, deep valley, colorful flowers, hilly terrain, trees, lake, hills in the background, cowboy shot, sunset, few scattered clouds, layers of depth, sharp background, ray tracing",
                        negative="depth of field, blur, blurry, unsharp, unsharpness, bokeh, deformed, deformed face, low quality, bad quality, bad eyes, bad hands, worst quality, (drawn, furry, illustration, cartoon, anime, comic:1.5), 3d, cgi, extra fingers, deformed teeth, watermark, logo, railing, houses, mountains"),
 }
+
+# Native packages use the classic output scaler and omit the Windows-only detail pass.
+if UNIX_RUNTIME:
+    BUILTIN_PRESETS['StereoFine']['final_up'] = UPSCALERS['ultra']
+    del BUILTIN_PRESETS['StereoFine']['detail']
 
 
 def preset_key(name, *, custom=False):
