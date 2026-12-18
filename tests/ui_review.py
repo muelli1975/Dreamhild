@@ -100,6 +100,16 @@ def check_method_menu(app, win, sizes, folder):
         app.change_language(lang)
         for width, height, name in (sizes[0],sizes[-1]):
             win.geometry(f'{width}x{height}+0+0')
+            win.update()
+            opener, importer = app.open_image_button, app.png_settings_button
+            assert importer.cget('text') == tr('Einstellungen aus PNG …')
+            assert opener.winfo_rootx() + opener.winfo_width() <= importer.winfo_rootx()
+            assert opener.winfo_rooty() == importer.winfo_rooty()
+            assert importer.winfo_rootx() + importer.winfo_width() <= win.winfo_rootx() + win.winfo_width()
+            assert importer.winfo_width() == importer.winfo_reqwidth()
+            with patch('app.filedialog.askopenfilename',return_value='') as choose:
+                importer.invoke()
+                assert choose.call_args.kwargs['title'] == tr('Einstellungen aus PNG …')
             for key, label in MODELS.items():
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()

@@ -380,11 +380,8 @@ class App:
         attach_tooltip(entry,lambda:tr('Leer lassen für zufällige Seeds. Bei festem Seed zählt jede Variante um eins weiter.'))
         self.clear_seed=button(seed_fields,tr('Leeren'),lambda:self.seed.set(''),lock=False)
         self.clear_seed.pack(side='right')
-        seed_actions=ttk.Frame(base_fields)
-        seed_actions.grid(row=3,column=1,sticky='w',pady=(4,0))
-        self.seed_button=button(seed_actions,tr('Letzten übernehmen'),self.reuse_seed,lock=False)
-        self.seed_button.pack(side='left')
-        button(seed_actions,tr('Aus PNG übernehmen …'),self.import_seed).pack(side='left',padx=(6,0))
+        self.seed_button=button(base_fields,tr('Letzten übernehmen'),self.reuse_seed,lock=False)
+        self.seed_button.grid(row=3,column=1,sticky='w',pady=(4,0))
 
         ttk.Separator(form).grid(row=5,column=0,sticky='ew',pady=(11,6))
         label(form,tr('Ausgabe'),True).grid(row=6,column=0,sticky='w',pady=(0,3))
@@ -472,13 +469,26 @@ class App:
         view_head = ttk.Frame(right)
         view_head.grid(row=0,column=0,sticky='ew',pady=(0,5))
         self.view_title = label(view_head,tr('Vorschau'),True)
-        self.view_title.pack(side='left')
-        self.compare_title = label(view_head,'',muted=True)
-        button(view_head,tr('Bild öffnen …'),self.open_base).pack(side='right')
+        self.view_title.grid(row=0,column=0,sticky='w')
+        view_head.columnconfigure(0,weight=1)
+        image_actions = ttk.Frame(view_head)
+        image_actions.grid(row=0,column=1,sticky='e')
+        self.open_image_button=button(image_actions,tr('Bild öffnen …'),self.open_base)
+        self.open_image_button.pack(side='left')
+        self.png_settings_button=button(image_actions,tr('Einstellungen aus PNG …'),self.import_png_settings)
+        self.png_settings_button.pack(side='left',padx=(4,0))
+        attach_tooltip(self.png_settings_button,lambda:tr('Prompt, Seed, Modell und weitere gespeicherte Einstellungen zur Übernahme auswählen.'))
         self.export_button = button(view_head,tr('Kopie exportieren …'),self.export_copy,lock=False)
-        self.export_button.pack(side='right',padx=(0,4))
+        self.export_button.grid(row=0,column=2,sticky='e',padx=(4,0))
         attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
-        self.compare_title.pack(side='right',padx=8)
+        def fit_image_actions(_event=None):
+            required = self.view_title.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 10
+            compact = view_head.winfo_width() < required
+            if int(image_actions.grid_info()['row']) != int(compact):
+                image_actions.grid_configure(row=int(compact),column=0 if compact else 1,
+                                             columnspan=3 if compact else 1,pady=(4 if compact else 0,0))
+        view_head.bind('<Configure>',fit_image_actions)
+        image_actions.bind('<Configure>',fit_image_actions)
         self.canvas = Comparison(right,self.fit_view)
         self.canvas.grid(row=1,column=0,sticky='nsew')
         self.navigation = nav = ttk.Frame(right)
@@ -565,7 +575,7 @@ class App:
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
-                          view_head.winfo_reqwidth())
+                          image_actions.winfo_reqwidth(), self.view_title.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
             if minimum != win.minsize()[0]:
@@ -1390,8 +1400,8 @@ class App:
         self.stop_after.set()
         self.soft_stop.configure(text=tr('Stopp vorgemerkt'),state='disabled')
 
-    def import_seed(self):
-        path=filedialog.askopenfilename(parent=self.win,title=tr('Aus PNG übernehmen …'),initialdir=self.settings.get('input_folder',str(ROOT/'output')),filetypes=[('PNG','*.png')])
+    def import_png_settings(self):
+        path=filedialog.askopenfilename(parent=self.win,title=tr('Einstellungen aus PNG …'),initialdir=self.settings.get('input_folder',str(ROOT/'output')),filetypes=[('PNG','*.png')])
         if not path:return
         try:
             with Image.open(path) as image:
@@ -1399,7 +1409,7 @@ class App:
                 image.load()
                 values=png_values(image.info)
         except (OSError,ValueError,SyntaxError,Image.DecompressionBombError) as exc:
-            messagebox.showinfo(tr('Aus PNG übernehmen …'),str(exc),parent=self.win)
+            messagebox.showinfo(tr('Einstellungen aus PNG …'),str(exc),parent=self.win)
             return
         return self.import_values(values,Path(path),seed_only=True)
 
@@ -1413,7 +1423,7 @@ class App:
             messagebox.showinfo('Dreamhild',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
             return
         dialog=tk.Toplevel(self.win)
-        dialog.title(tr('Aus PNG übernehmen …')+' · '+path.name)
+        dialog.title(tr('Einstellungen aus PNG …')+' · '+path.name)
         dialog.transient(self.win)
         panel=tk.Frame(dialog,bg=PANEL,padx=14,pady=12)
         panel.pack(fill='both',expand=True)
