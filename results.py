@@ -2,6 +2,7 @@
 import os
 import re
 from collections import OrderedDict
+from contextlib import nullcontext
 from typing import NamedTuple
 from language import tr
 from output_names import LABEL, UPSCALER_NAMES, result_group, variant_pattern
@@ -77,22 +78,26 @@ class SettingsOnly(ValueError):
 
 def read_base(path):
     with Image.open(path) as image:
-        if image.format!='PNG':
-            raise ValueError(tr('Bitte eine PNG-Datei wählen.'))
-        image.load()
-        values=png_values(image.info)
-        key=checkpoint_key(values.get('checkpoint',''))
-        if (key and values.get('base') and values.get('size')==image.size and image.size in sizes_for(key)
-                and 'seed' in values and 'positive' in values and 'negative' in values):
-            recipe=dict(model=key,checkpoint=MODELS[key],width=image.width,height=image.height,
-                        positive=values['positive'],negative=values['negative'],
-                        subject=values['positive'],seed=values['seed'])
-            if values.get('glasses') and key in GLASSES_MODELS:
-                recipe['glasses']=True
-            if 'base_pass' in values:
-                recipe['base_pass']=values['base_pass']
-            return recipe,image.convert('RGB')
-        raise SettingsOnly(values)
+        return _read_base(image)
+
+
+def _read_base(image):
+    if image.format!='PNG':
+        raise ValueError(tr('Bitte eine PNG-Datei wählen.'))
+    image.load()
+    values=png_values(image.info)
+    key=checkpoint_key(values.get('checkpoint',''))
+    if (key and values.get('base') and values.get('size')==image.size and image.size in sizes_for(key)
+            and 'seed' in values and 'positive' in values and 'negative' in values):
+        recipe=dict(model=key,checkpoint=MODELS[key],width=image.width,height=image.height,
+                    positive=values['positive'],negative=values['negative'],
+                    subject=values['positive'],seed=values['seed'])
+        if values.get('glasses') and key in GLASSES_MODELS:
+            recipe['glasses']=True
+        if 'base_pass' in values:
+            recipe['base_pass']=values['base_pass']
+        return recipe,image.convert('RGB')
+    raise SettingsOnly(values)
 
 
 class ImageGroup(NamedTuple):
@@ -163,7 +168,7 @@ def saved_variant(base, number, label, *, latent=False):
     return dict(recipe, method=method)
 
 
-def read_group(path):
+def read_group(path, *, selected_source=None):
     """Open one PNG group in numeric order. Keep only the selected pair in memory."""
     path = Path(path)
     chosen = _VARIANT.fullmatch(path.stem)
@@ -185,7 +190,10 @@ def read_group(path):
     base = image = None
     if original is not None:
         try:
-            recipe,image = read_base(original)
+            if original == path and selected_source is not None:
+                recipe, image = _read_base(selected_source)
+            else:
+                recipe, image = read_base(original)
             base = (original,recipe,None)
         except (OSError,ValueError,SyntaxError,Image.DecompressionBombError):
             if not is_variant:
@@ -193,7 +201,8 @@ def read_group(path):
     variants, selected, selected_image = [], 0, None
     for number, item, label, size in sorted(files):
         try:
-            with Image.open(item) as source:
+            opened = nullcontext(selected_source) if item == path and selected_source is not None else Image.open(item)
+            with opened as source:
                 if source.format != 'PNG' or source.size != size:
                     raise ValueError(tr('Die Bildgröße stimmt nicht mit dem Dateinamen überein.'))
                 # SD 1.5 pixel and latent passes share the Hires-<upscaler> label.
@@ -219,14 +228,14 @@ def read_group(path):
 
 def open_image(path):
     """Recognize saved series first. All other supported images are pixel inputs."""
-    if path.suffix.lower() == '.png':
-        try:
-            group = read_group(path)
-        except ValueError:
-            group = None
-        if group and group.base and (not group.selected or group.variants[group.selected-1][0][1].get('method') != 'view'):
-            return group
     with Image.open(path) as source:
+        if path.suffix.lower() == '.png':
+            try:
+                group = read_group(path, selected_source=source)
+            except ValueError:
+                group = None
+            if group and group.base and (not group.selected or group.variants[group.selected-1][0][1].get('method') != 'view'):
+                return group
         image = ImageOps.exif_transpose(source).convert('RGB')
     recipe = dict(width=image.width, height=image.height)
     return ImageGroup((path, recipe, None), image, [], 0, None)

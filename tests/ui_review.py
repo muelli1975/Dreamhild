@@ -435,7 +435,7 @@ def check_factory_presets(app, win, sizes, folder, root):
                 assert app.state()==dict(BUILTIN_PRESETS['Standard'],**pair)
             assert app.delete_menu.index('end') is None
             assert app.delete_prompt_menu.index('end') is None
-            assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+            assert not load_files(root/'presets') and not load_files(root/'prompts')
             snapshot(win,folder/f'Dreamhild-presets-{lang}-{layout}.png')
 
     # Factory names cannot be created or removed through the custom-file actions.
@@ -445,7 +445,7 @@ def check_factory_presets(app, win, sizes, folder, root):
             app.save_profile(prompt_only)
             notice.assert_called_once()
         app.delete_profile(name,prompt_only)
-    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    assert not load_files(root/'presets') and not load_files(root/'prompts')
 
     # Copy an edited factory preset and prompt as ordinary user files.
     select('Standard')
@@ -459,23 +459,23 @@ def check_factory_presets(app, win, sizes, folder, root):
     win.update()
     assert app.profile.get()==preset_key('My copy',custom=True)
     own=app.state()
-    assert load_files(root/'presets','.json')=={'My copy':own}
-    assert load_files(root/'prompts','.json')=={'My copy':{'prompt':'my own prompt','negative':''}}
+    assert load_files(root/'presets')=={'My copy':own}
+    assert load_files(root/'prompts')=={'My copy':{'prompt':'my own prompt','negative':''}}
     select('Standard')
     select('My copy',custom=True)
     assert app.state()==own
     with patch('app.messagebox.askyesno', return_value=True):
         app.delete_menu.invoke('My copy')
         app.delete_prompt_menu.invoke('My copy')
-    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    assert not load_files(root/'presets') and not load_files(root/'prompts')
 
     # A same-named imported file is neither overwritten nor hidden.
     imported=dict(BUILTIN_PRESETS['Standard'],seed='17',prompt='imported subject')
     custom_prompt={'prompt':'imported fox prompt','negative':'imported negative'}
-    change_file(root/'presets','.json','Standard',imported,existing=False)
-    change_file(root/'prompts','.json','Fuchsfrau',custom_prompt,existing=False)
-    app.presets.update(load_files(root/'presets','.json'))
-    app.prompt_presets.update(load_files(root/'prompts','.json'))
+    change_file(root/'presets','Standard',imported,existing=False)
+    change_file(root/'prompts','Fuchsfrau',custom_prompt,existing=False)
+    app.presets.update(load_files(root/'presets'))
+    app.prompt_presets.update(load_files(root/'prompts'))
     for lang,preset_label in (
         ('de','Standard (eigenes Preset)'),
         ('en','Standard (custom preset)'),
@@ -494,13 +494,13 @@ def check_factory_presets(app, win, sizes, folder, root):
         assert app.state()==dict(imported,**custom_prompt)
         app.prompts_menu.invoke(tr('Fuchsfrau'))
         assert app.state()==dict(imported,**BUILTIN_PROMPTS['Fuchsfrau'])
-        assert load_files(root/'presets','.json')=={'Standard':imported}
-        assert load_files(root/'prompts','.json')=={'Fuchsfrau':custom_prompt}
+        assert load_files(root/'presets')=={'Standard':imported}
+        assert load_files(root/'prompts')=={'Fuchsfrau':custom_prompt}
     with patch('app.messagebox.askyesno',return_value=True):
         app.delete_menu.invoke('Standard')
         app.delete_prompt_menu.invoke('Fuchsfrau')
     select('Standard')
-    assert not load_files(root/'presets','.json') and not load_files(root/'prompts','.json')
+    assert not load_files(root/'presets') and not load_files(root/'prompts')
     print('Factory and custom presets and prompts passed in both languages and sizes.')
 
 

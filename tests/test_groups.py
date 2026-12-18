@@ -3,13 +3,14 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from PIL import Image, PngImagePlugin
 
 from dreamhild_workflows import (base_graph, SIGNATURE, LATENT_TWO_PASS, MODELS, PROCEDURES,
                                  SD15_LATENT, SD15_PIXEL, sizes_for)
 from output_names import result_group, save_png
-from results import read_base, read_group, SettingsOnly
+from results import open_image, read_base, read_group, SettingsOnly
 from storage import CAT
 
 
@@ -38,6 +39,27 @@ class ResultGroups(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
+
+    def test_single_png_decodes_once_and_preserves_orientation(self):
+        path = self.folder/'external.png'
+        orientation = Image.Exif()
+        orientation[274] = 6
+        image = Image.new('RGB', (32, 16))
+        image.putpixel((0, 0), (255, 0, 0))
+        image.save(path, exif=orientation)
+        decodes = []
+        load = PngImagePlugin.PngImageFile.load
+
+        def count_load(source, *args, **kwargs):
+            if source.tile:
+                decodes.append(source.size)
+            return load(source, *args, **kwargs)
+
+        with patch.object(PngImagePlugin.PngImageFile, 'load', count_load):
+            result = open_image(path)
+        self.assertEqual(decodes, [(32, 16)])
+        self.assertEqual(result.image.size, (16, 32))
+        self.assertEqual(result.image.getpixel((15, 0)), (255, 0, 0))
 
     def test_select_base_or_any_member_and_ignore_other_jobs(self):
         a = make_base(self.folder,'z')

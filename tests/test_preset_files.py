@@ -85,24 +85,24 @@ class PresetFilesTest(unittest.TestCase):
         # The factory prompt is a normal editable value when copied to a new name.
         with TemporaryDirectory() as tmp:
             destination = Path(tmp)
-            change_file(destination, '.json', 'Mein Prompt', dict(pair), existing=False)
-            self.assertEqual(load_files(destination, '.json'), {'Mein Prompt': pair})
+            change_file(destination, 'Mein Prompt', dict(pair), existing=False)
+            self.assertEqual(load_files(destination), {'Mein Prompt': pair})
 
     def test_scoped_factory_and_custom_selection(self):
         with TemporaryDirectory() as tmp:
             folder=Path(tmp)
-            self.assertEqual(load_files(folder, '.json'), {})
+            self.assertEqual(load_files(folder), {})
             imported=dict(BUILTIN_PRESETS['Standard'], seed='123')
-            change_file(folder, '.json', 'Standard', imported, existing=False)
-            custom=load_files(folder, '.json')
+            change_file(folder, 'Standard', imported, existing=False)
+            custom=load_files(folder)
             self.assertEqual(selected_preset(preset_key('Standard'), custom), BUILTIN_PRESETS['Standard'])
             self.assertEqual(selected_preset(preset_key('Standard', custom=True), custom), imported)
             self.assertIsNone(saved_preset_key('Standard', custom))
             self.assertIsNone(saved_preset_key('Standard', {}))
             for key in (preset_key('Standard'), preset_key('Standard', custom=True)):
                 self.assertEqual(saved_preset_key(key, custom), key)
-            change_file(folder, '.json', 'Standard', None, existing=True)
-            self.assertEqual(load_files(folder, '.json'), {})
+            change_file(folder, 'Standard', None, existing=True)
+            self.assertEqual(load_files(folder), {})
             self.assertEqual(selected_preset(preset_key('Standard'), {}), BUILTIN_PRESETS['Standard'])
 
     def test_reserved_names_and_localized_collision_labels(self):
@@ -122,26 +122,26 @@ class PresetFilesTest(unittest.TestCase):
     def test_share_replace_and_delete(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for ext, value, updated in [('.json', {'prompt': 'Nächtlicher Wald', 'negative': 'fog'}, {}),
-                                        ('.txt', 'Erste Zeile\nZweite Zeile', 'Grün')]:
-                source, recipient = root / 'first', root / 'other'
-                change_file(source, ext, 'Porträt', value, existing=False)
-                with self.assertRaises(FileExistsError):
-                    change_file(source, ext, 'Porträt', updated, existing=False)
-                recipient.mkdir(exist_ok=True)
-                shutil.copyfile(source / ('Porträt' + ext), recipient / ('Kopie' + ext))
-                self.assertEqual(load_files(recipient, ext), {'Kopie': value})
-                change_file(source, ext, 'Porträt', updated, existing=True)
-                self.assertEqual(load_files(source, ext)['Porträt'], updated)
-                change_file(source, ext, 'Porträt', None, existing=True)
-                self.assertEqual(load_files(source, ext), {})
+            value = {'prompt': 'Nächtlicher Wald', 'negative': 'fog'}
+            updated = {'prompt': 'Grün'}
+            source, recipient = root / 'first', root / 'other'
+            change_file(source, 'Porträt', value, existing=False)
+            with self.assertRaises(FileExistsError):
+                change_file(source, 'Porträt', updated, existing=False)
+            recipient.mkdir(exist_ok=True)
+            shutil.copyfile(source / 'Porträt.json', recipient / 'Kopie.json')
+            self.assertEqual(load_files(recipient), {'Kopie': value})
+            change_file(source, 'Porträt', updated, existing=True)
+            self.assertEqual(load_files(source)['Porträt'], updated)
+            change_file(source, 'Porträt', None, existing=True)
+            self.assertEqual(load_files(source), {})
 
     def test_invalid_files_and_names(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
             (folder / 'broken.json').write_text('{')
             (folder / 'valid.json').write_text(json.dumps({'method': 'm'}))
-            self.assertEqual(list(load_files(folder, '.json')), ['valid'])
+            self.assertEqual(list(load_files(folder)), ['valid'])
             for name in ('../../x', 'CON', 'NUL.txt', 'x:y', 'VALID'):
                 with self.assertRaises(OSError):
-                    change_file(folder, '.json', name, {}, existing=False)
+                    change_file(folder, name, {}, existing=False)

@@ -34,7 +34,7 @@ from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
 from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, enlarges, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
-from preset_files import change_file, load_files
+from preset_files import change_file, invalid_preset_field, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
                              reserved_name, saved_preset_key, selected_preset)
 from prompting import EXAMPLES, NEGATIVE, POSITIVE
@@ -231,12 +231,9 @@ class App:
         self.seed=tk.StringVar()
         self.profile=tk.StringVar(value='Modellvorgabe')
         self.output=Path(self.settings.get('output',str(ROOT/'output')))
-        def saved_entries(key):
-            entries=load_files(ROOT/key, '.json')
-            return {k:v for k,v in entries.items() if isinstance(v,dict)
-                    and all(isinstance(v.get(field,''),str) for field in ('prompt','negative'))}
-        self.presets=saved_entries('presets')
-        self.prompt_presets=saved_entries('prompts')
+        self.presets = load_files(ROOT/'presets')
+        self.prompt_presets = {name: pair for name, pair in load_files(ROOT/'prompts').items()
+                               if all(isinstance(pair.get(field, ''), str) for field in ('prompt', 'negative'))}
         active=saved_preset_key(self.settings.get('preset_selection'), self.presets)
         if active is not None:
             self.profile.set(active)
@@ -1082,7 +1079,12 @@ class App:
             menu.add_choice(tr(name),preset_key(name),self.apply_profile,menu=menu)
         reserved = [tr('Modellvorgabe'), tr('Eigene Einstellungen'), *(tr(name) for name in BUILTIN_PRESETS)]
         for name,label in custom_labels(self.presets, reserved):
-            menu.add_choice(label,preset_key(name,custom=True),self.apply_profile,menu=menu)
+            field = invalid_preset_field(self.presets[name])
+            if field:
+                menu.add_command(label=label, command=lambda n=name, f=field: self.status.set(
+                    tr('Preset „{}“ nicht geladen. Ungültiger Wert für „{}“.', n, f)))
+            else:
+                menu.add_choice(label,preset_key(name,custom=True),self.apply_profile,menu=menu)
         menu.add_separator()
         menu.add_command(label=tr('Preset speichern …'),command=self.save_profile)
         if self.presets:
@@ -1215,7 +1217,7 @@ class App:
     def change_saved(self,entries,name,state):
         folder = ROOT / ('presets' if entries is self.presets else 'prompts')
         try:
-            change_file(folder, '.json', name, state, existing=name in entries)
+            change_file(folder, name, state, existing=name in entries)
         except OSError as exc:
             messagebox.showerror('Dreamhild',tr('Einstellungen konnten nicht gespeichert werden.\n{}',exc),parent=self.win)
             return
@@ -1925,7 +1927,7 @@ class App:
         choices = sizes.CHOICES if shared_targets else tuple(sizes.FIXED_HEIGHTS)
         if method in HIRES_SIZES:
             choices += (WORK_SIZE,)
-        if self.height.get() not in choices:
+        if shared_targets and self.height.get() not in choices:
             self.height.set(sizes.UHD)
         if tuple(self.size_menu.choices) != choices:
             self.size_menu.clear_entries()

@@ -102,8 +102,8 @@ class RenderUpscalerSelection(unittest.TestCase):
                         preset = dict(BUILTIN_PRESETS['Standard'], model=MODELS[model], size=f'{w} × {h}',
                                       method=method, height=SHORT, side_pixels=str(side),
                                       up=UPSCALERS['clear'], final_up=UPSCALERS['seedvr'])
-                        change_file(self.root, '.json', 'test', preset, existing=True)
-                        stored = load_files(self.root, '.json')['test']
+                        change_file(self.root, 'test', preset, existing=True)
+                        stored = load_files(self.root)['test']
                         larger = side > min(work_w, work_h)
                         pixel = ordinary_method(method) in (SD15_PIXEL, PROCEDURES[2], ULTIMATE)
                         primary = (method == PROCEDURES[1] and larger) or (pixel and work_h > h)
@@ -197,8 +197,8 @@ class RenderUpscalerSelection(unittest.TestCase):
         ui = self.ui
         old = dict(BUILTIN_PRESETS['Standard'], method=PROCEDURES[1],
                    height='4320 px Höhe', up=UPSCALERS['seedvr'])
-        change_file(self.root, '.json', 'resize', old, existing=True)
-        ui.restore(load_files(self.root, '.json')['resize'])
+        change_file(self.root, 'resize', old, existing=True)
+        ui.restore(load_files(self.root)['resize'])
         ui.method.set(ULTIMATE)
         self.graphs = []
         ui.submit(False)

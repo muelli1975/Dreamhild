@@ -12,7 +12,20 @@ def valid_name(name):
             and not any(ord(c) < 32 or c in '<>:"/\\|?*' for c in name))
 
 
-def load_files(folder, suffix):
+def invalid_preset_field(preset):
+    for field in ('model', 'method', 'size', 'height', 'up', 'hires_up', 'final_up', 'prompt', 'negative'):
+        if field in preset and not isinstance(preset[field], str):
+            return field
+    for field in ('seed', 'variants', 'side_pixels'):
+        if field in preset and type(preset[field]) not in (int, str):
+            return field
+    for field in ('glasses', 'detail', 'feet'):
+        if field in preset and not isinstance(preset[field], bool):
+            return field
+    return None
+
+
+def load_files(folder):
     entries = {}
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -20,23 +33,23 @@ def load_files(folder, suffix):
     except OSError:
         return entries
     for path in paths:
-        if path.suffix != suffix or not valid_name(path.stem) or path.is_symlink() or not path.is_file():
+        if path.suffix != '.json' or not valid_name(path.stem) or path.is_symlink() or not path.is_file():
             continue
         try:
             text = path.read_text(encoding='utf-8-sig')
-            value = json.loads(text) if suffix == '.json' else text
+            value = json.loads(text)
         except (OSError, ValueError):
             continue
-        if suffix == '.txt' or isinstance(value, dict):
+        if isinstance(value, dict):
             entries[path.stem] = value
     return entries
 
 
-def change_file(folder, suffix, name, value, *, existing):
+def change_file(folder, name, value, *, existing):
     if not valid_name(name):
         raise OSError(name)
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / (name + suffix)
+    target = folder / (name + '.json')
     key = unicodedata.normalize('NFC', target.name).casefold()
     if any(p.name != target.name and unicodedata.normalize('NFC', p.name).casefold() == key
            for p in folder.iterdir()):
@@ -46,7 +59,7 @@ def change_file(folder, suffix, name, value, *, existing):
         return
     if target.is_symlink():
         raise FileExistsError(target)
-    content = json.dumps(value, ensure_ascii=False, indent=2) + '\n' if suffix == '.json' else value
+    content = json.dumps(value, ensure_ascii=False, indent=2) + '\n'
     with NamedTemporaryFile(dir=folder, delete=False) as stream:
         temp = Path(stream.name)
     try:
