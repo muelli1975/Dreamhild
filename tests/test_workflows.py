@@ -345,7 +345,12 @@ class Workflows(unittest.TestCase):
                                              method!=PROCEDURES[1],method=method,fresh=fresh)
                         if expected == 1:
                             self.assertNotIn('21',graph)
-                            self.assertEqual(graph['50']['inputs']['image'],['17',0])
+                            if target == 1.5 * height:
+                                self.assertEqual(graph['99']['inputs']['images'],['17',0])
+                                self.assertNotIn('50',graph)
+                                continue
+                            else:
+                                self.assertEqual(graph['50']['inputs']['image'],['17',0])
                         else:
                             vosr = graph['21']['inputs']
                             self.assertEqual(vosr['image'], ['17' if hires else '8',0])
@@ -405,7 +410,7 @@ class Workflows(unittest.TestCase):
                     self.assertEqual(uses_upscaler(method,w,h,target),expected)
                     graph=output_graph(recipe,'saved.png',dict(FILES,dmd='dmd'),'ultra',target,True,method=method)
                     self.assertEqual('20' in graph,expected)
-                    if sd15 and target==work:
+                    if target==work:
                         self.assertEqual(graph['99']['inputs']['images'],['53' if method==SD15_PIXEL else '17',0])
                     else:
                         self.assertEqual(graph['54' if method==SD15_PIXEL else '50']['inputs']['height'],target)

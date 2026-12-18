@@ -30,7 +30,7 @@ from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, enlarges, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
@@ -1689,43 +1689,42 @@ class App:
             dimensions = output_size(method, choice, width, height, self.side_pixels.get())
         except ValueError as exc:
             return str(exc)
-        output = dimensions[1]
+        working = hires_size(method, width, height)
+        enlarge = enlarges(working, dimensions)
+        final = self.final_up.get() if enlarge else 'Lanczos'
         target = '{} × {} px'.format(*dimensions)
         if method == ULTIMATE:
-            work_w, work_h = hires_size(method, width, height)
+            work_w, work_h = working
             hint = tr('Mit UltraSharp auf {} × {} px skalieren und kachelweise verfeinern.', work_w, work_h)
-            if output == work_h:
+            if dimensions == working:
                 return hint + ' ' + tr('Bei {} direkt speichern.', target)
-            final = self.final_up.get() if output > work_h else 'Lanczos'
             return hint + ' ' + tr('Ausgabe mit {} · {}', final, target)
         if method == SIGNATURE:
             checkpoint = self.model.get().split(' · ')[0]
             first = ORIGINAL_HIRES[identity(MODELS,self.model.get())].first
             hint = tr('Für ein persönliches Projekt entwickelt. Bei {} vergrößert {} das Grundbild auf die doppelte Breite und Höhe. Nach der Verfeinerung des ganzen Bildes folgt der Kacheldurchgang mit Siax auf die dreifache Breite und Höhe.',checkpoint,first)
-            if output == height*3:
+            if dimensions == working:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
-            final = self.final_up.get() if output > height*3 else 'Lanczos'
             return hint + ' ' + tr('Ausgabe mit {} · {}',final,target)
         if method in (SD15_PIXEL, PROCEDURES[2]):
-            work_w, work_h = hires_size(method, width, height)
+            work_w, work_h = working
             primary = self.up.get() if work_h > height else 'Lanczos'
-            if output == work_h:
+            if dimensions == working:
                 return tr('Mit {} auf {} skalieren, verfeinern und direkt speichern.',primary,target)
-            if output > work_h:
+            if enlarge:
                 return tr('Mit {} auf {} × {} px skalieren und verfeinern, dann mit {} auf {} vergrößern.',primary,work_w,work_h,self.final_up.get(),target)
             return tr('Mit {} auf {} × {} px skalieren und verfeinern, dann mit Lanczos auf {} verkleinern.',primary,work_w,work_h,target)
         if method == LATENT_TWO_PASS:
-            w, h = hires_size(method,width,height)
+            w, h = working
             hint = tr('Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.',w,h)
-            if output == h:
+            if dimensions == working:
                 return hint + ' ' + tr('Bei {} direkt speichern.',target)
-            return hint + ' ' + tr('Ausgabe mit {} · {}', self.final_up.get() if output > h else 'Lanczos',target)
-        if method in HIRES_SIZES and output == hires_size(method,width,height)[1]:
+            return hint + ' ' + tr('Ausgabe mit {} · {}', final,target)
+        if method in HIRES_SIZES and dimensions == working:
             if method == TURBO:
                 return tr('DMD2 generiert in 8 Schritten. Bei {} in 4 Schritten verfeinern und direkt speichern.',target)
             return tr('Im Latentraum auf {} vergrößern, verfeinern und direkt speichern.',target)
-        w,h = hires_size(method,width,height)
-        final = self.final_up.get() if uses_upscaler(method,width,height,output) else 'Lanczos'
+        w,h = working
         if method == TURBO:
             return tr('DMD2 generiert in 8 Schritten. Latent auf {} × {} px vergrößern und in 4 Schritten verfeinern. Ausgabe mit {} · {}', w,h,final,target)
         return tr('Im Latentraum auf {} × {} px vergrößern und dort verfeinern. Ausgabe mit {} · {}',w,h,final,target)
@@ -1844,7 +1843,7 @@ class App:
         can_apply = bool(self.base and self.base[1].get('model') in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
                          and (method!=SIGNATURE or self.base[1]['model']==identity(MODELS,self.model.get())))
         needs_up = uses_upscaler(method,w,h,target,a)
-        needs_output = separate_output and target > hires_size(method,w,h)[1]
+        needs_output = separate_output and enlarges(hires_size(method,w,h),(a,b))
         variant_text=tr('Variante berechnen')
         if can_apply:
             extend=self.scale_variant()
@@ -1854,7 +1853,7 @@ class App:
             else:
                 bw,bh=self.upscale_size(source_size) if shared_targets else target_size(*source_size,self.output_height(source_size))
                 needs_up |= uses_upscaler(method,*source_size,bh,bw)
-                needs_output |= separate_output and bh > hires_size(method,*source_size)[1]
+                needs_output |= separate_output and enlarges(hires_size(method,*source_size),(bw,bh))
                 label='Variante berechnen · {} × {}'
                 if extend:
                     if (bw,bh) != source_size:
@@ -1863,7 +1862,7 @@ class App:
         # Keep every row in place, including the empty preview and the first render.
         self.apply.configure(text=variant_text,
                              state='normal' if can_apply and not self.busy else 'disabled')
-        self.inactive_output.set(tr('Direkt speichern') if target==hires_size(method,w,h)[1] else 'Lanczos')
+        self.inactive_output.set(tr('Direkt speichern') if (a,b)==hires_size(method,w,h) else 'Lanczos')
         pure_auto = method == PROCEDURES[1] and not needs_up and not error
         if pure_auto:
             self.inactive_output.set(tr('Direkt speichern') if (a,b) == (w,h) else 'Lanczos')
@@ -1969,13 +1968,15 @@ class App:
         elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height,exact[0] if exact else 0):keys.append(up)
         final_up = None
         if ordinary in (SD15_PIXEL,SIGNATURE,ULTIMATE,PROCEDURES[2]):
-            final_up = output_scaler(method,recipe['width'],recipe['height'],height,
+            final_up = output_scaler(method,*source_size,exact,
                                      identity(UPSCALERS,self.final_up.get()))
             if final_up and final_up!='lanczos' and final_up not in keys:
                 keys.append(final_up)
         applied_up = None
         if ordinary == PROCEDURES[2]:
             applied_up = up if uses_upscaler(method,*source_size,height) else 'lanczos'
+        elif method in LATENT_METHODS:
+            applied_up = output_scaler(method,*source_size,exact,up)
         elif method not in (SIGNATURE, ULTIMATE) and (up in keys or ordinary==SD15_PIXEL):
             applied_up = up
         missing=[k for k in keys if (not runtime_ready(k) if k==self.runtime_key else

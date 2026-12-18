@@ -418,16 +418,21 @@ def hires_size(method, width, height):
         return sdxl_hires_size(width, height)
     return width, height
 
+def enlarges(source, target):
+    return target[0] > source[0] or target[1] > source[1]
+
+
 def uses_upscaler(method, width, height, output_height, output_width=0):
     """Whether the primary upscaler is needed for this procedure."""
     method = ordinary_method(method)
     if method == PROCEDURES[1]:
-        return output_height > height or output_width > width
+        return enlarges((width, height), (output_width, output_height))
     if method in (SIGNATURE, ULTIMATE, PROCEDURES[0], TURBO_BASE):
         return False
     if method == PROCEDURES[2]:
         return height < hires_size(method, width, height)[1]
-    return method == SD15_PIXEL or output_height > hires_size(method, width, height)[1]
+    working = hires_size(method, width, height)
+    return method == SD15_PIXEL or enlarges(working, (output_width, output_height))
 
 def weight_role(upscaler, width, height, target_w, target_h):
     if upscaler == 'esrplus':
@@ -437,17 +442,17 @@ def weight_role(upscaler, width, height, target_w, target_h):
 
 def output_scaler(method, width, height, target, choice):
     """Effective output stage after refinement. None means save at working size."""
-    working = hires_size(method, width, height)[1]
+    working = hires_size(method, width, height)
     if target == working:
         return None
-    return choice if target > working else 'lanczos'
+    return choice if enlarges(working, target) else 'lanczos'
 
 
 def finish_hires(graph, image, recipe, files, method, height, choice, target=None):
     width, base_height = recipe['width'], recipe['height']
     working = hires_size(method, width, base_height)
     target = target or target_size(width, base_height, height)
-    final = output_scaler(method, width, base_height, target[1], choice)
+    final = output_scaler(method, width, base_height, target, choice)
     if final is not None:
         loader, operation, scale = ('50','49','48') if method == SIGNATURE else ('55','56','54')
         image = upscale_stage(graph, image, files, final, *working, *target, recipe,
@@ -588,7 +593,7 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         return finish_hires(graph, image, recipe, files, method, height, final_upscaler, upscale_target)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
                           upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h, w))
-    if method in (PROCEDURES[1], SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
+    if (input_width,input_height) == (w,h):
         graph['99'] = save(image, 'variant')
         return graph
     graph['50'] = resize(image, w, h)

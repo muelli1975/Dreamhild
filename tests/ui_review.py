@@ -333,6 +333,10 @@ def check_factory_presets(app, win, sizes, folder, root):
                 assert menu.entrycget(index,'label')==tr(name)
                 select(name)
                 assert app.state()==state
+                if name == 'StereoFine':
+                    assert not app.upbox.winfo_ismapped()
+                    assert app.final_box.instate(['!disabled'])
+                    assert app.final_box.cget('text') == 'SeedVR2 3B INT8'
                 assert json.loads((root/'settings.json').read_text(encoding='utf-8'))['preset_selection']==preset_key(name)
             select('Standard')
             for name,pair in BUILTIN_PROMPTS.items():
