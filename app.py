@@ -80,6 +80,37 @@ def processing_settings(settings):
             for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
 
 
+class ResetSettingsDialog(simpledialog.Dialog):
+    def body(self, master):
+        self.configure(background=PANEL)
+        master.configure(background=PANEL)
+        self.resizable(False, False)
+        first = tr('Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.')
+        second = tr('Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.')
+        ttk.Label(master, text=f'{first}\n\n{second}', wraplength='300p', justify='left', background=PANEL).pack(padx=12, pady=(12, 4))
+
+    def buttonbox(self):
+        actions = tk.Frame(self, background=PANEL)
+        actions.pack(anchor='e', padx=17, pady=(4, 14))
+        cancel = ttk.Button(actions, name='cancel', text=tr('Abbrechen'), command=self.cancel)
+        reset = ttk.Button(actions, name='reset', text=tr('Alles zurücksetzen'), command=self.ok)
+        cancel.pack(side='left', padx=(0, 8))
+        reset.pack(side='left')
+        self.initial_focus = cancel
+        for button in (cancel, reset):
+            button.bind('<Return>', self.activate_button)
+            button.bind('<KP_Enter>', self.activate_button)
+        self.bind('<Escape>', self.cancel)
+
+    @staticmethod
+    def activate_button(event):
+        event.widget.invoke()
+        return 'break'
+
+    def apply(self):
+        self.result = True
+
+
 class App:
     def __init__(self, win):
         self.win=win
@@ -1024,10 +1055,7 @@ class App:
     def reset_settings(self):
         if not self.can_reset_settings():
             return
-        if not messagebox.askyesno(tr('Alle Einstellungen zurücksetzen'),
-                                   tr('Alle Programmeinstellungen zurücksetzen und für jedes Modell wieder die Modellvorgaben verwenden?'),
-                                   detail=tr('Das Programmfenster öffnet sich neu. Ungespeicherte Eingaben werden verworfen. Gespeicherte Presets, Prompts, Bilder und installierte Modelle bleiben erhalten.'),
-                                   default=messagebox.NO, parent=self.win):
+        if not ResetSettingsDialog(self.win, tr('Alle Einstellungen zurücksetzen?')).result:
             return
         try:
             (ROOT / 'settings.json').unlink(missing_ok=True)

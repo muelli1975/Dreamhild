@@ -294,12 +294,34 @@ def main():
             app.settings['processing_by_compute'] = {'CPU': {'method': ULTIMATE}, 'gpu': {'method': SIGNATURE}}
             assert app.persist()
             settings = Path(temp) / 'settings.json'
-            saved = settings.read_bytes()
-            assert app.profile_menu.entrycget('end','label') == tr('Alle Einstellungen zurücksetzen …')
-            with patch('app.messagebox.askyesno',return_value=False):
-                app.profile_menu.invoke('end')
-            assert settings.read_bytes() == saved and app.seed.get() == '8123'
-            with patch('app.messagebox.askyesno',return_value=True):
+            def dismiss(dialog):
+                cancel = dialog.initial_focus
+                reset = cancel.master.children['reset']
+                assert (dialog.title(), cancel.cget('text'), reset.cget('text')) == labels
+                if action == 'close':
+                    dialog.tk.call(dialog.protocol('WM_DELETE_WINDOW'))
+                elif action == 'escape':
+                    reset.focus_force()
+                    dialog.update()
+                    reset.event_generate('<Escape>')
+                elif action == 'enter':
+                    cancel.focus_force()
+                    dialog.update()
+                    cancel.event_generate('<Return>')
+                else:
+                    (reset if action == 'reset' else cancel).invoke()
+                assert not dialog.winfo_exists()
+
+            for language, labels in [('de', ('Alle Einstellungen zurücksetzen?', 'Abbrechen', 'Alles zurücksetzen')),
+                                     ('en', ('Reset all settings?', 'Cancel', 'Reset all'))]:
+                app.change_language(language)
+                saved = settings.read_bytes()
+                for action in ('cancel', 'escape', 'close', 'enter'):
+                    with patch('app.ResetSettingsDialog.wait_window', dismiss):
+                        app.profile_menu.invoke('end')
+                    assert settings.read_bytes() == saved and app.seed.get() == '8123'
+            action = 'reset'
+            with patch('app.ResetSettingsDialog.wait_window', dismiss):
                 app.profile_menu.invoke('end')
             assert app.restart_requested and not settings.exists()
             win = tk.Tk()
