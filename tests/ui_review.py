@@ -244,10 +244,16 @@ def main():
                 Image.new('RGB',(480,320),'green').save(source)
                 with patch('app.filedialog.askopenfilename',return_value=str(source)):
                     app.open_base()
+                app.height.set(upscale_sizes.SHORT)
+                for edge, label in ((240,'Lanczos'),(320,tr('Direkt speichern')),(720,app.up.get())):
+                    app.side_pixels.set(str(edge))
+                    win.update()
+                    assert app.start.instate(['!disabled']) and app.upbox.cget('text')==label
+                    assert app.upbox.instate(['!disabled' if edge>320 else 'disabled'])
                 app.height.set(upscale_sizes.DOUBLE)
                 win.update()
                 assert app.single_upscale() and app.base[0] == source
-                assert app.start.cget('text') == tr('Hochskalieren')
+                assert app.start.cget('text') == tr('Skalieren')
                 assert app.upscale_size() == (960,640)
                 with patch.object(app,'submit') as submit:
                     app.start.invoke()
@@ -1726,7 +1732,7 @@ def check_interface():
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
     app.height.set('1080 px Höhe')
-    assert 'größer' in app.method_hint(PROCEDURES[1])
+    assert 'Lanczos' in app.method_hint(PROCEDURES[1])
     assert 'Lanczos' in app.method_hint(PROCEDURES[2]) and app.up.get() in app.method_hint(PROCEDURES[2])
     for method in (LATENT,LATENT_TWO_PASS,TURBO):
         assert 'Lanczos' in app.method_hint(method) and app.up.get() not in app.method_hint(method)
@@ -1777,7 +1783,7 @@ def check_interface():
     assert app.up_menu.choices['VOSR 2.0']
     snapshot(win,folder/'Dreamhild-VOSR.png')
     assert tuple(app.size_menu.choices)==scale_sizes.CHOICES
-    assert app.size_menu.entrycget(2,'state')=='disabled'
+    assert app.size_menu.entrycget(2,'state')=='normal'
     for lang in ('en','de'):
         app.change_language(lang)
         for choice in (scale_sizes.DOUBLE,scale_sizes.QUADRUPLE,scale_sizes.UHD_8K,scale_sizes.LONG,scale_sizes.SHORT):
@@ -1799,7 +1805,9 @@ def check_interface():
             run.assert_not_called()
         app.size_menu.invoke(app.size_menu.choices[scale_sizes.SHORT][1])
         win.update()
-        app.side_pixels.set('1000')
+        app.side_pixels.set('720')
+        assert app.start.instate(['!disabled']) and app.upbox.cget('text')=='Lanczos'
+        app.side_pixels.set('0')
         assert app.start.instate(['disabled']) and app.start.cget('text')=='Start'
         # A variant or another valid operation can still use the same cancel button.
         app.run(lambda store: (app.cancel.wait(3), __import__('storage').check(app.cancel)))
@@ -2649,10 +2657,10 @@ def check_interface():
             app.height.set('1080 px Höhe')
             app.variant_image=Image.new('RGB',(720,1080))
             app.refresh()
-            assert app.apply.winfo_ismapped() and app.apply.instate(['disabled'])
+            assert app.apply.winfo_ismapped() and app.apply.instate(['!disabled'])
             render.reset_mock()
             app.submit(True)
-            render.assert_not_called()
+            assert render.call_args.args[1]['direct'] and '50' not in render.call_args.args[0]
             app.history.current(0)
             app.select_variant()
             assert not app.scale_variant() and 'Variante berechnen' in app.apply.cget('text')
@@ -2716,7 +2724,7 @@ def check_open_group(app, win):
             assert app.history.current()==0 and len(app.results)==1
             assert app.canvas.left is app.base_image and app.variant is None
             assert app.apply.instate(['disabled']) and app.seed_button.instate(['disabled'])
-            assert app.start.cget('text')==tr('Hochskalieren')
+            assert app.start.cget('text')==tr('Skalieren')
             snapshot(win,Path('work/ui')/f'Dreamhild-no-base-{language}.png')
 
 

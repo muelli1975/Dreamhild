@@ -14,7 +14,7 @@ class UpscaleSizeTest(unittest.TestCase):
                             upscale_size((w,h),choice,2501)
                         continue
                     a,b=upscale_size((w,h),choice,2501)
-                    self.assertTrue(a>w and b>h)
+                    self.assertGreater(min(a,b),0)
                     self.assertLessEqual(abs(a*h-b*w),max(w,h)/2)
                     if i<2:self.assertEqual((a,b),(w*(2+2*i),h*(2+2*i)))
                     elif choice in (LONG,SHORT):self.assertEqual((max if choice==LONG else min)(a,b),2501)
@@ -26,18 +26,26 @@ class UpscaleSizeTest(unittest.TestCase):
             self.assertEqual(upscale_size(source, UHD_8K), target)
 
     def test_reject_invalid(self):
-        for pixels in ('','0','-4','1.1','x','1920', '16385','12000','0'*5000):
+        for pixels in ('','0','-4','1.1','x', '16385','12000','0'*5000):
             with self.assertRaises(ValueError):upscale_size((1920,1080),LONG,pixels)
         self.assertFalse(available((3840,2160),'4×'))
         self.assertFalse(available((2048,2048),'4×'))
         self.assertTrue(available((2048,2048),'2×'))
-        self.assertFalse(available((1920,1080),FULL_HD))
+        self.assertTrue(available((1920,1080),FULL_HD))
 
-    def test_reduce_refined_only(self):
-        for size in [(1080,1920),(1024,1536)]:
-            self.assertFalse(available(size,FULL_HD))
-            self.assertTrue(available(size,FULL_HD,allow_reduction=True))
-        self.assertFalse(available((1920,1080),FULL_HD,allow_reduction=True))
+    def test_short_edge_720_in_both_directions(self):
+        from dreamhild_workflows import output_size
+        for source,target in [((1536,1024),(1080,720)),((1024,1536),(720,1080)),
+                              ((1080,720),(1080,720)),((768,512),(1080,720))]:
+            self.assertEqual(output_size(PROCEDURES[1],SHORT,*source,720),target)
+            graph=output_graph(dict(width=source[0],height=source[1],seed=0),'image.png',{'ultra':'up.pth'},
+                               'ultra',target[1],False,method=PROCEDURES[1],upscale_target=target)
+            self.assertEqual('20' in graph, min(source)<720)
+            self.assertEqual('50' in graph, source!=target)
+            if '50' in graph:
+                self.assertEqual(graph['50']['inputs']['upscale_method'],'lanczos')
+            else:
+                self.assertEqual(graph['99']['inputs']['images'],['8',0])
 
     def test_graph_exact_edge(self):
         source=1920,1080

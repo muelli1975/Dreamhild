@@ -1468,7 +1468,7 @@ class App:
             tk.Label(panel,text=tr('Nur Hochskalierung dokumentiert. Generierungsdaten können in der Eingabedatei „{}“ stehen.',source[:150]),
                      bg=PANEL,fg=MUTED,wraplength=480,justify='left').pack(anchor='w')
             if name:
-                option('upscale',tr('Nur hochskalieren')+' · '+name)
+                option('upscale',tr('Nur skalieren')+' · '+name)
             else:
                 tk.Label(panel,text=upscale_file[:150],bg=PANEL,fg=MUTED).pack(anchor='w')
             if height:
@@ -1620,18 +1620,17 @@ class App:
     def single_upscale(self):
         return bool(self.base and 'model' not in self.base[1] and self.method.get() == PROCEDURES[1])
 
-    def upscale_size(self, source=None, choice=None, *, variant=False):
+    def upscale_size(self, source=None, choice=None):
         if source is None:
             if self.single_upscale():
                 source = (self.variant_image or self.base_image).size
             else:
                 source = tuple(map(int,self.format.get().split(' × ')))
-        return output_size(self.method.get(), choice or self.height.get(), *source, self.side_pixels.get(),
-                           variant=variant and not self.single_upscale())
+        return output_size(self.method.get(), choice or self.height.get(), *source, self.side_pixels.get())
 
-    def upscale_error(self, source=None, *, choice=None, variant=False):
+    def upscale_error(self, source=None, *, choice=None):
         try:
-            self.upscale_size(source,choice,variant=variant)
+            self.upscale_size(source,choice)
         except ValueError as exc:
             return str(exc)
         return ''
@@ -1640,13 +1639,13 @@ class App:
         if self.method.get() not in BASE_METHODS and choice != WORK_SIZE:
             def describe(label, source):
                 try:
-                    dest = '{} × {} px'.format(*self.upscale_size(source,choice,variant=label=='Variante berechnen' and self.scale_variant()))
+                    dest = '{} × {} px'.format(*self.upscale_size(source,choice))
                 except ValueError as exc:
                     dest = str(exc)
                 return f'{tr(label)} · {source[0]} × {source[1]} px → {dest}'
             source = tuple(map(int,self.format.get().split(' × ')))
             if self.single_upscale():
-                return describe('Hochskalieren',(self.variant_image or self.base_image).size)
+                return describe('Skalieren',(self.variant_image or self.base_image).size)
             hint = describe('Start',source)
             if self.base:
                 other = self.variant_image.size if self.scale_variant() else self.base_image.size
@@ -1675,9 +1674,14 @@ class App:
                 choice=sizes.UHD
             try:
                 source = (self.variant_image or self.base_image).size if self.single_upscale() else (width,height)
-                target='{} × {} px'.format(*output_size(method,choice,*source,self.side_pixels.get()))
+                dimensions=output_size(method,choice,*source,self.side_pixels.get())
+                target='{} × {} px'.format(*dimensions)
             except ValueError as exc:
                 return str(exc)
+            if dimensions == source:
+                return tr('Bei {} direkt speichern.',target)
+            if dimensions[0] <= source[0] and dimensions[1] <= source[1]:
+                return tr('Lanczos verkleinert das Bild auf {}.',target)
             return tr('{} vergrößert das Bild auf {}.', self.up.get(), target)
         if choice == WORK_SIZE and method not in HIRES_SIZES:
             choice = '2160 px Höhe'
@@ -1741,7 +1745,7 @@ class App:
         if method in BASE_METHODS:
             return action + ' ' + tr('Base speichert das Grundbild und eine verfeinerte Variante in gleicher Größe.')
         if method == PROCEDURES[1]:
-            timing = tr('Die Korrektur erfolgt vor dem Hochskalieren.')
+            timing = tr('Die Korrektur erfolgt vor dem Skalieren.')
         elif method == SIGNATURE:
             timing = tr('Die Korrektur erfolgt im 2×-Zwischenbild vor dem Siax-Kacheldurchgang.')
         else:
@@ -1760,10 +1764,13 @@ class App:
                 return tr('Kein eindeutiges Grundbild im Ordner · Nur Ansicht')
             return tr('Zuerst ein Bild generieren oder öffnen.')
         if self.method.get() not in BASE_METHODS:
-            error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size,variant=self.scale_variant())
+            error=self.upscale_error(self.variant_image.size if self.scale_variant() else self.base_image.size)
             if error:return error
         if self.scale_variant():
-            if self.upscale_size(self.variant_image.size,variant=True)[1] < self.variant_image.height:
+            dimensions = self.upscale_size(self.variant_image.size)
+            if dimensions == self.variant_image.size:
+                return tr('Bei {} direkt speichern.', '{} × {} px'.format(*dimensions))
+            if dimensions < self.variant_image.size:
                 return tr('Das gewählte Ergebnis mit Lanczos verkleinern. Für das Grundbild „Base“ auswählen.')
             return tr('Das gewählte Ergebnis vergrößern. Für das Grundbild „Base“ auswählen.')
         return tr('Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.')
@@ -1800,7 +1807,7 @@ class App:
         for choice, (menu,index) in self.size_menu.choices.items():
             usable = (not shared_targets or choice in sizes.CUSTOM or
                       not self.upscale_error((w,h), choice=choice) or
-                      (other and not self.upscale_error(other, choice=choice, variant=self.scale_variant())))
+                      (other and not self.upscale_error(other, choice=choice)))
             menu.entryconfigure(index,label=self.height_label(choice),state='normal' if usable else 'disabled')
         for widget in (self.side_entry,self.side_unit):
             if shared_targets and self.height.get() in sizes.CUSTOM: widget.grid()
@@ -1808,7 +1815,7 @@ class App:
         error=self.upscale_error() if shared_targets else ''
         target=0 if error else self.output_height()
         if not self.busy:
-            self.start.configure(text=tr('Hochskalieren' if single else 'Start'),state='disabled' if error else 'normal')
+            self.start.configure(text=tr('Skalieren' if single else 'Start'),state='disabled' if error else 'normal')
         ordinary = ordinary_method(method)
         separate_output = method in (*HIRES_SIZES,PROCEDURES[2])
         if target or shared_targets:
@@ -1836,27 +1843,32 @@ class App:
         self.summary.set(error or tr('Ausgabe  {} × {} px', a, b))
         can_apply = bool(self.base and self.base[1].get('model') in self.available_models and (target or shared_targets or ((self.detail.get() or self.feet.get()) and self.base[1]['model'] in DETAIL_MODELS)) and method in methods_for(self.base[1]['model'])
                          and (method!=SIGNATURE or self.base[1]['model']==identity(MODELS,self.model.get())))
-        needs_up = uses_upscaler(method,w,h,target)
+        needs_up = uses_upscaler(method,w,h,target,a)
         needs_output = separate_output and target > hires_size(method,w,h)[1]
         variant_text=tr('Variante berechnen')
         if can_apply:
             extend=self.scale_variant()
             source_size=other
-            if shared_targets and self.upscale_error(source_size,variant=extend):
+            if shared_targets and self.upscale_error(source_size):
                 can_apply = False
             else:
-                bw,bh=self.upscale_size(source_size,variant=extend) if shared_targets else target_size(*source_size,self.output_height(source_size))
-                needs_up |= uses_upscaler(method,*source_size,bh)
+                bw,bh=self.upscale_size(source_size) if shared_targets else target_size(*source_size,self.output_height(source_size))
+                needs_up |= uses_upscaler(method,*source_size,bh,bw)
                 needs_output |= separate_output and bh > hires_size(method,*source_size)[1]
                 label='Variante berechnen · {} × {}'
                 if extend:
-                    label='Variante verkleinern · {} × {}' if bh<source_size[1] else 'Variante vergrößern · {} × {}'
+                    if (bw,bh) != source_size:
+                        label='Variante verkleinern · {} × {}' if (bw,bh)<source_size else 'Variante vergrößern · {} × {}'
                 variant_text=tr(label,bw,bh)
         # Keep every row in place, including the empty preview and the first render.
         self.apply.configure(text=variant_text,
                              state='normal' if can_apply and not self.busy else 'disabled')
         self.inactive_output.set(tr('Direkt speichern') if target==hires_size(method,w,h)[1] else 'Lanczos')
-        self.upbox.configure(state='normal' if needs_up and not self.busy else 'disabled')
+        pure_auto = method == PROCEDURES[1] and not needs_up and not error
+        if pure_auto:
+            self.inactive_output.set(tr('Direkt speichern') if (a,b) == (w,h) else 'Lanczos')
+        self.upbox.configure(textvariable=self.inactive_output if pure_auto else self.up,
+                             state='normal' if needs_up and not self.busy else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
                                  state='normal' if needs_output and not self.busy else 'disabled')
         self.seed_button.configure(state='normal' if self.last_seed is not None else 'disabled')
@@ -1926,7 +1938,7 @@ class App:
             if method not in methods_for(recipe['model']):return
         source_size=recipe['width'],recipe['height']
         try:
-            exact=self.upscale_size(source_size,variant=reuse and self.scale_variant()) if method not in BASE_METHODS else None
+            exact=self.upscale_size(source_size) if method not in BASE_METHODS else None
         except ValueError as exc:
             self.status.set(str(exc))
             return
@@ -1954,7 +1966,7 @@ class App:
         if method in LCM_METHODS:keys.append('lcm')
         if method==SIGNATURE:keys.append(recipe['model']+'_hires')
         elif method == ULTIMATE:keys.append('ultra')
-        elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height):keys.append(up)
+        elif up!='lanczos' and uses_upscaler(method,recipe['width'],recipe['height'],height,exact[0] if exact else 0):keys.append(up)
         final_up = None
         if ordinary in (SD15_PIXEL,SIGNATURE,ULTIMATE,PROCEDURES[2]):
             final_up = output_scaler(method,recipe['width'],recipe['height'],height,
@@ -2019,6 +2031,8 @@ class App:
                         graph=output_graph(dict(current,detail=detail,feet=feet),inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
                                            final_upscaler=final_up,upscale_target=exact)
                         variant=dict(current,source=base.name,method=method,upscaler=applied_up,height_output=height)
+                        if method == PROCEDURES[1] and exact == source_size:
+                            variant['direct'] = True
                         if detail:
                             variant['detail']=True
                         if feet:

@@ -69,7 +69,7 @@ def variant_label(recipe):
         return 'Signature' + suffix
     up = UPSCALER_NAMES[recipe.get('upscaler') or 'lanczos']
     if method == PROCEDURES[1]:
-        return up
+        return 'Direct' if recipe.get('direct') else up
     if method == PROCEDURES[2]:
         return 'Refine-' + up + suffix
     if method == LCM_PIXEL:

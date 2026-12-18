@@ -86,6 +86,8 @@ def saved_variant(base, number, label, *, latent=False):
         base_method = dict(zip(('Base', 'Base-LCM', 'Base-DMD2'), BASE_METHODS)).get(label)
         if base_method in methods_for(base['model']):
             return dict(recipe, method=base_method)
+    if label == 'Direct':
+        return dict(recipe,method=PROCEDURES[1],direct=True)
     sd15 = base['model'] in SD15
     method = PROCEDURES[1]
     rest = label

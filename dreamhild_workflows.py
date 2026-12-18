@@ -37,14 +37,12 @@ PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
 SIZES = [(1216, 832), (832, 1216), (1024, 1024), (1152, 896), (896, 1152),
          (1344, 768), (768, 1344), (1536, 640), (640, 1536)]
 WORK_SIZE = '2× Grundgröße'  # Stable settings key. The menu displays the localized Hires size.
-def output_size(method, choice, width, height, side_pixels='2160', *, variant=False):
+def output_size(method, choice, width, height, side_pixels='2160'):
     if method in BASE_METHODS:
         return width, height
     if choice == WORK_SIZE and method in HIRES_SIZES:
         return hires_size(method, width, height)
-    hires = method != PROCEDURES[1]
-    return upscale_size((width, height), choice, side_pixels,
-                        allow_reduction=hires or variant, allow_equal=hires)
+    return upscale_size((width, height), choice, side_pixels)
 
 
 def selected_height(method, choice, width, height):
@@ -135,7 +133,7 @@ REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
-    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Nur hochskalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
+    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Nur skalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     SIGNATURE: SIGNATURE, ULTIMATE: ULTIMATE,
@@ -420,9 +418,11 @@ def hires_size(method, width, height):
         return sdxl_hires_size(width, height)
     return width, height
 
-def uses_upscaler(method, width, height, output_height):
+def uses_upscaler(method, width, height, output_height, output_width=0):
     """Whether the primary upscaler is needed for this procedure."""
     method = ordinary_method(method)
+    if method == PROCEDURES[1]:
+        return output_height > height or output_width > width
     if method in (SIGNATURE, ULTIMATE, PROCEDURES[0], TURBO_BASE):
         return False
     if method == PROCEDURES[2]:
@@ -587,8 +587,8 @@ def output_graph(recipe, filename, files, upscaler, height, refine, *, method=No
         image = detail_regions(graph, ['53',0], recipe, files)
         return finish_hires(graph, image, recipe, files, method, height, final_upscaler, upscale_target)
     image = upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h, recipe,
-                          upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h))
-    if method in (SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
+                          upscale_needed=uses_upscaler(method, recipe['width'], recipe['height'], h, w))
+    if method in (PROCEDURES[1], SD15_LATENT, LATENT_TWO_PASS) and (input_width,input_height) == (w,h):
         graph['99'] = save(image, 'variant')
         return graph
     graph['50'] = resize(image, w, h)

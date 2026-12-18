@@ -19,13 +19,13 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
 
-Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Upscale only**. Hires and standalone upscaling offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for upscaling.
+Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Resize only**. Hires and standalone resizing offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for resizing. Smaller targets use Lanczos, larger targets use the selected upscaler, and images at the target size are saved directly.
 
 **Export copy …** saves the selected result at full resolution. PNG copies the original file including its ComfyUI workflow. JPEG, TIFF, AVIF and WebP export a separate file without generation data.
 
 **Refine faces and hands** and **Refine feet** are independent options on Windows for SD 1.5, SDXL, Illustrious and Pony. The original image model redraws detected faces at denoise 0.35, hands at 0.50 and feet at 0.40. Each processed region uses 20 steps. SAM ViT-B refines the face mask. Hands and feet use a rectangular mask with feathered edges. First use downloads the required detectors and extensions. Only foot refinement needs the foot detector (137 MB).
 
-The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Upscale only** refines before upscaling. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
+The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Resize only** refines before resizing. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
 
 **Hires Fix · Signature** uses 20 steps per tile at 0.20 denoise for the final Siax pass in all four SD 1.5 profiles.
 

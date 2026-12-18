@@ -10,7 +10,7 @@ CHOICES = (DOUBLE, QUADRUPLE, *FIXED_HEIGHTS, LONG, SHORT)
 MAX_SIDE, MAX_PIXELS = 16384, 60_000_000
 
 
-def upscale_size(source, choice, pixels='2160', *, allow_reduction=False, allow_equal=False):
+def upscale_size(source, choice, pixels='2160'):
     width, height = source
     if choice in (DOUBLE, QUADRUPLE):
         factor = 2 if choice == DOUBLE else 4
@@ -27,22 +27,18 @@ def upscale_size(source, choice, pixels='2160', *, allow_reduction=False, allow_
         else:
             raise ValueError(tr('Bitte eine Zielgröße wählen.'))
         target = (edge, round(height * edge / width)) if horizontal else (round(width * edge / height), edge)
-    if allow_reduction and target[0] <= width and target[1] <= height:
-        if min(target) < 1 or (target == (width, height) and not allow_equal):
-            raise ValueError(tr('Bitte eine andere Zielgröße wählen.'))
-    elif target[0] <= width or target[1] <= height:
-        raise ValueError(tr('Ziel muss größer als {} × {} px sein.', width, height))
+    target = max(1,target[0]), max(1,target[1])
     if max(target) > MAX_SIDE or target[0] * target[1] > MAX_PIXELS:
         raise ValueError(tr('Maximal 16384 px je Seite und 60 Megapixel.'))
     return target
 
 
-def available(source, choice, *, allow_reduction=False, allow_equal=False):
+def available(source, choice):
     # Custom choices remain editable even while the field is empty or invalid.
     if choice in CUSTOM:
         return True
     try:
-        upscale_size(source, choice, allow_reduction=allow_reduction, allow_equal=allow_equal)
+        upscale_size(source, choice)
     except ValueError:
         return False
     return True
