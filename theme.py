@@ -161,6 +161,7 @@ def apply_theme(window):
               bordercolor=[('active', GOLD)])
     for input_style in ('Input.TButton', 'Input.Primary.TButton', 'Input.TMenubutton'):
         style.configure(input_style, padding=(5, 2))
+    style.configure('Prompt.Input.TMenubutton', width=0, padding=(2, 2))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])

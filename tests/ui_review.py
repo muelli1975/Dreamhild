@@ -787,7 +787,9 @@ def check_interface():
     win.update()
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
     assert app.prompts_button.grid_info()['column'] == 0
-    assert app.prompts_button.cget('style') == app.profilebox.cget('style') == 'Input.TMenubutton'
+    assert app.prompts_button.cget('style') == 'Prompt.Input.TMenubutton'
+    assert app.profilebox.cget('style') == 'Input.TMenubutton'
+    assert int(style.lookup('Prompt.Input.TMenubutton','width')) == 0
     assert as_font(style.lookup('Input.TMenubutton','font'))['weight'] == 'normal'
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
     assert as_font(by_text('Ausgabeordner').cget('font'))==as_font(('Segoe UI',10,'bold'))

@@ -359,7 +359,7 @@ class App:
             self.prompt_tabs[tab] = opt = ttk.Radiobutton(prompt_head,text=tr(tab),variable=self.prompt_tab,value=tab,
                             style='Mode.TRadiobutton',command=self.switch_prompt)
             opt.grid(row=0,column=column,sticky='w',padx=(0,2))
-        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompt',style='Input.TMenubutton')
+        self.prompts_button=ttk.Menubutton(prompt_head,text='Prompt',style='Prompt.Input.TMenubutton')
         self.prompts_menu=tk.Menu(self.prompts_button,postcommand=self.update_prompt_menu,**options)
         self.snippets_menu=tk.Menu(self.prompts_menu,**options)
         self.snippet_groups = {}
@@ -372,7 +372,7 @@ class App:
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
         self.fill_profile_menu()
-        self.prompts_button.grid(row=0,column=0,padx=(0,8),sticky='w')
+        self.prompts_button.grid(row=0,column=0,padx=(0,4),sticky='w')
         button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0,3))
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
