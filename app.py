@@ -468,8 +468,12 @@ class App:
         right.rowconfigure(1,weight=1)
         view_head = ttk.Frame(right)
         view_head.grid(row=0,column=0,sticky='ew',pady=(0,5))
-        self.view_title = label(view_head,tr('Vorschau'),True)
-        self.view_title.grid(row=0,column=0,sticky='w')
+        view_labels = ttk.Frame(view_head)
+        view_labels.grid(row=0,column=0,sticky='w')
+        self.view_title = label(view_labels,tr('Vorschau'),True)
+        self.view_title.pack(side='left')
+        self.compare_title = label(view_labels,'',muted=True)
+        self.compare_title.pack(side='left',padx=6)
         view_head.columnconfigure(0,weight=1)
         image_actions = ttk.Frame(view_head)
         image_actions.grid(row=0,column=1,sticky='e')
@@ -482,13 +486,14 @@ class App:
         self.export_button.grid(row=0,column=2,sticky='e',padx=(4,0))
         attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
         def fit_image_actions(_event=None):
-            required = self.view_title.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 10
+            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 10
             compact = view_head.winfo_width() < required
             if int(image_actions.grid_info()['row']) != int(compact):
                 image_actions.grid_configure(row=int(compact),column=0 if compact else 1,
                                              columnspan=3 if compact else 1,pady=(4 if compact else 0,0))
         view_head.bind('<Configure>',fit_image_actions)
         image_actions.bind('<Configure>',fit_image_actions)
+        view_labels.bind('<Configure>',fit_image_actions)
         self.canvas = Comparison(right,self.fit_view)
         self.canvas.grid(row=1,column=0,sticky='nsew')
         self.navigation = nav = ttk.Frame(right)
@@ -575,7 +580,7 @@ class App:
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
-                          image_actions.winfo_reqwidth(), self.view_title.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
+                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
             if minimum != win.minsize()[0]:
