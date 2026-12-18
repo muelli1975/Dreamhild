@@ -294,7 +294,9 @@ def main():
             app.settings['processing_by_compute'] = {'CPU': {'method': ULTIMATE}, 'gpu': {'method': SIGNATURE}}
             assert app.persist()
             settings = Path(temp) / 'settings.json'
-            def dismiss(dialog):
+            completed = []
+            def dismiss(dialog, window=None):
+                assert window is None or window is dialog
                 cancel = dialog.initial_focus
                 reset = cancel.master.children['reset']
                 assert (dialog.title(), cancel.cget('text'), reset.cget('text')) == labels
@@ -311,6 +313,7 @@ def main():
                 else:
                     (reset if action == 'reset' else cancel).invoke()
                 assert not dialog.winfo_exists()
+                completed.append((language, action))
 
             for language, labels in [('de', ('Alle Einstellungen zurücksetzen?', 'Abbrechen', 'Alles zurücksetzen')),
                                      ('en', ('Reset all settings?', 'Cancel', 'Reset all'))]:
@@ -319,6 +322,7 @@ def main():
                 for action in ('cancel', 'escape', 'close', 'enter'):
                     with patch('app.ResetSettingsDialog.wait_window', dismiss):
                         app.profile_menu.invoke('end')
+                    assert completed[-1:] == [(language, action)]
                     assert settings.read_bytes() == saved and app.seed.get() == '8123'
             action = 'reset'
             with patch('app.ResetSettingsDialog.wait_window', dismiss):
