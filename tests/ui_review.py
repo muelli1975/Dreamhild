@@ -1680,7 +1680,7 @@ def check_interface():
             app.submit(False, prompts=['A moonlit path'])
             title = 'Fehlende Downloads' if lang == 'de' else 'Required downloads'
             question = 'Jetzt vorbereiten?' if lang == 'de' else 'Set up now?'
-            confirm.assert_called_once_with(title, question + '\n\nVOSR 2.0', parent=win)
+            confirm.assert_called_once_with(title, question + '\n\nVOSR 2.0', parent=win, language=lang, action=('Vorbereiten', 'Prepare'))
             run.assert_not_called()
         app.size_menu.invoke(app.size_menu.choices[scale_sizes.SHORT][1])
         win.update()
