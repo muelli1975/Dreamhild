@@ -30,13 +30,13 @@ class PresetFilesTest(unittest.TestCase):
     def test_stereofine_factory_preset(self):
         preset = BUILTIN_PRESETS['StereoFine']
         self.assertEqual(preset, dict(model=MODELS['illsemi'], size='1216 × 832',
-                                      method=LATENT_TWO_PASS, glasses=True,
-                                      height='2160 px Höhe', up=UPSCALERS['ultra'],
+                                      method=LATENT_TWO_PASS, glasses=True, detail=True,
+                                      height='2160 px Höhe', up=UPSCALERS['seedvr'],
                                       final_up=UPSCALERS['ultra'], seed='', variants=1,
                                       prompt=preset['prompt'], negative=preset['negative']))
         self.assertIn(preset['method'], methods_for('illsemi'))
         self.assertEqual(sha256(preset['prompt'].encode('utf-8')).hexdigest(),
-                         '33e4a457d94454976e957d63fcdccf925b1f0a6217162fde5f0ef88a4b27d6b4')
+                         '6c44deaf5a17dd208238f5edb1ebee252b0bbc8e5583a42852b3901640b4af35')
         self.assertEqual(sha256(preset['negative'].encode('utf-8')).hexdigest(),
                          '90178aebcb705748ac99cc5b1a21cee752b30b3dad6efa1e143e698177194172')
         self.assertTrue(reserved_name('StereoFine'))
