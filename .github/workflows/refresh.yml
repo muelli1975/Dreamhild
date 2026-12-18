@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9514f5a1f89c16bc0eee98e4c9b97293dfcae130
+          ref: 1641b729f20ddddfa8d9853c96b40261bac2f16b
           persist-credentials: false
       - name: Install virtual display for Ubuntu
         if: runner.os == 'Linux'
@@ -118,8 +118,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_SHA: 9514f5a1f89c16bc0eee98e4c9b97293dfcae130
-      WINDOWS_RUN: '50177208282'
+      SOURCE_SHA: 1641b729f20ddddfa8d9853c96b40261bac2f16b
+      WINDOWS_RUN: '50290398901'
     steps:
       - name: Confirm the matching Windows release build passed
         run: |
@@ -128,7 +128,7 @@ jobs:
           gh run watch "$WINDOWS_RUN" --repo "$GH_REPO" --interval 45 --exit-status > /tmp/windows-status || { tail -30 /tmp/windows-status; exit 1; }
       - uses: actions/download-artifact@v4
         with:
-          run-id: 50177208282
+          run-id: 50290398901
           github-token: ${{ github.token }}
           name: Dreamhild_1.0_Windows_x64
           path: release
@@ -191,8 +191,8 @@ jobs:
               source_marker = '[Quellstand aller drei Pakete / Source for all three packages]'
               before, marker, source_link = note['body'].rpartition(source_marker)
               assert marker and source_link.strip() == '(https://github.com/' + repo + '/tree/50a3210d89a6700b88007894ab514477ca2364cb)'
-              body = (before.rstrip() + '\n\nSeedVR2 3B und 7B kodieren und dekodieren bei jeder Größe mit 512-Pixel-Kacheln und 128 Pixeln Überlappung. / '
-                      'SeedVR2 3B and 7B encode and decode at every size with 512-pixel tiles and 128-pixel overlap.\n\n'
+              body = (before.rstrip() + '\n\nProgrammeigene Dialoge verwenden die dunkle Oberfläche. Beim Zurücksetzen wird auch der Chatverlauf gelöscht. / '
+                      'Application dialogs use the dark interface. Resetting all settings also clears the prompt assistant chat.\n\n'
                       + marker + f'(https://github.com/{repo}/tree/{sha})\n')
               Path('/tmp/release-notes.md').write_text(body)
               gh('release','edit','v1.0','--notes-file','/tmp/release-notes.md')
