@@ -20,7 +20,7 @@ import uuid
 from time import monotonic
 from preload_models import ModelDownloads, LABELS, IMAGE_GROUPS
 from controls_help import controls_dialog
-from PIL import Image
+from PIL import Image, ImageTk
 from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
@@ -556,7 +556,18 @@ class App:
             label = self.history.get()
             return label if field_font.measure(label) + 24 > self.history.winfo_width() else ''
         attach_tooltip(self.history,result_hint)
-        self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
+        self.info_button = button(tools, tr('Bildinformationen'), self.show_image_information, lock=False)
+        # Size the visible ⓘ to the neighbouring button line, independent of font bearings.
+        diameter = button_font.metrics('linespace')
+        with Image.open(RES / 'assets/result-info-mask.png') as source:
+            mask = source.resize((diameter, diameter), Image.Resampling.LANCZOS)
+        self.info_icons = []
+        for color in (TEXT, DISABLED):
+            icon = Image.new('RGBA', mask.size, color)
+            icon.putalpha(mask)
+            self.info_icons.append(ImageTk.PhotoImage(icon, master=self.info_button))
+        normal, disabled = self.info_icons
+        self.info_button.configure(image=(normal, 'disabled', disabled), compound='none')
         self.info_button.grid(row=0,column=1,padx=(4,0))
         attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
