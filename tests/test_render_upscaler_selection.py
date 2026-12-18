@@ -1,5 +1,6 @@
 """Follow preset choices through submission to the graph handed to ComfyUI."""
 from contextlib import nullcontext
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -64,7 +65,7 @@ class RenderUpscalerSelection(unittest.TestCase):
     def check_submission(self, preset, *, reuse, expected_primary, expected_final):
         ui = self.ui
         ui.restore(preset)
-        self.assertEqual(ui.state(), preset)
+        self.assertEqual(ui.state(), app.upscaler_roles(preset))
         self.graphs = []
         ui.submit(reuse)
         source = ui.base[1] if reuse else self.graphs[0][1]
@@ -118,7 +119,7 @@ class RenderUpscalerSelection(unittest.TestCase):
         ui = self.ui
         for field in ('export_button', 'info_button', 'embeddings', 'formatbox', 'detail_check', 'feet_check',
                       'size_menu', 'size_button', 'side_entry', 'side_unit', 'start', 'scaling',
-                      'up_label', 'upbox', 'final_label', 'final_box', 'height_label_widget',
+                      'up_label', 'upbox', 'up_menu', 'final_label', 'final_box', 'height_label_widget',
                       'size_row', 'summary', 'apply', 'inactive_output', 'seed_button',
                       'zoom_button', 'fit_button', 'win', 'history', 'prev_button', 'next_button'):
             setattr(ui, field, Mock())
@@ -141,10 +142,71 @@ class RenderUpscalerSelection(unittest.TestCase):
                     has_final = method not in (*BASE_METHODS, PROCEDURES[1])
                     self.assertEqual(ui.final_box.grid.called, has_final)
                     if method not in BASE_METHODS and not hidden_primary:
-                        self.assertIs(ui.upbox.configure.call_args.kwargs['textvariable'], ui.up)
+                        self.assertIs(ui.upbox.configure.call_args.kwargs['textvariable'],
+                                      ui.final_up if method == PROCEDURES[1] else ui.up)
                     if has_final:
                         self.assertEqual(ui.final_box.configure.call_args.kwargs,
                                          dict(textvariable=ui.final_up, state='normal'))
+
+    def test_switch_from_pure_scaling_to_hires(self):
+        try:
+            window = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(window.destroy)
+        with (patch('app.ROOT', self.root), patch('prompt_assistant.ROOT', self.root), patch('language._current', 'de'),
+              patch('app.supported_upscalers', return_value=UPSCALERS)):
+            ui = app.App(window)
+            self.addCleanup(ui.engine.stop)
+            ui.restore(dict(BUILTIN_PRESETS['Standard'], height='4320 px Höhe'))
+            from test_groups import make_base
+            base = make_base(self.root, key='jug')
+            with patch('app.filedialog.askopenfilename', return_value=str(base)):
+                ui.open_base()
+            ui.method.set(PROCEDURES[1])
+            menu, index = ui.up_menu.choices[UPSCALERS['seedvr']]
+            menu.invoke(index)
+            self.assertEqual(ui.upbox.cget('text'), UPSCALERS['seedvr'])
+            ui.method.set(ULTIMATE)
+            self.assertEqual(ui.upbox.cget('text'), UPSCALERS['ultra'])
+            self.assertEqual(ui.final_box.cget('text'), UPSCALERS['seedvr'])
+            menu, index = ui.up_menu.choices[UPSCALERS['clear']]
+            menu.invoke(index)
+            ui.method.set(PROCEDURES[1])
+            self.assertEqual(ui.upbox.cget('text'), UPSCALERS['seedvr'])
+            self.assertTrue(ui.persist())
+            settings = json.loads((self.root / 'settings.json').read_text(encoding='utf-8'))
+            saved = app.processing_settings(settings)[ui.processing_group]
+            ui.restore(BUILTIN_PRESETS['Standard'])
+            ui.restore(saved)
+            self.assertEqual(ui.upbox.cget('text'), UPSCALERS['seedvr'])
+            ui.method.set(ULTIMATE)
+            self.assertEqual(ui.upbox.cget('text'), UPSCALERS['clear'])
+            self.assertEqual(ui.final_box.cget('text'), UPSCALERS['seedvr'])
+            legacy = dict(BUILTIN_PRESETS['Standard'], method=PROCEDURES[1], up=UPSCALERS['seedvr'])
+            ui.presets['old'] = legacy
+            ui.profile.set('custom:old')
+            ui.apply_profile()
+            ui.match_preset()
+            self.assertEqual(ui.profile.get(), 'custom:old')
+            settings = json.loads((self.root / 'settings.json').read_text(encoding='utf-8'))
+            self.assertEqual(settings['preset_selection'], 'custom:old')
+
+    def test_existing_resize_preset_then_submit_ultimate(self):
+        ui = self.ui
+        old = dict(BUILTIN_PRESETS['Standard'], method=PROCEDURES[1],
+                   height='4320 px Höhe', up=UPSCALERS['seedvr'])
+        change_file(self.root, '.json', 'resize', old, existing=True)
+        ui.restore(load_files(self.root, '.json')['resize'])
+        ui.method.set(ULTIMATE)
+        self.graphs = []
+        ui.submit(False)
+        graph, variant = self.graphs[-1]
+        loader = graph['47']['inputs']['upscale_model'][0]
+        self.assertEqual(graph[loader]['inputs']['model_name'], Path(app.CAT['ultra'][0]['path']).name)
+        self.assertEqual((variant['upscaler'], variant['final_upscaler']), ('ultra', 'seedvr'))
+        self.assertIn('ultra', ui.job_keys)
+        self.assertIn('seedvr', ui.job_keys)
 
     def test_exact_width_with_unchanged_height(self):
         # A wide 1344 × 576 canvas can gain or lose one pixel without changing
@@ -182,7 +244,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                                   size=f'{width} × {height}', height='4×',
                                   up=label, final_up=UPSCALERS['seedvr'])
                     ui.restore(preset)
-                    self.assertEqual(ui.state(), preset)
+                    self.assertEqual(ui.state(), app.upscaler_roles(preset))
                     self.graphs = []
                     ui.submit(False)
                     graph, variant = self.graphs[-1]

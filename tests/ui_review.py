@@ -288,7 +288,7 @@ def main():
                 with patch('app.filedialog.askopenfilename',return_value=str(source)):
                     app.open_base()
                 app.height.set(upscale_sizes.SHORT)
-                for edge, label in ((240,'Lanczos'),(320,tr('Direkt speichern')),(720,app.up.get())):
+                for edge, label in ((240,'Lanczos'),(320,tr('Direkt speichern')),(720,app.final_up.get())):
                     app.side_pixels.set(str(edge))
                     win.update()
                     assert app.start.instate(['!disabled']) and app.upbox.cget('text')==label
@@ -323,7 +323,7 @@ def main():
                 assert apply_in(dialog)
             app.up.set(UPSCALERS['clear'])
             accept(app.import_values(dict(source_image='original.png',upscale_file='4x-UltraSharp.pth',output_height=2160),Path(temp)/'upscale.png'))
-            assert app.method.get()==PROCEDURES[1] and app.height.get()==upscale_sizes.UHD and app.up.get()==UPSCALERS['ultra']
+            assert app.method.get()==PROCEDURES[1] and app.height.get()==upscale_sizes.UHD and app.final_up.get()==UPSCALERS['ultra'] and app.up.get()==UPSCALERS['clear']
             source = Path(temp)/'forge.png'
             info = PngInfo()
             info.add_text('parameters','test forest\nNegative prompt: watermark\nSteps: 10, Seed: 2389646220, Model: photon_v1, Model hash: ec41bd2a82, Size: 768x512')
