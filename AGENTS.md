@@ -83,3 +83,7 @@ Christoph confirmed on 2026-12-16 that the program icon and shared completion so
 ## Test branch builds
 
 Record intermediate cleanup and development milestones as source commits on the test branch. Build and upload only the finished, agreed version. An intermediate Windows package or additional CI build requires an explicit request for that package.
+
+## Release notes
+
+Compare against the previous public release, including published updates to it. Describe what people can now do and which visible problems were fixed, in German and English. Record workflow parameters, tile sizes and individual preset settings in the technical documentation. Keep those details out of release notes unless Christoph explicitly requests them.
