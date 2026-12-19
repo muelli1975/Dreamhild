@@ -44,6 +44,12 @@ def main():
         origin = wintypes.POINT()
         assert user.GetClientRect(guide, ctypes.byref(rect))
         assert user.ClientToScreen(guide, ctypes.byref(origin))
+        # The close button and the client area must be clear of the taskbar.
+        work = wintypes.RECT()
+        assert user.SystemParametersInfoW(0x0030, 0, ctypes.byref(work), 0)
+        assert work.left <= origin.x and work.top <= origin.y
+        assert origin.x + rect.right <= work.right and origin.y + rect.bottom <= work.bottom, (
+            origin.x, origin.y, rect.right, rect.bottom, work.right, work.bottom)
         image = ImageGrab.grab((origin.x, origin.y, origin.x + rect.right, origin.y + rect.bottom))
         assert len(image.convert("RGB").resize((100, 100)).getcolors(10000)) > 20
         path = Path(output)

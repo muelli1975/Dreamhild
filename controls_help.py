@@ -1,6 +1,7 @@
 """RestoRenate's responsive F1 guide with Dreamhild's actions."""
 from language import tr
 from pathlib import Path
+from model_hints import pointer_work_area
 import tkinter as tk
 from tkinter import font, ttk
 from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
@@ -185,9 +186,12 @@ def controls_dialog(parent):
     close_button.configure(text=tr('Schließen'))
     dialog.bind('<Escape>', lambda _event: dialog.destroy())
     dialog.bind('<F1>', lambda _event: dialog.destroy())
-    available = dialog.winfo_screenwidth() - panels.px(48)
+    cx = parent.winfo_rootx() + parent.winfo_width() // 2
+    cy = parent.winfo_rooty() + parent.winfo_height() // 2
+    left, top, right, bottom = pointer_work_area(parent, cx, cy)
+    available = right - left - panels.px(48)
     width = min(available, panels.px(1040 if available >= panels.px(820) else 620))
-    height_limit = max(220, dialog.winfo_screenheight() - panels.px(70))
+    height_limit = max(220, bottom - top - panels.px(52))
     dialog.minsize(min(400, width), min(220, height_limit))
 
     # Measure after mapping: native fonts, wrapping and the actual button bar
@@ -206,8 +210,10 @@ def controls_dialog(parent):
         if wide_height < height:
             width, height = wider, wide_height
     height = min(height, height_limit)
-    x = max(0, min(dialog.winfo_screenwidth() - width, parent.winfo_rootx() + (parent.winfo_width() - width) // 2))
-    y = max(0, min(dialog.winfo_screenheight() - height - 48, parent.winfo_rooty() + (parent.winfo_height() - height) // 2))
+    # Tk places the outer frame but measures the client area. Reserve room
+    # for the native window frame as well as respecting the monitor work area.
+    x = max(left, min(right - width - panels.px(16), cx - width // 2))
+    y = max(top, min(bottom - height - panels.px(48), cy - height // 2))
     dialog.geometry(f'{width}x{height}+{x}+{y}')
     dialog.update_idletasks()
     dialog.attributes('-alpha', 1)
