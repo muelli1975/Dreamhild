@@ -866,6 +866,8 @@ def check_interface():
     win.update()
     assert win.focus_get() is assistant
     assert int(assistant.entry.cget('height'))==5
+    initial_width = assistant.entry.winfo_width()
+    assert assistant.chat.cget('highlightcolor') == assistant.chat.cget('highlightbackground')
     initial_height=assistant.entry.winfo_height()
     assert initial_height==assistant.entry.winfo_reqheight()
     assistant.entry.insert('1.0','\n'.join(['Zeile']*5))
@@ -878,6 +880,7 @@ def check_interface():
     assistant.entry.event_generate('<<Paste>>')
     win.update()
     assert assistant.entry.get('1.0','end-1c')==poem
+    assert assistant.entry.winfo_width() == initial_width
     assert assistant.entry_scroll.winfo_ismapped() and assistant.entry.winfo_height()==initial_height
     assistant.entry.yview_moveto(0)
     assistant.entry.event_generate('<MouseWheel>',delta=-120)

@@ -17,7 +17,7 @@ from dreamhild_workflows import DISTILLED, MODELS
 from assistant_backend import complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
 from theme import (APP_BG, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
-                   MUTED, attach_text_menu, attach_tooltip, bind_editor_focus, checkbox, prompt_editor)
+                   BORDER, MUTED, attach_text_menu, attach_tooltip, checkbox, prompt_editor)
 
 
 CONSOLE_BG = '#0c0c0c'
@@ -53,6 +53,35 @@ def speaker_label(role):
 
 class EditorTranslation(NamedTuple):
     original: str
+
+
+def text_scrollbar(field, *, command=None):
+    """Keep the text width stable even when the vertical scrollbar is hidden."""
+    parent = field.master
+    bar = ttk.Scrollbar(parent, orient='vertical', command=command or field.yview)
+    parent.columnconfigure(1, minsize=bar.winfo_reqwidth())
+    def update(first, last):
+        bar.set(first, last)
+        if float(first) > 0 or float(last) < 1:
+            if not bar.winfo_manager():
+                bar.grid(row=0, column=1, sticky='ns')
+        elif bar.winfo_manager():
+            bar.grid_remove()
+    field.configure(yscrollcommand=update)
+    return bar
+
+
+def field_focus(event):
+    """Route a click without moving focus in response to generated text."""
+    widget = event.widget
+    window = widget.winfo_toplevel()
+    if isinstance(widget, tk.Text):
+        widget.focus_set()
+    elif isinstance(widget, (ttk.Button, ttk.Checkbutton, ttk.Menubutton, ttk.Combobox)):
+        if widget.instate(('!disabled',)):
+            widget.focus_set()
+    elif isinstance(window.focus_get(), tk.Text) and isinstance(widget, (tk.Frame, ttk.Frame, tk.Label, ttk.Label)):
+        window.focus_set()
 
 
 class PromptAssistant(tk.Toplevel):
@@ -119,14 +148,13 @@ class PromptAssistant(tk.Toplevel):
         transcript.columnconfigure(0, weight=1)
         transcript.rowconfigure(0, weight=1)
         self.chat = tk.Text(transcript, height=3, width=1, wrap='word', bg=CONSOLE_BG, fg=GOLD_LIGHT,
-                            insertbackground=TEXT, selectbackground=HOVER_BG, relief='flat',
+                            insertbackground=TEXT, selectbackground=HOVER_BG, relief='flat', cursor='arrow',
+                            highlightthickness=1, highlightbackground=BORDER, highlightcolor=BORDER,
                             padx=12, pady=10, font=('Segoe UI',11), spacing2=2)
         self.chat.grid(row=0, column=0, sticky='nsew')
         attach_text_menu(self.chat)
         self.chat.tag_configure('speaker', font=('Segoe UI',11,'bold'), foreground=GOLD_LIGHT)
-        scroll = ttk.Scrollbar(transcript, orient='vertical', command=self.scroll_chat)
-        scroll.grid(row=0, column=1, sticky='ns')
-        self.chat.configure(yscrollcommand=scroll.set)
+        self.chat_scroll = text_scrollbar(self.chat, command=self.scroll_chat)
         self.chat.configure(state='disabled')
         message_bar = ttk.Frame(body)
         message_bar.grid(row=3,column=0,sticky='ew',pady=(6,3))
@@ -141,9 +169,8 @@ class PromptAssistant(tk.Toplevel):
         panel.columnconfigure(0,weight=1)
         panel.rowconfigure(0,weight=1)
         self.entry = prompt_editor(panel, height=5, width=1)
-        bind_editor_focus(self, (self.entry,))
-        self.entry_scroll = ttk.Scrollbar(panel,orient='vertical',command=self.entry.yview)
-        self.entry.configure(yscrollcommand=self.scroll_entry)
+        self.bind('<Button-1>', field_focus, add='+')
+        self.entry_scroll = text_scrollbar(self.entry)
         # Reuse the text widget's normal newline handling, including selection and undo.
         newline = self.entry.bind_class('Text', '<Return>')
         for key in ('Return','KP_Enter'):
@@ -202,16 +229,9 @@ class PromptAssistant(tk.Toplevel):
         if self.tk.call('tk','windowingsystem') == 'x11':
             for key in ('<Button-4>', '<Button-5>'):
                 self.bind(key,self.scroll_inline,add='+')
+        self.bind('<Map>', lambda event: self.entry.focus_set() if event.widget is self else None, add='+')
         self.update_send_state()
         self.timer=self.after(70,self.poll)
-
-    def scroll_entry(self, first, last):
-        self.entry_scroll.set(first,last)
-        if float(first)>0 or float(last)<1:
-            if not self.entry_scroll.winfo_manager():
-                self.entry_scroll.grid(row=0,column=1,sticky='ns')
-        elif self.entry_scroll.winfo_manager():
-            self.entry_scroll.grid_remove()
 
     def layout_actions(self, event=None):
         width = self.draft_actions.winfo_width()
@@ -404,7 +424,7 @@ class PromptAssistant(tk.Toplevel):
             self.editor = tk.Text(self.chat, height=4,width=28,wrap='word',undo=True,
                                   font=('Segoe UI',11),bg=SECONDARY_BG,fg=GOLD_LIGHT,
                                   insertbackground=GOLD_LIGHT,selectbackground=HOVER_BG,
-                                  highlightthickness=1,highlightbackground=GOLD_LIGHT,relief='flat')
+                                  highlightthickness=1,highlightbackground=BORDER,highlightcolor=GOLD_LIGHT,relief='flat')
             self.editor.insert('1.0',prompt)
             self.editor.edit_modified(False)
             self.editor.bind('<<Modified>>',self.text_changed)
