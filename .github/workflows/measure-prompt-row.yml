@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   measure:
+    if: "!contains(github.event.head_commit.message, '[sidebar]')"
     runs-on: windows-2022
     timeout-minutes: 8
     steps:
@@ -27,3 +28,61 @@ jobs:
 
       - name: Check method menus and model resets
         run: python tests/ui_review.py --method-menu-only
+  sidebar:
+    if: contains(github.event.head_commit.message, '[sidebar]')
+    runs-on: windows-2022
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '1.0'
+            source: 6ea1fcdf39659347961fb3f2a2a6e77a3be98691
+          - version: '1.1'
+            source: 17c1b95f2b9acfbda700c1f1b961211505cc65e2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Measure both scrollbar states in German and English
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8='1'
+          foreach ($dpi in @(96,120,144)) {
+            $env:DREAMHILD_TEST_DPI=$dpi
+            Write-Output "DPI $dpi"
+            python tests/test_sidebar_layout.py
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Compare RestoRenate 1.7 at identical scaling
+        if: matrix.version == '1.1'
+        uses: actions/checkout@v4
+        with:
+          repository: muelli1975/RestoRenate
+          ref: d218d48f8cd832d2dcbeaed9d02bd39825fb0a72
+          path: reference
+          persist-credentials: false
+      - name: Measure RestoRenate's panel
+        if: matrix.version == '1.1'
+        working-directory: reference
+        shell: pwsh
+        run: |
+          foreach ($dpi in @(96,120,144)) {
+            python -c "import tkinter as tk, app; from pathlib import Path; app.SETTINGS=Path('settings.json'); import json; app.SETTINGS.write_text(json.dumps(dict(language='de'))); root=tk.Tk(); root.tk.call('tk','scaling',$dpi/72); ui=app.Application(root);root.geometry('1550x900');root.update();print('RestoRenate',ui.language,$dpi,ui.settings_panel.winfo_width());root.destroy()"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Build and verify executable startup
+        shell: pwsh
+        run: |
+          python pack.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $process = Start-Process (Resolve-Path 'dist/Dreamhild/Dreamhild.exe') -ArgumentList '--smoke-test' -PassThru
+          if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Startup timed out' }
+          if ($process.ExitCode -ne 0 -or !(Test-Path 'dist/Dreamhild/work/smoke-ok')) { throw 'Packaged application smoke test failed' }
