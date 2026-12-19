@@ -70,11 +70,6 @@ class GuidePanels(tk.Frame):
     def px(self, logical):
         return round(logical * self.scale)
 
-    def preferred_width(self, available):
-        logical = available / self.scale
-        preferred = 1360 if logical >= 1250 else 1100 if logical >= 820 else 650
-        return min(available, self.px(preferred))
-
     def build_columns(self, columns):
         for panel in self.panels:
             panel.destroy()
@@ -94,7 +89,7 @@ class GuidePanels(tk.Frame):
                     index = min(range(columns), key=heights.__getitem__)
                     groups[index].append((heading, entries))
                     heights[index] += len(entries) + 2
-        row_padding = max(1, round(self.bold.metrics('linespace') / 8))
+        row_padding = max(2, round(self.bold.metrics('linespace') / 5))
         for index, sections in enumerate(groups):
             panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=self.px(10), pady=self.px(6))
             panel.columnconfigure(1, weight=1)
@@ -133,12 +128,12 @@ class GuidePanels(tk.Frame):
         if columns != self.columns:
             self.build_columns(columns)
         width = max(60, (canvas_width - self.px(10) * (columns - 1)) // columns - self.px(20))
-        keys = min(self.px(140), int(width * .43))
+        keys = min(self.px(176), int(width * .40))
         for panel in self.panels:
             panel.columnconfigure(0, minsize=keys)
         for key, action in self.rows:
             key.configure(wraplength=max(24, keys - self.px(10)))
-            action.configure(wraplength=max(30, width - keys - self.px(12)))
+            action.configure(wraplength=max(30, width - keys - self.px(18)))
         self.canvas.itemconfigure(self.window_item, width=canvas_width)
         self.schedule_scroll()
 
@@ -190,20 +185,30 @@ def controls_dialog(parent):
     close_button.configure(text=tr('Schließen'))
     dialog.bind('<Escape>', lambda _event: dialog.destroy())
     dialog.bind('<F1>', lambda _event: dialog.destroy())
-    width = panels.preferred_width(dialog.winfo_screenwidth() - panels.px(48))
-    height_limit = max(220, dialog.winfo_screenheight() - 88)
-    dialog.minsize(min(400, width), min(250, height_limit))
+    available = dialog.winfo_screenwidth() - panels.px(48)
+    width = min(available, panels.px(1040 if available >= panels.px(820) else 620))
+    height_limit = max(220, dialog.winfo_screenheight() - panels.px(70))
+    dialog.minsize(min(400, width), min(220, height_limit))
+
+    # Measure after mapping: native fonts, wrapping and the actual button bar
+    # are now laid out. The transparent window stays invisible until it fits.
     dialog.geometry(f'{width}x{height_limit}')
+    dialog.deiconify()
     dialog.update_idletasks()
-    # A withdrawn toplevel may not have laid out its canvas yet.
-    panels.arrange(width - panels.px(32), width - panels.px(32))
-    dialog.update_idletasks()
-    height = min(height_limit, panels.body.winfo_reqheight() + heading.winfo_reqheight()
-                 + close_button.winfo_reqheight() + 42)
+    chrome = dialog.winfo_height() - panels.canvas.winfo_height()
+    height = panels.body.winfo_reqheight() + chrome
+    if height > height_limit and available >= panels.px(1250):
+        # Use the third column on opening only when it reduces vertical overflow.
+        wider = min(available, panels.px(1360))
+        dialog.geometry(f'{wider}x{height_limit}')
+        dialog.update_idletasks()
+        wide_height = panels.body.winfo_reqheight() + chrome
+        if wide_height < height:
+            width, height = wider, wide_height
+    height = min(height, height_limit)
     x = max(0, min(dialog.winfo_screenwidth() - width, parent.winfo_rootx() + (parent.winfo_width() - width) // 2))
     y = max(0, min(dialog.winfo_screenheight() - height - 48, parent.winfo_rooty() + (parent.winfo_height() - height) // 2))
     dialog.geometry(f'{width}x{height}+{x}+{y}')
-    dialog.deiconify()
     dialog.update_idletasks()
     dialog.attributes('-alpha', 1)
     dialog.focus_set()

@@ -158,6 +158,14 @@ class ControlsHelp(unittest.TestCase):
             dialog = controls_dialog(root)
             check_opening(dialog, Path(__file__).resolve().parents[1] / "assets/dreamhild.ico")
             panels = next(w for w in dialog.winfo_children() if isinstance(w, GuidePanels))
+            # Check natural opening geometry before the resize tests change it.
+            view = panels.canvas
+            lowest = max(label.winfo_rooty() + label.winfo_height() for label, _ in panels.labels)
+            assert view.winfo_rooty() + view.winfo_height() - lowest <= panels.px(18)
+            assert all(int(key.grid_info()['pady']) >= 2 for key, _ in panels.rows)
+            if view.winfo_height() >= panels.body.winfo_reqheight() and panels.columns == 2:
+                assert dialog.winfo_width() <= panels.px(1040) + 1
+
             # Exercise the wide layout even on a small virtual Windows desktop.
             dialog.maxsize(max(dialog.maxsize()[0], panels.px(1400)), dialog.maxsize()[1])
             for width, columns in ((460, 1), (1000, 2), (1340, 3), (460, 1)):
