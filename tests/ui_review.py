@@ -1549,7 +1549,7 @@ def check_interface():
         chatting.set()
         assert replied.wait(10)
         return dict(action='answer', message='Fertig.', drafts=[])
-    def begin_render(*_):
+    def begin_render(*_, ultimate=False):
         rendering.set()
         raise Cancelled()
     def pump_until(predicate):
@@ -2412,7 +2412,7 @@ def check_interface():
         rendered.append((graph['3']['inputs']['text'],graph['4']['inputs']['text'],recipe['positive'],recipe['negative']))
         return fixture_path,0.1
     with ExitStack() as stack:
-        for obj,attr,fn in [(app,'prepare',prepare),(app.engine,'start',lambda *args:None),
+        for obj,attr,fn in [(app,'prepare',prepare),(app.engine,'start',lambda *args, ultimate=False:None),
                             (app.engine,'render',render),(app,'persist',lambda:None),(app,'play_ready_sound',lambda:None)]:
             stack.enter_context(patch.object(obj,attr,fn))
         stack.enter_context(patch('app.messagebox.askyesno',return_value=True))
