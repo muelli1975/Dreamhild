@@ -140,25 +140,7 @@ jobs:
         run: |
           Get-FileHash "dist/${env:DREAMHILD_ARCHIVE}.zip", dist/Dreamhild/Dreamhild.exe -Algorithm SHA256 | Format-List
           Get-AuthenticodeSignature dist/Dreamhild/Dreamhild.exe | Format-List Status,StatusMessage
-          $status = $null
-          if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
-            $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
-          }
-          if (-not $status -or -not $status.AntivirusEnabled) {
-            Write-Host '::warning::Microsoft Defender Antivirus is unavailable on this runner. No malware scan result.'
-            'Microsoft Defender Antivirus unavailable: no scan result.' >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            Update-MpSignature -ErrorAction Continue
-            Get-MpComputerStatus | Format-List AntivirusEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated
-            $defender = Get-ChildItem "$env:ProgramData/Microsoft/Windows Defender/Platform/*/MpCmdRun.exe" -ErrorAction SilentlyContinue |
-              Sort-Object LastWriteTime -Descending | Select-Object -First 1
-            if ($defender) { $scanner = $defender.FullName }
-            else { $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe" }
-            if (-not (Test-Path $scanner)) { throw 'Defender command line scanner is missing' }
-            & $scanner -Scan -ScanType 3 -File (Resolve-Path dist/Dreamhild).Path -DisableRemediation
-            if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan returned $LASTEXITCODE" }
-            'Defender reported no detections in the unpacked onedir package; this is not a guarantee of safety.' >> $env:GITHUB_STEP_SUMMARY
-          }
+          ./scripts/scan_package.ps1 dist/Dreamhild
       - name: Verify the actual portable archive
         shell: pwsh
         run: |

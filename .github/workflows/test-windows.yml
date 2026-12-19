@@ -19,6 +19,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check method and output menus in German and English
         run: python tests/ui_review.py --method-menu-only
+      - name: Check both assistant fields at compact and normal sizes
+        run: python tests/ui_review.py
       - name: Package portable Windows x64 executable
         run: python pack.py
       - name: Start the executable from the finished ZIP
@@ -39,12 +41,16 @@ jobs:
           if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
           (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Scan the extracted release package with Microsoft Defender
+        run: ./scripts/scan_package.ps1 smoke/Dreamhild
       - name: Review F1 in the extracted Windows application
         run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.1" review/Dreamhild-F1.png
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-F1
-          path: review/Dreamhild-F1.png
+          path: |
+            review/Dreamhild-F1.png
+            work/ui/Dreamhild-assistant-fields-*.png
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
