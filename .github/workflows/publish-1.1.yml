@@ -2,7 +2,7 @@ name: Publish Dreamhild 1.1
 on:
   push:
     branches: [checks/tiled-1.1, main]
-    paths: [.github/workflows/publish-1.1.yml, controls_help.py, tests/ui_review.py]
+    paths: [.github/workflows/publish-1.1.yml, controls_help.py, tests/ui_review.py, docs/releases/1.1.md]
   workflow_dispatch:
 permissions:
   contents: read
