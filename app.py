@@ -20,7 +20,7 @@ import uuid
 from time import monotonic
 from preload_models import ModelDownloads, LABELS, IMAGE_GROUPS
 from controls_help import controls_dialog
-from PIL import Image
+from PIL import Image, ImageTk
 from preview import Comparison
 from looks import catalog, export_variant
 from look_controls import LookControls
@@ -211,6 +211,10 @@ class App:
         self.win.minsize(min(MIN_WINDOW_WIDTH, width), min(480, height))
         self.win.configure(bg=BG)
         if sys.platform=='win32': self.win.iconbitmap(default=str(RES/'assets/dreamhild.ico'))
+        elif win.tk.call('tk', 'windowingsystem') == 'x11':
+            with Image.open(RES/'assets/dreamhild.ico') as source:
+                self._program_icon = ImageTk.PhotoImage(source, master=win)
+            win.iconphoto(True, self._program_icon)
         apply_theme(win)
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))

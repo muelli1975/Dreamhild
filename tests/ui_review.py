@@ -1846,6 +1846,7 @@ def check_interface():
             win.update()
             destination=app.scaling.master.grid_slaves(row=9)[0]
             references={}
+            previous_two_upscalers = None
             for index,(method,choice) in enumerate((
                     (PROCEDURES[2],scale_sizes.UHD),(PROCEDURES[1],scale_sizes.UHD),
                     (PROCEDURES[1],scale_sizes.LONG),(PROCEDURES[1],scale_sizes.SHORT),
@@ -1856,6 +1857,13 @@ def check_interface():
                 menu,slot=app.size_menu.choices[choice]
                 menu.invoke(slot)
                 win.update()
+                two_upscalers = method == PROCEDURES[2]
+                if two_upscalers != previous_two_upscalers:
+                    # Removing a row clamps the canvas offset at the bottom.
+                    # Compare the same structure at the same scroll position.
+                    scroll.yview_moveto(1)
+                    win.update_idletasks()
+                previous_two_upscalers = two_upscalers
                 assert app.height.get()==choice and app.size_button.cget('text')==app.height_label(choice)
                 assert app.size_button.winfo_height()==app.methodbox.winfo_height()==app.formatbox.winfo_height(), (
                     lang, choice, app.size_button.winfo_height(), app.methodbox.winfo_height(), app.formatbox.winfo_height())
@@ -1865,7 +1873,7 @@ def check_interface():
                     assert app.side_entry.winfo_height()==app.size_button.winfo_height()
                 layout=[(w.winfo_rootx(),w.winfo_rooty(),w.winfo_height()) for w in
                         (app.methodbox,app.upbox if app.upbox.winfo_ismapped() else app.final_box,app.height_label_widget,app.size_button,destination)]
-                reference = references.setdefault(method == PROCEDURES[2], layout)
+                reference = references.setdefault(two_upscalers, layout)
                 assert layout==reference,(lang,width,method,choice,reference,layout)
                 if index in (0,1,3,4):
                     snapshot(win,folder/f'Dreamhild-target-{lang}-{width}-{index}.png')

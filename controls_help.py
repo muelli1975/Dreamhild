@@ -1,5 +1,6 @@
 """RestoRenate's responsive F1 guide with Dreamhild's actions."""
 from language import tr
+from pathlib import Path
 import tkinter as tk
 from tkinter import font, ttk
 from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
@@ -137,7 +138,10 @@ class GuidePanels(tk.Frame):
 def controls_dialog(parent):
     dialog = tk.Toplevel(parent)
     dialog.withdraw()
+    dialog.attributes('-alpha', 0)
     dialog.transient(parent)
+    if dialog.tk.call('tk', 'windowingsystem') == 'win32':
+        dialog.iconbitmap(str(Path(__file__).resolve().parent / 'assets/dreamhild.ico'))
     dialog.configure(bg=PANEL_BG)
     heading_font = font.nametofont('TkDefaultFont').copy()
     heading_font.configure(size=17, weight='bold')
@@ -170,5 +174,7 @@ def controls_dialog(parent):
     y = max(0, min(dialog.winfo_screenheight() - height - 48, parent.winfo_rooty() + (parent.winfo_height() - height) // 2))
     dialog.geometry(f'{width}x{height}+{x}+{y}')
     dialog.deiconify()
+    dialog.update_idletasks()
+    dialog.attributes('-alpha', 1)
     dialog.focus_set()
     return dialog
