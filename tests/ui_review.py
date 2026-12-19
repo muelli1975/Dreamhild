@@ -628,13 +628,30 @@ def check_interface():
     win.update()
     assert win.focus_get() is assistant
     assert int(assistant.entry.cget('height'))==5
+    for size in ('480x420', '820x680'):
+        assistant.geometry(size)
+        win.update()
+        for field, bar in ((assistant.chat, assistant.chat_scroll), (assistant.entry, assistant.entry_scroll)):
+            field.event_generate('<ButtonPress-1>', x=3, y=3)
+            field.event_generate('<ButtonRelease-1>', x=3, y=3)
+            win.update()
+            assert win.focus_get() is field
+            assert str(field.cget('highlightcolor')) == str(app.prompt.cget('highlightcolor'))
+            assert field.cget('highlightbackground') != field.cget('highlightcolor')
+            assert bar.winfo_ismapped()
+            assert field.winfo_rootx() + field.winfo_width() == bar.winfo_rootx()
+            assert bar.winfo_rootx() + bar.winfo_width() == field.master.winfo_rootx() + field.master.winfo_width()
+            assert (bar.winfo_rooty(), bar.winfo_height()) == (field.winfo_rooty(), field.winfo_height())
+        assert assistant.chat.winfo_rootx() == assistant.entry.winfo_rootx()
+        assert assistant.chat_scroll.winfo_rootx() == assistant.entry_scroll.winfo_rootx()
+        snapshot(assistant, folder / f'Dreamhild-assistant-fields-{size}.png')
+    assert str(assistant.chat.cget('state')) == 'disabled'
     initial_width = assistant.entry.winfo_width()
-    assert assistant.chat.cget('highlightcolor') == assistant.chat.cget('highlightbackground')
     initial_height=assistant.entry.winfo_height()
     assert initial_height==assistant.entry.winfo_reqheight()
     assistant.entry.insert('1.0','\n'.join(['Zeile']*5))
     win.update()
-    assert not assistant.entry_scroll.winfo_ismapped()
+    assert assistant.entry_scroll.winfo_ismapped()
     poem='\n'.join(f'Vers {n}' for n in range(1,41))
     win.clipboard_clear()
     win.clipboard_append(poem)
@@ -658,7 +675,7 @@ def check_interface():
     assert assistant.entry.winfo_height()==initial_height
     assistant.entry.delete('1.0','end')
     win.update()
-    assert not assistant.entry_scroll.winfo_ismapped()
+    assert assistant.entry_scroll.winfo_ismapped()
     assistant.entry.focus_force()
     win.update()
     assert win.focus_get() is assistant.entry

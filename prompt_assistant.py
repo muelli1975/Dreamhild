@@ -55,18 +55,10 @@ class EditorTranslation(NamedTuple):
 
 
 def text_scrollbar(field, *, command=None):
-    """Keep the text width stable even when the vertical scrollbar is hidden."""
-    parent = field.master
-    bar = ttk.Scrollbar(parent, orient='vertical', command=command or field.yview)
-    parent.columnconfigure(1, minsize=bar.winfo_reqwidth())
-    def update(first, last):
-        bar.set(first, last)
-        if float(first) > 0 or float(last) < 1:
-            if not bar.winfo_manager():
-                bar.grid(row=0, column=1, sticky='ns')
-        elif bar.winfo_manager():
-            bar.grid_remove()
-    field.configure(yscrollcommand=update)
+    """Place the scrollbar flush against the field for short and long text."""
+    bar = ttk.Scrollbar(field.master, orient='vertical', command=command or field.yview)
+    bar.grid(row=0, column=1, sticky='ns')
+    field.configure(yscrollcommand=bar.set)
     return bar
 
 
@@ -148,7 +140,7 @@ class PromptAssistant(tk.Toplevel):
         transcript.rowconfigure(0, weight=1)
         self.chat = tk.Text(transcript, height=3, width=1, wrap='word', bg=CONSOLE_BG, fg=GOLD_LIGHT,
                             insertbackground=TEXT, selectbackground=HOVER_BG, relief='flat', cursor='arrow',
-                            highlightthickness=1, highlightbackground=BORDER, highlightcolor=BORDER,
+                            highlightthickness=1, highlightbackground=BORDER, highlightcolor=GOLD_LIGHT,
                             padx=12, pady=10, font=('Segoe UI',11), spacing2=2)
         self.chat.grid(row=0, column=0, sticky='nsew')
         attach_text_menu(self.chat)
