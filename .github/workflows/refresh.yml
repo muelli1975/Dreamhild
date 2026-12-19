@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE_SHA: fe1e04c33cf00fd2ccadd65d13765b47a3cedbb4
+  SOURCE_SHA: 38bc1f5e50051e228150fb119a233a54cf54973a
 jobs:
   portable:
     runs-on: windows-2022
@@ -171,6 +171,7 @@ jobs:
           (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
           root="$PWD/extracted/Dreamhild portable"
           echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp controls_help.py "$root/_internal/controls_help.py"
           cmp app.py "$root/_internal/app.py"
           cmp LICENSE "$root/LICENSE"
           while IFS= read -r -d '' file; do
