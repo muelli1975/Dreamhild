@@ -2113,7 +2113,7 @@ def check_interface():
             app.profile_menu.invoke('Unavailable')
             win.update()
             assert app.state()==before_examples and app.profile.get()!=preset_key('Unavailable',custom=True)
-            assert 'nicht mehr verfügbar' in app.status.get()
+            assert app.status.get() == tr('Preset nicht geladen. Modell, Verfahren oder Upscaler nicht verfügbar.')
     app.fill_profile_menu()
     for key,label in MODELS.items():
         app.model.set(label)
