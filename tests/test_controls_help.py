@@ -158,11 +158,13 @@ class ControlsHelp(unittest.TestCase):
             dialog = controls_dialog(root)
             check_opening(dialog, Path(__file__).resolve().parents[1] / "assets/dreamhild.ico")
             panels = next(w for w in dialog.winfo_children() if isinstance(w, GuidePanels))
+            # Exercise the wide layout even on a small virtual Windows desktop.
+            dialog.maxsize(max(dialog.maxsize()[0], panels.px(1400)), dialog.maxsize()[1])
             for width, columns in ((460, 1), (1000, 2), (1340, 3), (460, 1)):
                 width = panels.px(width)
-                dialog.geometry(f'{width}x400')
+                dialog.geometry(f'{width}x400+0+0')
                 root.update()
-                self.assertEqual(panels.columns, columns)
+                self.assertEqual(panels.columns, columns, (dialog.geometry(), panels.scale))
                 self.assertEqual(len(panels.panels), columns)
                 for key, action in panels.rows:
                     self.assertGreaterEqual(action.winfo_rootx() - key.winfo_rootx() - key.winfo_width(), panels.px(9))
