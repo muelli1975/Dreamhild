@@ -2180,10 +2180,13 @@ def check_interface():
             assert app.state()==app.model_defaults()
             app.method.set(SD15_PIXEL if key in SD15 else PROCEDURES[1])
             app.height.set('1080 px Höhe')
+            win.update()
             menu,index=app.up_menu.choices[UPSCALERS['remacri']]
             menu.invoke(index)
             win.update()
-            assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
+            selected = app.up if key in SD15 else app.final_up
+            assert selected.get() == UPSCALERS['remacri'], (key, app.method.get(), selected.get())
+            assert app.profile.get() == 'Eigene Einstellungen'
             app.method.set(SIGNATURE if key in SD15 else PROCEDURES[0])
             app.persist()
             win.update()
