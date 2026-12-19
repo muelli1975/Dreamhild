@@ -59,6 +59,7 @@ jobs:
           (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
           root="$PWD/extracted/Dreamhild portable"
           echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp app.py "$root/_internal/app.py"
           cmp LICENSE "$root/LICENSE"
           while IFS= read -r -d '' file; do
             cmp "$file" "$root/_internal/$file"
