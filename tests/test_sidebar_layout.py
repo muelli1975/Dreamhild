@@ -31,6 +31,8 @@ class SidebarLayoutTest(unittest.TestCase):
             canvas = next(w for w in panel.winfo_children() if isinstance(w, tk.Canvas))
             bar = next(w for w in panel.winfo_children() if isinstance(w, ttk.Scrollbar))
             form, = canvas.winfo_children()
+            body = panel.master
+            body_pack = body.pack_info()
             # Also exercise a tall window when the CI desktop is smaller.
             win.maxsize(3000, 2200)
             for language in ('de', 'en'):
@@ -44,11 +46,18 @@ class SidebarLayoutTest(unittest.TestCase):
                         threshold = win.winfo_height() - canvas.winfo_height() + form.winfo_reqheight()
                         panel_width = panel.winfo_width()
                         preview_x = app.canvas.winfo_rootx()
-                        for height in (threshold, threshold - 1, threshold - 90, threshold):
+                        for height in (threshold, threshold - 1, max(win.minsize()[1], threshold - 90), threshold):
                             win.geometry(f'1550x{height}+0+0')
                             win.update()
+                            missing = height - win.winfo_height()
+                            if missing > 0:
+                                # Cocoa caps the window at the runner's desktop height.
+                                # Give its real content frame the requested viewport.
+                                body.place(x=body.winfo_x(), y=body.winfo_y(), relwidth=1,
+                                           height=body.winfo_height() + missing)
+                                win.update()
                             visible = height < threshold
-                            self.assertEqual(win.winfo_height(), height)
+                            self.assertEqual(canvas.winfo_height(), form.winfo_reqheight() + height - threshold)
                             self.assertEqual(bool(bar.winfo_ismapped()), visible)
                             self.assertEqual(panel.winfo_width(), panel_width)
                             self.assertEqual(app.canvas.winfo_rootx(), preview_x)
@@ -63,6 +72,9 @@ class SidebarLayoutTest(unittest.TestCase):
                                 self.assertAlmostEqual(canvas.yview()[1], 1)
                             else:
                                 self.assertEqual(canvas.yview(), (0, 1))
+                            if missing > 0:
+                                body.pack(**body_pack)
+                                win.update()
                         print(f'{language} {method}: sidebar {panel_width} px, '
                               f'first height without scrollbar {threshold} px', flush=True)
 
