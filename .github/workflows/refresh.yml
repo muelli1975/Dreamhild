@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE_SHA: 38bc1f5e50051e228150fb119a233a54cf54973a
+  SOURCE_SHA: f0d2a4a949839aa7dabf2fdd34caecd76df18a01
 jobs:
   portable:
     runs-on: windows-2022
