@@ -234,12 +234,12 @@ class PromptAssistant(tk.Toplevel):
     def build_model_menu(self):
         self.model_menu.delete(0,'end')
         self.model_choice=tk.StringVar(self,value=self.app.assistant_model)
-        self.model_menu.add_radiobutton(label=tr('Qwen3.5-4B · Standard'),variable=self.model_choice,
+        self.model_menu.add_radiobutton(selectcolor=GOLD_LIGHT, label=tr('Qwen3.5-4B · Standard'),variable=self.model_choice,
                                         value='qwen',command=lambda:self.choose_model('qwen'))
-        self.model_menu.add_radiobutton(label='Gemma 4 E4B',variable=self.model_choice,
+        self.model_menu.add_radiobutton(selectcolor=GOLD_LIGHT, label='Gemma 4 E4B',variable=self.model_choice,
                                         value='gemma',command=lambda:self.choose_model('gemma'))
         if self.app.gguf_path:
-            self.model_menu.add_radiobutton(label=Path(self.app.gguf_path).name,variable=self.model_choice,
+            self.model_menu.add_radiobutton(selectcolor=GOLD_LIGHT, label=Path(self.app.gguf_path).name,variable=self.model_choice,
                                             value='custom',command=lambda:self.choose_model('custom'))
         self.model_menu.add_separator()
         if self.app.gguf_path:
