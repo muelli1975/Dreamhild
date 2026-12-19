@@ -331,9 +331,16 @@ class App:
         def fit_sidebar(_=None):
             width, height = form.winfo_reqwidth(), form.winfo_reqheight()
             available = scroll.winfo_height()
-            scroll.configure(width=width, scrollregion=(0,0,width,max(height,available)))
-            scroll.itemconfigure(window,width=width,height=max(height,available))
-            if height > available:
+            needs_scroll = height > available
+            # Keep both columns within the same panel width. When the bar is
+            # hidden, the fields can use its column up to the stop button.
+            sidebar.columnconfigure(0, minsize=width)
+            scroll.grid_configure(columnspan=1 if needs_scroll else 2)
+            content_width = scroll.winfo_width()
+            content_height = max(height, available)
+            scroll.configure(scrollregion=(0, 0, content_width, content_height))
+            scroll.itemconfigure(window, width=content_width, height=content_height)
+            if needs_scroll:
                 bar.grid(row=0,column=1,sticky='ns')
             else:
                 bar.grid_remove()

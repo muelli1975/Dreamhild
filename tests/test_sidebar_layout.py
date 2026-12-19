@@ -1,0 +1,71 @@
+"""Measure the live sidebar on either side of its vertical scrolling threshold."""
+import os
+from pathlib import Path
+import sys
+import tkinter as tk
+from tkinter import ttk
+import unittest
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app import App
+from dreamhild_workflows import MODELS, PROCEDURES, SD15_PIXEL
+
+
+def right(widget):
+    return widget.winfo_rootx() + widget.winfo_width()
+
+
+@unittest.skipUnless(sys.platform in ('win32', 'darwin') or os.getenv('DISPLAY'), 'GUI display required')
+class SidebarLayoutTest(unittest.TestCase):
+    def test_sidebar_edges_and_scroll_transition(self):
+        with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)):
+            win = tk.Tk()
+            self.addCleanup(win.destroy)
+            if scale := os.getenv('DREAMHILD_TEST_DPI'):
+                win.tk.call('tk', 'scaling', float(scale) / 72)
+            app = App(win)
+            panel = app.soft_stop.master.master
+            canvas = next(w for w in panel.winfo_children() if isinstance(w, tk.Canvas))
+            bar = next(w for w in panel.winfo_children() if isinstance(w, ttk.Scrollbar))
+            form, = canvas.winfo_children()
+            # Also exercise a tall window when the CI desktop is smaller.
+            win.maxsize(3000, 2200)
+            for language in ('de', 'en'):
+                app.change_language(language)
+                for method in (PROCEDURES[0], SD15_PIXEL):
+                    with self.subTest(language=language, method=method):
+                        app.restore(dict(model=MODELS['dream'], method=method, size='768 × 512',
+                                         height='2160 px Höhe'))
+                        win.geometry('1550x1200+0+0')
+                        win.update()
+                        threshold = win.winfo_height() - canvas.winfo_height() + form.winfo_reqheight()
+                        panel_width = panel.winfo_width()
+                        preview_x = app.canvas.winfo_rootx()
+                        for height in (threshold, threshold - 1, threshold - 90, threshold):
+                            win.geometry(f'1550x{height}+0+0')
+                            win.update()
+                            visible = height < threshold
+                            self.assertEqual(win.winfo_height(), height)
+                            self.assertEqual(bool(bar.winfo_ismapped()), visible)
+                            self.assertEqual(panel.winfo_width(), panel_width)
+                            self.assertEqual(app.canvas.winfo_rootx(), preview_x)
+                            self.assertEqual(app.modelbox.winfo_rootx(), app.start.winfo_rootx())
+                            for control in (app.modelbox, app.methodbox, app.prompt):
+                                self.assertEqual(right(control), bar.winfo_rootx() if visible else right(app.soft_stop))
+                            if visible:
+                                self.assertEqual(right(bar), right(app.soft_stop))
+                                canvas.yview_moveto(1)
+                                win.update()
+                                self.assertGreater(canvas.yview()[0], 0)
+                                self.assertAlmostEqual(canvas.yview()[1], 1)
+                            else:
+                                self.assertEqual(canvas.yview(), (0, 1))
+                        print(f'{language} {method}: sidebar {panel_width} px, '
+                              f'first height without scrollbar {threshold} px', flush=True)
+
+
+if __name__ == '__main__':
+    unittest.main()
