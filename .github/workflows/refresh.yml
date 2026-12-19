@@ -1,11 +1,11 @@
-name: Release Dreamhild 1.0 with independent upscaler settings
+name: Refresh Dreamhild 1.0 packages
 on:
   push:
     branches: [release/refresh-1.0]
 permissions:
   contents: read
 env:
-  SOURCE_SHA: 1fde506f37976252c1c37fdb72582d73fdcd30a6
+  SOURCE_SHA: 6ea1fcdf39659347961fb3f2a2a6e77a3be98691
 jobs:
   portable:
     runs-on: windows-2022
@@ -161,6 +161,7 @@ jobs:
           (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
           root="$PWD/extracted/Dreamhild portable"
           echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp app.py "$root/_internal/app.py"
           cmp LICENSE "$root/LICENSE"
           while IFS= read -r -d '' file; do
             cmp "$file" "$root/_internal/$file"
@@ -211,7 +212,7 @@ jobs:
       - name: Verify and replace public packages
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/release/refresh-1.0" --jq .object.sha)" = "$GITHUB_SHA"
           (cd mac && sha256sum -c SHA256SUMS.txt)
           (cd linux && sha256sum -c SHA256SUMS.txt)
           mv mac/*.zip linux/*.tar.gz release/
@@ -258,10 +259,8 @@ jobs:
               assert all(current[n]['digest'] == value for n,value in digests.items())
               source_marker = '[Quellstand aller drei Pakete / Source for all three packages]'
               before, marker, source_link = note['body'].rpartition(source_marker)
-              assert marker and source_link.strip() == '(https://github.com/' + repo + '/tree/1641b729f20ddddfa8d9853c96b40261bac2f16b)'
-              body = (before.rstrip() + '\n\nDie Auswahl der Hires- und Ausgabe-Upscaler bleibt beim Verfahrenswechsel getrennt. / '
-                      'Switching workflows preserves separate Hires and output upscaler selections.\n\n'
-                      + marker + f'(https://github.com/{repo}/tree/{sha})\n')
+              assert marker and re.fullmatch(r'\(https://github\.com/' + re.escape(repo) + r'/tree/[0-9a-f]{40}\)', source_link.strip())
+              body = before + marker + f'(https://github.com/{repo}/tree/{sha})\n'
               Path('/tmp/release-notes.md').write_text(body)
               gh('release','edit','v1.0','--notes-file','/tmp/release-notes.md')
           except BaseException:
