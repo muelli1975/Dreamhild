@@ -1,5 +1,7 @@
 """RestoRenate's responsive F1 guide with Dreamhild's actions."""
 from language import tr
+from pathlib import Path
+from model_hints import pointer_work_area
 import tkinter as tk
 from tkinter import font, ttk
 from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
@@ -53,15 +55,46 @@ class GuidePanels(tk.Frame):
         self.window_item = self.canvas.create_window(0, 0, anchor='nw', window=self.body)
         self.bold = font.nametofont('TkDefaultFont').copy()
         self.bold.configure(weight='bold')
-        self.unit = self.bold.measure('0')
+        self.scale = self.winfo_fpixels('1i') / 96
         self.panels = []
         self.labels = []
         self.rows = []
         self.columns = 0
         self.pending_scroll = None
-        for sections in GUIDE_COLUMNS:
-            panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=10, pady=6)
+        self.canvas.bind('<Configure>', lambda event: self.arrange(event.width, self.winfo_width()))
+        self.body.bind('<Configure>', self.schedule_scroll)
+        parent.bind('<MouseWheel>', self.scroll)
+        parent.bind('<Button-4>', lambda event: self.scroll(event, -1))
+        parent.bind('<Button-5>', lambda event: self.scroll(event, 1))
+
+    def px(self, logical):
+        return round(logical * self.scale)
+
+    def build_columns(self, columns):
+        for panel in self.panels:
+            panel.destroy()
+        self.panels.clear()
+        self.labels.clear()
+        self.rows.clear()
+        self.columns = columns
+        # The existing two-column order keeps related topics together. At other
+        # widths, move complete topics and balance the number of shortcuts.
+        if columns == 2:
+            groups = GUIDE_COLUMNS
+        else:
+            groups = [[] for _ in range(columns)]
+            heights = [0] * columns
+            for block in GUIDE_COLUMNS:
+                for heading, entries in block:
+                    index = min(range(columns), key=heights.__getitem__)
+                    groups[index].append((heading, entries))
+                    heights[index] += len(entries) + 2
+        row_padding = max(2, round(self.bold.metrics('linespace') / 5))
+        for index, sections in enumerate(groups):
+            panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=self.px(10), pady=self.px(6))
             panel.columnconfigure(1, weight=1)
+            panel.grid(row=0, column=index, sticky='nsew',
+                       padx=(self.px(5) if index else 0, self.px(5) if index + 1 < columns else 0))
             self.panels.append(panel)
             row = 0
             for heading, entries in sections:
@@ -70,42 +103,37 @@ class GuidePanels(tk.Frame):
                                                                sticky='ew', pady=(7, 6))
                     row += 1
                 title = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, font=self.bold)
-                title.grid(row=row, column=0, columnspan=2, sticky='w', pady=(1, 4))
+                title.grid(row=row, column=0, columnspan=2, sticky='w', pady=(3, 6))
                 self.labels.append((title, heading))
                 row += 1
                 for key, action in entries:
                     shortcut = tk.Label(panel, bg=SECONDARY_BG, fg=GOLD_LIGHT, font=self.bold, justify='right',
                                         padx=0, borderwidth=0, highlightthickness=0)
-                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, 9))
+                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, self.px(9)), pady=row_padding)
                     description = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, justify='left',
                                            padx=0, borderwidth=0, highlightthickness=0)
-                    description.grid(row=row, column=1, sticky='nw')
+                    description.grid(row=row, column=1, sticky='nw', padx=(self.px(9), 0), pady=row_padding)
                     self.labels.extend(((shortcut, key), (description, action)))
                     self.rows.append((shortcut, description))
                     row += 1
-        self.canvas.bind('<Configure>', lambda event: self.arrange(event.width, self.winfo_width()))
-        self.body.bind('<Configure>', self.schedule_scroll)
-        parent.bind('<MouseWheel>', self.scroll)
-        parent.bind('<Button-4>', lambda event: self.scroll(event, -1))
-        parent.bind('<Button-5>', lambda event: self.scroll(event, 1))
+        for label, source in self.labels:
+            label.configure(text=tr(source))
+        for index in range(3):
+            self.body.columnconfigure(index, weight=int(index < columns),
+                                      uniform='guide' if index < columns else '')
 
     def arrange(self, canvas_width, viewport_width):
-        # Use the full viewport to keep the breakpoint stable when the scrollbar appears.
-        columns = 2 if viewport_width >= max(760, 84 * self.unit) else 1
-        if self.columns != columns:
-            self.columns = columns
-            for index, panel in enumerate(self.panels):
-                panel.grid(row=index // columns, column=index % columns, sticky='nsew',
-                           padx=((4, 0) if index else (0, 4)) if columns == 2 else 0,
-                           pady=(8 if index and columns == 1 else 0, 0))
-            for col in range(2):
-                self.body.columnconfigure(col, weight=int(col < columns),
-                                          uniform='guide' if col < columns else '')
-        width = max(60, (canvas_width - 8 * (columns - 1)) // columns - 20)
-        keys = min(19 * self.unit, int(width * .40))
+        logical = (viewport_width + 2 * self.px(16)) / self.scale
+        columns = 3 if logical >= 1250 else 2 if logical >= 820 else 1
+        if columns != self.columns:
+            self.build_columns(columns)
+        width = max(60, (canvas_width - self.px(10) * (columns - 1)) // columns - self.px(20))
+        keys = min(self.px(176), int(width * .40))
+        for panel in self.panels:
+            panel.columnconfigure(0, minsize=keys)
         for key, action in self.rows:
-            key.configure(wraplength=max(24, keys - 12))
-            action.configure(wraplength=max(30, width - keys - 5))
+            key.configure(wraplength=max(24, keys - self.px(10)))
+            action.configure(wraplength=max(30, width - keys - self.px(18)))
         self.canvas.itemconfigure(self.window_item, width=canvas_width)
         self.schedule_scroll()
 
@@ -135,7 +163,10 @@ class GuidePanels(tk.Frame):
 def controls_dialog(parent):
     dialog = tk.Toplevel(parent)
     dialog.withdraw()
+    dialog.attributes('-alpha', 0)
     dialog.transient(parent)
+    if dialog.tk.call('tk', 'windowingsystem') == 'win32':
+        dialog.iconbitmap(str(Path(__file__).resolve().parent / 'assets/dreamhild.ico'))
     dialog.configure(bg=PANEL_BG)
     heading_font = font.nametofont('TkDefaultFont').copy()
     heading_font.configure(size=17, weight='bold')
@@ -145,7 +176,7 @@ def controls_dialog(parent):
     close_button = ttk.Button(dialog, command=dialog.destroy)
     close_button.pack(side='bottom', pady=(6, 10))
     panels = GuidePanels(dialog)
-    panels.pack(fill='both', expand=True, padx=12)
+    panels.pack(fill='both', expand=True, padx=panels.px(16))
 
     dialog.title(tr('Bedienhilfe'))
     heading.configure(text=tr('Bedienhilfe'))
@@ -154,19 +185,36 @@ def controls_dialog(parent):
     close_button.configure(text=tr('Schließen'))
     dialog.bind('<Escape>', lambda _event: dialog.destroy())
     dialog.bind('<F1>', lambda _event: dialog.destroy())
-    width = min(max(1080, 130 * panels.unit), dialog.winfo_screenwidth() - 48)
-    height_limit = max(220, dialog.winfo_screenheight() - 88)
-    dialog.minsize(min(400, width), min(250, height_limit))
+    cx = parent.winfo_rootx() + parent.winfo_width() // 2
+    cy = parent.winfo_rooty() + parent.winfo_height() // 2
+    left, top, right, bottom = pointer_work_area(parent, cx, cy)
+    available = right - left - panels.px(48)
+    width = min(available, panels.px(1040 if available >= panels.px(820) else 620))
+    height_limit = max(220, bottom - top - panels.px(52))
+    dialog.minsize(min(400, width), min(220, height_limit))
+
+    # Measure after mapping: native fonts, wrapping and the actual button bar
+    # are now laid out. The transparent window stays invisible until it fits.
     dialog.geometry(f'{width}x{height_limit}')
-    dialog.update_idletasks()
-    # A withdrawn toplevel may not have laid out its canvas yet.
-    panels.arrange(width - 24, width - 24)
-    dialog.update_idletasks()
-    height = min(height_limit, panels.body.winfo_reqheight() + heading.winfo_reqheight()
-                 + close_button.winfo_reqheight() + 56)
-    x = max(0, min(dialog.winfo_screenwidth() - width, parent.winfo_rootx() + (parent.winfo_width() - width) // 2))
-    y = max(0, min(dialog.winfo_screenheight() - height - 48, parent.winfo_rooty() + (parent.winfo_height() - height) // 2))
-    dialog.geometry(f'{width}x{height}+{x}+{y}')
     dialog.deiconify()
+    dialog.update_idletasks()
+    chrome = dialog.winfo_height() - panels.canvas.winfo_height()
+    height = panels.body.winfo_reqheight() + chrome
+    if height > height_limit and available >= panels.px(1250):
+        # Use the third column on opening only when it reduces vertical overflow.
+        wider = min(available, panels.px(1360))
+        dialog.geometry(f'{wider}x{height_limit}')
+        dialog.update_idletasks()
+        wide_height = panels.body.winfo_reqheight() + chrome
+        if wide_height < height:
+            width, height = wider, wide_height
+    height = min(height, height_limit)
+    # Tk places the outer frame but measures the client area. Reserve room
+    # for the native window frame as well as respecting the monitor work area.
+    x = max(left, min(right - width - panels.px(16), cx - width // 2))
+    y = max(top, min(bottom - height - panels.px(48), cy - height // 2))
+    dialog.geometry(f'{width}x{height}+{x}+{y}')
+    dialog.update_idletasks()
+    dialog.attributes('-alpha', 1)
     dialog.focus_set()
     return dialog

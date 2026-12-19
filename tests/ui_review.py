@@ -1250,6 +1250,15 @@ def check_interface():
         assert app.next_button.cget('text') == tr('Weiter')
         guide = app.controls_help
         panels = next(w for w in guide.winfo_children() if isinstance(w,GuidePanels))
+        assert panels.columns in (1, 2, 3)
+        lowest = max(label.winfo_rooty() + label.winfo_height() for label, _ in panels.labels)
+        assert panels.canvas.winfo_rooty() + panels.canvas.winfo_height() - lowest <= panels.px(18)
+        guide.maxsize(max(guide.maxsize()[0], panels.px(1400)), guide.maxsize()[1])
+        guide.geometry(f'{panels.px(1340)}x640+0+0')
+        win.update()
+        assert panels.columns == 3
+        guide.geometry(f'{panels.px(980)}x{min(900,guide.winfo_screenheight())}+0+0')
+        win.update()
         assert panels.columns == 2
         assert panels.scrollbar.winfo_ismapped() == (panels.body.winfo_reqheight() > panels.canvas.winfo_height())
         if guide.winfo_screenheight()>=1000:
