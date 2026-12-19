@@ -85,3 +85,32 @@ class ControlsHelp(unittest.TestCase):
                     if key not in ('← / →', 'F1'):
                         self.assertIn(key, ENGLISH)
                     self.assertIn(action, ENGLISH)
+
+    def test_guide_rows_fit_after_resizing(self):
+        import tkinter as tk
+        from controls_help import controls_dialog, GuidePanels
+        from language import configure_language
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        for language in ('de', 'en'):
+            configure_language(language)
+            dialog = controls_dialog(root)
+            panels = next(w for w in dialog.winfo_children() if isinstance(w, GuidePanels))
+            for width in (460, 1100):
+                dialog.geometry(f'{width}x400')
+                root.update()
+                for key, action in panels.rows:
+                    self.assertGreaterEqual(int(key.grid_info()['pady']), 1)
+                    self.assertLessEqual(key.winfo_rootx() + key.winfo_width(), action.winfo_rootx())
+                    self.assertLessEqual(action.winfo_rootx() + action.winfo_width(),
+                                         panels.canvas.winfo_rootx() + panels.canvas.winfo_width())
+                    self.assertGreaterEqual(action.winfo_height(), action.winfo_reqheight())
+                panels.canvas.yview_moveto(1)
+                root.update_idletasks()
+                self.assertGreaterEqual(panels.canvas.yview()[1], .99)
+            dialog.destroy()
+        configure_language('de')

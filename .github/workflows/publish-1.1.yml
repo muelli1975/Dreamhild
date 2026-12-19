@@ -1,8 +1,8 @@
 name: Publish Dreamhild 1.1
 on:
   push:
-    branches: [checks/tiled-1.1]
-    paths: [.github/workflows/publish-1.1.yml]
+    branches: [checks/tiled-1.1, main]
+    paths: [.github/workflows/publish-1.1.yml, controls_help.py]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native:
+    if: github.ref_name != 'main' || contains(github.event.head_commit.message, '[release-1.1]')
     strategy:
       fail-fast: false
       matrix:
@@ -130,6 +131,12 @@ jobs:
           mv windows/Dreamhild_1.1_Test_Windows_x64.zip release/Dreamhild_1.1_Windows_x64.zip
           mv mac/Dreamhild_1.1_macOS_AppleSilicon.zip linux/Dreamhild_1.1_Linux_x64.tar.gz release/
           (cd release && sha256sum Dreamhild_* > SHA256SUMS.txt)
+          if [[ "$GITHUB_REF_NAME" == main ]]; then
+            test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+            python scripts/refresh_release.py release docs/releases/1.1.md
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/v1.1" -f sha="$GITHUB_SHA" -F force=false
+            exit 0
+          fi
           if gh release view v1.1 --json isDraft >/dev/null 2>&1; then
             test "$(gh release view v1.1 --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)')" = true
             gh release upload v1.1 release/* --clobber

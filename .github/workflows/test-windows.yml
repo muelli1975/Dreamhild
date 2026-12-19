@@ -1,7 +1,7 @@
 name: Dreamhild 1.1 Windows test build
 on:
   push:
-    branches: [checks/tiled-1.1]
+    branches: [checks/tiled-1.1, main]
 permissions:
   contents: read
 jobs:

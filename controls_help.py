@@ -55,6 +55,7 @@ class GuidePanels(tk.Frame):
         self.bold = font.nametofont('TkDefaultFont').copy()
         self.bold.configure(weight='bold')
         self.unit = self.bold.measure('0')
+        row_padding = max(1, round(self.bold.metrics('linespace') / 8))
         self.panels = []
         self.labels = []
         self.rows = []
@@ -71,16 +72,16 @@ class GuidePanels(tk.Frame):
                                                                sticky='ew', pady=(7, 6))
                     row += 1
                 title = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, font=self.bold)
-                title.grid(row=row, column=0, columnspan=2, sticky='w', pady=(1, 4))
+                title.grid(row=row, column=0, columnspan=2, sticky='w', pady=(3, 6))
                 self.labels.append((title, heading))
                 row += 1
                 for key, action in entries:
                     shortcut = tk.Label(panel, bg=SECONDARY_BG, fg=GOLD_LIGHT, font=self.bold, justify='right',
                                         padx=0, borderwidth=0, highlightthickness=0)
-                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, 9))
+                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, 9), pady=row_padding)
                     description = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, justify='left',
                                            padx=0, borderwidth=0, highlightthickness=0)
-                    description.grid(row=row, column=1, sticky='nw')
+                    description.grid(row=row, column=1, sticky='nw', pady=row_padding)
                     self.labels.extend(((shortcut, key), (description, action)))
                     self.rows.append((shortcut, description))
                     row += 1
@@ -164,7 +165,7 @@ def controls_dialog(parent):
     panels.arrange(width - 24, width - 24)
     dialog.update_idletasks()
     height = min(height_limit, panels.body.winfo_reqheight() + heading.winfo_reqheight()
-                 + close_button.winfo_reqheight() + 56)
+                 + close_button.winfo_reqheight() + 42)
     x = max(0, min(dialog.winfo_screenwidth() - width, parent.winfo_rootx() + (parent.winfo_width() - width) // 2))
     y = max(0, min(dialog.winfo_screenheight() - height - 48, parent.winfo_rooty() + (parent.winfo_height() - height) // 2))
     dialog.geometry(f'{width}x{height}+{x}+{y}')
