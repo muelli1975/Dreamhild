@@ -27,6 +27,10 @@ entry=pkg/(app+('.exe' if windows else ''))
 bundle=pkg/(app+'.app')
 exes=[e for e in [entry,bundle/'Contents/MacOS'/app] if e.is_file()]
 expected={k:signature(compile((root/rel).read_bytes(),rel,'exec')) for k,rel in p['modules'].items()}
+unix_variants={}
+if app=='Dreamhild' and not windows:
+    unix_variants=json.loads((tools/'unix.json').read_bytes())
+    for module,variant in unix_variants.items():expected[module]=variant['after']
 frozen=[]
 for e in exes:
     with e.open("rb") as stream:
@@ -50,12 +54,31 @@ for k,rel in p['modules'].items():
         dest=base/relmod
         if not dest.is_file() and not (k.endswith('dialog_buttons') and (dest.parent/'app_dialogs.py').is_file()):continue
         if dest.exists() and k in p['baseline']:
+            if k in unix_variants:
+                variant=unix_variants[k]
+                text=dest.read_text(encoding='utf-8')
+                assert signature(compile(text,rel,'exec'))==variant['before'],('unexpected Unix source',k)
+                lines=text.splitlines(keepends=True)
+                for a,b,original,replacement in reversed(variant['edits']):
+                    assert lines[a:b]==original,(k,a,b)
+                    lines[a:b]=replacement
+                dest.write_text(''.join(lines),encoding='utf-8')
+                patched.add(k)
+                continue
             check_old(k,compile(dest.read_bytes(),str(dest),'exec'))
         shutil.copyfile(root/rel,dest);patched.add(k)
     for sd in [pkg/'source',pkg/'Source']:
         if sd.is_dir():
             dest=sd/rel;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(root/rel,dest)
 if not frozen:assert patched==set(expected),('unresolved modules',set(expected)-patched)
+if app=='Dreamhild':
+    dictionaries=list(pkg.rglob('assets/english.json'));assert dictionaries
+    for dictionary in dictionaries:
+        entries=json.loads(dictionary.read_bytes())
+        assert entries.get('Stil übernehmen') in (None,'Apply style')
+        if 'Stil übernehmen' not in entries:
+            entries['Stil übernehmen']='Apply style'
+            dictionary.write_text(json.dumps(entries,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 revision=os.environ['GITHUB_SHA']
 for f in [pkg/'BUILD_INFO.json',pkg/'build-info.json']:
     if f.is_file():
