@@ -313,7 +313,7 @@ class PreloadDialog(tk.Toplevel):
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
         scrollbar_width = bar.winfo_reqwidth()
         usable_width = right - left - 24
-        if body.winfo_reqwidth() > usable_width:
+        if body.winfo_reqwidth() + (scrollbar_width if body.winfo_reqheight() > limit else 0) > usable_width:
             body.configure(padx=4)
             self.images.configure(padx=4)
             self.upscalers.configure(padx=4)
@@ -336,9 +336,34 @@ class PreloadDialog(tk.Toplevel):
             body.configure(padx=0)
             self.images.configure(padx=0)
             self.upscalers.configure(padx=0)
-            first.grid_configure(padx=(0,4))
+            self.images.grid_configure(padx=(0,4))
+            first.grid_configure(padx=(0,2))
+            # Release the width reserved before the catalogue padding was reduced.
+            columns.grid_columnconfigure(1,minsize=0)
+            shared.configure(wraplength=1)
             for note in self.notes.values():
                 note.configure(padx=0)
+            self.update_idletasks()
+            shared.configure(wraplength=second.winfo_reqwidth())
+            columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
+            self.update_idletasks()
+            width,height = body.winfo_reqwidth(),body.winfo_reqheight()
+        if width + (scrollbar_width if height > limit else 0) > usable_width and compact:
+            # Wrap licence text beside its model before resorting to horizontal scrolling.
+            excess = width + scrollbar_width - usable_width
+            columns.grid_columnconfigure(1,minsize=0)
+            shared.configure(wraplength=1)
+            limits = {panel: max(1,panel.winfo_reqwidth() - (excess + 2)//3 - 4)
+                      for panel in (first,second,self.upscalers)}
+            for note in self.notes.values():
+                row = note.master
+                control = row.winfo_children()[0]
+                available = limits[row.master] - control.winfo_reqwidth() - 3
+                if note.winfo_reqwidth() > available:
+                    note.configure(wraplength=max(36,available))
+            self.update_idletasks()
+            shared.configure(wraplength=second.winfo_reqwidth())
+            columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
             self.update_idletasks()
             width,height = body.winfo_reqwidth(),body.winfo_reqheight()
         if width + (scrollbar_width if height > limit else 0) > usable_width:

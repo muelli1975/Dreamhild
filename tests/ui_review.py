@@ -1249,7 +1249,16 @@ def check_interface():
             assert dialog.winfo_width() <= desktop_width
             if desktop_height >= 728:
                 assert dialog.list_canvas.xview() == (0.0, 1.0), (desktop_width, dialog.list_canvas.xview())
+            if desktop_height >= 1000:
                 assert dialog.list_canvas.yview() == (0.0, 1.0), (desktop_height, dialog.list_canvas.yview())
+            elif dialog.list_canvas.yview()[1] < 1:
+                # The fixed transfer list takes space. Every model must stay reachable
+                # while the amount and consent controls remain in the same position.
+                dialog.list_canvas.yview_moveto(1)
+                win.update()
+                assert dialog.list_canvas.yview()[1] >= .999
+                assert dialog.submit.winfo_rooty() == footer_y
+                dialog.list_canvas.yview_moveto(0)
             if desktop_height==480:
                 assert dialog.list_canvas.yview()[1]<1
                 dialog.event_generate('<MouseWheel>',delta=-120)
