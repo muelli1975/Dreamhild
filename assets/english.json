@@ -14,6 +14,7 @@
   "Zwei aufwendige Durchgänge im Latentraum verfeinern Details erst bei 1,5-facher Größe und dann bei {} × {} px. Das dauert länger als bei Hires Fix · Latent.": "Two passes refine details in latent space, first at 1.5× and then at {} × {} px. This takes longer than Hires Fix · Latent.",
   "Fooocus-Stile …": "Fooocus styles …",
   "Fooocus-Stile": "Fooocus styles",
+  "Stil übernehmen": "Apply style",
   "Suche": "Search",
   "Dieses Modell verwendet nur den positiven Prompt.": "This model uses only the positive prompt.",
   "Beispiele": "Examples",
