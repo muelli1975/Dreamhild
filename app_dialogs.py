@@ -1,7 +1,7 @@
 """Small application dialogs with explicit actions and native modal keyboard handling."""
 import tkinter as tk
 from tkinter import font, simpledialog, ttk
-from titlebar import restyle_tk_titlebar
+from titlebar import restyle_tk_titlebar, set_program_icon
 
 PANEL = '#202020'
 SURFACE = '#181818'
@@ -10,10 +10,11 @@ GOLD = '#c6a95e'
 
 
 class ActionDialog(simpledialog.Dialog):
-    def __init__(self, parent, title, message, action, cancel=None, *, entry=False, symbol=''):
+    def __init__(self, parent, title, message, action, cancel=None, *, entry=False, symbol='', program_icon=False):
         self.message = message
         self.action_text = action
         self.cancel_text = cancel
+        self.program_icon = program_icon
         self.has_entry = entry
         self.symbol = symbol
         self.entry = None
@@ -25,6 +26,8 @@ class ActionDialog(simpledialog.Dialog):
                 previous.grab_set()
 
     def body(self, master):
+        if self.program_icon:
+            set_program_icon(self)
         self.configure(background=PANEL)
         self.bind('<Map>', lambda event: restyle_tk_titlebar(self) if event.widget is self else None)
         master.configure(background=PANEL)
@@ -110,14 +113,14 @@ def askyesno(title, message, *, parent, language, action):
     return bool(ActionDialog(parent, title, message, action[english], 'Cancel' if english else 'Abbrechen').result)
 
 
-def askstring(title, message, *, parent, language):
+def askstring(title, message, *, parent, language, program_icon=False):
     english = language == 'en'
     return ActionDialog(parent, title, message, 'Save' if english else 'Speichern',
-                        'Cancel' if english else 'Abbrechen', entry=True).result
+                        'Cancel' if english else 'Abbrechen', entry=True, program_icon=program_icon).result
 
 
-def showinfo(title, message, *, parent=None):
-    ActionDialog(parent or tk._default_root, title, message, 'OK')
+def showinfo(title, message, *, parent=None, program_icon=False):
+    ActionDialog(parent or tk._default_root, title, message, 'OK', program_icon=program_icon)
     return 'ok'
 
 

@@ -1,6 +1,7 @@
 """Bilingual download consent and selection summary for portable applications."""
 import sys
 import tkinter as tk
+from titlebar import set_program_icon
 from pathlib import PurePosixPath
 from tkinter import font, simpledialog, ttk
 
@@ -250,6 +251,8 @@ class DownloadDialog(simpledialog.Dialog):
                 previous.grab_set()
 
     def body(self, master):
+        if self.rows:
+            set_program_icon(self)
         refresh_download_caption(self)
         self.configure(background='#202020')
         master.configure(background='#202020')

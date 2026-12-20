@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile
 from queue import Queue, Empty
 from threading import Event, Thread
 import tkinter as tk
+from titlebar import set_program_icon
 from tkinter import filedialog, ttk
 import app_dialogs as messagebox
 
@@ -82,6 +83,7 @@ class PromptAssistant(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app.win, bg=APP_BG)
         self.withdraw()
+        set_program_icon(self)
         self.app = app
         self.update_checkpoint(app.prompt_model)
         self.session_path = ROOT / 'chat.json'
