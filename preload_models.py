@@ -16,6 +16,7 @@ from storage import CAT, Cancelled, Store, available_path, check, runtime_ready
 from theme import APP_BG, PANEL_BG, MUTED, TEXT, GOLD, GOLD_LIGHT, BORDER, checkbox, set_control_state, attach_tooltip
 from model_hints import pointer_work_area
 from progress_track import ProgressTrack
+from progress_text import ProgressText
 from assistant_backend import prepare_assistant
 from embeddings import NAMES, LABELS as EMBEDDING_LABELS
 
@@ -316,11 +317,15 @@ class PreloadDialog(tk.Toplevel):
         actions.pack(fill='x')
         ttk.Button(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
         ttk.Button(actions,text=tr('Auswahl leeren'),command=lambda:self.select_all(False)).pack(side='left',padx=6)
+        cancel=ttk.Button(actions,text=tr('Abbrechen'),command=self.destroy)
         self.submit=ttk.Button(actions,text=tr('Vorab laden'),style='Primary.TButton',command=self.apply)
         self.submit.pack(side='right')
-        ttk.Button(actions,text=tr('Abbrechen'),command=self.destroy).pack(side='right',padx=6)
+        cancel.pack(side='right',padx=6)
         self.bind('<Escape>',lambda _:self.destroy())
-        self.bind('<Return>',lambda _:self.apply())
+        for button in actions.winfo_children():
+            if isinstance(button, ttk.Button):
+                for key in ('<Return>', '<KP_Enter>'):
+                    button.bind(key, download_view.activate_button)
         self.update_idletasks()
         limit = bottom-top-64-footer.winfo_reqheight()-top_gap
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
@@ -503,7 +508,9 @@ class PreloadDialog(tk.Toplevel):
         if 'disabled' not in self.submit.state():
             selected=self.selected_keys()
             self.destroy()
-            self.start(selected)
+            required = (self.app.runtime_key, *selected) if any(not k.startswith("assistant") for k in selected) else selected
+            approved = {path: size for key in required for path, size in self.plans[key].items()}
+            self.start(selected, approved)
 
     def destroy(self):
         self.cancel.set()
@@ -535,63 +542,69 @@ class ModelDownloads:
         elif not self.app.closing:
             self.dialog=PreloadDialog(self.app,self.begin,self.app.job_keys)
 
-    def begin(self,keys):
+    def begin(self,keys,approved=None):
         self.keys=keys
         self.active=True
         self.cancel=Event()
         self.window=win=tk.Toplevel(self.app.win,bg=APP_BG,padx=14,pady=12)
         win.title(tr('Modelldownloads'))
         win.transient(self.app.win)
+        win.resizable(False, False)
         win.protocol('WM_DELETE_WINDOW',self.dismiss)
         win.bind('<Escape>',lambda _:self.dismiss())
         panel=tk.Frame(win,bg=PANEL_BG,padx=12,pady=10)
         panel.pack(fill='both',expand=True)
-        self.title=tk.Label(panel,bg=PANEL_BG,fg=TEXT,width=48,anchor='w',justify='left')
-        self.title.pack(fill='x')
+        panel.configure(width=max(410, font.nametofont('TkDefaultFont').measure('0'*48)) + 24)
+        panel.columnconfigure(0, minsize=max(410, font.nametofont('TkDefaultFont').measure('0'*48)))
+        self.title=ProgressText(panel,bg=PANEL_BG,fg=TEXT)
+        self.title.grid(row=0,column=0,sticky='ew')
         self.bar=ProgressTrack(panel,PANEL_BG,GOLD,BORDER)
-        self.bar.pack(fill='x',pady=6)
-        self.detail=tk.Label(panel,bg=PANEL_BG,fg=MUTED,wraplength=410,justify='left',anchor='w')
-        self.detail.pack(fill='x')
+        self.bar.grid(row=1,column=0,sticky='ew',pady=6)
+        self.detail=ProgressText(panel,bg=PANEL_BG,fg=MUTED)
+        self.detail.grid(row=2,column=0,sticky='ew')
         actions=tk.Frame(win,bg=APP_BG)
         actions.pack(fill='x',pady=(8,0))
         self.hide=ttk.Button(actions,text=tr('Ausblenden'),command=self.dismiss)
-        self.hide.pack(side='right')
+        self.hide.pack(side='left')
         self.stop=ttk.Button(actions,text=tr('Abbrechen'),command=self.abort)
         self.stop.pack(side='right',padx=6)
         self.app.preload_button.configure(text=tr('Modelldownloads …'))
         def work():
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
+            store.approve_extra = lambda path, size: self.app.approve_extra_download(path, size, self.cancel)
             failures=[]
             detail_archives = None
             try:
-                if storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
-                    self.events.put(('name',LABELS[self.app.runtime_key]))
-                    store.runtime(self.app.runtime_key)
-                    store.verify_compute(self.app.runtime_key)
-                for k in keys:
-                    check(self.cancel)
-                    if k.endswith('_custom'):
-                        label=tr('Sprachmodell-Laufzeit')
-                    else:
-                        label = tr(LABELS[k.removesuffix('_cuda')])
-                    self.events.put(('name',label))
-                    try:
-                        if k.startswith('assistant'):
-                            prepare_assistant(store, k)
-                        elif k == 'detailer':
-                            detail_archives = store.ensure(k)
-                        else:
-                            store.ensure(k)
-                    except (OSError,ValueError,RuntimeError) as exc:
-                        failures.append(f'{label} · {exc}')
-                check(self.cancel)
-                if not storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
-                    self.events.put(('name',LABELS[self.app.runtime_key]))
-                    store.runtime(self.app.runtime_key)
-                    if detail_archives is not None:
+                required = (self.app.runtime_key, *keys) if any(not k.startswith("assistant") for k in keys) else keys
+                with store.queue_missing(required, approved):
+                    if storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
+                        self.events.put(('name',LABELS[self.app.runtime_key]))
+                        store.runtime(self.app.runtime_key)
+                        store.verify_compute(self.app.runtime_key)
+                    for k in keys:
                         check(self.cancel)
-                        self.events.put(('name', LABELS['detailer']))
-                        store.detail_runtime(self.app.runtime_key, detail_archives)
+                        if k.endswith('_custom'):
+                            label=tr('Sprachmodell-Laufzeit')
+                        else:
+                            label = tr(LABELS[k.removesuffix('_cuda')])
+                        self.events.put(('name',label))
+                        try:
+                            if k.startswith('assistant'):
+                                prepare_assistant(store, k)
+                            elif k == 'detailer':
+                                detail_archives = store.ensure(k)
+                            else:
+                                store.ensure(k)
+                        except (OSError,ValueError,RuntimeError) as exc:
+                            failures.append(f'{label} · {exc}')
+                    check(self.cancel)
+                    if not storage.UNIX_RUNTIME and any(not k.startswith('assistant') for k in keys):
+                        self.events.put(('name',LABELS[self.app.runtime_key]))
+                        store.runtime(self.app.runtime_key)
+                        if detail_archives is not None:
+                            check(self.cancel)
+                            self.events.put(('name', LABELS['detailer']))
+                            store.detail_runtime(self.app.runtime_key, detail_archives)
             except Cancelled:
                 pass
             except Exception as exc:
@@ -604,7 +617,7 @@ class ModelDownloads:
         if self.active:
             self.cancel.set()
             self.stop.state(['disabled'])
-            self.title.configure(text=tr('Abbruch läuft …'))
+            self.title.set_text(tr('Abbruch läuft …'))
 
     def dismiss(self):
         if self.active:
@@ -626,18 +639,18 @@ class ModelDownloads:
                 self.hide.configure(text=tr('Schließen'))
                 msg=(tr('Einrichtung abgebrochen. Teil-Downloads bleiben erhalten.') if cancelled else
                      tr('Vorab-Laden mit Fehlern.') if data else tr('Einrichtung abgeschlossen.'))
-                self.title.configure(text=msg)
-                self.detail.configure(text='\n'.join(data))
+                self.title.set_text(msg)
+                self.detail.set_text('\n'.join(data))
                 self.bar.set(0 if cancelled or data else 100)
                 if self.window.state()=='withdrawn':
                     if data:self.open()
                     else:self.dismiss()
             elif not self.cancel.is_set():
                 if kind=='name':
-                    self.title.configure(text=data)
-                    self.detail.configure(text='')
+                    self.title.set_text(data)
+                    self.detail.set_text('')
                     self.bar.set(None)
                 elif kind=='status':
-                    self.detail.configure(text=data)
+                    self.detail.set_text(data)
                     self.bar.set(None)
                 else:self.bar.set(data)

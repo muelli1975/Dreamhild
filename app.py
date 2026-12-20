@@ -19,7 +19,7 @@ import app_dialogs as messagebox
 import traceback
 import uuid
 from time import monotonic
-from preload_models import inspect_files, ModelDownloads, LABELS, IMAGE_GROUPS
+from preload_models import amount, inspect_files, ModelDownloads, LABELS, IMAGE_GROUPS
 from controls_help import controls_dialog
 from PIL import Image, ImageTk
 from preview import Comparison
@@ -2130,6 +2130,7 @@ class App:
         if self.preloader.active and overlapping.intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return
+        pending = {}
         if missing:
             try:
                 pending = {path: size for key in missing for path, size in inspect_files(key).items()}
@@ -2146,7 +2147,9 @@ class App:
         input_image=(self.variant_image or self.base_image) if single else None
         self.persist()
         def process(store):
-            files=self.prepare(store,keys)
+            store.approve_extra = lambda path, size: self.approve_extra_download(path, size, store.event)
+            with store.queue_missing(keys, pending):
+                files=self.prepare(store,keys)
             with self.gpu_for_inference(image=True, event=self.cancel, status=store.status):
                 render(store, files)
 
@@ -2236,6 +2239,16 @@ class App:
                 self.events.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
 
+    def approve_extra_download(self, path, size, cancel):
+        answer = queue.Queue(maxsize=1)
+        self.events.put(('extra_download', (path, size, cancel, answer)))
+        while not cancel.is_set():
+            try:
+                return answer.get(timeout=.1)
+            except queue.Empty:
+                continue
+        return False
+
     def drain(self):
         self.preloader.tick()
         if self.busy and self.started_at is not None:
@@ -2248,6 +2261,18 @@ class App:
             try:kind,value=self.events.get_nowait()
             except queue.Empty:break
             if self.busy and self.cancel.is_set() and kind in ('status','node_status','progress','next_image','preview'):
+                continue
+            if kind == 'extra_download':
+                path, size, cancel, answer = value
+                approved = False
+                try:
+                    if not cancel.is_set():
+                        title = 'Additional download' if self.language == 'en' else 'Zusätzlicher Download'
+                        approved = messagebox.askyesno(title, f'{path} · {amount(size)}',
+                                                       parent=self.win, language=self.language,
+                                                       action=('Herunterladen', 'Download'))
+                finally:
+                    answer.put(approved)
                 continue
             if kind=='status':
                 self.status.set(tr(value))
@@ -2459,6 +2484,8 @@ class App:
 
 def main():
     win=tk.Tk()
+    if sys.platform == "win32":
+        win.iconbitmap(default=str(RES/"assets/dreamhild.ico"))
     (ROOT/'work').mkdir(exist_ok=True)
     lock=(ROOT/'work/app.lock').open('a+b');lock.seek(0)
     try:
@@ -2523,5 +2550,11 @@ if __name__=='__main__':
             main()
         except Exception:
             TechnicalLog(ROOT/'logs/launcher_error.log').write(traceback.format_exc())
-            messagebox.showerror('Dreamhild', 'Start fehlgeschlagen. Details in logs/launcher_error.log.')
+            owner = tk._default_root
+            if owner is None:
+                owner = tk.Tk()
+                owner.withdraw()
+            if sys.platform == "win32":
+                owner.iconbitmap(default=str(RES/"assets/dreamhild.ico"))
+            messagebox.showerror('Dreamhild', 'Start fehlgeschlagen. Details in logs/launcher_error.log.', parent=owner)
             raise
