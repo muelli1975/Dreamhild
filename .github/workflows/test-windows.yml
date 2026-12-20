@@ -45,6 +45,21 @@ jobs:
         run: ./scripts/scan_package.ps1 smoke/Dreamhild
       - name: Review F1 in the extracted Windows application
         run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.1" review/Dreamhild-F1.png
+      - name: Check the first visible Windows layout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install pillow psutil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check_windows_startup.py "smoke/Dreamhild/Dreamhild.exe" Dreamhild startup-evidence
+      - name: Keep startup measurements and frames
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-evidence-${{ github.job }}-${{ strategy.job-index }}
+          path: startup-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-F1
