@@ -1,4 +1,5 @@
 """Dreamhild – portable Windows front end."""
+from dialog_buttons import DialogButton
 import download_view
 from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
@@ -1393,8 +1394,8 @@ class App:
             dialog.destroy()
         actions=tk.Frame(panel,bg=PANEL)
         actions.pack(fill='x',pady=(10,0))
-        ttk.Button(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
-        ttk.Button(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
+        DialogButton(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
+        DialogButton(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
         dialog.bind('<Escape>',lambda _:dialog.destroy())
         dialog.grab_set()
         dialog.focus_set()

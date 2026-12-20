@@ -1,0 +1,49 @@
+{
+  "program": "Dreamhild",
+  "version": "1.0",
+  "modules": {
+    "dialog_buttons": "dialog_buttons.py",
+    "app": "app.py",
+    "app_dialogs": "app_dialogs.py",
+    "controls_help": "controls_help.py",
+    "download_view": "download_view.py",
+    "fooocus_styles": "fooocus_styles.py",
+    "preload_models": "preload_models.py",
+    "prompt_assistant": "prompt_assistant.py"
+  },
+  "assets": {
+    "Dreamhild_1.0_Linux_x64.tar.gz": "sha256:0e88353263e8857f1427cba2d9ab82d65c95c48f224a7900485885a79b3c2651",
+    "Dreamhild_1.0_macOS_AppleSilicon.zip": "sha256:5d221d7f1d908163247a7a4056add739c2b08bf2256cc912c15ace3b546faed2",
+    "Dreamhild_1.0_Windows_x64.zip": "sha256:d0cd9ded3c1586ea1a2137f73005a53af20bda98e98e3977633c0e9928106122",
+    "SHA256SUMS.txt": "sha256:82d5c05923271d90d59123ae657bb2efc3f38986e297bd168f2f77833753ac66"
+  },
+  "archives": [
+    "Dreamhild_1.0_Linux_x64.tar.gz",
+    "Dreamhild_1.0_macOS_AppleSilicon.zip",
+    "Dreamhild_1.0_Windows_x64.zip"
+  ],
+  "windows": "Dreamhild_1.0_Windows_x64.zip",
+  "baseline": {
+    "app": [
+      "7c903f96c5e35623882db9c409fc7712ee7c9a53b34cf689fb1db48da9d7ae52"
+    ],
+    "app_dialogs": [
+      "d396df209b2d8431bed1288b30a34fd8a79f7cd4b9b86b78a25c2abc87f95d73"
+    ],
+    "controls_help": [
+      "04e8f4df321a4953606386dadf6d23725df2277d13715ddc7a91ac001187d585"
+    ],
+    "download_view": [
+      "67035b8b6ce76447e80c2ca49618b1dfa4e0f1e5182c59dde21283b08b80d402"
+    ],
+    "fooocus_styles": [
+      "92d246207a6cfed67ff225f5ec4d342d45d8fe2e44944c27b8652252e0c4416b"
+    ],
+    "preload_models": [
+      "fe6728ad807231ac4359551d3567706e8a5d05a5fd1cee5a81dbf1e2bf18f86e"
+    ],
+    "prompt_assistant": [
+      "2fecc6d5bea3e057bfe149b826745f3a38a4daf4a51ed61d270f099db6bea4fa"
+    ]
+  }
+}

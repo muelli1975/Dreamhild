@@ -1,4 +1,5 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
+from dialog_buttons import DialogButton
 import download_view
 from preload_models import inspect_files
 from contextlib import nullcontext
@@ -177,19 +178,19 @@ class PromptAssistant(tk.Toplevel):
         actions.grid(row=5,column=0,sticky='ew',pady=4)
         self.status = tk.StringVar()
         status_label = ttk.Label(actions,textvariable=self.status,foreground=MUTED,width=1,anchor='w')
-        self.send_button=ttk.Button(actions,text=tr('Senden'),command=self.send)
+        self.send_button=DialogButton(actions,text=tr('Senden'),command=self.send)
         self.send_button.pack(side='right')
-        self.cancel_button=ttk.Button(actions,text=tr('Abbrechen'),command=self.cancel.set,state='disabled')
+        self.cancel_button=DialogButton(actions,text=tr('Abbrechen'),command=self.cancel.set,state='disabled')
         self.cancel_button.pack(side='right',padx=5)
         status_label.pack(side='left',fill='x',expand=True)
         footer=ttk.Frame(body)
         self.draft_actions = footer
         footer.grid(row=2,column=0,sticky='ew',pady=(4,0))
-        self.select_button = ttk.Button(footer,text=tr('Neue markieren'),style='Input.TButton',width=-1,
+        self.select_button = DialogButton(footer,text=tr('Neue markieren'),style='Input.TButton',width=-1,
                                         command=lambda:self.set_selection(set(self.latest)))
-        self.clear_button = ttk.Button(footer,text=tr('Auswahl aufheben'),style='Input.TButton',width=-1,
+        self.clear_button = DialogButton(footer,text=tr('Auswahl aufheben'),style='Input.TButton',width=-1,
                                        command=lambda:self.set_selection(set()))
-        self.generate_button = ttk.Button(footer,style='Input.TButton',width=-1,command=self.generate)
+        self.generate_button = DialogButton(footer,style='Input.TButton',width=-1,command=self.generate)
         footer.columnconfigure(2,weight=1)
         self.select_button.grid(row=0,column=0,sticky='w',padx=(0,4))
         self.clear_button.grid(row=0,column=1,sticky='w')
@@ -204,7 +205,7 @@ class PromptAssistant(tk.Toplevel):
         self.device_box.grid(row=0,column=3)
         attach_tooltip(self.device_box, lambda: tr('CPU ermöglicht paralleles Chatten während der Bildgenerierung.\nWenn beide dieselbe NVIDIA-Grafikkarte nutzen, wechseln sich Chat und Bildgenerierung ab.\nBei knappem Grafikspeicher kann die CPU einen Teil des Modells übernehmen.'))
         self.device_box.bind('<<ComboboxSelected>>',lambda _:app.change_assistant_device())
-        self.new_button = ttk.Button(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
+        self.new_button = DialogButton(toolbar, text=tr('Neuer Chat'), command=self.new_chat)
         self.new_button.pack(side='left')
         save_button = ttk.Menubutton(toolbar, text=tr('Text speichern …'))
         save_button.pack(side='right')
@@ -404,10 +405,10 @@ class PromptAssistant(tk.Toplevel):
         toggle.configure(bg_color=CONSOLE_BG,text_color=GOLD_LIGHT)
         toggle.pack(side='left')
         editing = self.edit_index == index
-        ttk.Button(row,text=tr('Fertig' if editing else 'Bearbeiten'),
+        DialogButton(row,text=tr('Fertig' if editing else 'Bearbeiten'),
                    command=lambda:self.edit_draft(None if editing else index),
                    style='Input.TButton').pack(side='left',padx=(8,0))
-        use = ttk.Button(row, text=tr('Prompt übernehmen'), style='Input.TButton',
+        use = DialogButton(row, text=tr('Prompt übernehmen'), style='Input.TButton',
                          command=lambda: self.accept(index))
         use.pack(side='left', padx=(5,0))
         self.draft_controls[index] = (value, use)
