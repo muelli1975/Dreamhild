@@ -3,6 +3,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 import tkinter as tk
+from titlebar import set_program_icon
 from tkinter import ttk
 
 from language import tr
@@ -27,6 +28,7 @@ class StyleDialog(tk.Toplevel):
     def __init__(self, parent, positive_field, negative_field, use_negative):
         super().__init__(parent)
         self.withdraw()
+        set_program_icon(self)
         self.title(tr('Fooocus-Stile'))
         self.transient(parent)
         self.positive_field = positive_field

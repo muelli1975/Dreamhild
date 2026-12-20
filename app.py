@@ -51,7 +51,7 @@ SERIES_PREVIEW_SECONDS = 2.0
 EVENT_DRAIN_SECONDS = 0.015
 from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
-from titlebar import install_tk_titlebars
+from titlebar import install_tk_titlebars, set_program_icon
 from progress_track import ProgressTrack
 from output_names import result_group, variant_pattern
 # Presets store just the pixel dimensions. Ratios belong to the display label.
@@ -1154,7 +1154,7 @@ class App:
             return
         message = tr('Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.') + '\n\n' + tr('Der Chatverlauf wird gelöscht. Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.')
         if not messagebox.askyesno(tr('Alle Einstellungen zurücksetzen?'), message, parent=self.win,
-                                   language=self.language, action=('Alles zurücksetzen', 'Reset all')):
+                                   language=self.language, action=('Alles zurücksetzen', 'Reset all'), program_icon=True):
             return
         try:
             (ROOT / 'chat.json').unlink(missing_ok=True)
@@ -1209,7 +1209,7 @@ class App:
             messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.',MAX_SEED),parent=self.win)
             return
         label='Name für den Prompt' if prompt_only else 'Name für das Preset'
-        name=(messagebox.askstring(title,tr(label),parent=self.win, language=self.language) or '').strip()
+        name=(messagebox.askstring(title,tr(label),parent=self.win, language=self.language, program_icon=prompt_only) or '').strip()
         if not name:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries and reserved_name(name,prompt_only=prompt_only):
@@ -1295,7 +1295,7 @@ class App:
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             messagebox.showerror(tr('Bildinformationen'), str(exc), parent=self.win)
             return
-        messagebox.showinfo(tr('Bildinformationen'), details, parent=self.win)
+        messagebox.showinfo(tr('Bildinformationen'), details, parent=self.win, program_icon=True)
 
     def export_copy(self):
         if self.busy or not self.base or ('model' not in self.base[1] and not self.variant):
@@ -1571,6 +1571,7 @@ class App:
             messagebox.showinfo('Dreamhild',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
             return
         dialog=tk.Toplevel(self.win)
+        set_program_icon(dialog)
         dialog.title(tr('Einstellungen aus PNG …')+' · '+path.name)
         dialog.transient(self.win)
         panel=tk.Frame(dialog,bg=PANEL,padx=14,pady=12)
@@ -2490,6 +2491,7 @@ def main():
     win=tk.Tk()
     if sys.platform == "win32":
         win.iconbitmap(default=str(RES/"assets/dreamhild.ico"))
+        set_program_icon(win)
     (ROOT/'work').mkdir(exist_ok=True)
     lock=(ROOT/'work/app.lock').open('a+b');lock.seek(0)
     try:

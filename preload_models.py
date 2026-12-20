@@ -5,6 +5,7 @@ from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
 import tkinter as tk
+from titlebar import set_program_icon
 from tkinter import font, ttk
 from textwrap import fill
 import webbrowser
@@ -190,6 +191,7 @@ class PreloadDialog(tk.Toplevel):
     def __init__(self, app, start, excluded=()):
         super().__init__(app.win,bg=APP_BG)
         self.withdraw()
+        set_program_icon(self)
         download_view.refresh_download_caption(self)
         self.app, self.start = app, start
         self.title(tr('Modelle vorab laden …'))
@@ -547,6 +549,7 @@ class ModelDownloads:
         self.active=True
         self.cancel=Event()
         self.window=win=tk.Toplevel(self.app.win,bg=APP_BG,padx=14,pady=12)
+        set_program_icon(win)
         win.title(tr('Modelldownloads'))
         win.transient(self.app.win)
         win.resizable(False, False)
