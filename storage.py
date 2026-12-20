@@ -147,6 +147,7 @@ class Store:
         self.progress = progress or (lambda value: None)
         self.status = status
         self.event = event
+        self.approved_paths = None
         self.approve_extra = None
         self.budget = None
         self.transfers = None

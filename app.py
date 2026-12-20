@@ -1711,6 +1711,10 @@ class App:
             self.submit(self.single_upscale())
 
     def prepare(self,store,keys):
+        with store.queue_missing(keys, store.approved_paths):
+            return App._prepare_files(self, store, keys)
+
+    def _prepare_files(self,store,keys):
         files={}
         for k in keys:
             if k in RUNTIMES.values():
@@ -2148,8 +2152,8 @@ class App:
         self.persist()
         def process(store):
             store.approve_extra = lambda path, size: self.approve_extra_download(path, size, store.event)
-            with store.queue_missing(keys, pending):
-                files=self.prepare(store,keys)
+            store.approved_paths = pending
+            files=self.prepare(store,keys)
             with self.gpu_for_inference(image=True, event=self.cancel, status=store.status):
                 render(store, files)
 
