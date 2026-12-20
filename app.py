@@ -2491,6 +2491,9 @@ class App:
 def main():
     win=tk.Tk()
     if sys.platform == "win32":
+        win.withdraw()
+        win.attributes("-alpha", 0.0)
+    if sys.platform == "win32":
         win.iconbitmap(default=str(RES/"assets/dreamhild.ico"))
         set_program_icon(win)
     (ROOT/'work').mkdir(exist_ok=True)
@@ -2508,12 +2511,22 @@ def main():
     try:
         while run_window(win):
             win = tk.Tk()
+            if sys.platform == "win32":
+                win.withdraw()
+                win.attributes("-alpha", 0.0)
     finally:
         lock.close()
 
 
 def run_window(win):
     app=App(win)
+    if sys.platform == "win32":
+        # Realize the client area and lay out its children before the first visible frame.
+        win.deiconify()
+        win.update()
+        if win.tk.call("info", "commands", str(win)):
+            win.update_idletasks()
+            win.attributes("-alpha", 1.0)
     if '--smoke-test' in sys.argv:
         def smoke():
             from looks import Look, apply_look
