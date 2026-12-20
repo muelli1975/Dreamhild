@@ -50,7 +50,9 @@ class Preloads(unittest.TestCase):
         self.assertEqual(specs[0]['sha256'], 'bbdfba27fed8ff3be237523fb37b83821a6c4bbaa1db43ef9288767d0e4042fb')
         self.assertTrue(all(s['path'].endswith('.safetensors') for s in specs))
         self.assertEqual(specs[-1], storage.CAT['z'][2])
+        from contextlib import nullcontext
         store = Mock()
+        store.queue_missing.side_effect = lambda keys, approved: nullcontext()
         store.ensure.side_effect = lambda key: [Path(s['path']) for s in storage.CAT[key]]
         files = App.prepare(None, store, ['schnell'])
         self.assertEqual(set(files), {'flux_model', 'flux_clip', 'flux_text', 'flux_vae'})
@@ -109,7 +111,9 @@ class Preloads(unittest.TestCase):
         from dreamhild_workflows import CLASSIC, output_graph
         from preload_models import LABELS
         from unittest.mock import Mock
+        from contextlib import nullcontext
         store = Mock()
+        store.queue_missing.side_effect = lambda keys, approved: nullcontext()
         store.ensure.side_effect = lambda key: [Path(spec['path']) for spec in storage.CAT[key]]
         for key,first in [('rev','remacri'),('cyber','nickel')]:
             bundle = key+'_hires'
