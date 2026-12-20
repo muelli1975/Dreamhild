@@ -1,4 +1,5 @@
 """Model selection and independent model downloads, following RestoRenate and Scalerina."""
+import download_view
 from language import tr
 from pathlib import Path
 from queue import Empty, Queue
@@ -138,13 +139,14 @@ def amount(size):
     return f'{size / 1e6:.1f} MB' if size < 1e9 else f'{size / 1e9:.1f} GB'
 
 
-def inspect_files(key, cancel):
+def inspect_files(key, cancel=None):
     """Estimate transfers from metadata. Store.ensure verifies contents before use."""
     if key in storage.RUNTIMES.values() and runtime_ready(key):
         return {}
     missing={}
     for spec in CAT[key]:
-        check(cancel)
+        if cancel is not None:
+            check(cancel)
         size=spec['size']
         path=available_path(spec)
         if path:
@@ -288,6 +290,8 @@ class PreloadDialog(tk.Toplevel):
         self.shared_runtime.set(max(map(self.runtime_text,states),key=measure))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
         footer.pack(fill='x')
+        self.download_list = download_view.DownloadList(footer, app.language)
+        self.download_list.pack(fill='x', pady=(0, 3))
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
         for variable in (self.total,self.runtime):
@@ -445,7 +449,13 @@ class PreloadDialog(tk.Toplevel):
             size=sum(missing.values())
             msg=tr('Noch etwa {} Download', amount(size)) if size else tr('Keine Downloads erforderlich')
         compute=tr(storage.COMPUTE_DEVICES[self.app.active_compute]) if needs_comfy or not selected else self.app.assistant_device
-        self.total.set(tr('Berechnung: {}',compute)+' · '+msg)
+        rows = download_view.component_rows(missing)
+        if needs_comfy and storage.UNIX_RUNTIME and not runtime_ready(self.app.runtime_key):
+            rows.append(('ComfyUI · Python', None))
+        self.download_list.update_rows(rows)
+        if ready and rows:
+            msg = ''
+        self.total.set(' · '.join(filter(None, (tr('Berechnung: {}',compute), msg))))
         self.runtime.set((tr('ComfyUI · bereits eingerichtet') if runtime_ready(self.app.runtime_key) else
                           tr('ComfyUI · wird mitgeladen') if self.plans.get(self.app.runtime_key) else tr('ComfyUI · wird eingerichtet')) if needs_comfy else '')
         self.submit.configure(state='normal' if ready else 'disabled')

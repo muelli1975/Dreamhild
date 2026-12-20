@@ -1,4 +1,6 @@
 """Non-modal prompt editor and series selection for Dreamhild."""
+import download_view
+from preload_models import inspect_files
 from contextlib import nullcontext
 from typing import NamedTuple
 from language import tr
@@ -14,7 +16,7 @@ from tkinter import filedialog, messagebox, ttk
 from dreamhild_workflows import DISTILLED, MODELS
 
 from assistant_backend import complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
-from storage import ROOT, Store, CAT, write_json, Cancelled, available_path, exclusive
+from storage import ROOT, Store, CAT, write_json, Cancelled, exclusive
 from theme import (APP_BG, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
                    BORDER, MUTED, attach_text_menu, attach_tooltip, checkbox, prompt_editor)
 
@@ -818,10 +820,14 @@ class PromptAssistant(tk.Toplevel):
             except (OSError, ValueError) as exc:
                 self.status.set(str(exc))
                 return False
-        missing=sum(spec['size'] for spec in CAT[key] if not available_path(spec))
+        try:
+            rows = download_view.component_rows(inspect_files(key))
+        except (OSError, ValueError) as exc:
+            self.status.set(str(exc))
+            return
         editor_translation = isinstance(transfer, EditorTranslation)
         parent = self.app.win if editor_translation else self
-        if missing and not messagebox.askyesno(tr('Prompt-Assistenz'),tr('Fehlende Dateien für {} herunterladen (bis zu {:.2f} GB)?',self.app.assistant_device,missing/1e9),parent=parent):
+        if rows and not download_view.confirm(parent, rows, self.app.language, self.app.assistant_device):
             return
         self.transfer = transfer
         translations = [transfer.original] if editor_translation else transfer[2] if transfer else None
