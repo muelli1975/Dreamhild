@@ -51,6 +51,7 @@ class RenderUpscalerSelection(unittest.TestCase):
         ui.engine = SimpleNamespace(input=self.root, start=Mock(), render=self.capture)
         ui.gpu_for_inference = lambda **kwargs: nullcontext()
         store = Mock()
+        store.queue_missing.side_effect = lambda keys, approved: nullcontext()
         store.ensure.side_effect = lambda key: [Path(spec['path']) for spec in app.CAT[key]]
         store.detail_runtime.return_value = self.root
         ui.run = lambda work, **kwargs: work(store)
