@@ -33,7 +33,7 @@ def progress():
         win.after(15000, progress)
 try:
     # A fresh portable installation asks to fetch the selected model and runtime.
-    with patch.object(messagebox, 'askyesno', return_value=True) as approve_download:
+    with patch('download_view.confirm', return_value=True) as approve_download:
         app.start.invoke()
     approve_download.assert_called_once()
     assert app.busy

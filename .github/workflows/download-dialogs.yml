@@ -1,0 +1,160 @@
+name: Verify and refresh Dreamhild 1.1 download dialogs
+on:
+  push:
+    branches: [main]
+    paths: ['download_view.py', 'app.py', 'prompt_assistant.py', 'preload_models.py', '.github/workflows/download-dialogs.yml', 'tests/ui_review.py']
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python tests/test_download_summary.py
+      - name: Run the complete regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Check method and output menus in German and English
+        run: python tests/ui_review.py --method-menu-only
+      - name: Check both assistant fields at compact and normal sizes
+        run: python tests/ui_review.py
+      - name: Package portable Windows x64 executable
+        run: python pack.py
+      - name: Start the executable from the finished ZIP
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.1_Windows_x64.zip'
+          Expand-Archive $archive -DestinationPath smoke
+          $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Ultimate SD Upscale nodes missing' }
+          $hires = @(Get-ChildItem 'smoke/Dreamhild/_internal/vendor/hires' -Directory)
+          if ($hires.Count -ne 1 -or $hires[0].Name -ne 'ComfyUI_UltimateSDUpscale') { throw 'Unexpected Hires extension in Windows test build' }
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/assets/detail_backend.py')) { throw 'Detailer setup missing' }
+          if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
+          $process = Start-Process $app -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Application startup timed out' }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
+          (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Scan the extracted release package with Microsoft Defender
+        run: ./scripts/scan_package.ps1 smoke/Dreamhild
+      - name: Review F1 in the extracted Windows application
+        run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.1" review/Dreamhild-F1.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-F1
+          path: |
+            review/Dreamhild-F1.png
+            work/ui/Dreamhild-assistant-fields-*.png
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_1.1_Windows_x64
+          path: |
+            dist/Dreamhild_1.1_Windows_x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filename: Dreamhild_1.1_Linux_x64.tar.gz
+            compute: cpu
+          - os: macos-15
+            filename: Dreamhild_1.1_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Build native portable package
+        run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
+      - name: Test source contracts with the packaged interpreter
+        run: |
+          gui=()
+          if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a -s "-screen 0 2560x1600x24"); fi
+          "${gui[@]}" package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp app.py "$root/_internal/app.py"
+          cmp LICENSE "$root/LICENSE"
+          while IFS= read -r -d '' file; do
+            cmp "$file" "$root/_internal/$file"
+          done < <(find notices -type f -print0)
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Verify the packaged Hires nodes and platform version
+        run: |
+          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+          if [[ $RUNNER_OS == macOS ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.1
+  publish:
+    needs: [portable, native]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Dreamhild_1.1_*
+          path: checked
+      - name: Collect verified archives
+        run: |
+          mkdir packages
+          find checked -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv {} packages/ \;
+          python .github/scripts/refresh_assets.py 1.1 packages
+        env:
+          GH_TOKEN: ${{ github.token }}

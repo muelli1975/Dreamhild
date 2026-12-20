@@ -515,7 +515,7 @@ def check_editor_translation(app, win):
     mapped = []
     binding = win.bind_all('<Map>', lambda event: mapped.append(event.widget), add='+')
     with (patch.object(app,'assistant_device','CPU'),
-          patch('prompt_assistant.available_path',return_value=Path('cached')),
+          patch('prompt_assistant.inspect_files',return_value={}),
           patch.object(app.assistant_runtime,'running_server',return_value=Path('server')),
           patch('prompt_assistant.complete',return_value=['fog']) as completion,
           patch.object(app,'submit') as submit):
@@ -1425,7 +1425,8 @@ def check_interface():
         assert dialog.notes[k].cget('text')==NOTES.get(k.removesuffix('_cuda'),'Modellhinweise')
     assert amount(sum(s['size'] for s in CAT[assistants[0]][1:])) in dialog.shared_runtime.get()
     unique={p:n for key in assistants for p,n in dialog.plans[key].items()}
-    assert amount(sum(unique.values())) in dialog.total.get()
+    import download_view as view
+    assert view.format_size(sum(unique.values()), 'de') in dialog.download_list.total.cget('text')
     assert not dialog.runtime.get()
     from dreamhild_workflows import MODELS as catalog
     first, second = dialog.model_columns
@@ -1444,11 +1445,11 @@ def check_interface():
         dialog.changed(k)
     shared={p:n for key in ('runtime','z','zanime') for p,n in dialog.plans[key].items()}
     assert len(shared)<sum(len(dialog.plans[key]) for key in ('runtime','z','zanime'))
-    assert amount(sum(shared.values())) in dialog.total.get()
+    assert view.format_size(sum(shared.values()), 'de') in dialog.download_list.total.cget('text')
     dialog.select_all(True)
     win.update_idletasks()
     assert geometry()==initial
-    assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.total.get()
+    assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.download_list.total.cget('text')
     dialog.select_all(False)
     assert dialog.submit.instate(['disabled'])
     for key in (*BUNDLED_UPSCALERS,'dream'):
@@ -1581,7 +1582,7 @@ def check_interface():
     # A running CPU model remains available while the GPU is reserved for images.
     with ExitStack() as patches:
         patches.enter_context(patch.object(app,'assistant_device','CPU'))
-        patches.enter_context(patch('prompt_assistant.available_path',return_value=Path('cached')))
+        patches.enter_context(patch('prompt_assistant.inspect_files',return_value={}))
         prepared=patches.enter_context(patch('prompt_assistant.prepare_assistant'))
         live=patches.enter_context(patch.object(app.assistant_runtime,'running_server',return_value=Path('server')))
         completion=patches.enter_context(patch('prompt_assistant.complete',
@@ -1600,8 +1601,8 @@ def check_interface():
         patches.enter_context(patch.object(app,'assistant_device','NVIDIA (CUDA)'))
         patches.enter_context(patch.object(app,'prepare',side_effect=prepare_image))
         patches.enter_context(patch.object(app.engine,'start',side_effect=begin_render))
-        patches.enter_context(patch('app.messagebox.askyesno', return_value=True))
-        patches.enter_context(patch('prompt_assistant.available_path',return_value=Path('cached')))
+        patches.enter_context(patch('download_view.confirm', return_value=True))
+        patches.enter_context(patch('prompt_assistant.inspect_files',return_value={}))
         patches.enter_context(patch('prompt_assistant.prepare_assistant',return_value=(Path('server'),Path('model'))))
         patches.enter_context(patch('prompt_assistant.complete',side_effect=chat_reply))
         try:
@@ -1921,11 +1922,12 @@ def check_interface():
         app.size_menu.invoke(app.size_menu.choices[scale_sizes.DOUBLE][1])
         with patch('app.runtime_ready', return_value=True), patch(
                 'app.available_path', side_effect=lambda spec: spec not in CAT['vosr']), patch(
-                'app.messagebox.askyesno', return_value=False) as confirm, patch.object(app, 'run') as run:
+                'download_view.confirm', return_value=False) as confirm, patch.object(app, 'run') as run:
             app.submit(False, prompts=['A moonlit path'])
-            title = 'Fehlende Downloads' if lang == 'de' else 'Required downloads'
-            question = 'Jetzt vorbereiten?' if lang == 'de' else 'Set up now?'
-            confirm.assert_called_once_with(title, question + '\n\nVOSR 2.0', parent=win, language=lang, action=('Vorbereiten', 'Prepare'))
+            confirm.assert_called_once()
+            parent, rows, language = confirm.call_args.args
+            assert parent is win and language == lang
+            assert rows == [(Path(spec['path']).name, spec['size']) for spec in CAT['vosr']]
             run.assert_not_called()
         app.size_menu.invoke(app.size_menu.choices[scale_sizes.SHORT][1])
         win.update()
@@ -2446,7 +2448,7 @@ def check_interface():
         for obj,attr,fn in [(app,'prepare',prepare),(app.engine,'start',lambda *args, ultimate=False:None),
                             (app.engine,'render',render),(app,'persist',lambda:None),(app,'play_ready_sound',lambda:None)]:
             stack.enter_context(patch.object(obj,attr,fn))
-        stack.enter_context(patch('app.messagebox.askyesno',return_value=True))
+        stack.enter_context(patch('download_view.confirm',return_value=True))
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)

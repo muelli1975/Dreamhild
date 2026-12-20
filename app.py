@@ -1,4 +1,5 @@
 """Dreamhild – portable Windows front end."""
+import download_view
 from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
 from math import ceil, gcd
@@ -18,7 +19,7 @@ import app_dialogs as messagebox
 import traceback
 import uuid
 from time import monotonic
-from preload_models import ModelDownloads, LABELS, IMAGE_GROUPS
+from preload_models import inspect_files, ModelDownloads, LABELS, IMAGE_GROUPS
 from controls_help import controls_dialog
 from PIL import Image, ImageTk
 from preview import Comparison
@@ -2129,8 +2130,17 @@ class App:
         if self.preloader.active and overlapping.intersection(self.preloader.keys):
             messagebox.showinfo(tr('Modelldownloads'),tr('Dateien für dieses Verfahren werden bereits vorab geladen.'),parent=self.win)
             return
-        if missing and not messagebox.askyesno(tr('Fehlende Downloads'),tr('Jetzt vorbereiten?\n\n')+'\n'.join(tr(LABELS[k]) for k in missing),parent=self.win, language=self.language, action=('Vorbereiten', 'Prepare')):
-            return
+        if missing:
+            try:
+                pending = {path: size for key in missing for path, size in inspect_files(key).items()}
+            except (OSError, ValueError) as exc:
+                messagebox.showerror(tr('Modelldownloads'), str(exc), parent=self.win)
+                return
+            rows = download_view.component_rows(pending)
+            if UNIX_RUNTIME and self.runtime_key in missing:
+                rows.append(('ComfyUI · Python', None))
+            if not download_view.confirm(self.win, rows, self.language):
+                return
         self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
         look=None if single else self.look_controls.armed()
         input_image=(self.variant_image or self.base_image) if single else None
