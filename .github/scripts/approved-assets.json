@@ -1,9 +1,9 @@
 {
   "1.1": {
-    "Dreamhild_1.1_Linux_x64.tar.gz": "494ca1091ae3e67f183651fd6853b4b48ecce2e48e6d1ec24fed09662d545cba",
-    "Dreamhild_1.1_macOS_AppleSilicon.zip": "df12c0b443c7d10f19bba3e5cdf3164cc981a932cbc5d22125f640f817240da1",
-    "Dreamhild_1.1_Windows_x64.zip": "5cdf3b08556f30a7884c13deffe823635df955131b9f2de74e1d0e2a73dbd22b",
-    "SHA256SUMS.txt": "00025428de46c0d9ac2566bf301ae3aaea053d39a3763ab487322923cf1bfa88"
+    "Dreamhild_1.1_Linux_x64.tar.gz": "2cc820ce585e9ecb0d0c0490a374a78e5e8d36aa491331080538ae0942c03643",
+    "Dreamhild_1.1_macOS_AppleSilicon.zip": "84ea4fd40dc5a15bafe8056496f4be8babd3bace4b1bcbf5a643291ec21d1d85",
+    "Dreamhild_1.1_Windows_x64.zip": "81ab04c38f9954afcd5f94107663ce912741cd2e9d3a86d23217bf4945537ca2",
+    "SHA256SUMS.txt": "c048141e1f6f61ff34059ee31f6d87437098f04582099ddc714888ea93356503"
   },
   "1.0": {
     "Dreamhild_1.0_Linux_x64.tar.gz": "eb009751643eb2ce751a7346f6d224403a36e38f0bbe71d697434ea62859af57",

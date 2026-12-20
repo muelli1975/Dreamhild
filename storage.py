@@ -294,18 +294,23 @@ class Store:
             for spec in CAT[key]:
                 if available_path(spec) is None:
                     missing[spec['path']] = spec
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            self.budget = dict(approved) if approved is not None else None
-            self.transfers = {}
-            try:
+        self.budget = dict(approved) if approved is not None else None
+        self.transfers = {}
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
                 for path, spec in missing.items():
                     self.transfers[path] = pool.submit(self._ensure_file, spec, allow_download=True)
-                yield
-            finally:
-                for task in self.transfers.values():
-                    task.cancel()
-                self.transfers = None
-                self.budget = None
+                try:
+                    yield
+                finally:
+                    for task in self.transfers.values():
+                        task.cancel()
+        finally:
+            # A running worker can still be waiting on another process's file lock.
+            # Keep its consent limits available until it has actually exited.
+            self.transfers = None
+            self.budget = None
+
 
     def ensure(self, key):
         with self.queue_missing([key]):
