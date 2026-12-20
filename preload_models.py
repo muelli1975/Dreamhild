@@ -336,7 +336,6 @@ class PreloadDialog(tk.Toplevel):
             body.configure(padx=0)
             self.images.configure(padx=0)
             self.upscalers.configure(padx=0)
-            self.images.grid_configure(padx=(0,4))
             first.grid_configure(padx=(0,2))
             # Release the width reserved before the catalogue padding was reduced.
             columns.grid_columnconfigure(1,minsize=0)
