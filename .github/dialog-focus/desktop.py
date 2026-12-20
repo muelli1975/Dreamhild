@@ -199,6 +199,9 @@ def run(repo,tag,parts):
             main=waitlook(find_main,55)
             if not main:raise RuntimeError('Kein Hauptfenster: '+repr([(winclass(w),title(w)) for w in windows(process.pid)]))
             time.sleep(1.0);user.ShowWindow(W.HWND(main),3);user.SetForegroundWindow(W.HWND(main));time.sleep(.55)
+            left,top,_,_=geometry(main)
+            user.SetCursorPos(left+20,top+14)
+            time.sleep(.8)
             snap(main,stem,'main',records)
             cache=None
             def scan():
@@ -218,7 +221,9 @@ def run(repo,tag,parts):
                     user.SetForegroundWindow(W.HWND(w));key(27);time.sleep(.3)
                 user.SetForegroundWindow(W.HWND(main))
             def area(slot,labels=(),hot=None,last=False):
-                if child():return
+                if child():
+                    unexpected=child()
+                    raise AssertionError(('unexpected window before '+slot,title(unexpected),geometry(unexpected),scans(unexpected)))
                 user.SetForegroundWindow(W.HWND(main))
                 if hot:key(hot)
                 elif not click(labels,last):notes.append((slot,'Bedienelement nicht erkannt'));return
