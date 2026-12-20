@@ -2,7 +2,7 @@ name: Verify and refresh Dreamhild 1.1 download dialogs
 on:
   push:
     branches: [main]
-    paths: ['download_view.py', 'progress_text.py', 'storage.py', 'tests/test_transfer_dialog.py', 'app.py', 'prompt_assistant.py', 'preload_models.py', '.github/workflows/download-dialogs.yml', 'tests/ui_review.py']
+    paths: ['download_view.py', 'progress_text.py', 'storage.py', 'tests/test_generation_models.py', 'tests/test_workflows.py', 'tests/test_transfer_dialog.py', 'app.py', 'prompt_assistant.py', 'preload_models.py', '.github/workflows/download-dialogs.yml', 'tests/ui_review.py']
 permissions:
   contents: read
 jobs:

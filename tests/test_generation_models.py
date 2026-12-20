@@ -22,7 +22,9 @@ class GenerationModels(TestCase):
         self.assertNotIn('ernie', MODELS)
         self.assertNotIn('ernie', EXAMPLES)
         self.assertFalse(any('ernie' in spec['path'].lower() for specs in CAT.values() for spec in specs))
+        from contextlib import nullcontext
         store = Mock()
+        store.queue_missing.return_value = nullcontext()
         store.ensure.side_effect=lambda key:[Path(spec['path']) for spec in CAT[key]]
         for key in NEW_MODELS:
             with self.subTest(key=key):
@@ -66,7 +68,9 @@ class GenerationModels(TestCase):
         self.assertTrue(MODEL_PAGES['ponyultra'].endswith('modelVersionId=1920896'))
         self.assertEqual(MODEL_NAMES['ponyultra'], 'PonyRealism-V23ULTRA')
         self.assertEqual(methods_for('ponyultra'), (*PROCEDURES, LATENT, LATENT_TWO_PASS, ULTIMATE, TURBO_BASE, TURBO))
+        from contextlib import nullcontext
         store = Mock()
+        store.queue_missing.return_value = nullcontext()
         store.ensure.return_value = [Path(spec['path'])]
         self.assertEqual(App.prepare(None,store,['ponyultra']), {'checkpoint':Path(spec['path'])})
         for w,h in sizes_for('ponyultra'):

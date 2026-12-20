@@ -49,7 +49,9 @@ class Workflows(unittest.TestCase):
         steps = {'z': 9, 'zanime': 8, 'schnell': 4, 'flux': 4,
                  'flux3': 16, 'qwen2512': 8, 'anima': 8}
         self.assertEqual(set(steps), set(DISTILLED))
+        from contextlib import nullcontext
         store = Mock()
+        store.queue_missing.return_value = nullcontext()
         store.ensure.side_effect = lambda key: [Path(s['path']) for s in storage.CAT[key]]
         for key in MODELS:
             w, h = sizes_for(key)[0]
