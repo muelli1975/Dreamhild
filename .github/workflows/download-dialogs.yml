@@ -152,6 +152,7 @@ jobs:
           gui=()
           if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a); fi
           "${gui[@]}" package/Dreamhild/runtime/python/bin/python3.12 -m unittest discover -s tests -q
+          "${gui[@]}" package/Dreamhild/runtime/python/bin/python3.12 tests/test_download_summary.py
       - name: Archive and extract into a fresh path with spaces
         run: |
           set -eu
