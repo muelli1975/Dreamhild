@@ -248,9 +248,10 @@ def run(repo,tag,parts):
                 cache=None
                 assert click(['Modelle vorab laden','Preload models','Download models in advance','Pre-download models','Download models']), scan()
                 dialog=waitlook(child,5);assert dialog
-                labels=scans(dialog)
-                select=position(labels,['Alle auswählen','Alle auswahlen','Select all'])
-                assert select,(title(dialog),labels)
+                def rendered_action():
+                    return position(scans(dialog),['Alle auswählen','Alle auswahlen','Select all'])
+                select=waitlook(rendered_action,30)
+                assert select,(title(dialog),geometry(dialog),scans(dialog))
                 xyclick(*select);time.sleep(.8)
                 snap(dialog,stem,'Vorabladen',records);close(dialog)
             if repo=='RestoRenate' or repo=='Dreamhild':
