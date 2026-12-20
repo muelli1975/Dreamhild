@@ -206,10 +206,11 @@ class PreloadDialog(tk.Toplevel):
         compact = bottom-top < 960 * scale or right-left < 1100 * scale
         # Reserve the status and action rows even on short screens or at high DPI.
         viewport = tk.Frame(self,bg=APP_BG)
-        viewport.pack(fill='both',expand=True,padx=14)
+        top_gap = 5 if compact else 12
+        viewport.pack(fill='both',expand=True,padx=14,pady=(top_gap,0))
         self.list_canvas = canvas = tk.Canvas(viewport,bg=APP_BG,highlightthickness=0,bd=0)
         canvas.pack(side='left',fill='both',expand=True)
-        body=tk.Frame(canvas,bg=APP_BG,pady=5 if compact else 12)
+        body=tk.Frame(canvas,bg=APP_BG)
         canvas.create_window(0,0,window=body,anchor='nw')
         self.images=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
         self.upscalers=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
@@ -321,7 +322,7 @@ class PreloadDialog(tk.Toplevel):
         self.bind('<Escape>',lambda _:self.destroy())
         self.bind('<Return>',lambda _:self.apply())
         self.update_idletasks()
-        limit = bottom-top-64-footer.winfo_reqheight()
+        limit = bottom-top-64-footer.winfo_reqheight()-top_gap
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
         scrollbar_width = bar.winfo_reqwidth()
         usable_width = right - left - 24 - 2*14
