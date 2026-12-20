@@ -210,6 +210,8 @@ class PreloadDialog(tk.Toplevel):
         def heading(panel,title):
             ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(0,4))
 
+        license_rows = []
+
         def options(panel,keys):
             for key in keys:
                 display=LABELS[key]
@@ -232,6 +234,7 @@ class PreloadDialog(tk.Toplevel):
                 note=tk.Label(row,bg=PANEL_BG,fg=MUTED,padx=6)
                 if compact:note.configure(pady=0,bd=0)
                 note.pack(side='right')
+                license_rows.append((control, note))
                 if key in excluded:
                     if key in BUNDLED_UPSCALERS:
                         try:
@@ -329,37 +332,20 @@ class PreloadDialog(tk.Toplevel):
         columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
         self.update_idletasks()
         width,height = body.winfo_reqwidth(),body.winfo_reqheight()
-        # A vertical scrollbar can make the otherwise fitting three-column view
-        # overflow by only a few pixels on a 1024 px Windows desktop. Tighten
-        # decorative padding once more before adding a horizontal scrollbar.
         if width + (scrollbar_width if height > limit else 0) > usable_width:
-            body.configure(padx=0)
-            self.images.configure(padx=0)
-            self.upscalers.configure(padx=0)
-            first.grid_configure(padx=(0,2))
-            # Release the width reserved before the catalogue padding was reduced.
+            # Give licences their own line when three side-by-side columns would
+            # crowd the model names. Keep the original text and link active.
+            body.configure(padx=10)
+            self.images.configure(padx=8)
+            self.upscalers.configure(padx=8)
+            first.grid_configure(padx=(0,16))
             columns.grid_columnconfigure(1,minsize=0)
             shared.configure(wraplength=1)
-            for note in self.notes.values():
-                note.configure(padx=0)
-            self.update_idletasks()
-            shared.configure(wraplength=second.winfo_reqwidth())
-            columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
-            self.update_idletasks()
-            width,height = body.winfo_reqwidth(),body.winfo_reqheight()
-        if width + (scrollbar_width if height > limit else 0) > usable_width and compact:
-            # Wrap licence text beside its model before resorting to horizontal scrolling.
-            excess = width + scrollbar_width - usable_width
-            columns.grid_columnconfigure(1,minsize=0)
-            shared.configure(wraplength=1)
-            limits = {panel: max(1,panel.winfo_reqwidth() - (excess + 2)//3 - 4)
-                      for panel in (first,second,self.upscalers)}
-            for note in self.notes.values():
-                row = note.master
-                control = row.winfo_children()[0]
-                available = limits[row.master] - control.winfo_reqwidth() - 3
-                if note.winfo_reqwidth() > available:
-                    note.configure(wraplength=max(36,available))
+            for control, note in license_rows:
+                control.pack_configure(side='top',anchor='w')
+                indent = control.cget('checkbox_width') + 6
+                note.configure(anchor='w',justify='left',padx=0)
+                note.pack_configure(side='top',anchor='w',padx=(indent,0),pady=(0,3))
             self.update_idletasks()
             shared.configure(wraplength=second.winfo_reqwidth())
             columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())

@@ -1247,6 +1247,13 @@ def check_interface():
             assert dialog.submit.winfo_ismapped()
             footer_y=dialog.submit.winfo_rooty()
             assert dialog.winfo_width() <= desktop_width
+            for note in dialog.notes.values():
+                control = note.master.winfo_children()[0]
+                if note.winfo_y() >= control.winfo_y()+control.winfo_height():
+                    assert note.winfo_x() > control.winfo_x()
+                else:
+                    assert control.winfo_x()+control.winfo_width() <= note.winfo_x()
+                assert note.winfo_width() >= note.winfo_reqwidth()
             if desktop_height >= 728:
                 assert dialog.list_canvas.xview() == (0.0, 1.0), (desktop_width, dialog.list_canvas.xview())
             if desktop_height >= 1000:
