@@ -189,6 +189,7 @@ class PreloadDialog(tk.Toplevel):
     def __init__(self, app, start, excluded=()):
         super().__init__(app.win,bg=APP_BG)
         self.withdraw()
+        download_view.refresh_download_caption(self)
         self.app, self.start = app, start
         self.title(tr('Modelle vorab laden …'))
         self.transient(app.win)
@@ -205,10 +206,10 @@ class PreloadDialog(tk.Toplevel):
         compact = bottom-top < 960 * scale or right-left < 1100 * scale
         # Reserve the status and action rows even on short screens or at high DPI.
         viewport = tk.Frame(self,bg=APP_BG)
-        viewport.pack(fill='both',expand=True)
+        viewport.pack(fill='both',expand=True,padx=14)
         self.list_canvas = canvas = tk.Canvas(viewport,bg=APP_BG,highlightthickness=0,bd=0)
         canvas.pack(side='left',fill='both',expand=True)
-        body=tk.Frame(canvas,bg=APP_BG,padx=14,pady=5 if compact else 12)
+        body=tk.Frame(canvas,bg=APP_BG,pady=5 if compact else 12)
         canvas.create_window(0,0,window=body,anchor='nw')
         self.images=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
         self.upscalers=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
@@ -323,9 +324,8 @@ class PreloadDialog(tk.Toplevel):
         limit = bottom-top-64-footer.winfo_reqheight()
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
         scrollbar_width = bar.winfo_reqwidth()
-        usable_width = right - left - 24
+        usable_width = right - left - 24 - 2*14
         if body.winfo_reqwidth() + (scrollbar_width if body.winfo_reqheight() > limit else 0) > usable_width:
-            body.configure(padx=4)
             self.images.configure(padx=4)
             self.upscalers.configure(padx=4)
             first.grid_configure(padx=(0,6))
@@ -341,19 +341,39 @@ class PreloadDialog(tk.Toplevel):
         self.update_idletasks()
         width,height = body.winfo_reqwidth(),body.winfo_reqheight()
         if width + (scrollbar_width if height > limit else 0) > usable_width:
-            # Give licences their own line when three side-by-side columns would
-            # crowd the model names. Keep the original text and link active.
-            body.configure(padx=10)
-            self.images.configure(padx=8)
-            self.upscalers.configure(padx=8)
-            first.grid_configure(padx=(0,16))
+            # Fit the three columns to the usable width. Only move a licence
+            # below its model when the two labels do not fit on the same row.
             columns.grid_columnconfigure(1,minsize=0)
             shared.configure(wraplength=1)
+            self.update_idletasks()
+            panels = (first, second, self.upscalers)
+            natural = {p: p.winfo_reqwidth() for p in panels}
+            minimum = {p: 0 for p in panels}
             for control, note in license_rows:
-                control.pack_configure(side='top',anchor='w')
+                panel = control.master.master
                 indent = control.cget('checkbox_width') + 6
-                note.configure(anchor='w',justify='left',padx=0)
-                note.pack_configure(side='top',anchor='w',padx=(indent,0),pady=(0,3))
+                minimum[panel] = max(minimum[panel], control.winfo_reqwidth(),
+                                     indent + note.winfo_reqwidth())
+            pane_padding = 2 * int(self.upscalers.cget('padx'))
+            natural[self.upscalers] -= pane_padding
+            available = sum(natural.values()) + usable_width - body.winfo_reqwidth() - scrollbar_width
+            slack = sum(max(0,natural[p]-minimum[p]) for p in panels)
+            excess = max(0, sum(natural.values())-available)
+            widths = natural.copy()
+            if slack:
+                for panel in panels:
+                    shrinkable = max(0, natural[panel] - minimum[panel])
+                    reduction = (excess * shrinkable + slack - 1) // slack
+                    widths[panel] = max(minimum[panel], natural[panel] - reduction)
+            for control, note in license_rows:
+                panel = control.master.master
+                if control.winfo_reqwidth()+note.winfo_reqwidth()+6 <= widths[panel]:
+                    note.pack_configure(padx=(6,0))
+                else:
+                    control.pack_configure(side='top',anchor='w')
+                    indent = control.cget('checkbox_width') + 6
+                    note.configure(anchor='w',justify='left',padx=0)
+                    note.pack_configure(side='top',anchor='w',padx=(indent,0),pady=(0,2))
             self.update_idletasks()
             shared.configure(wraplength=second.winfo_reqwidth())
             columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
