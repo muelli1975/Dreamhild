@@ -89,3 +89,8 @@ Record intermediate cleanup and development milestones as source commits on the 
 Keep layout, focus, scrollbar appearance and verification details out of public release notes.
 
 Compare against the previous public release, including published updates to it. Describe what people can now do and which visible problems were fixed, in German first and English second, in the same file, docs/releases/<version>.md. Use this file for the public release description. Record workflow parameters, tile sizes and individual preset settings in the technical documentation. Keep those details out of release notes unless Christoph explicitly requests them.
+
+## Native package checks before release
+
+Run the packaged application on every offered operating system and architecture. The first visible window must have its final geometry and controls. Use the existing release workflow to stage final archives, test them on native desktops and publish those same bytes only after every check succeeds. Apply this dependency to new release and package replacement workflows as well.
+Check both the default and custom system prompt in the packaged assistant. The selected row must display the gold checkmark and the previous row must clear it.

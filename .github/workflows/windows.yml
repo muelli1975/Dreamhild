@@ -210,40 +210,125 @@ jobs:
             if (Test-Path $file) { Get-Content $file -Tail 80 }
           }
 
-  publish-windows-1-0:
+  publish-windows-1-0-archives:
     if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-1.0-windows]')
-    needs: [portable, restoration, two-pass, live-chat, amd-runtime]
+    needs:
+    - portable
+    - restoration
+    - two-pass
+    - live-chat
+    - amd-runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_name: desktop-input-publish-windows-1-0-${{ github.run_attempt }}
+      matrix: ${{ steps.archives.outputs.matrix }}
+      sha256: ${{ steps.archives.outputs.sha256 }}
+      bundle: ${{ steps.handoff.outputs.artifact-id }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: Dreamhild_1.0_Windows_x64
+        path: release
+    - name: Verify the release payload and create SHA256SUMS
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd release
+        test -s Dreamhild_1.0_Windows_x64.zip
+        unzip -tq Dreamhild_1.0_Windows_x64.zip
+        sha256sum Dreamhild_1.0_Windows_x64.zip > SHA256SUMS.txt
+        sha256sum -c SHA256SUMS.txt
+    - name: Stage the final release archives
+      id: archives
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: stage
+        app: Dreamhild
+        packages: release
+        roots: release
+    - name: Keep the exact release input
+      id: handoff
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-input-publish-windows-1-0-${{ github.run_attempt }}
+        path: .release-ui/handoff.tar
+        include-hidden-files: true
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+  publish-windows-1-0-desktop:
+    needs: publish-windows-1-0-archives
+    if: needs.publish-windows-1-0-archives.outputs.bundle != ''
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.publish-windows-1-0-archives.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.publish-windows-1-0-archives.outputs.artifact_name }}
+        path: .release-ui
+    - uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: native
+        app: Dreamhild
+        target: ${{ matrix.target }}
+        sha256: ${{ needs.publish-windows-1-0-archives.outputs.sha256 }}
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-evidence-publish-windows-1-0-${{ matrix.target }}-${{ github.run_attempt }}
+        path: desktop-evidence
+        if-no-files-found: error
+        retention-days: 7
+  publish-windows-1-0:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+    needs:
+    - portable
+    - restoration
+    - two-pass
+    - live-chat
+    - amd-runtime
+    - publish-windows-1-0-archives
+    - publish-windows-1-0-desktop
+    if: success() && needs.publish-windows-1-0-desktop.result == 'success'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: Dreamhild_1.0_Windows_x64
-          path: release
-      - name: Verify the release payload and create SHA256SUMS
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release
-          test -s Dreamhild_1.0_Windows_x64.zip
-          unzip -tq Dreamhild_1.0_Windows_x64.zip
-          sha256sum Dreamhild_1.0_Windows_x64.zip > SHA256SUMS.txt
-          sha256sum -c SHA256SUMS.txt
-      - name: Publish the verified Windows release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if gh release view v1.0 --json tagName >/dev/null 2>&1; then
-            echo "v1.0 already exists; refusing to overwrite an existing release."
-            exit 1
-          fi
-          gh release create v1.0 --target "$GITHUB_SHA" --title "Dreamhild 1.0" --draft --notes-file docs/releases/1.0.md release/Dreamhild_1.0_Windows_x64.zip release/SHA256SUMS.txt
-          gh release view v1.0 --json assets,isDraft,tagName | jq -e '.isDraft and .tagName == "v1.0" and ([.assets[] | select(.size > 0) | .name] | sort == ["Dreamhild_1.0_Windows_x64.zip","SHA256SUMS.txt"])'
-          gh release edit v1.0 --draft=false --latest
-          gh release view v1.0 --json url,isDraft,assets | jq -e 'if .isDraft then error("Release is still draft") else .url end'
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.publish-windows-1-0-archives.outputs.artifact_name }}
+        path: .release-ui
+    - name: Restore the archives that passed native checks
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: restore
+        app: Dreamhild
+        sha256: ${{ needs.publish-windows-1-0-archives.outputs.sha256 }}
+    - name: Publish the verified Windows release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        if gh release view v1.0 --json tagName >/dev/null 2>&1; then
+          echo "v1.0 already exists; refusing to overwrite an existing release."
+          exit 1
+        fi
+        gh release create v1.0 --target "$GITHUB_SHA" --title "Dreamhild 1.0" --draft --notes-file docs/releases/1.0.md release/Dreamhild_1.0_Windows_x64.zip release/SHA256SUMS.txt
+        gh release view v1.0 --json assets,isDraft,tagName | jq -e '.isDraft and .tagName == "v1.0" and ([.assets[] | select(.size > 0) | .name] | sort == ["Dreamhild_1.0_Windows_x64.zip","SHA256SUMS.txt"])'
+        gh release edit v1.0 --draft=false --latest
+        gh release view v1.0 --json url,isDraft,assets | jq -e 'if .isDraft then error("Release is still draft") else .url end'
+
