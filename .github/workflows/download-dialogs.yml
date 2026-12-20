@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   portable:
+    if: contains(github.event.head_commit.message, '[download-release]')
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -61,6 +62,7 @@ jobs:
           retention-days: 7
           compression-level: 0
   native:
+    if: contains(github.event.head_commit.message, '[download-release]')
     strategy:
       fail-fast: false
       matrix:
