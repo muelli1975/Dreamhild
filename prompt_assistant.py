@@ -19,6 +19,7 @@ from dreamhild_workflows import DISTILLED, MODELS
 
 from assistant_backend import complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, exclusive
+from selection_menu import SelectionMenu
 from theme import (APP_BG, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
                    BORDER, MUTED, attach_text_menu, attach_tooltip, checkbox, prompt_editor)
 
@@ -133,7 +134,8 @@ class PromptAssistant(tk.Toplevel):
         self.system_label = tk.StringVar(self)
         self.system_button = ttk.Menubutton(options, textvariable=self.system_label, style='Input.TMenubutton')
         self.system_button.grid(row=1, column=1, columnspan=3, sticky='ew', pady=(4,0))
-        self.system_menu = tk.Menu(self.system_button, tearoff=False, postcommand=self.build_system_menu,
+        self.system_choice = tk.BooleanVar(self, value=self.app.use_system_prompt)
+        self.system_menu = SelectionMenu(self.system_button, self.system_choice, tearoff=False, postcommand=self.build_system_menu,
                                    background=SECONDARY_BG, foreground=TEXT, activebackground=HOVER_BG,
                                    activeforeground=TEXT)
         self.system_button.configure(menu=self.system_menu)
@@ -269,14 +271,14 @@ class PromptAssistant(tk.Toplevel):
 
     def build_system_menu(self):
         menu = self.system_menu
-        menu.delete(0, 'end')
+        menu.clear_entries()
         path = self.app.system_prompt_file()
-        self.system_choice = tk.BooleanVar(self, value=self.app.use_system_prompt)
-        menu.add_radiobutton(label=tr('Dreamhild-Standard'), variable=self.system_choice, value=False,
-                             command=lambda: self.choose_system_prompt(path, False))
+        self.system_choice.set(self.app.use_system_prompt)
+        menu.add_choice(tr('Dreamhild-Standard'), False,
+                        lambda: self.choose_system_prompt(path, False), menu=menu)
         if path:
-            menu.add_radiobutton(label=path.name, variable=self.system_choice, value=True,
-                                 command=lambda: self.choose_system_prompt(path, True))
+            menu.add_choice(path.name, True, lambda: self.choose_system_prompt(path, True), menu=menu)
+        menu.update_marks()
         menu.add_separator()
         if path:
             menu.add_command(label=tr('Eigenen Systemprompt aus der Liste entfernen'),

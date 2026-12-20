@@ -2489,6 +2489,10 @@ class App:
 
 def main():
     win=tk.Tk()
+    win.withdraw()
+    if sys.platform.startswith("linux"):
+        win.update_idletasks()
+    win.attributes("-alpha", 0.0)
     if sys.platform == "win32":
         win.iconbitmap(default=str(RES/"assets/dreamhild.ico"))
         set_program_icon(win)
@@ -2507,12 +2511,29 @@ def main():
     try:
         while run_window(win):
             win = tk.Tk()
+            win.withdraw()
+            if sys.platform.startswith("linux"):
+                win.update_idletasks()
+            win.attributes("-alpha", 0.0)
     finally:
         lock.close()
 
 
 def run_window(win):
     app=App(win)
+    win.update_idletasks()
+    win.deiconify()
+    win.update()
+    if sys.platform.startswith("linux"):
+        if not win.winfo_viewable():
+            win.wait_visibility()
+        painted = tk.BooleanVar(master=win)
+        win.after_idle(lambda: win.after(32, painted.set, True))
+        win.wait_variable(painted)
+        win.update_idletasks()
+    if win.tk.call("info", "commands", str(win)):
+        win.update_idletasks()
+        win.attributes("-alpha", 1.0)
     if '--smoke-test' in sys.argv:
         def smoke():
             from looks import Look, apply_look
