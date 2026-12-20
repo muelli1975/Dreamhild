@@ -846,7 +846,7 @@ class PromptAssistant(tk.Toplevel):
             try:
                 runtime = self.app.assistant_runtime
                 model = custom or ROOT / CAT[key][0]['path']
-                exe = None if missing else runtime.running_server(model,device)
+                exe = None if rows else runtime.running_server(model,device)
                 if exe is None:
                     exe, standard = prepare_assistant(Store(status,self.cancel), key)
                     model = custom or standard
