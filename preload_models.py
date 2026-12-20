@@ -1,4 +1,5 @@
 """Model selection and independent model downloads, following RestoRenate and Scalerina."""
+from dialog_buttons import DialogButton
 import download_view
 from language import tr
 from pathlib import Path
@@ -317,10 +318,10 @@ class PreloadDialog(tk.Toplevel):
                 attach_tooltip(line,lambda:fill(self.total.get(),80) if self.errors else '')
         actions=tk.Frame(footer,bg=APP_BG)
         actions.pack(fill='x')
-        ttk.Button(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
-        ttk.Button(actions,text=tr('Auswahl leeren'),command=lambda:self.select_all(False)).pack(side='left',padx=6)
-        cancel=ttk.Button(actions,text=tr('Abbrechen'),command=self.destroy)
-        self.submit=ttk.Button(actions,text=tr('Vorab laden'),style='Primary.TButton',command=self.apply)
+        DialogButton(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
+        DialogButton(actions,text=tr('Auswahl leeren'),command=lambda:self.select_all(False)).pack(side='left',padx=6)
+        cancel=DialogButton(actions,text=tr('Abbrechen'),command=self.destroy)
+        self.submit=DialogButton(actions,text=tr('Vorab laden'),style='Primary.TButton',command=self.apply)
         self.submit.pack(side='right')
         cancel.pack(side='right',padx=6)
         self.bind('<Escape>',lambda _:self.destroy())
@@ -567,9 +568,9 @@ class ModelDownloads:
         self.detail.grid(row=2,column=0,sticky='ew')
         actions=tk.Frame(win,bg=APP_BG)
         actions.pack(fill='x',pady=(8,0))
-        self.hide=ttk.Button(actions,text=tr('Ausblenden'),command=self.dismiss)
+        self.hide=DialogButton(actions,text=tr('Ausblenden'),command=self.dismiss)
         self.hide.pack(side='left')
-        self.stop=ttk.Button(actions,text=tr('Abbrechen'),command=self.abort)
+        self.stop=DialogButton(actions,text=tr('Abbrechen'),command=self.abort)
         self.stop.pack(side='right',padx=6)
         self.app.preload_button.configure(text=tr('Modelldownloads …'))
         def work():
