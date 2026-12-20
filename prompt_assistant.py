@@ -11,7 +11,8 @@ from tempfile import NamedTemporaryFile
 from queue import Queue, Empty
 from threading import Event, Thread
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
+import app_dialogs as messagebox
 
 from dreamhild_workflows import DISTILLED, MODELS
 
@@ -612,7 +613,7 @@ class PromptAssistant(tk.Toplevel):
         if self.working:
             return
         if (self.turns or self.drafts or self.entry.get('1.0','end-1c')) and not messagebox.askyesno(
-                tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self):
+                tr('Neuer Chat'), tr('Den gemeinsamen Chat und alle aktuellen Entwürfe verwerfen?'), parent=self, language=self.app.language, action=('Neuen Chat beginnen', 'Start new chat')):
             return
         self.include_prompt.set(False)
         self.follow_reply = False

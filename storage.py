@@ -12,6 +12,7 @@ import shutil
 import ssl
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import Lock
 import tempfile
@@ -146,6 +147,9 @@ class Store:
         self.progress = progress or (lambda value: None)
         self.status = status
         self.event = event
+        self.approve_extra = None
+        self.budget = None
+        self.transfers = None
         self.receipts = ROOT / 'work/verified.json'
         self.verified = load_json(self.receipts, {})
         if not isinstance(self.verified, dict):
@@ -250,24 +254,66 @@ class Store:
             raise OSError(tr('Die heruntergeladene Datei hat eine andere SHA-256-Prüfsumme: ') + path.name)
         return self.finish_download(part, path)
 
+    def _ensure_file(self, spec, *, allow_download):
+        check(self.event)
+        with exclusive(spec['sha256'], self.event):
+            existing = available_path(spec)
+            if existing is not None:
+                if self.verify(existing, spec):
+                    return existing
+                raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', existing.name))
+            if self.budget is not None:
+                part = Path(str(ROOT/spec['path']) + '.part')
+                written = part.stat().st_size if part.is_file() else 0
+                needed = spec['size'] - written if written <= spec['size'] else spec['size']
+                if needed > self.budget.get(spec['path'], -1):
+                    if not self.approve_extra or not self.approve_extra(spec['path'], needed):
+                        raise Cancelled(tr('Vorgang gestoppt.'))
+                    self.budget[spec['path']] = needed
+                allow_download = True
+            if not allow_download:
+                raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', Path(spec['path']).name))
+            self.status(tr('{} wird heruntergeladen …', Path(spec['path']).name))
+            try:
+                return self.download(spec)
+            except (OSError, ValueError) as exc:
+                TechnicalLog(ROOT/'logs/setup.log').write(f'{time.ctime()} {Path(spec["path"]).name}: {exc}\n')
+                raise
+
+    @contextmanager
+    def queue_missing(self, keys, approved=None):
+        """One transfer worker shares file locks and receipts with local verification."""
+        if self.transfers is not None:
+            yield
+            return
+        missing = {}
+        for key in keys:
+            if key in RUNTIMES.values() and (UNIX_RUNTIME or runtime_ready(key)):
+                continue
+            for spec in CAT[key]:
+                if available_path(spec) is None:
+                    missing[spec['path']] = spec
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            self.budget = dict(approved) if approved is not None else None
+            self.transfers = {}
+            try:
+                for path, spec in missing.items():
+                    self.transfers[path] = pool.submit(self._ensure_file, spec, allow_download=True)
+                yield
+            finally:
+                for task in self.transfers.values():
+                    task.cancel()
+                self.transfers = None
+                self.budget = None
+
     def ensure(self, key):
-        paths = []
-        for spec in CAT[key]:
-            check(self.event)
-            with exclusive(spec['sha256'],self.event):
-                existing = available_path(spec)
-                if existing and self.verify(existing, spec):
-                    paths.append(existing)
-                elif existing:
-                    raise ValueError(tr('Prüfsumme oder Größe stimmt nicht: {}', existing.name))
-                else:
-                    self.status(tr('{} wird heruntergeladen …', Path(spec['path']).name))
-                    try:
-                        paths.append(self.download(spec))
-                    except (OSError, ValueError) as exc:
-                        TechnicalLog(ROOT/'logs/setup.log').write(f'{time.ctime()} {Path(spec["path"]).name}: {exc}\n')
-                        raise
-        return paths
+        with self.queue_missing([key]):
+            paths = {}
+            for spec in CAT[key]:
+                if spec['path'] not in self.transfers:
+                    paths[spec['path']] = self._ensure_file(spec, allow_download=False)
+            return [paths[spec['path']] if spec['path'] in paths else
+                    self.transfers[spec['path']].result() for spec in CAT[key]]
 
     def command(self, args):
         with start_logged(ROOT/'logs/setup.log', [str(x) for x in args], creationflags=NO_WINDOW) as p:
