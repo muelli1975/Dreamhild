@@ -57,6 +57,30 @@ class TransferTests(unittest.TestCase):
                 self.assertEqual((root/'missing.bin').read_bytes(), payload)
             server.shutdown()
 
+    def test_consent_survives_queue_shutdown(self):
+        from concurrent.futures import ThreadPoolExecutor
+        entered, exiting = Event(), Event()
+        budgets = []
+        class Pool(ThreadPoolExecutor):
+            def shutdown(self, *args, **kwargs):
+                exiting.set()
+                super().shutdown(*args, **kwargs)
+        with tempfile.TemporaryDirectory() as temp, patch.object(storage, 'ROOT', Path(temp)):
+            store = storage.Store(lambda _: None, Event())
+            def wait_on_owner(*args, **kwargs):
+                entered.set()
+                if exiting.wait(5):
+                    budgets.append(store.budget)
+            specs = [dict(path='missing.bin', size=10)]
+            with (patch.dict(storage.CAT, test=specs), patch.object(storage, 'ThreadPoolExecutor', Pool),
+                  patch.object(store, '_ensure_file', wait_on_owner)):
+                with self.assertRaisesRegex(ValueError, 'local read failed'):
+                    with store.queue_missing(['test'], {}):
+                        self.assertTrue(entered.wait(5))
+                        raise ValueError('local read failed')
+            self.assertEqual(budgets, [{}])
+            self.assertIsNone(store.budget)
+
     def test_progress_geometry(self):
         root = tk.Tk()
         try:
