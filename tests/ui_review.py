@@ -29,7 +29,39 @@ def window_icon(window):
     get_class = user.GetClassLongPtrW
     get_class.argtypes = [wintypes.HWND, ctypes.c_int]
     get_class.restype = ctypes.c_size_t
-    return query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14)
+    import struct
+    icon = query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14)
+    assert icon, window
+    # Tk may load the same ICO into separate native handles for each window.
+    gdi = ctypes.windll.gdi32
+    handle = wintypes.HANDLE
+    def function(dll, name, args, restype):
+        f = getattr(dll, name)
+        f.argtypes, f.restype = args, restype
+        return f
+    create_dc = function(gdi, 'CreateCompatibleDC', [handle], handle)
+    create_bmp = function(gdi, 'CreateDIBSection', [handle,ctypes.c_void_p,wintypes.UINT,
+                          ctypes.POINTER(ctypes.c_void_p),handle,wintypes.DWORD], handle)
+    select = function(gdi, 'SelectObject', [handle,handle], handle)
+    draw = function(user, 'DrawIconEx', [handle,ctypes.c_int,ctypes.c_int,handle,ctypes.c_int,
+                    ctypes.c_int,wintypes.UINT,handle,wintypes.UINT], wintypes.BOOL)
+    dc = create_dc(None)
+    header = ctypes.create_string_buffer(struct.pack('<IiiHHIIiiII',40,32,-32,1,32,0,0,0,0,0,0))
+    data = ctypes.c_void_p()
+    bitmap = create_bmp(dc, header, 0, ctypes.byref(data), None, 0)
+    assert dc and bitmap and data.value
+    old = select(dc, bitmap)
+    try:
+        ctypes.memset(data, 0, 32*32*4)
+        assert draw(dc,0,0,icon,32,32,0,None,3)
+        gdi.GdiFlush()
+        pixels = ctypes.string_at(data, 32*32*4)
+        assert any(pixels)
+        return pixels
+    finally:
+        select(dc, old)
+        function(gdi, 'DeleteObject', [handle], wintypes.BOOL)(bitmap)
+        function(gdi, 'DeleteDC', [handle], wintypes.BOOL)(dc)
 
 
 def snapshot(win, dest):
@@ -684,7 +716,9 @@ def check_cancel_prompt_focus(app, win):
 
 
 def check_interface():
+    from titlebar import set_program_icon
     win = tk.Tk()
+    set_program_icon(win)
     app = App(win)
     app.change_language('de')
     folder = Path('work/ui')
