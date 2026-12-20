@@ -302,7 +302,7 @@ class PreloadDialog(tk.Toplevel):
         self.shared_runtime.set(max(map(self.runtime_text,states),key=measure))
         footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
         footer.pack(fill='x')
-        self.download_list = download_view.DownloadList(footer, app.language)
+        self.download_list = download_view.PreloadDownloadList(footer, app.language)
         self.download_list.pack(fill='x', pady=(0, 3))
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
@@ -325,7 +325,7 @@ class PreloadDialog(tk.Toplevel):
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
         scrollbar_width = bar.winfo_reqwidth()
         usable_width = right - left - 24 - 2*14
-        if body.winfo_reqwidth() + (scrollbar_width if body.winfo_reqheight() > limit else 0) > usable_width:
+        if body.winfo_reqwidth() + scrollbar_width > usable_width:
             self.images.configure(padx=4)
             self.upscalers.configure(padx=4)
             first.grid_configure(padx=(0,6))
@@ -340,7 +340,7 @@ class PreloadDialog(tk.Toplevel):
         columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
         self.update_idletasks()
         width,height = body.winfo_reqwidth(),body.winfo_reqheight()
-        if width + (scrollbar_width if height > limit else 0) > usable_width:
+        if width + scrollbar_width > usable_width:
             # Fit the three columns to the usable width. Only move a licence
             # below its model when the two labels do not fit on the same row.
             columns.grid_columnconfigure(1,minsize=0)
@@ -379,21 +379,21 @@ class PreloadDialog(tk.Toplevel):
             columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
             self.update_idletasks()
             width,height = body.winfo_reqwidth(),body.winfo_reqheight()
-        if width + (scrollbar_width if height > limit else 0) > usable_width:
+        if width + scrollbar_width > usable_width:
             horizontal = ttk.Scrollbar(viewport, orient='horizontal', command=canvas.xview)
             horizontal.pack(side='bottom', fill='x', before=canvas)
             canvas.configure(xscrollcommand=horizontal.set)
             limit -= horizontal.winfo_reqheight()
-            usable_width -= scrollbar_width if height > limit else 0
+            usable_width -= scrollbar_width
         canvas.configure(width=min(width,max(1,usable_width)),height=min(height,max(1,limit)),
                          scrollregion=(0,0,width,height))
-        if height > limit:
-            bar.pack(side='right',fill='y')
-            canvas.configure(yscrollcommand=bar.set,yscrollincrement=1)
-            self.bind('<MouseWheel>',lambda e:canvas.yview_scroll(-50 if e.delta>0 else 50,'units'))
-            if self.tk.call('tk','windowingsystem')=='x11':
-                self.bind('<Button-4>',lambda _:canvas.yview_scroll(-50,'units'))
-                self.bind('<Button-5>',lambda _:canvas.yview_scroll(50,'units'))
+        bar.pack(side='right',fill='y')
+        canvas.configure(yscrollcommand=bar.set,yscrollincrement=1)
+        self.bind('<MouseWheel>',lambda e:canvas.yview_scroll(-50 if e.delta>0 else 50,'units'))
+        if self.tk.call('tk','windowingsystem')=='x11':
+            self.bind('<Button-4>',lambda _:canvas.yview_scroll(-50,'units'))
+            self.bind('<Button-5>',lambda _:canvas.yview_scroll(50,'units'))
+        self.download_list.share_space(canvas, bar, limit)
         self.shared_runtime.set('')
         self.update_idletasks()
         width,height = self.winfo_reqwidth(),self.winfo_reqheight()
