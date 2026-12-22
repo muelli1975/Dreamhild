@@ -2783,7 +2783,10 @@ def check_interface():
             assert graph['20']['inputs']['model_name']=='ultra.pth'
             assert all(v['class_type']!='KSampler' for v in graph.values())
             portrait=dict(base_recipe,width=512,height=768)
-            app.accept_base((Path('portrait.png'),portrait,1),Image.new('RGB',(512,768)))
+            portrait_path = Path(temp)/'portrait.png'
+            portrait_image = Image.new('RGB',(512,768))
+            portrait_image.save(portrait_path)
+            app.accept_base((portrait_path,portrait,1),portrait_image)
             large=Image.new('RGB',(1024,1536),'green')
             large.save(hires)
             app.accept_variant((hires,dict(portrait,method=SD15_LATENT),1),large)

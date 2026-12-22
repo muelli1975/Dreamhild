@@ -1580,8 +1580,7 @@ class App:
         self.series = series
         self.queue_paused = False
         self.job_keys = series.keys
-        self.run(lambda store: series.render(store, series), play_sound=True)
-        self.job_source = series.source
+        self.run(lambda store: series.render(store, series), play_sound=True, source=series.source)
         self.update_queue()
 
     def advance_queue(self, kind, message):
@@ -2299,11 +2298,11 @@ class App:
         else:
             self.start_series(series)
 
-    def run(self,work, *, after_work=None, play_sound=False):
+    def run(self,work, *, after_work=None, play_sound=False, source=None):
         self.after_work = after_work
         self.play_on_finish = play_sound
         # A selection change must never change the source of a running job.
-        self.job_source = (self.base, self.base_image)
+        self.job_source = source if source is not None else (self.base, self.base_image)
         self.follow_latest = True
         self.busy=True;self.cancel.clear()
         if self.assistant is not None:
