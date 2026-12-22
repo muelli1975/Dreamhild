@@ -333,6 +333,32 @@ def check_queue_display(app):
     try:
         win.geometry('+5+30')
         app.change_language('de')
+        settle()
+        def find_paths(parent):
+            for control in parent.winfo_children():
+                if isinstance(control, ttk.Entry) and control.cget('style') == 'Path.TEntry':
+                    yield control
+                yield from find_paths(control)
+        path, = list(find_paths(win))
+        assert path.instate(['readonly']) and not path.tk.getboolean(path.cget('takefocus'))
+        previous, following = path.tk_focusPrev(), path.tk_focusNext()
+        assert previous.tk_focusNext() is following and following.tk_focusPrev() is previous
+        for start, key, target in ((previous, '<Tab>', following), (following, '<Shift-Tab>', previous)):
+            start.focus_force()
+            settle(.05)
+            start.event_generate(key)
+            settle(.1)
+            assert win.focus_get() is target, (key, win.focus_get(), target)
+        assert path.get()
+        path.event_generate('<Button-1>', x=5, y=7)
+        path.event_generate('<ButtonRelease-1>', x=5, y=7)
+        path.selection_range(0, 'end')
+        path.event_generate('<<Copy>>')
+        settle(.05)
+        assert win.clipboard_get() == path.get()
+        path.selection_clear()
+        win.focus_set()
+        print('Read-only output path: Tab, Shift-Tab and copy passed', flush=True)
         # Catch a visible placeholder from construction onward, even before the
         # title or the icon has been assigned to the newly created toplevel.
         import tkinter as tk
