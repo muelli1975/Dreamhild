@@ -226,6 +226,7 @@ class App:
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
         self.summary=tk.StringVar()
+        self.queue_summary = tk.StringVar(win, value=tr('Warteschlange leer'))
         self.caption=tk.StringVar()
         self.prompt_model = 'jug'
         self.model=tk.StringVar(value=MODELS[self.prompt_model])
@@ -551,8 +552,10 @@ class App:
                                     lambda: self.submit(self.single_upscale(), append=True),lock=False)
         self.append_button.grid(row=2,column=0,sticky='ew',pady=(4,0))
         self.append_button.state(['disabled'])
-        button(actions,tr('Warteschlange …'),self.open_queue,lock=False).grid(
-            row=2,column=1,sticky='ew',padx=(5,0),pady=(4,0))
+        self.queue_button = button(actions,tr('Warteschlange …'),self.open_queue,lock=False)
+        self.queue_button.grid(row=2,column=1,sticky='ew',padx=(5,0),pady=(4,0))
+        ttk.Label(actions,textvariable=self.queue_summary).grid(
+            row=3,column=0,columnspan=2,sticky='w',pady=(3,0))
         right = tk.Frame(body,bg=PANEL,padx=preview_padding,pady=8)
         right.grid(row=0,column=1,sticky='nsew')
         right.columnconfigure(0,weight=1)
@@ -809,6 +812,7 @@ class App:
         if self.assistant is not None:
             self.assistant.update_language()
         self.preloader.update_language()
+        self.update_queue()
         self.status.set(tr('Bereit'))
         self.persist()
 
@@ -1568,11 +1572,23 @@ class App:
 
     def open_queue(self):
         if self.queue_window and self.queue_window.window.winfo_exists():
+            self.queue_window.refresh()
+            self.queue_window.window.deiconify()
             self.queue_window.window.lift()
         else:
             self.queue_window = QueueWindow(self)
 
     def update_queue(self):
+        if self.series is None:
+            summary = tr('Warteschlange leer')
+        elif self.cancel.is_set():
+            summary = tr('Abbruch läuft …')
+        else:
+            count = len(self.waiting)
+            waiting = tr('1 wartet') if count == 1 else tr('{} warten', count)
+            active = tr('1 pausiert') if self.queue_paused else tr('1 läuft')
+            summary = f'{active} · {waiting}'
+        self.queue_summary.set(summary)
         if self.queue_window and self.queue_window.window.winfo_exists():
             self.queue_window.refresh()
 
@@ -2031,7 +2047,7 @@ class App:
         if not self.busy:
             self.start.configure(text=tr('Skalieren' if single else 'Start'),state='disabled' if error else 'normal')
         if self.busy:
-            self.append_button.configure(state='normal' if self.series and not error and not self.cancel.is_set() else 'disabled')
+            self.append_button.configure(state='normal' if self.series and not self.cancel.is_set() else 'disabled')
         ordinary = ordinary_method(method)
         separate_output = method in (*HIRES_SIZES,PROCEDURES[2])
         if target or shared_targets:
@@ -2119,8 +2135,19 @@ class App:
             yield
 
     def submit(self,reuse,*,prompts=None,append=False):
-        if self.closing or (reuse and not self.base):return
-        if self.busy and (not append or self.series is None or self.cancel.is_set()):return
+        def reject(reason):
+            self.status.set(reason)
+            if append:
+                messagebox.showinfo(tr('Auftrag nicht angehängt'), reason, parent=self.win)
+
+        if self.closing:
+            return
+        if reuse and not self.base:
+            return reject(tr('Zuerst ein Bild generieren oder öffnen.'))
+        if self.busy and not append:
+            return
+        if append and (not self.series or self.cancel.is_set()):
+            return reject(tr('Zum Anhängen muss eine Serie laufen oder pausiert sein.'))
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
             if self.single_upscale():
@@ -2132,7 +2159,8 @@ class App:
         else:
             subject=prompts[0] if prompts else self.prompt.get('1.0','end-1c')
             if not subject.strip():
-                self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set();self.status.set(tr('Bitte einen positiven Prompt eingeben.'));return
+                self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set()
+                return reject(tr('Bitte einen positiven Prompt eingeben.'))
             key=identity(MODELS,self.model.get())
             value=self.seed.get().strip()
             seed=parse_seed(value)
@@ -2152,15 +2180,14 @@ class App:
         single = reuse and self.single_upscale()
         if not single:
             if recipe.get('model') not in self.available_models:
-                self.status.set(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
-                return
-            if method not in methods_for(recipe['model']):return
+                return reject(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
+            if method not in methods_for(recipe['model']):
+                return reject(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
         source_size=recipe['width'],recipe['height']
         try:
             exact=self.upscale_size(source_size) if method not in BASE_METHODS else None
         except ValueError as exc:
-            self.status.set(str(exc))
-            return
+            return reject(str(exc))
         height=exact[1] if exact else self.output_height(source_size)
         supported = recipe.get('model') in DETAIL_MODELS and not UNIX_RUNTIME
         detail, feet = self.detail.get() and supported, self.feet.get() and supported
@@ -2289,8 +2316,10 @@ class App:
         series = Series(recipe.get('checkpoint') or tr('Einzelbild'), subjects[0], len(jobs),
                         job_keys, source, process)
         # Consent dialogs run a nested Tk loop. The previous series may have finished.
-        if self.closing or (append and self.cancel.is_set()):
+        if self.closing:
             return
+        if append and self.cancel.is_set():
+            return reject(tr('Die Warteschlange wurde abgebrochen.'))
         self.persist()
         if self.busy:
             self.waiting.append(series)
@@ -2634,7 +2663,7 @@ def run_window(win):
         win.attributes("-alpha", 1.0)
     if '--queue-package-check' in sys.argv:
         from queue_package_check import check_package
-        win.after(250,lambda: check_package(app, SIZE_LABELS))
+        win.after(250,lambda: check_package(app, SIZE_LABELS, 2 if '--short-series' in sys.argv else 20))
     if '--smoke-test' in sys.argv:
         def smoke():
             from looks import Look, apply_look

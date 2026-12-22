@@ -491,5 +491,14 @@
   "Auftrag anhängen": "Add to queue",
   "Warteschlange …": "Queue …",
   "Auftrag entfernen": "Remove job",
-  "Ein angehängter Auftrag übernimmt den aktuellen Entwurf einschließlich PNG-Einstellungen. Nach dem laufenden Bild kann die gesamte Warteschlange pausiert und später fortgesetzt werden.": "Adding a job captures the current draft, including imported PNG settings. The entire queue can pause after the current image and resume later."
+  "Ein angehängter Auftrag übernimmt den aktuellen Entwurf einschließlich PNG-Einstellungen. Der Zähler unter den Schaltflächen zeigt laufende und wartende Aufträge. Nach dem laufenden Bild kann die gesamte Warteschlange pausiert und später fortgesetzt werden.": "Adding a job captures the current draft, including imported PNG settings. The counter below the buttons shows running and waiting jobs. The entire queue can pause after the current image and resume later.",
+  "Warteschlange leer": "Queue empty",
+  "1 wartet": "1 waiting",
+  "{} warten": "{} waiting",
+  "1 läuft": "1 running",
+  "1 pausiert": "1 paused",
+  "Auftrag nicht angehängt": "Job not added",
+  "Zum Anhängen muss eine Serie laufen oder pausiert sein.": "To add a job, a series must be running or paused.",
+  "Das gewählte Verfahren ist für dieses Modell nicht verfügbar.": "The selected method is unavailable for this model.",
+  "Die Warteschlange wurde abgebrochen.": "The queue was cancelled."
 }

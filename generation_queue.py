@@ -6,6 +6,7 @@ from tkinter import ttk
 
 from language import tr
 from titlebar import set_program_icon
+from theme import BORDER, GOLD_LIGHT, PANEL_BG
 
 
 @dataclass(eq=False)
@@ -24,6 +25,7 @@ class QueueWindow:
         self.app = app
         self.window = tk.Toplevel(app.win)
         self.window.withdraw()
+        self.window.configure(background=PANEL_BG)
         self.window.title(tr('Warteschlange'))
         self.window.transient(app.win)
         set_program_icon(self.window)
@@ -31,13 +33,17 @@ class QueueWindow:
         frame.pack(fill='both', expand=True)
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
-        self.list = ttk.Treeview(frame, show='headings', selectmode='browse',
+        edge = tk.Frame(frame, background=BORDER, borderwidth=0, highlightthickness=0)
+        edge.grid(row=0, column=0, sticky='nsew')
+        self.list = ttk.Treeview(edge, style='Queue.Treeview', show='headings', selectmode='browse',
                                  columns=('state', 'count', 'model', 'prompt'), height=8)
         for key, label, width in [('state', 'Status', 100), ('count', 'Bilder', 80),
                                   ('model', 'Modell', 170), ('prompt', 'Prompt', 280)]:
             self.list.heading(key, text=tr(label))
             self.list.column(key, width=width, stretch=key == 'prompt', minwidth=60)
-        self.list.grid(row=0, column=0, sticky='nsew')
+        self.list.pack(fill='both', expand=True, padx=1, pady=1)
+        self.list.bind('<FocusIn>', lambda _: edge.configure(background=GOLD_LIGHT))
+        self.list.bind('<FocusOut>', lambda _: edge.configure(background=BORDER))
         bar = ttk.Scrollbar(frame, command=self.list.yview)
         bar.grid(row=0, column=1, sticky='ns')
         self.list.configure(yscrollcommand=bar.set)
@@ -61,8 +67,8 @@ class QueueWindow:
         for job in self.app.waiting:
             if str(id(job)) in chosen:
                 self.app.waiting.remove(job)
+                self.app.update_queue()
                 break
-        self.refresh()
 
     def refresh(self):
         app = self.app

@@ -40,6 +40,7 @@ jobs:
           if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Application startup timed out' }
           if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
           (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
           Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
       - name: Scan the extracted release package with Microsoft Defender
         run: ./scripts/scan_package.ps1 smoke/Dreamhild
@@ -58,20 +59,22 @@ jobs:
           store.ensure('photon')
           (storage.ROOT/'settings.json').write_text(json.dumps(dict(compute=storage.CPU,language='de')))
           (storage.ROOT/'work/queue-check').mkdir()
-      - name: Import PNG settings and append 20 images during the first 20 in Dreamhild.exe
+      - name: Check visible queue, PNG import, pause, and both two-image series in Dreamhild.exe
         shell: pwsh
         run: |
-          $p = Start-Process 'smoke/Dreamhild/Dreamhild.exe' -ArgumentList '--queue-package-check' -PassThru
+          $p = Start-Process 'smoke/Dreamhild/Dreamhild.exe' -ArgumentList '--queue-package-check','--short-series' -PassThru
           if (-not $p.WaitForExit(8100000)) { $p.Kill(); throw 'Queue check timed out' }
           $dir = 'smoke/Dreamhild/work/queue-check'
           if (Test-Path "$dir/error.txt") { Get-Content "$dir/error.txt"; throw 'Queue check failed' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir/result.json")) { throw 'No passing queue report' }
           Get-Content "$dir/result.json"
+          Copy-Item "$dir/Dreamhild-1.2-Warteschlange.png" review/
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-F1
           path: |
             smoke/Dreamhild/work/queue-check/result.json
+            review/Dreamhild-1.2-Warteschlange.png
             review/Dreamhild-F1.png
             work/ui/Dreamhild-assistant-fields-*.png
           retention-days: 7
