@@ -437,6 +437,12 @@ def check_queue_display(app):
         colors = {}
         def reference(dialog, _):
             colors['download'] = capture_caption(dialog,'Download-Titelleiste.png')
+            cancel = dialog.initial_focus
+            action = cancel.tk_focusNext()
+            assert cancel.cget('text') == 'Abbrechen'
+            assert action.cget('text') == 'Herunterladen und starten'
+            assert action.tk_focusPrev() is cancel
+            assert action.tk_focusNext().winfo_class() == 'Canvas'
             dialog.cancel()
         with patch.object(DownloadDialog,'wait_window',reference):
             confirm(win,[('Photon V1',2000)],'de')
