@@ -419,6 +419,27 @@ def check_queue_display(app):
         rect = wintypes.RECT()
         assert user.GetWindowRect(frame,ctypes.byref(rect))
         ImageGrab.grab((rect.left,rect.top,rect.right,rect.bottom)).save(folder/'Dreamhild-Queue.png')
+        # The queue headings stay passive and share a single separator.
+        x0, y0 = tree.winfo_rootx(), tree.winfo_rooty()
+        columns = tree['columns']
+        assert all(not tree.heading(col, 'command') for col in columns)
+        x, y, width, _ = tree.bbox(first, columns[0])
+        user.SetCursorPos(x0 + x + width//2, y0 + y//2)
+        settle()
+        ctypes.windll.dwmapi.DwmFlush()
+        head = ImageGrab.grab((x0, y0, x0 + tree.winfo_width(), y0 + y)).convert('RGB')
+        bg, rule = (32, 32, 32), (51, 51, 51)
+        assert head.getpixel((x+4, 2)) == bg
+        assert head.getpixel((x+4, y-1)) == rule and head.getpixel((x+4, y-2)) == bg
+        for col in columns:
+            x, _, width, _ = tree.bbox(first, col)
+            edge = x + width - 1
+            assert head.getpixel((edge-1, y//2)) == bg
+            assert head.getpixel((edge, y//2)) == (bg if col == columns[-1] else rule)
+            assert head.getpixel((x, y//2)) == bg
+        check_dialog_button(queue.window, queue.remove, 'Queue-remove')
+        check_dialog_button(queue.window, queue.close, 'Queue-close')
+        tree.focus_force()
         assert tree.set(first,'prompt') == 'Red camera'
         assert tree.set(second,'prompt').endswith('…')
         def hover(item, column, edge=False):

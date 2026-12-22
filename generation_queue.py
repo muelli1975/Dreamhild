@@ -4,10 +4,36 @@ from typing import Callable
 import tkinter as tk
 from tkinter import font, ttk
 
+from dialog_buttons import DialogButton
 from language import tr
 from model_hints import pointer_work_area
 from titlebar import bind_dialog_caption, restyle_tk_titlebar, set_program_icon
 from theme import APP_BG, BORDER, DIALOG_PADDING, PANEL_BG, TEXT, fit_result_name
+
+
+def style_table_headings(tree):
+    """Keep Tk's native headings and hit areas, drawing each shared edge once."""
+    from tkinter import PhotoImage
+
+    style = ttk.Style(tree)
+    element = 'Column.rules'
+    if element not in style.element_names():
+        # The transparent centre keeps the theme's normal and active cell colours.
+        def rules(divider):
+            image = PhotoImage(master=tree, width=5, height=5)
+            image.put(BORDER, to=(0, 4, 5, 5))
+            if divider:
+                image.put(BORDER, to=(4, 0, 5, 5))
+            return image
+
+        normal, last = rules(True), rules(False)
+        tree._root()._heading_rules = normal, last
+        style.element_create(element, 'image', normal, ('user1', last), border=2, padding=2, sticky='nsew')
+        layout = style.layout('Treeview.Heading')
+        style.layout('Queue.Treeview.Heading', [(element if name == 'Treeheading.border' else name, options)
+                                                for name, options in layout])
+    # Mark the final column without taking over Tk's pointer handling.
+    tree.tk.call(tree, 'heading', tree['columns'][-1], 'state', 'user1')
 
 
 @dataclass(eq=False)
@@ -46,6 +72,7 @@ class QueueWindow:
         holder.rowconfigure(0, weight=1)
         self.list = ttk.Treeview(holder, style='Queue.Treeview', show='headings', selectmode='extended',
                                  columns=('state', 'count', 'model', 'prompt'), height=8)
+        style_table_headings(self.list)
         self.cell_font = font.Font(root=self.list, font=ttk.Style(self.list).lookup('Queue.Treeview','font'))
         status_width = max(100, self.cell_font.measure(tr('Abbruch läuft …')) + 12)
         for key, label, width in [('state', 'Status', status_width), ('count', 'Bilder', 80),
@@ -70,10 +97,9 @@ class QueueWindow:
         bar = ttk.Scrollbar(holder, command=self.list.yview)
         bar.grid(row=0, column=1, sticky='ns')
         self.list.configure(yscrollcommand=bar.set)
-        self.remove = ttk.Button(frame, text=tr('Auftrag entfernen'), command=self.remove_selected,
-                                 style='Input.TButton')
+        self.remove = DialogButton(frame, text=tr('Auftrag entfernen'), command=self.remove_selected)
         self.remove.grid(row=1, column=0, sticky='w', pady=(8,0))
-        self.close = ttk.Button(frame, text=tr('Schließen'), command=self.window.withdraw, style='Input.TButton')
+        self.close = DialogButton(frame, text=tr('Schließen'), command=self.window.withdraw)
         self.close.grid(row=1, column=1, sticky='e', pady=(8,0))
         self.list.bind('<<TreeviewSelect>>', lambda _: self.update_remove())
         self.window.bind('<Escape>', lambda _: self.window.withdraw())
