@@ -2093,6 +2093,9 @@ def main():
         win.withdraw();messagebox.showinfo('Dreamhild',tr('Dreamhild ist bereits geöffnet.'));win.destroy();return
     try:
         while run_window(win):
+            # Leave no pending Tk callbacks from the discarded settings session.
+            for task in win.tk.splitlist(win.tk.call('after', 'info')):
+                win.tk.call('after', 'cancel', task)
             win = create_window()
     finally:
         lock.close()
