@@ -542,6 +542,7 @@ class ModelDownloads:
         self.active=True
         self.cancel=Event()
         self.window=win=tk.Toplevel(self.app.win,bg=APP_BG,padx=14,pady=12)
+        win.withdraw()
         set_program_icon(win)
         win.title(tr('Modelldownloads'))
         win.transient(self.app.win)
@@ -564,6 +565,8 @@ class ModelDownloads:
         self.hide.pack(side='left')
         self.stop=DialogButton(actions,text=tr('Abbrechen'),command=self.abort)
         self.stop.pack(side='right',padx=6)
+        win.update_idletasks()
+        win.deiconify()
         self.app.preload_button.configure(text=tr('Modelldownloads …'))
         def work():
             store=Store(lambda m:self.events.put(('status',m)),self.cancel,lambda p:self.events.put(('progress',p)))
