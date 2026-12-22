@@ -7,6 +7,31 @@ from language import ENGLISH
 
 
 
+def icon_pixels(handle):
+    import ctypes
+    from ctypes import wintypes
+
+    class IconInfo(ctypes.Structure):
+        _fields_ = [('icon', wintypes.BOOL), ('x', wintypes.DWORD), ('y', wintypes.DWORD),
+                    ('mask', wintypes.HBITMAP), ('color', wintypes.HBITMAP)]
+
+    user, gdi = ctypes.windll.user32, ctypes.windll.gdi32
+    user.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(IconInfo)]
+    gdi.GetBitmapBits.argtypes = [wintypes.HBITMAP, wintypes.LONG, ctypes.c_void_p]
+    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+    info = IconInfo()
+    assert handle and user.GetIconInfo(handle, ctypes.byref(info)), 'Missing window icon'
+    try:
+        count = gdi.GetBitmapBits(info.color, 0, None)
+        assert count > 0
+        bits = ctypes.create_string_buffer(count)
+        assert gdi.GetBitmapBits(info.color, count, bits) == count
+        return bits.raw
+    finally:
+        gdi.DeleteObject(info.color)
+        gdi.DeleteObject(info.mask)
+
+
 def check_opening(window, icon_path):
     """Check the opening frame and repeat after CTk's delayed icon timer."""
     import sys
@@ -17,30 +42,13 @@ def check_opening(window, icon_path):
     import tkinter as tk
 
     user = ctypes.windll.user32
-    gdi = ctypes.windll.gdi32
-    class IconInfo(ctypes.Structure):
-        _fields_ = [('icon', wintypes.BOOL), ('x', wintypes.DWORD), ('y', wintypes.DWORD),
-                    ('mask', wintypes.HBITMAP), ('color', wintypes.HBITMAP)]
-    user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    user.SendMessageW.restype = ctypes.c_ssize_t
-    user.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(IconInfo)]
-    gdi.GetBitmapBits.argtypes = [wintypes.HBITMAP, wintypes.LONG, ctypes.c_void_p]
-    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
 
     def pixels(widget, size):
         frame = int(str(widget.tk.call('wm', 'frame', widget)), 0)
-        handle = user.SendMessageW(frame, 0x7f, size, 0)  # WM_GETICON
-        info = IconInfo()
-        assert handle and user.GetIconInfo(handle, ctypes.byref(info)), 'Missing window icon'
-        try:
-            count = gdi.GetBitmapBits(info.color, 0, None)
-            assert count > 0
-            bits = ctypes.create_string_buffer(count)
-            assert gdi.GetBitmapBits(info.color, count, bits) == count
-            return bits.raw
-        finally:
-            gdi.DeleteObject(info.color)
-            gdi.DeleteObject(info.mask)
+        query = user.SendMessageW
+        query.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        query.restype = ctypes.c_ssize_t
+        return icon_pixels(query(frame, 0x7f, size, 0))
 
     window.update_idletasks()
     first_geometry = window.geometry()

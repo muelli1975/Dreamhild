@@ -29,7 +29,9 @@ def window_icon(window):
     get_class = user.GetClassLongPtrW
     get_class.argtypes = [wintypes.HWND, ctypes.c_int]
     get_class.restype = ctypes.c_size_t
-    return query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14)
+    from test_controls_help import icon_pixels
+    # Tk may allocate two different HICONs for the same ICO.
+    return icon_pixels(query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14))
 
 
 def snapshot(win, dest):
