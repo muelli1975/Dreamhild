@@ -545,7 +545,7 @@ class App:
         self.start = button(actions,tr('Start'),self.start_clicked,primary=True,lock=False)
         self.start.grid(row=1,column=0,sticky='ew')
         self.soft_stop=button(actions,tr('Nach Bild pausieren'),self.stop_after_current,lock=False)
-        self.soft_stop.grid(row=1,column=1,padx=(5,0))
+        self.soft_stop.grid(row=1,column=1,sticky='ew',padx=(5,0))
         self.soft_stop.state(['disabled'])
         self.append_button = button(actions,tr('Auftrag anhängen'),
                                     lambda: self.submit(self.single_upscale(), append=True),lock=False)

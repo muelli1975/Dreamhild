@@ -43,11 +43,14 @@ jobs:
           Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
       - name: Scan the extracted release package with Microsoft Defender
         run: ./scripts/scan_package.ps1 smoke/Dreamhild
+      - name: Review F1 in the extracted Windows application
+        run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.2" review/Dreamhild-F1.png
       - name: Prepare real Photon and ComfyUI CPU in the extracted test package
         shell: python
         run: |
-          import json, threading
+          import json, sys, threading
           from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
           import storage
           storage.ROOT = Path('smoke/Dreamhild').resolve()
           store = storage.Store(print,threading.Event())
@@ -64,8 +67,6 @@ jobs:
           if (Test-Path "$dir/error.txt") { Get-Content "$dir/error.txt"; throw 'Queue check failed' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir/result.json")) { throw 'No passing queue report' }
           Get-Content "$dir/result.json"
-      - name: Review F1 in the extracted Windows application
-        run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.2" review/Dreamhild-F1.png
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-F1
