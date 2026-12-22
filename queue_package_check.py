@@ -422,7 +422,35 @@ def check_queue_display(app):
         app.series = Series(model,'Red camera',2,(),(),None,1)
         app.waiting.extend([Series(model,prompt,2,(),(),None), Series(model,narrow,2,(),(),None)])
         app.update_queue()
-        app.queue_button.invoke()
+
+        def open_and_check_first_paint(label):
+            mapping = []
+            original = tk.Toplevel.deiconify
+            def record(window, *args, **kwargs):
+                if window.title() == tr('Warteschlange'):
+                    mapping.append(float(window.attributes('-alpha')))
+                return original(window, *args, **kwargs)
+            with patch.object(tk.Toplevel, 'deiconify', record):
+                app.queue_button.invoke()
+            dialog = app.queue_window.window
+            table = app.queue_window.list
+            assert mapping == [0.0], (label, 'mapped before layout', mapping)
+            assert dialog.winfo_viewable() and float(dialog.attributes('-alpha')) == 1
+            assert table.winfo_viewable() and table.winfo_width() > 200
+            # Before any settle() or further GUI event: sample the first composed
+            # table and the following frames, excluding the native caption.
+            x,y = table.winfo_rootx(), table.winfo_rooty()
+            box = (x+2, y+2, x+table.winfo_width()-2, y+table.winfo_height()-2)
+            for index in range(3):
+                ctypes.windll.dwmapi.DwmFlush()
+                frame = ImageGrab.grab(box).convert('RGB')
+                bright = sum(frame.convert('L').histogram()[225:])
+                if not index:
+                    frame.save(folder/('Queue-'+label+'-first.png'))
+                assert bright < frame.width*frame.height//8, (label, index, bright)
+            print('QUEUE FIRST PAINT', label, mapping, box, flush=True)
+
+        open_and_check_first_paint('open')
         queue = app.queue_window
         tree = queue.list
         win.update()
@@ -438,7 +466,7 @@ def check_queue_display(app):
         settle()
         remembered = queue.window.geometry()
         queue.close.invoke()
-        app.queue_button.invoke()
+        open_and_check_first_paint('reopen')
         settle()
         assert queue.window.geometry() == remembered
         queue.window.geometry(f'{w}x{h}')

@@ -1562,10 +1562,9 @@ class App:
     def open_queue(self):
         if self.queue_window and self.queue_window.window.winfo_exists():
             self.queue_window.refresh()
-            self.queue_window.window.deiconify()
-            self.queue_window.window.lift()
         else:
             self.queue_window = QueueWindow(self)
+        self.queue_window.show()
 
     def update_footer(self, *_):
         job = self.series

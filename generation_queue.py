@@ -117,7 +117,22 @@ class QueueWindow:
         x = max(left, min(cx-width//2, right-width-16))
         y = max(top, min(cy-height//2, bottom-height-48))
         self.window.geometry(f'{width}x{height}+{x}+{y}')
-        self.window.deiconify()
+
+    def show(self):
+        window = self.window
+        if window.winfo_viewable():
+            window.lift()
+            return
+        # The native Treeview gets its first paint only after the client is mapped.
+        # Finish that paint while transparent, including after a previous withdraw.
+        window.attributes('-alpha', 0.0)
+        window.update_idletasks()
+        window.deiconify()
+        window.update()
+        if window.winfo_exists() and window.winfo_viewable():
+            window.update_idletasks()
+            window.attributes('-alpha', 1.0)
+            window.lift()
 
     def click_table(self, event):
         if (not self.list.identify_row(event.y)
