@@ -430,11 +430,13 @@ def check_queue_display(app):
         head = ImageGrab.grab((x0, y0, x0 + tree.winfo_width(), y0 + y)).convert('RGB')
         bg, rule = (32, 32, 32), (51, 51, 51)
         assert head.getpixel((x+4, 2)) == bg
-        assert head.getpixel((x+4, y-1)) == rule and head.getpixel((x+4, y-2)) == bg
+        assert head.getpixel((x+4, y-1)) == rule and head.getpixel((x+4, y-2)) == rule
+        assert head.getpixel((x+4, y-3)) == bg
         for col in columns:
             x, _, width, _ = tree.bbox(first, col)
             edge = x + width - 1
-            assert head.getpixel((edge-1, y//2)) == bg
+            assert head.getpixel((edge-2, y//2)) == bg
+            assert head.getpixel((edge-1, y//2)) == (bg if col == columns[-1] else rule)
             assert head.getpixel((edge, y//2)) == (bg if col == columns[-1] else rule)
             assert head.getpixel((x, y//2)) == bg
         check_dialog_button(queue.window, queue.remove, 'Queue-remove')
