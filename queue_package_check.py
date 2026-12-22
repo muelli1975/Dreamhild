@@ -14,10 +14,24 @@ from storage import ROOT, CPU
 
 def check_table_pixels(queue):
     tree = queue.list
-    tree.update_idletasks()
-    left, top = tree.winfo_rootx(), tree.winfo_rooty()
-    width, height = tree.winfo_width(), tree.winfo_height()
-    pixels = ImageGrab.grab((left, top, left+width, top+height)).convert('RGB')
+    # Tk layout can finish before DWM has composited the newly mapped/moved
+    # dialog. Read the actual desktop and require two painted frames.
+    import ctypes
+    queue.window.lift()
+    deadline = monotonic()+3
+    consecutive = 0
+    while consecutive < 2:
+        tree.update()
+        ctypes.windll.dwmapi.DwmFlush()
+        left, top = tree.winfo_rootx(), tree.winfo_rooty()
+        width, height = tree.winfo_width(), tree.winfo_height()
+        pixels = ImageGrab.grab((left, top, left+width, top+height)).convert('RGB')
+        field = pixels.getpixel((width//2,height-10))
+        consecutive = consecutive + 1 if field == (32,32,32) else 0
+        if monotonic() >= deadline:
+            pixels.save(ROOT/'work/queue-check/queue-paint-failure.png')
+            raise AssertionError(('Unpainted or wrong table background', field, left, top, width, height))
+        sleep(.025)
     for x in (0,width-1):
         for y in (0,height-1):
             assert max(pixels.getpixel((x,y))) < 110, (x,y,pixels.getpixel((x,y)))
