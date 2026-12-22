@@ -177,8 +177,9 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(g['50']['inputs']['width'],3157)
                 self.assertEqual(g['50']['inputs']['height'],2160)
                 if up=='seedvr':
-                    self.assertEqual(g['44'],dict(class_type='VAEEncode',inputs=dict(vae=['42',0],pixels=['41',0])))
-                    self.assertEqual(g['47'],dict(class_type='VAEDecode',inputs=dict(vae=['42',0],samples=['46',0])))
+                    tiles = dict(tile_size=512, overlap=128, temporal_size=4096, temporal_overlap=8)
+                    self.assertEqual(g['44'],dict(class_type='VAEEncodeTiled',inputs=dict(vae=['42',0],pixels=['41',0],**tiles)))
+                    self.assertEqual(g['47'],dict(class_type='VAEDecodeTiled',inputs=dict(vae=['42',0],samples=['46',0],**tiles)))
                 if refine:
                     self.assertEqual(g['51'],dict(class_type='VAEEncode',inputs=dict(vae=['1',2],pixels=['50',0])))
                     self.assertEqual(g['53'],dict(class_type='VAEDecode',inputs=dict(vae=['1',2],samples=['52',0])))
@@ -462,4 +463,16 @@ class Workflows(unittest.TestCase):
         self.assertEqual(len(storage.CAT['vosr']),5)
         self.assertEqual(len(storage.CAT['seedvr']),2)
 
+
+
+class SeedVR2Tiles(unittest.TestCase):
+    def test_both_sizes_with_fixed_encode_decode_tiles(self):
+        for model in ('seedvr','seedvr7'):
+            for height in (1080,2160,4320):
+                with self.subTest(model=model,height=height):
+                    g=output_graph(RECIPE,'one.png',dict(FILES,seed_model7='seed7.safetensors'),model,height,False)
+                    for key,kind in [('44','VAEEncodeTiled'),('47','VAEDecodeTiled')]:
+                        self.assertEqual(g[key]['class_type'],kind)
+                        self.assertEqual(tuple(g[key]['inputs'][k] for k in ('tile_size','overlap','temporal_size','temporal_overlap')),
+                                         (512,128,4096,8))
 if __name__=='__main__':unittest.main()

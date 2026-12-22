@@ -941,8 +941,12 @@ class PromptAssistant(tk.Toplevel):
         if self.app.assistant_runtime.process is not None and not self.working and self.state()=='withdrawn':
             self.app.assistant_runtime.stop()
 
-    def shutdown(self):
-        self.save_session()
+    def shutdown(self, *, save_session=True):
+        if save_session:
+            self.save_session()
+        elif self.save_timer is not None:
+            self.after_cancel(self.save_timer)
+            self.save_timer = None
         self.cancel.set()
         self.after_cancel(self.timer)
         self.destroy()

@@ -86,6 +86,17 @@ class SelectionMenu(HeadingMenu):
     def remove_trace(self, _event):
         self.selection.trace_remove('write', self.selection_trace)
 
+    def set_selection(self, variable):
+        """Follow the setting represented by this field after a procedure change."""
+        if variable is self.selection:
+            return
+        self.selection.trace_remove('write', self.selection_trace)
+        self.selection = variable
+        for menu, index in self.choices.values():
+            menu.entryconfigure(index, variable=variable)
+        self.selection_trace = variable.trace_add('write', self.update_marks)
+        self.update_marks()
+
     def add_category(self, label, submenu):
         self.add_cascade(label=label, menu=submenu, **self.marker_options)
         self.categories[submenu] = self, self.index('end')
