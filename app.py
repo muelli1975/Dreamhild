@@ -2328,7 +2328,9 @@ class App:
             try:
                 work(Store(lambda msg:self.events.put(('status',msg)),self.cancel,lambda value:self.events.put(('progress',value))))
                 self.events.put(('done','Gestoppt' if self.stop_after.is_set() else 'Fertig'))
-            except Cancelled:self.events.put(('done','Gestoppt'))
+            except Cancelled:
+                self.cancel.set()
+                self.events.put(('done','Gestoppt'))
             except Exception as exc:
                 TechnicalLog(ROOT/'logs/application.log').write(traceback.format_exc())
                 self.events.put(('error',str(exc)))
