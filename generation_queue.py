@@ -20,15 +20,15 @@ def style_table_headings(tree):
     if element not in style.element_names():
         # The transparent centre keeps the theme's normal and active cell colours.
         def rules(divider):
-            image = PhotoImage(master=tree, width=5, height=5)
-            image.put(BORDER, to=(0, 3, 5, 5))
+            image = PhotoImage(master=tree, width=132, height=36)
+            image.put(BORDER, to=(0, 34, 132, 36))
             if divider:
-                image.put(BORDER, to=(3, 0, 5, 5))
+                image.put(BORDER, to=(130, 0, 132, 36))
             return image
 
         normal, last = rules(True), rules(False)
         tree._root()._heading_rules = normal, last
-        style.element_create(element, 'image', normal, ('user1', last), border=2, padding=2, sticky='nsew')
+        style.element_create(element, 'image', normal, ('user1', last), border=2, padding=2, width=5, height=5, sticky='nsew')
         layout = style.layout('Treeview.Heading')
         style.layout('Queue.Treeview.Heading', [(element if name == 'Treeheading.border' else name, options)
                                                 for name, options in layout])

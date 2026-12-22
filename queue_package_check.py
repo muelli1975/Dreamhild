@@ -430,8 +430,10 @@ def check_queue_display(app):
                 if window.title() == tr('Warteschlange'):
                     mapping.append(float(window.attributes('-alpha')))
                 return original(window, *args, **kwargs)
+            started = monotonic()
             with patch.object(tk.Toplevel, 'deiconify', record):
                 app.queue_button.invoke()
+            elapsed = (monotonic() - started) * 1000
             dialog = app.queue_window.window
             table = app.queue_window.list
             assert mapping == [0.0], (label, 'mapped before layout', mapping)
@@ -448,7 +450,7 @@ def check_queue_display(app):
                 if not index:
                     frame.save(folder/('Queue-'+label+'-first.png'))
                 assert bright < frame.width*frame.height//8, (label, index, bright)
-            print('QUEUE FIRST PAINT', label, mapping, box, flush=True)
+            print('QUEUE FIRST PAINT', label, mapping, box, 'open ms', round(elapsed, 1), flush=True)
 
         open_and_check_first_paint('open')
         queue = app.queue_window
@@ -467,6 +469,16 @@ def check_queue_display(app):
         remembered = queue.window.geometry()
         queue.close.invoke()
         open_and_check_first_paint('reopen')
+        queue.close.invoke()
+        started = monotonic()
+        app.queue_button.invoke()
+        assert queue.window.winfo_viewable()
+        for event in ('<Enter>', '<ButtonPress-1>', '<ButtonRelease-1>'):
+            queue.close.event_generate(event, x=9, y=7)
+        win.update()
+        assert not queue.window.winfo_viewable(), 'First click on Close lost'
+        print('QUEUE REOPEN AND FIRST CLICK ms', round((monotonic()-started)*1000, 1), flush=True)
+        app.queue_button.invoke()
         settle()
         assert queue.window.geometry() == remembered
         queue.window.geometry(f'{w}x{h}')
