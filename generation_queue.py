@@ -7,7 +7,7 @@ from tkinter import font, ttk
 from language import tr
 from model_hints import pointer_work_area
 from titlebar import bind_dialog_caption, restyle_tk_titlebar, set_program_icon
-from theme import BORDER, GOLD_LIGHT, PANEL_BG, TEXT, fit_result_name
+from theme import BORDER, DIALOG_PADDING, GOLD_LIGHT, PANEL_BG, TEXT, fit_result_name
 
 
 @dataclass(eq=False)
@@ -33,7 +33,7 @@ class QueueWindow:
         bind_dialog_caption(self.window)
         self.window.bind('<Map>', lambda e: restyle_tk_titlebar(self.window)
                          if e.widget is self.window else None, add='+')
-        frame = ttk.Frame(self.window, padding=12)
+        frame = ttk.Frame(self.window, padding=DIALOG_PADDING)
         frame.pack(fill='both', expand=True)
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)

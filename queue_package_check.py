@@ -224,6 +224,17 @@ def check_queue_display(app):
         tree = queue.list
         win.update()
         queue.window.geometry(f'+{max(10,win.winfo_rootx()+win.winfo_width()-queue.window.winfo_width()-8)}+{win.winfo_rooty()+35}')
+        # Measure the occupied content area relative to each visible client window.
+        def content_margins(body):
+            x, y, width, height = body.grid_bbox()
+            return (x, y, body.winfo_width() - x - width, body.winfo_height() - y - height)
+
+        app.open_assistant()
+        settle()
+        reference_margins = content_margins(app.assistant.chat.master.master)
+        queue_margins = content_margins(tree.master.master)
+        assert reference_margins == queue_margins == (10, 10, 10, 10), (reference_margins, queue_margins)
+        app.assistant.close()
         colors['queue'] = capture_caption(queue.window,'Warteschlange-Titelleiste.png')
         assert colors['queue'] == colors['download'] and max(colors['queue']) <= 64, colors
         if sys.getwindowsversion().build >= 22000:
