@@ -334,6 +334,32 @@ def check_queue_display(app):
         win.geometry('+5+30')
         app.change_language('de')
         settle()
+        # Exercise the actual buttons, retaining the normal and disabled styles.
+        style = ttk.Style(win)
+        def palette(name, states):
+            return tuple(style.lookup(name, option, states) for option in
+                         ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor'))
+        append = app.append_button
+        role = str(append.cget('style'))
+        for state in ((), ('focus',), ('disabled',), ('disabled','active')):
+            assert palette(role, state) == palette('Input.TButton', state)
+        user.SetCursorPos(4,4)
+        settle(.05)
+        for button in (app.start, append):
+            disabled = button.instate(['disabled'])
+            try:
+                button.state(['!disabled'])
+                button.event_generate('<Enter>', x=8, y=8)
+                win.update_idletasks()
+                assert button.instate(['active'])
+                active = palette(str(button.cget('style')), button.state())
+                assert active == palette('Input.Primary.TButton', button.state())
+                assert active[:2] == ('#c6a95e','#111111')
+                button.event_generate('<Leave>')
+                assert button.instate(['!active'])
+            finally:
+                if disabled:
+                    button.state(['disabled'])
         def find_paths(parent):
             for control in parent.winfo_children():
                 if isinstance(control, ttk.Entry) and control.cget('style') == 'Path.TEntry':
@@ -423,6 +449,7 @@ def check_queue_display(app):
         app.waiting.extend([Series(model,prompt,2,(),(),None), Series(model,narrow,2,(),(),None)])
         app.update_queue()
 
+        queue_times = {}
         def open_and_check_first_paint(label):
             mapping = []
             original = tk.Toplevel.deiconify
@@ -450,6 +477,7 @@ def check_queue_display(app):
                 if not index:
                     frame.save(folder/('Queue-'+label+'-first.png'))
                 assert bright < frame.width*frame.height//8, (label, index, bright)
+            queue_times[label] = round(elapsed, 1)
             print('QUEUE FIRST PAINT', label, mapping, box, 'open ms', round(elapsed, 1), flush=True)
 
         open_and_check_first_paint('open')
@@ -477,7 +505,7 @@ def check_queue_display(app):
             queue.close.event_generate(event, x=9, y=7)
         win.update()
         assert not queue.window.winfo_viewable(), 'First click on Close lost'
-        print('QUEUE REOPEN AND FIRST CLICK ms', round((monotonic()-started)*1000, 1), flush=True)
+        queue_times['reopen_and_close'] = round((monotonic()-started)*1000, 1)
         app.queue_button.invoke()
         settle()
         assert queue.window.geometry() == remembered
@@ -617,7 +645,7 @@ def check_queue_display(app):
         assert tree.get_children() == (first,) and tree.focus() == first
         app.abort_queue()
         assert tree.set(first,'state').startswith('Abbruch')
-        (folder/'result.json').write_text(json.dumps(dict(captions=colors,measured_font=str(queue.cell_font),
+        (folder/'result.json').write_text(json.dumps(dict(captions=colors,queue_ms=queue_times,append_hover=active,measured_font=str(queue.cell_font),
             windows_build=sys.getwindowsversion().build,full_prompt=prompt,wide_cell_characters=len(narrow))),encoding='utf-8')
     except Exception:
         (folder/'error.txt').write_text(traceback.format_exc(),encoding='utf-8')

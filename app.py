@@ -540,6 +540,7 @@ class App:
         self.append_feedback_timer = None
         self.append_button = button(actions,tr('Auftrag anhängen'),
                                     lambda: self.submit(self.single_upscale(), append=True),lock=False)
+        self.append_button.configure(style='Append.Input.TButton')
         self.append_button.grid(row=2,column=0,sticky='ew',pady=(4,0))
         self.append_button.state(['disabled'])
         self.queue_button = button(actions,tr('Warteschlange …'),self.open_queue,lock=False)

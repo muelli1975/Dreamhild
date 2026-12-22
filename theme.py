@@ -262,3 +262,6 @@ def apply_theme(window):
             # Hide the dotted inner mark without changing the size of the widget.
             style.map(role, focuscolor=[('focus', '!disabled', '!active',
                                           style.lookup(role, 'background', ('focus',)))])
+
+    # Keep the ordinary input button at rest, using Start's colours on hover.
+    style.map('Append.Input.TButton', **style.map('Primary.TButton'))
