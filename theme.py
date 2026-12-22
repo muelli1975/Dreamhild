@@ -263,7 +263,8 @@ def apply_theme(window):
             style.map(role, focuscolor=[('focus', '!disabled', '!active',
                                           style.lookup(role, 'background', ('focus',)))])
 
-    # Keep the ordinary input button at rest, using Start's colours on hover.
+    # Match Start's full border while retaining the ordinary text colour.
+    style.configure('Append.Input.TButton', bordercolor=GOLD, lightcolor=GOLD, darkcolor=GOLD)
     append_map = style.map('Primary.TButton')
     # Hold the hover palette for the confirmation without forcing the pointer state.
     for option in ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor', 'focuscolor'):

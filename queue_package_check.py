@@ -346,14 +346,17 @@ def check_queue_display(app):
         win.geometry('+5+30')
         app.change_language('de')
         settle()
-        # Exercise the actual buttons, retaining the normal and disabled styles.
+        # Keep the ordinary label and disabled appearance, with Start's full enabled border.
         style = ttk.Style(win)
         def palette(name, states):
             return tuple(style.lookup(name, option, states) for option in
                          ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor'))
         append = app.append_button
         role = str(append.cget('style'))
-        for state in ((), ('focus',), ('disabled',), ('disabled','active')):
+        for state in ((), ('focus',)):
+            assert palette(role, state)[:2] == palette('Input.TButton', state)[:2]
+            assert palette(role, state)[2:] == palette(str(app.start.cget('style')), state)[2:]
+        for state in (('disabled',), ('disabled','active'), ('disabled','focus')):
             assert palette(role, state) == palette('Input.TButton', state)
         user.SetCursorPos(4,4)
         settle(.05)
