@@ -536,6 +536,7 @@ class App:
         self.soft_stop=button(actions,tr('Nach Bild pausieren'),self.stop_after_current,lock=False)
         self.soft_stop.grid(row=1,column=1,sticky='ew',padx=(5,0))
         self.soft_stop.state(['disabled'])
+        self.append_feedback_timer = None
         self.append_button = button(actions,tr('Auftrag anhängen'),
                                     lambda: self.submit(self.single_upscale(), append=True),lock=False)
         self.append_button.grid(row=2,column=0,sticky='ew',pady=(4,0))
@@ -1685,6 +1686,7 @@ class App:
             messagebox.showinfo('Dreamhild',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
             return
         dialog=tk.Toplevel(self.win)
+        dialog.withdraw()
         set_program_icon(dialog)
         dialog.title(tr('Einstellungen aus PNG …')+' · '+path.name)
         dialog.transient(self.win)
@@ -1805,6 +1807,8 @@ class App:
             ttk.Button(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
         ttk.Button(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
         dialog.bind('<Escape>',lambda _:dialog.destroy())
+        dialog.update_idletasks()
+        dialog.deiconify()
         dialog.grab_set()
         dialog.focus_set()
         return dialog
@@ -2168,7 +2172,16 @@ class App:
             check(event)
             yield
 
+    def reset_append_feedback(self):
+        if self.append_feedback_timer is not None:
+            self.win.after_cancel(self.append_feedback_timer)
+            self.append_feedback_timer = None
+        self.append_button.configure(text=tr('Auftrag anhängen'))
+
     def submit(self,reuse,*,prompts=None,append=False):
+        if append:
+            self.reset_append_feedback()
+
         def reject(reason):
             self.status.set(reason)
             if append:
@@ -2376,6 +2389,9 @@ class App:
             self.update_queue()
         else:
             self.start_series(series)
+        if append:
+            self.append_button.configure(text=tr('✓ Angehängt'))
+            self.append_feedback_timer = self.win.after(2000, self.reset_append_feedback)
 
     def run(self,work, *, after_work=None, play_sound=False, source=None):
         self.after_work = after_work

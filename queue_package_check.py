@@ -121,7 +121,11 @@ def check_package(app, labels, count=20):
         queue = app.queue_window
         win.update()
         assert len(queue.list.get_children()) == 1
+        before = app.append_button.winfo_width()
         app.append_button.invoke()
+        win.update_idletasks()
+        assert app.append_button.cget('text') == tr('✓ Angehängt')
+        assert app.append_button.instate(['!disabled']) and app.append_button.winfo_width() == before
         assert len(app.waiting) == 1 and app.waiting[0].total == count
         when_appended = app.series.completed
         assert when_appended == 0 and f'Gesamt 0/{2*count} fertig' in app.footer_status.get()
@@ -143,6 +147,7 @@ def check_package(app, labels, count=20):
         app.seed.set('9000')
         app.soft_stop.invoke()
         wait(lambda: app.queue_paused, 300)
+        wait(lambda: app.append_button.cget('text') == tr('Auftrag anhängen'), 4)
         paused_at = sorted(output.glob('*.png'))
         assert 0 < len(paused_at) <= count
         assert len(app.waiting) == int(len(paused_at) < count)
@@ -189,6 +194,11 @@ def check_package(app, labels, count=20):
                 app.append_button.invoke()
             assert consent.call_count == 2 and len(app.waiting) == 2
             assert len(consent.call_args.args[1]) == 1
+            assert app.append_button.cget('text') == tr('✓ Angehängt')
+            with (patch.object(application, 'inspect_files', return_value={'new/model': 750}),
+                  patch.object(application.download_view, 'confirm', return_value=False)):
+                app.append_button.invoke()
+            assert len(app.waiting) == 2 and app.append_button.cget('text') == tr('Auftrag anhängen')
             app.start.invoke()
             assert not app.waiting and queue.list.set(str(id(app.series)), 'state') == 'Abbruch läuft …'
             wait(lambda: not app.busy, 20)
@@ -244,6 +254,39 @@ def check_queue_display(app):
     try:
         win.geometry('+5+30')
         app.change_language('de')
+        # Catch a visible placeholder from construction onward, even before the
+        # title or the icon has been assigned to the newly created toplevel.
+        import tkinter as tk
+        frames = {}
+        def observe(event):
+            d = event.widget
+            if isinstance(d, tk.Toplevel) and d.winfo_ismapped():
+                frames.setdefault(d, []).append((d.winfo_width(), d.winfo_height()))
+        for event in ('<Map>', '<Configure>'):
+            win.bind_all(event, observe, add='+')
+        def verify_first_frame(d):
+            settle()
+            final = d.winfo_width(), d.winfo_height()
+            assert final[0] > 200 and frames.get(d) and set(frames[d]) == {final}, (final, frames.get(d))
+        initial_state = win.state()
+        for state in ('normal', 'zoomed'):
+            win.state(state)
+            settle()
+            d = app.import_values({'positive':'A red camera', 'seed':123}, folder/'camera.png')
+            verify_first_frame(d)
+            assert win.grab_current() is d
+            d.destroy()
+            with patch('preload_models.Thread'):
+                app.preloader.begin(('photon',))
+            d = app.preloader.window
+            verify_first_frame(d)
+            app.preloader.dismiss()
+            app.preloader.open()
+            verify_first_frame(d)
+            app.preloader.active = False
+            app.preloader.dismiss()
+        win.state(initial_state)
+        settle()
         colors = {}
         def reference(dialog, _):
             colors['download'] = capture_caption(dialog,'Download-Titelleiste.png')
@@ -348,6 +391,21 @@ def check_queue_display(app):
         assert tip.popup is None
         drag_model_to(170)
         assert tree.set(first,'model') == model
+        tree.selection_set(second)
+        def click(widget, x, y):
+            widget.event_generate('<ButtonPress-1>', x=x, y=y)
+            widget.event_generate('<ButtonRelease-1>', x=x, y=y)
+            win.update()
+        click(tree, 8, tree.winfo_height()-5)
+        assert not tree.selection() and queue.remove.instate(['disabled'])
+        tree.selection_set(second)
+        click(app.prompt, 4, 4)
+        assert not tree.selection() and queue.remove.instate(['disabled'])
+        tree.selection_set(second)
+        queue.close.invoke()
+        app.queue_button.invoke()
+        settle()
+        assert not tree.selection()
         tree.selection_set((first,second,third))
         tree.focus(second)
         tree.focus_force()

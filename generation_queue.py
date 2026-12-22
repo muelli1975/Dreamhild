@@ -57,6 +57,12 @@ class QueueWindow:
         modifier = 'Command' if self.window.tk.call('tk', 'windowingsystem') == 'aqua' else 'Control'
         for key in ('a', 'A'):
             self.list.bind(f'<{modifier}-{key}>', self.select_all)
+        self.list.bind('<ButtonPress-1>', self.click_table, add='+')
+        for area in (self.window, frame, holder):
+            area.bind('<ButtonPress-1>', self.click_background, add='+')
+        self.owner_click = app.win.bind('<ButtonPress-1>', self.clear_selection, add='+')
+        self.window.bind('<Destroy>', self.detach_owner, add='+')
+        self.window.bind('<Unmap>', self.on_hide, add='+')
         self.prompt_hint = QueuePromptHint(self.list)
         self.resize_pending = None
         for event in ('<Configure>', '<B1-Motion>', '<ButtonRelease-1>'):
@@ -84,6 +90,30 @@ class QueueWindow:
         y = max(top, min(cy-height//2, bottom-height-48))
         self.window.geometry(f'{width}x{height}+{x}+{y}')
         self.window.deiconify()
+
+    def click_table(self, event):
+        if (not self.list.identify_row(event.y)
+                and self.list.identify_region(event.x, event.y) not in ('heading', 'separator')):
+            self.clear_selection()
+            return 'break'
+
+    def click_background(self, event):
+        if isinstance(event.widget, (tk.Toplevel, ttk.Frame)):
+            self.clear_selection()
+
+    def clear_selection(self, _event=None):
+        if self.list.selection():
+            self.list.selection_remove(self.list.selection())
+            self.list.focus('')
+            self.update_remove()
+
+    def on_hide(self, event):
+        if event.widget is self.window:
+            self.clear_selection()
+
+    def detach_owner(self, event):
+        if event.widget is self.window:
+            self.app.win.unbind('<ButtonPress-1>', self.owner_click)
 
     def update_language(self):
         self.window.title(tr('Warteschlange'))
