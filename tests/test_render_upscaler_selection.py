@@ -42,7 +42,8 @@ class RenderUpscalerSelection(unittest.TestCase):
         ui.busy = ui.closing = False
         ui.waiting = []
         ui.queue_paused = False
-        ui.queue_summary = tk.StringVar(tcl)
+        ui.footer_status = tk.StringVar(tcl)
+        ui.status = tk.StringVar(tcl)
         ui.series = ui.queue_window = ui.base_image = None
         ui.stop_after = Event()
         ui.base = ui.variant = None

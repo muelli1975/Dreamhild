@@ -109,6 +109,22 @@ jobs:
           if ((Get-FileHash $archive).Hash -ne $expected) { throw 'Archive checksum mismatch' }
           Expand-Archive $archive -DestinationPath smoke
           ./scripts/check_queue_display.ps1 smoke/Dreamhild
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Capture the released TransCora 1.2 window at the same display scale
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'TransCora_1.2_Windows_x64.zip'
+          gh release download v1.2 --repo muelli1975/TransCora --pattern $zip
+          if ((Get-FileHash $zip).Hash -ne '48322d489ea676a99a992e56a223ab184b695ac6c6b65a4524007db51b4d0016') { throw 'TransCora reference checksum mismatch' }
+          Expand-Archive $zip -DestinationPath reference
+          $exe = Get-ChildItem reference -Recurse -Filter TransCora.exe | Select-Object -First 1
+          if (!$exe) { throw 'Missing TransCora reference executable' }
+          python -m pip install Pillow==11.3.0
+          python scripts/compare_transcora_queue.py $exe.FullName smoke/Dreamhild/work/queue-display
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-Queue-Display

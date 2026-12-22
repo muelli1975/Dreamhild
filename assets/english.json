@@ -491,7 +491,6 @@
   "Auftrag anhängen": "Add to queue",
   "Warteschlange …": "Queue …",
   "Auftrag entfernen": "Remove job",
-  "Ein angehängter Auftrag übernimmt den aktuellen Entwurf einschließlich PNG-Einstellungen. Der Zähler unter den Schaltflächen zeigt laufende und wartende Aufträge. Nach dem laufenden Bild kann die gesamte Warteschlange pausiert und später fortgesetzt werden.": "Adding a job captures the current draft, including imported PNG settings. The counter below the buttons shows running and waiting jobs. The entire queue can pause after the current image and resume later.",
   "Warteschlange leer": "Queue empty",
   "1 wartet": "1 waiting",
   "{} warten": "{} waiting",
@@ -500,5 +499,15 @@
   "Auftrag nicht angehängt": "Job not added",
   "Zum Anhängen muss eine Serie laufen oder pausiert sein.": "To add a job, a series must be running or paused.",
   "Das gewählte Verfahren ist für dieses Modell nicht verfügbar.": "The selected method is unavailable for this model.",
-  "Die Warteschlange wurde abgebrochen.": "The queue was cancelled."
+  "Die Warteschlange wurde abgebrochen.": "The queue was cancelled.",
+  "Angehängte Aufträge behalten ihre PNG- und Entwurfseinstellungen. Die Statuszeile zählt fertige Bilder über alle Aufträge. Nach einem Fehler versucht „Fortsetzen“ dasselbe Bild mit demselben Seed erneut.": "Queued jobs keep their imported PNG and draft settings. The status line counts completed images across jobs. After an error, Resume retries the same image with the same seed.",
+  "Auftrag {}/{}": "Job {}/{}",
+  "Bild {}/{}": "Image {}/{}",
+  "Gesamt {}/{} fertig": "Overall {}/{} complete",
+  "Fertig · {} · {}": "Complete · {} · {}",
+  "1 Bild": "1 image",
+  "{} Bilder": "{} images",
+  "1 Auftrag": "1 job",
+  "{} Aufträge": "{} jobs",
+  "Fehler": "Error"
 }

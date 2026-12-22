@@ -1,4 +1,4 @@
-# Dreamhild 1.1
+# Dreamhild 1.2
 
 ## Einrichtung
 
@@ -18,6 +18,8 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen. Ab zwei Varianten lässt sich oben links das linke Vergleichsbild wählen. Die Ergebnisauswahl unter dem Bild bestimmt die rechte Seite. Das ⓘ daneben öffnet die Informationen zur ausgewählten Datei.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
+
+Während einer Serie können über **Einstellungen aus PNG …** die Werte für den nächsten Entwurf geladen werden. **Auftrag anhängen** übernimmt ihn sofort mit den gewählten Seeds und Einstellungen. Die Statuszeile zeigt Auftrag, aktuelles Bild und die Gesamtzahl fertiger Bilder. **Warteschlange …** zeigt die Aufträge in Bearbeitungsreihenfolge. Wartende Aufträge lassen sich gemeinsam auswählen und mit **Entf** entfernen. **Nach Bild pausieren** hält die gesamte Warteschlange nach dem laufenden Bild an. Nach einem Fehler versucht **Fortsetzen** das betroffene Bild mit demselben Seed erneut. **Alles abbrechen** beendet die Warteschlange. Fertige Dateien bleiben erhalten.
 
 Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Nur skalieren** geöffnet. Hires und „Nur skalieren“ bieten 2×, 4×, 1080, 1440, 2160 oder 4320 px Höhe sowie eine frei wählbare lange oder kurze Seite. 2160 px Höhe ist die Vorgabe. Bei Hires beziehen sich die Faktoren auf das Grundbild, bei „Nur skalieren“ auf das Ausgangsbild. Kleinere Ziele verwenden Lanczos, größere den gewählten Upscaler. Bei gleicher Größe wird direkt gespeichert.
 

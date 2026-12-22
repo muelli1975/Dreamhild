@@ -20,7 +20,7 @@ GUIDE_COLUMNS = (
             ('Vergleichsbild', 'Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
-            ('Warteschlange', 'Ein angehängter Auftrag übernimmt den aktuellen Entwurf einschließlich PNG-Einstellungen. Der Zähler unter den Schaltflächen zeigt laufende und wartende Aufträge. Nach dem laufenden Bild kann die gesamte Warteschlange pausiert und später fortgesetzt werden.'),
+            ('Warteschlange', 'Angehängte Aufträge behalten ihre PNG- und Entwurfseinstellungen. Die Statuszeile zählt fertige Bilder über alle Aufträge. Nach einem Fehler versucht „Fortsetzen“ dasselbe Bild mit demselben Seed erneut.'),
             ('Bildreihen', '„Start“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor. ⓘ zeigt die gespeicherten Werte des ausgewählten Bildes.'),
         )),
     ),

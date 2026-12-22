@@ -1,4 +1,4 @@
-# Dreamhild 1.1
+# Dreamhild 1.2
 
 ## Setup
 
@@ -18,6 +18,8 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image. With two or more variants, use the top-left menu to choose the left comparison image. The result selector below the image sets the right side. The ⓘ beside it opens information about the selected file.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
+
+While a series is running, use **Settings from PNG …** to load the next draft. **Add to queue** captures its seeds and settings immediately. The status line shows the job, current image and total images completed. **Queue …** lists jobs in processing order. Select waiting jobs together and press **Delete** to remove them. **Pause after image** pauses the entire queue after the current image. Following an error, **Resume** retries that image with the same seed. **Cancel all** stops the queue. Completed files are retained.
 
 Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Resize only**. Hires and standalone resizing offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for resizing. Smaller targets use Lanczos, larger targets use the selected upscaler, and images at the target size are saved directly.
 

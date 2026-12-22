@@ -1,5 +1,5 @@
 """A queued series owns its render parameters and progress until completion."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 import tkinter as tk
 from tkinter import font, ttk
@@ -7,7 +7,7 @@ from tkinter import font, ttk
 from language import tr
 from model_hints import pointer_work_area
 from titlebar import bind_dialog_caption, restyle_tk_titlebar, set_program_icon
-from theme import BORDER, DIALOG_PADDING, GOLD_LIGHT, PANEL_BG, TEXT, fit_result_name
+from theme import APP_BG, BORDER, DIALOG_PADDING, PANEL_BG, TEXT, fit_result_name
 
 
 @dataclass(eq=False)
@@ -19,6 +19,9 @@ class Series:
     source: tuple
     render: Callable
     completed: int = 0
+    failed: bool = False
+    approved: dict = field(default_factory=dict)
+    native_runtime_approved: bool = False
 
 
 class QueueWindow:
@@ -26,62 +29,103 @@ class QueueWindow:
         self.app = app
         self.window = tk.Toplevel(app.win)
         self.window.withdraw()
-        self.window.configure(background=PANEL_BG)
+        self.window.configure(background=APP_BG)
         self.window.title(tr('Warteschlange'))
         self.window.transient(app.win)
         set_program_icon(self.window)
         bind_dialog_caption(self.window)
         self.window.bind('<Map>', lambda e: restyle_tk_titlebar(self.window)
                          if e.widget is self.window else None, add='+')
-        frame = ttk.Frame(self.window, padding=DIALOG_PADDING)
+        frame = ttk.Frame(self.window, style='Queue.TFrame', padding=DIALOG_PADDING)
         frame.pack(fill='both', expand=True)
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
-        edge = tk.Frame(frame, background=BORDER, borderwidth=0, highlightthickness=0)
-        edge.grid(row=0, column=0, sticky='nsew')
-        self.list = ttk.Treeview(edge, style='Queue.Treeview', show='headings', selectmode='browse',
+        holder = ttk.Frame(frame, style='Queue.TFrame')
+        holder.grid(row=0, column=0, columnspan=2, sticky='nsew')
+        holder.columnconfigure(0, weight=1)
+        holder.rowconfigure(0, weight=1)
+        self.list = ttk.Treeview(holder, style='Queue.Treeview', show='headings', selectmode='extended',
                                  columns=('state', 'count', 'model', 'prompt'), height=8)
-        for key, label, width in [('state', 'Status', 100), ('count', 'Bilder', 80),
+        self.cell_font = font.Font(root=self.list, font=ttk.Style(self.list).lookup('Queue.Treeview','font'))
+        status_width = max(100, self.cell_font.measure(tr('Abbruch läuft …')) + 12)
+        for key, label, width in [('state', 'Status', status_width), ('count', 'Bilder', 80),
                                   ('model', 'Modell', 170), ('prompt', 'Prompt', 280)]:
             self.list.heading(key, text=tr(label))
             self.list.column(key, width=width, stretch=key == 'prompt', minwidth=60)
-        self.list.pack(fill='both', expand=True, padx=1, pady=1)
-        self.list.bind('<FocusIn>', lambda _: edge.configure(background=GOLD_LIGHT))
-        self.list.bind('<FocusOut>', lambda _: edge.configure(background=BORDER))
-        self.cell_font = font.Font(root=self.list, font=ttk.Style(self.list).lookup('Queue.Treeview','font'))
+        self.list.grid(row=0, column=0, sticky='nsew')
+        self.list.bind('<Delete>', self.remove_selected)
+        modifier = 'Command' if self.window.tk.call('tk', 'windowingsystem') == 'aqua' else 'Control'
+        for key in ('a', 'A'):
+            self.list.bind(f'<{modifier}-{key}>', self.select_all)
         self.prompt_hint = QueuePromptHint(self.list)
         self.resize_pending = None
         for event in ('<Configure>', '<B1-Motion>', '<ButtonRelease-1>'):
             self.list.bind(event, self.schedule_refresh, add='+')
-        bar = ttk.Scrollbar(frame, command=self.list.yview)
+        bar = ttk.Scrollbar(holder, command=self.list.yview)
         bar.grid(row=0, column=1, sticky='ns')
         self.list.configure(yscrollcommand=bar.set)
         self.remove = ttk.Button(frame, text=tr('Auftrag entfernen'), command=self.remove_selected,
                                  style='Input.TButton')
         self.remove.grid(row=1, column=0, sticky='w', pady=(8,0))
-        ttk.Button(frame, text=tr('Schließen'), command=self.window.destroy,
-                   style='Input.TButton').grid(row=1, column=0, sticky='e', pady=(8,0))
+        self.close = ttk.Button(frame, text=tr('Schließen'), command=self.window.withdraw, style='Input.TButton')
+        self.close.grid(row=1, column=1, sticky='e', pady=(8,0))
         self.list.bind('<<TreeviewSelect>>', lambda _: self.update_remove())
-        self.window.bind('<Escape>', lambda _: self.window.destroy())
+        self.window.bind('<Escape>', lambda _: self.window.withdraw())
+        self.window.protocol('WM_DELETE_WINDOW', self.window.withdraw)
         self.refresh()
+        self.window.update_idletasks()
+        parent = app.win
+        cx = parent.winfo_rootx() + parent.winfo_width() // 2
+        cy = parent.winfo_rooty() + parent.winfo_height() // 2
+        left, top, right, bottom = pointer_work_area(parent, cx, cy)
+        width = min(self.window.winfo_reqwidth(), max(1, right-left-16))
+        height = min(self.window.winfo_reqheight(), max(1, bottom-top-56))
+        x = max(left, min(cx-width//2, right-width-16))
+        y = max(top, min(cy-height//2, bottom-height-48))
+        self.window.geometry(f'{width}x{height}+{x}+{y}')
         self.window.deiconify()
+
+    def update_language(self):
+        self.window.title(tr('Warteschlange'))
+        self.remove.configure(text=tr('Auftrag entfernen'))
+        self.close.configure(text=tr('Schließen'))
+        for key, label in zip(self.list['columns'], ('Status', 'Bilder', 'Modell', 'Prompt')):
+            self.list.heading(key, text=tr(label))
+        self.refresh()
 
     def schedule_refresh(self, _event):
         if self.resize_pending is None:
             self.resize_pending = self.list.after_idle(self.refresh)
 
-    def update_remove(self):
-        chosen = self.list.selection()
-        waiting = any(str(id(job)) in chosen for job in self.app.waiting)
-        self.remove.configure(state='normal' if waiting else 'disabled')
+    def select_all(self, _event):
+        self.list.selection_set(self.list.get_children())
+        return 'break'
 
-    def remove_selected(self):
-        chosen = self.list.selection()
-        for job in self.app.waiting:
-            if str(id(job)) in chosen:
-                self.app.waiting.remove(job)
-                self.app.update_queue()
-                break
+    def removable(self):
+        jobs = list(self.app.waiting)
+        if self.app.series and self.app.series.failed:
+            jobs.append(self.app.series)
+        chosen = set(self.list.selection())
+        return [job for job in jobs if str(id(job)) in chosen]
+
+    def update_remove(self):
+        self.remove.configure(state='normal' if self.removable() else 'disabled')
+
+    def remove_selected(self, _event=None):
+        removed = self.removable()
+        if removed:
+            before = list(self.list.get_children())
+            cursor = self.list.focus() or self.list.selection()[0]
+            index = before.index(cursor) if cursor in before else 0
+            self.app.remove_jobs(removed)
+            after = self.list.get_children()
+            if after:
+                selected = self.list.selection() or (after[min(index, len(after)-1)],)
+                self.list.selection_set(selected)
+                self.list.focus(selected[0])
+                self.list.see(selected[0])
+            self.list.focus_set()
+        return 'break'
 
     def refresh(self):
         if self.resize_pending is not None:
@@ -95,6 +139,10 @@ class QueueWindow:
         for job in jobs:
             key = str(id(job))
             state = ('Pausiert' if app.queue_paused else 'Läuft') if job is app.series else 'Wartet'
+            if job is app.series and app.cancel.is_set():
+                state = 'Abbruch läuft …'
+            elif job.failed:
+                state = 'Fehler'
             prompt_line = ' '.join(job.prompt.split())
             full = (tr(state), f'{job.completed}/{job.total}', job.model, prompt_line)
             values = tuple(fit_result_name(text,self.cell_font.measure,width)

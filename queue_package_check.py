@@ -84,7 +84,7 @@ def check_package(app, labels, count=20):
         app.queue_button.invoke()
         queue = app.queue_window
         win.update()
-        assert not queue.list.get_children() and app.queue_summary.get() == 'Warteschlange leer'
+        assert not queue.list.get_children()
         # Keep the action area below the floating window visible on a compact desktop.
         queue.window.geometry(f'+{max(10,win.winfo_rootx()+win.winfo_width()-queue.window.winfo_width()-8)}+{win.winfo_rooty()+35}')
         win.update()
@@ -96,11 +96,19 @@ def check_package(app, labels, count=20):
         meta.add_text('parameters', second + '\nNegative prompt: blur\nSteps: 20, Sampler: Euler, Seed: 2000')
         fixture = folder / 'second-icon.png'
         Image.new('RGB',(16,16),'blue').save(fixture,pnginfo=meta)
+        actual_render = app.engine.render
+        attempts = []
+        def render_with_one_error(graph, recipe, *args):
+            if recipe['seed'] == 2000 + count - 1:
+                attempts.append((recipe['seed'], recipe['positive']))
+                if len(attempts) == 1:
+                    raise RuntimeError('Test: error before sampling')
+            return actual_render(graph, recipe, *args)
+        app.engine.render = render_with_one_error
         app.start.invoke()
-        wait(lambda: len(list(output.glob('*.png'))) >= 1, 1200)
-        assert app.busy and app.series.total == count and app.queue_summary.get() == '1 läuft · 0 warten'
+        assert app.busy and app.series.total == count and app.series.completed == 0
         # Only the OS file picker's return value is supplied by the test.
-        queue.window.destroy()
+        queue.close.invoke()
         with patch.object(filedialog,'askopenfilename',return_value=str(fixture)):
             app.png_settings_button.invoke()
         dialog = win.grab_current()
@@ -114,7 +122,7 @@ def check_package(app, labels, count=20):
         app.append_button.invoke()
         assert len(app.waiting) == 1 and app.waiting[0].total == count
         when_appended = app.series.completed
-        assert app.queue_summary.get() == '1 läuft · 1 wartet'
+        assert when_appended == 0 and f'Gesamt 0/{2*count} fertig' in app.footer_status.get()
         active, queued = queue.list.get_children()
         assert queue.list.set(active,'state') == 'Läuft' and queue.list.set(active,'prompt') == first
         assert queue.list.set(queued,'state') == 'Wartet' and queue.list.set(queued,'prompt') == second
@@ -136,12 +144,20 @@ def check_package(app, labels, count=20):
         paused_at = sorted(output.glob('*.png'))
         assert 0 < len(paused_at) <= count
         assert len(app.waiting) == int(len(paused_at) < count)
-        assert app.queue_summary.get().startswith('1 pausiert')
+        assert app.footer_status.get().startswith('Pausiert')
+        elapsed = app.elapsed.get()
         wait_until = monotonic() + 1
         wait(lambda: monotonic() >= wait_until, 4)
-        assert paused_at == sorted(output.glob('*.png'))
-        app.soft_stop.invoke()
-        wait(lambda: not app.busy, 7200)
+        assert paused_at == sorted(output.glob('*.png')) and elapsed == app.elapsed.get()
+        with patch('app.messagebox.showerror') as message:
+            app.soft_stop.invoke()
+            wait(lambda: app.queue_paused and app.series.failed, 7200)
+            message.assert_called_once()
+            assert len(list(output.glob('*.png'))) == 2*count-1
+            assert 'Fehler' in app.footer_status.get() and queue.list.set(queued,'state') == 'Fehler'
+            app.soft_stop.invoke()
+            wait(lambda: not app.busy, 7200)
+        assert attempts == [(2000+count-1, second)] * 2
         paths = sorted(output.glob('*.png'))
         assert len(paths) == 2*count, (len(paths), app.status.get())
         rows = []
@@ -153,7 +169,28 @@ def check_package(app, labels, count=20):
         assert rows == ([(n,first,'letters') for n in range(1000,1000+count)] +
                                 [(n,second,'blur') for n in range(2000,2000+count)])
         assert app.state()['prompt'] == 'unused third draft'
-        assert app.queue_summary.get() == 'Warteschlange leer' and not queue.list.get_children()
+        assert app.footer_status.get() == f'Fertig · {2*count} Bilder · 2 Aufträge' and not queue.list.get_children()
+        # Exercise pending transfer consent and active cancellation without downloading
+        # another model. The real queue worker waits at the preparation boundary.
+        from storage import check
+        def wait_for_cancel(store, keys):
+            assert store.event.wait(20)
+            check(store.event)
+        with (patch.object(app, 'prepare', wait_for_cancel),
+              patch('app.available_path', return_value=None),
+              patch('app.inspect_files', return_value={'models/checkpoints/test': 1000}),
+              patch('app.download_view.confirm', return_value=True) as consent):
+            app.start.invoke()
+            app.append_button.invoke()
+            assert consent.call_count == 1 and len(app.waiting) == 1
+            with patch('app.inspect_files', return_value={'models/checkpoints/test': 1000, 'models/extra': 500}):
+                app.append_button.invoke()
+            assert consent.call_count == 2 and len(app.waiting) == 2
+            assert len(consent.call_args.args[1]) == 1
+            app.start.invoke()
+            assert not app.waiting and queue.list.set(str(id(app.series)), 'state') == 'Abbruch läuft …'
+            wait(lambda: not app.busy, 20)
+        assert not queue.list.get_children() and len(list(output.glob('*.png'))) == 2*count
         report = dict(backend='ComfyUI / Photon V1 / CPU',size=[192,128],steps=20,
                       first_series_completed_at_append=when_appended,paused_after=len(paused_at),
                       outputs=sorted(rows))
@@ -223,6 +260,23 @@ def check_queue_display(app):
         queue = app.queue_window
         tree = queue.list
         win.update()
+        # First placement is centred on the owner, subject to its monitor work area.
+        cx = win.winfo_rootx() + win.winfo_width()//2
+        cy = win.winfo_rooty() + win.winfo_height()//2
+        l,t,r,b = pointer_work_area(win,cx,cy)
+        w,h = queue.window.winfo_width(),queue.window.winfo_height()
+        target_x = max(l,min(cx-w//2,r-w-16))
+        target_y = max(t,min(cy-h//2,b-h-48))
+        assert abs(queue.window.winfo_rootx()-target_x)<24 and abs(queue.window.winfo_rooty()-target_y)<56
+        queue.window.geometry('700x310+25+65')
+        settle()
+        remembered = queue.window.geometry()
+        queue.close.invoke()
+        app.queue_button.invoke()
+        settle()
+        assert queue.window.geometry() == remembered
+        queue.window.geometry(f'{w}x{h}')
+        settle()
         queue.window.geometry(f'+{max(10,win.winfo_rootx()+win.winfo_width()-queue.window.winfo_width()-8)}+{win.winfo_rooty()+35}')
         # Measure the occupied content area relative to each visible client window.
         def content_margins(body):
@@ -241,6 +295,14 @@ def check_queue_display(app):
             assert colors['queue'] == (32,32,32), colors
 
         first, second, third = tree.get_children()
+        tree.selection_set(second)
+        tree.focus(second)
+        queue.window.lift()
+        settle()
+        frame = wintypes.HWND(int(str(win.tk.call('wm','frame',queue.window)),0))
+        rect = wintypes.RECT()
+        assert user.GetWindowRect(frame,ctypes.byref(rect))
+        ImageGrab.grab((rect.left,rect.top,rect.right,rect.bottom)).save(folder/'Dreamhild-Queue.png')
         assert tree.set(first,'prompt') == 'Red camera'
         assert tree.set(second,'prompt').endswith('…')
         def hover(item, column, edge=False):
@@ -284,6 +346,15 @@ def check_queue_display(app):
         assert tip.popup is None
         drag_model_to(170)
         assert tree.set(first,'model') == model
+        tree.selection_set((first,second,third))
+        tree.focus(second)
+        tree.focus_force()
+        settle()
+        tree.event_generate('<Delete>')
+        settle()
+        assert tree.get_children() == (first,) and tree.focus() == first
+        app.abort_queue()
+        assert tree.set(first,'state').startswith('Abbruch')
         (folder/'result.json').write_text(json.dumps(dict(captions=colors,measured_font=str(queue.cell_font),
             windows_build=sys.getwindowsversion().build,full_prompt=prompt,wide_cell_characters=len(narrow))),encoding='utf-8')
     except Exception:

@@ -164,6 +164,8 @@ class App:
         self.waiting = deque()
         self.queue_paused = False
         self.queue_window = None
+        self.finished_jobs = self.finished_images = 0
+        self.paused_at = None
         self.closing=False
         self.restart_requested = False
         self.job_keys=()
@@ -211,7 +213,8 @@ class App:
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
         self.summary=tk.StringVar()
-        self.queue_summary = tk.StringVar(win, value=tr('Warteschlange leer'))
+        self.footer_status = tk.StringVar(win, value=self.status.get())
+        self.status.trace_add('write', self.update_footer)
         self.caption=tk.StringVar()
         self.prompt_model = 'jug'
         self.model=tk.StringVar(value=MODELS[self.prompt_model])
@@ -287,7 +290,7 @@ class App:
         footer.pack(side='bottom', fill='x', padx=14, pady=(3,3) if compact else (9,8))
         footer.columnconfigure(1, weight=1)
         button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(row=0, column=0, padx=(0,8))
-        tk.Label(footer, textvariable=self.status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
+        tk.Label(footer, textvariable=self.footer_status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
         self.elapsed=tk.StringVar()
         tk.Label(footer,textvariable=self.elapsed,bg=PANEL,fg=MUTED,anchor='e').grid(row=0,column=2,sticky='e')
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
@@ -539,8 +542,6 @@ class App:
         self.append_button.state(['disabled'])
         self.queue_button = button(actions,tr('Warteschlange …'),self.open_queue,lock=False)
         self.queue_button.grid(row=2,column=1,sticky='ew',padx=(5,0),pady=(4,0))
-        ttk.Label(actions,textvariable=self.queue_summary).grid(
-            row=3,column=0,columnspan=2,sticky='w',pady=(3,0))
         right = tk.Frame(body,bg=PANEL,padx=preview_padding,pady=8)
         right.grid(row=0,column=1,sticky='nsew')
         right.columnconfigure(0,weight=1)
@@ -792,8 +793,7 @@ class App:
             self.controls_help.destroy()
             self.controls_help = controls_dialog(self.win)
         if self.queue_window and self.queue_window.window.winfo_exists():
-            self.queue_window.window.destroy()
-            self.open_queue()
+            self.queue_window.update_language()
         if self.assistant is not None:
             self.assistant.update_language()
         self.preloader.update_language()
@@ -1416,6 +1416,8 @@ class App:
     def accept_base(self, result, image):
         if self.busy:
             self.job_source = (result, image)
+            if self.series:
+                self.series.source = self.job_source
         self.last_seed = result[1]['seed']
         first = result[1].get('variation', 1) == 1
         if first:
@@ -1563,39 +1565,85 @@ class App:
         else:
             self.queue_window = QueueWindow(self)
 
+    def update_footer(self, *_):
+        job = self.series
+        detail = self.status.get()
+        if job is None:
+            self.footer_status.set(detail)
+            return
+        position = self.finished_jobs + 1
+        jobs = position + len(self.waiting)
+        completed = self.finished_images + job.completed
+        total = self.finished_images + job.total + sum(item.total for item in self.waiting)
+        parts = []
+        if self.cancel.is_set():
+            parts.append(tr('Abbruch läuft …'))
+        elif job.failed:
+            parts.append(tr('Fehler'))
+        elif self.queue_paused:
+            parts.append(tr('Pausiert'))
+        if jobs > 1:
+            parts.append(tr('Auftrag {}/{}', position, jobs))
+        parts.append(tr('Bild {}/{}', min(job.completed+1, job.total), job.total))
+        if jobs > 1 or self.queue_paused:
+            parts.append(tr('Gesamt {}/{} fertig', completed, total))
+        if detail and not self.queue_paused and not self.cancel.is_set():
+            parts.append(detail)
+        self.footer_status.set(' · '.join(parts))
+
     def update_queue(self):
-        if self.series is None:
-            summary = tr('Warteschlange leer')
-        elif self.cancel.is_set():
-            summary = tr('Abbruch läuft …')
-        else:
-            count = len(self.waiting)
-            waiting = tr('1 wartet') if count == 1 else tr('{} warten', count)
-            active = tr('1 pausiert') if self.queue_paused else tr('1 läuft')
-            summary = f'{active} · {waiting}'
-        self.queue_summary.set(summary)
+        self.update_footer()
         if self.queue_window and self.queue_window.window.winfo_exists():
             self.queue_window.refresh()
 
     def start_series(self, series):
+        if not self.busy:
+            self.finished_jobs = self.finished_images = 0
+            self.started_at = monotonic()
+        elif self.paused_at is not None:
+            self.started_at += monotonic() - self.paused_at
+        self.paused_at = None
         self.series = series
+        series.failed = False
         self.queue_paused = False
         self.job_keys = series.keys
         self.run(lambda store: series.render(store, series), play_sound=True, source=series.source)
+        self.update_queue()
+
+    def remove_jobs(self, jobs):
+        for job in jobs:
+            if job in self.waiting:
+                self.waiting.remove(job)
+        if self.series in jobs and self.series.failed:
+            if self.series.completed:
+                self.finished_images += self.series.completed
+                self.finished_jobs += 1
+            if self.waiting:
+                self.series = self.waiting.popleft()
+                self.job_keys = self.series.keys
+                self.status.set(tr('Warteschlange pausiert'))
+            else:
+                self.abort_queue()
         self.update_queue()
 
     def advance_queue(self, kind, message):
         if self.cancel.is_set() or self.closing:
             self.waiting.clear()
             self.series = None
-        elif kind == 'error' or self.series.completed == self.series.total:
+        elif kind == 'error':
+            self.series.failed = True
+        elif self.series.completed == self.series.total:
+            self.finished_jobs += 1
+            self.finished_images += self.series.completed
             self.series = self.waiting.popleft() if self.waiting else None
         if not self.series:
             self.queue_paused = False
+            self.paused_at = None
             self.update_queue()
             return False
         if kind == 'error' or self.stop_after.is_set():
             self.queue_paused = True
+            self.paused_at = monotonic()
             self.job_keys = self.series.keys
             self.status.set(tr('Warteschlange pausiert'))
             self.soft_stop.configure(text=tr('Fortsetzen'),state='normal')
@@ -1748,7 +1796,8 @@ class App:
                 self.switch_prompt()
             self.settings['input_folder']=str(path.parent)
             self.refresh()
-            self.status.set(tr('Einstellungen übernommen · {}',path.name))
+            if not self.busy:
+                self.status.set(tr('Einstellungen übernommen · {}',path.name))
             dialog.destroy()
         actions=tk.Frame(panel,bg=PANEL)
         actions.pack(fill='x',pady=(10,0))
@@ -2223,10 +2272,18 @@ class App:
             except (OSError, ValueError) as exc:
                 messagebox.showerror(tr('Modelldownloads'), str(exc), parent=self.win)
                 return
-            rows = download_view.component_rows(pending)
-            if UNIX_RUNTIME and self.runtime_key in missing:
+            shared = {}
+            native_approved = False
+            if append and self.series:
+                for job in (self.series, *self.waiting):
+                    for path, size in job.approved.items():
+                        shared[path] = max(size, shared.get(path, -1))
+                    native_approved |= job.native_runtime_approved
+            rows = download_view.component_rows({path: size for path, size in pending.items()
+                                                 if size > shared.get(path, -1)})
+            if UNIX_RUNTIME and self.runtime_key in missing and not native_approved:
                 rows.append(('ComfyUI · Python', None))
-            if not download_view.confirm(self.win, rows, self.language):
+            if rows and not download_view.confirm(self.win, rows, self.language):
                 return
         job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
         look=None if single else self.look_controls.armed()
@@ -2240,7 +2297,10 @@ class App:
             with self.gpu_for_inference(image=True, event=self.cancel, status=store.status):
                 render(store, files, series)
 
+        # Keep published intermediate files across a retry of the same image.
+        saved_base = saved_variant = None
         def render(store, files, series):
+            nonlocal saved_base, saved_variant
             self.engine.start(files,store.status,self.cancel,ultimate=method == ULTIMATE)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',(im,preview_size)))
@@ -2253,17 +2313,19 @@ class App:
                 current=dict(recipe,seed=current_seed,subject=subject,positive=subject)
                 if prompts:current.update(prompt_index=index, prompt_count=len(subjects),prompt_variation=(n-1)%len(seeds)+1)
                 if not reuse:current.update(variation=n,variation_count=len(jobs))
-                prefix=tr('Bild {}/{} · ', n, len(jobs)) if len(jobs)>1 else ''
-                def report(msg):store.status(prefix+msg)
-                def node_status(msg,percent):self.events.put(('node_status',(prefix+msg,percent)))
-                base=base_path
+                report = store.status
+                def node_status(msg,percent):self.events.put(('node_status',(msg,percent)))
+                base = saved_base or base_path
                 if base is None:
                     report(tr('Grundbild wird generiert …'))
                     graph=base_graph(current,names)
                     preview_size=(current['width'],current['height'])
                     base,elapsed=self.engine.render(graph,current,output,node_status,preview,self.cancel)
+                    saved_base = base
                     self.events.put(('base',(base,current,elapsed)))
-                if has_variant:
+                if saved_variant is not None:
+                    result, variant = saved_variant
+                elif has_variant:
                     check(self.cancel)
                     inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
                     try:
@@ -2285,6 +2347,7 @@ class App:
                             variant['final_upscaler']=final_up
                         preview_size=exact or target_size(current['width'],current['height'],height)
                         result,elapsed=self.engine.render(graph,variant,output,node_status,preview,self.cancel)
+                        saved_variant = result, variant
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:
                         inputfile.unlink(missing_ok=True)
@@ -2294,12 +2357,14 @@ class App:
                     graded=export_variant(result if has_variant else base,original,output,
                                           variant if has_variant else current,look,self.cancel)
                     self.events.put(('variant',graded))
+                saved_base = saved_variant = None
                 series.completed = n
                 self.events.put(('queue_progress',None))
                 if self.stop_after.is_set():
                     break
         series = Series(recipe.get('checkpoint') or tr('Einzelbild'), subjects[0], len(jobs),
-                        job_keys, source, process)
+                        job_keys, source, process, approved=pending,
+                        native_runtime_approved=UNIX_RUNTIME and self.runtime_key in missing)
         # Consent dialogs run a nested Tk loop. The previous series may have finished.
         if self.closing:
             return
@@ -2325,7 +2390,8 @@ class App:
         self.look_controls.update_image()
         self.stop_after.clear()
         self.soft_stop.configure(text=tr('Nach Bild pausieren'), state='normal' if self.series else 'disabled')
-        self.started_at=monotonic()
+        if self.series is None:
+            self.started_at=monotonic()
         # A valid variant can run even if the new base cannot be enlarged.
         self.start.configure(text=tr('Alles abbrechen' if self.series else 'Abbrechen'), state='normal')
         for widget,_ in self.controls:
@@ -2361,7 +2427,7 @@ class App:
 
     def drain(self):
         self.preloader.tick()
-        if self.busy and self.started_at is not None:
+        if self.busy and self.started_at is not None and not self.queue_paused:
             seconds=int(monotonic()-self.started_at)
             self.elapsed.set(f'{seconds//60:02d}:{seconds%60:02d}')
         # A backlog of render events must not monopolize Tk's input loop,
@@ -2419,6 +2485,7 @@ class App:
             elif kind in ('done','error'):
                 self.pending_preview=None
                 self.preview_after=0.0
+                was_series = self.series is not None
                 if self.series and self.advance_queue(kind, value):
                     continue
                 if kind == 'done' and self.stop_after.is_set() and not self.cancel.is_set():
@@ -2433,7 +2500,11 @@ class App:
                 self.display_result()
                 self.schedule_preset_update()
                 self.start.configure(text=tr('Start'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
-                if value == 'Fertig':
+                if value == 'Fertig' and was_series:
+                    self.status.set(tr('Fertig · {} · {}',
+                        tr('1 Bild') if self.finished_images == 1 else tr('{} Bilder', self.finished_images),
+                        tr('1 Auftrag') if self.finished_jobs == 1 else tr('{} Aufträge', self.finished_jobs)))
+                elif value == 'Fertig':
                     self.status.set(tr('Fertig · {:.1f} s', monotonic() - self.started_at))
                 else:
                     self.status.set(tr(value))

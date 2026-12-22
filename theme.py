@@ -225,15 +225,15 @@ def apply_theme(window):
     window.option_add('*TCombobox*Listbox.selectBackground', HOVER_BG)
     window.option_add('*TCombobox*Listbox.selectForeground', TEXT)
 
-    # A flat field inside a one-pixel frame keeps the four outer corners rectangular.
+    # TransCora's table inherits its border and header contours from clam.
+    style.configure('Queue.TFrame', background=APP_BG)
     style.configure('Queue.Treeview', background=PANEL_BG, fieldbackground=PANEL_BG,
-                    foreground=TEXT, rowheight=25, relief='flat', borderwidth=0,
-                    bordercolor=PANEL_BG, lightcolor=PANEL_BG, darkcolor=PANEL_BG)
+                    foreground=TEXT, rowheight=25, font='TkDefaultFont')
     style.map('Queue.Treeview', background=[('selected', GOLD_LIGHT)],
-              foreground=[('selected', APP_BG)], bordercolor=[('focus', PANEL_BG)])
-    style.configure('Queue.Treeview.Heading', background=PANEL_BG, foreground=GOLD_LIGHT,
-                    relief='flat', bordercolor=BORDER, lightcolor=PANEL_BG, darkcolor=PANEL_BG)
-    style.map('Queue.Treeview.Heading', background=[('active', HOVER_BG)])
+              foreground=[('selected', APP_BG)])
+    style.configure('Queue.Treeview.Heading', background=PANEL_BG, foreground=GOLD_LIGHT)
+    style.map('Queue.Treeview.Heading', background=[('pressed', PANEL_BG), ('active', PANEL_BG)],
+              relief=[('pressed', 'raised')])
     style.configure('TFrame', background=PANEL_BG)
     style.configure('TLabel', background=PANEL_BG, foreground=TEXT)
     style.layout('Mode.TRadiobutton', [('Radiobutton.border', {'sticky':'nswe','children':[
