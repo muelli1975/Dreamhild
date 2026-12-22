@@ -261,6 +261,21 @@ def check_queue_display(app):
         ImageGrab.grab((rect.left,rect.top,rect.right,window.winfo_rooty()+2)).save(folder/name)
         return color
 
+    def check_tab_navigation(field):
+        field.focus_force()
+        settle()
+        before = field.get('1.0', 'end-1c')
+        field.tag_add('sel', '1.0', 'end-1c')
+        for sequence, target in (('<Tab>', field.tk_focusNext()),
+                                 ('<Shift-Tab>', field.tk_focusPrev())):
+            field.focus_force()
+            settle(.05)
+            field.event_generate(sequence)
+            settle(.1)
+            assert target is not field and win.focus_get() is target, (sequence, win.focus_get(), target)
+            assert field.get('1.0', 'end-1c') == before
+        field.tag_remove('sel', '1.0', 'end')
+
     def check_dialog_button(dialog, button, name):
         from dialog_buttons import DialogButton
         assert isinstance(button, DialogButton)
@@ -413,8 +428,10 @@ def check_queue_display(app):
         reference_margins = content_margins(app.assistant.chat.master.master)
         queue_margins = content_margins(tree.master.master)
         assert reference_margins == queue_margins == (10, 10, 10, 10), (reference_margins, queue_margins)
+        check_tab_navigation(app.assistant.entry)
         check_prompt_mark(app.assistant)
         app.assistant.close()
+        check_tab_navigation(app.prompt)
         colors['queue'] = capture_caption(queue.window,'Warteschlange-Titelleiste.png')
         assert colors['queue'] == colors['download'] and max(colors['queue']) <= 64, colors
         if sys.getwindowsversion().build >= 22000:

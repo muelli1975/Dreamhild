@@ -429,6 +429,9 @@ class PromptAssistant(tk.Toplevel):
             self.editor.bind('<<Modified>>',self.text_changed)
             self.editor.bind('<Control-Return>',lambda _:self.edit_draft(None) or 'break')
             attach_text_menu(self.editor)
+            self.editor.bind('<Tab>', 'tk::TabToWindow [tk_focusNext %W]\nbreak')
+            self.editor.bind('<Shift-Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
+            self.editor.bind('<ISO_Left_Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
             self.chat.window_create('end',window=self.editor)
             self.inline.append(self.editor)
         else:

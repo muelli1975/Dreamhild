@@ -75,6 +75,9 @@ def prompt_editor(parent, *, height, width):
                     padx=7, pady=6, font=('Segoe UI', 10))
     field.grid(row=0, column=0, sticky='nsew')
     attach_text_menu(field)
+    field.bind('<Tab>', 'tk::TabToWindow [tk_focusNext %W]\nbreak')
+    field.bind('<Shift-Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
+    field.bind('<ISO_Left_Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
     return field
 
 
@@ -245,3 +248,17 @@ def apply_theme(window):
               bordercolor=[('disabled',BORDER),('selected',GOLD)],
               lightcolor=[('disabled',BORDER),('selected',GOLD)],
               darkcolor=[('disabled',BORDER),('selected',GOLD)])
+
+    # Colour only the outer edge. Keep the existing padding, hover and disabled states.
+    for role in ('TButton', 'Primary.TButton', 'TMenubutton', 'TEntry',
+                 'TSpinbox', 'TCombobox', 'Treeview', 'Mode.TRadiobutton'):
+        edge = style.map(role, 'bordercolor')
+        style.map(role, bordercolor=[('focus', '!disabled', '!active', GOLD_LIGHT), *edge])
+        if role == 'TEntry':
+            for option in ('lightcolor', 'darkcolor'):
+                bevel = style.map(role, option)
+                style.map(role, **{option: [('focus', '!disabled', style.lookup(role, option)), *bevel]})
+        if role.endswith(('TButton', 'TMenubutton')):
+            # Hide the dotted inner mark without changing the size of the widget.
+            style.map(role, focuscolor=[('focus', '!disabled', '!active',
+                                          style.lookup(role, 'background', ('focus',)))])
