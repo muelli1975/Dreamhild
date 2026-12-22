@@ -122,12 +122,14 @@ def check_package(app, labels, count=20):
         queue = app.queue_window
         win.update()
         assert len(queue.list.get_children()) == 1
+        assert app.start.cget('text') == tr('Abbrechen')
         before = app.append_button.winfo_width()
         app.append_button.invoke()
         win.update_idletasks()
         assert app.append_button.cget('text') == tr('✓ Angehängt')
         assert app.append_button.instate(['!disabled']) and app.append_button.winfo_width() == before
         assert len(app.waiting) == 1 and app.waiting[0].total == count
+        assert app.start.cget('text') == tr('Alles abbrechen')
         when_appended = app.series.completed
         assert when_appended == 0 and f'Gesamt 0/{2*count} fertig' in app.footer_status.get()
         active, queued = queue.list.get_children()
@@ -161,6 +163,7 @@ def check_package(app, labels, count=20):
             app.soft_stop.invoke()
             wait(lambda: app.queue_paused and app.series.failed, 7200)
             message.assert_called_once()
+            assert app.start.cget('text') == tr('Abbrechen')
             assert len(list(output.glob('*.png'))) == 2*count-1
             assert 'Fehler' in app.footer_status.get() and queue.list.set(queued,'state') == 'Fehler'
             app.soft_stop.invoke()
@@ -200,6 +203,12 @@ def check_package(app, labels, count=20):
                   patch.object(application.download_view, 'confirm', return_value=False)):
                 app.append_button.invoke()
             assert len(app.waiting) == 2 and app.append_button.cget('text') == tr('Auftrag anhängen')
+            app.remove_jobs(list(app.waiting))
+            assert app.start.cget('text') == tr('Abbrechen')
+            app.append_button.invoke()
+            assert len(app.waiting) == 1 and app.start.cget('text') == tr('Alles abbrechen')
+            app.append_button.invoke()
+            assert len(app.waiting) == 2
             app.start.invoke()
             assert not app.waiting and queue.list.set(str(id(app.series)), 'state') == 'Abbruch läuft …'
             wait(lambda: not app.busy, 20)

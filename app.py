@@ -1593,7 +1593,12 @@ class App:
             parts.append(detail)
         self.footer_status.set(' · '.join(parts))
 
+    def abort_label(self):
+        return tr('Alles abbrechen' if self.waiting else 'Abbrechen')
+
     def update_queue(self):
+        if self.busy and not self.cancel.is_set():
+            self.start.configure(text=self.abort_label())
         self.update_footer()
         if self.queue_window and self.queue_window.window.winfo_exists():
             self.queue_window.refresh()
@@ -2410,7 +2415,7 @@ class App:
         if self.series is None:
             self.started_at=monotonic()
         # A valid variant can run even if the new base cannot be enlarged.
-        self.start.configure(text=tr('Alles abbrechen' if self.series else 'Abbrechen'), state='normal')
+        self.start.configure(text=self.abort_label(), state='normal')
         for widget,_ in self.controls:
             if not self.series or widget in (self.language_button,self.compute_button,self.open_image_button):
                 set_control_state(widget,'disabled')
