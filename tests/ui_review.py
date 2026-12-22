@@ -2468,8 +2468,9 @@ def check_interface():
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
-        assert all(w.instate(['disabled']) for w in (app.modelbox,app.methodbox,app.formatbox,
-                   app.size_button,app.upbox,app.profilebox,app.language_button,app.apply))
+        assert all(w.instate(['disabled']) for w in (app.language_button,app.apply))
+        assert all(w.instate(['!disabled']) for w in (app.modelbox,app.methodbox,app.formatbox,
+                   app.size_button,app.profilebox,app.png_settings_button,app.append_button))
         assert all(w.instate(['!disabled']) for w in (seed_entry,app.countbox,app.clear_seed))
         assert app.glasses_check.cget('state')=='normal' and not app.glasses.get()
         app.clear_seed.invoke()
@@ -2479,13 +2480,12 @@ def check_interface():
         app.countbox.insert(0,'1')
         app.glasses_check.toggle()
         assert app.glasses.get() and app.variant_count==1 and app.seed.get()=='73'
-        assert app.soft_stop.cget('text')==tr('Nach Variante stoppen')
+        assert app.soft_stop.cget('text')==tr('Nach Bild pausieren')
         assert app.preload_button.instate(['!disabled']) and app.soft_stop.instate(['!disabled'])
         assert app.prompts_button.instate(['!disabled'])
         app.examples_menu.invoke(0)
         assert app.state()['prompt'] != saved['prompt']
         app.prompt_defaults()
-        assert app.defaults_button.instate(['disabled'])
         for field, tab, text in [(app.prompt,'Positiv','next positive'),(app.negative,'Negativ','next negative')]:
             app.prompt_tab.set(tab)
             app.switch_prompt()
@@ -2510,7 +2510,7 @@ def check_interface():
         finish_job()
         assert app.start.cget('text')=='Start' and app.start.instate(['!disabled'])
         assert app.state()['glasses'] and app.state()['variants']==1 and app.state()['seed']=='73'
-        assert app.soft_stop.cget('text')==tr('Nach Bild stoppen')
+        assert app.soft_stop.cget('text')==tr('Nach Bild pausieren')
         assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3
         assert [base[1]['seed'] for base,_ in app.results]==[2**64-1,0,1]
         assert app.last_seed==1 and not app.busy

@@ -67,6 +67,9 @@ class SeriesPreview(TestCase):
         self.ui.busy=True
         self.ui.started_at=0
         self.ui.controls=[]
+        self.ui.series = None
+        self.ui.queue_paused = False
+        self.ui.abort_queue.side_effect = lambda: App.abort_queue(self.ui)
         self.ui.assistant=None
         self.ui.pending_preview=('held',(1216,832))
         App.start_clicked(self.ui)

@@ -21,7 +21,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '1.1'
+VERSION = '1.2'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else (RES.parent if RES.name == '_internal' else RES)
 PLATFORM = target_platform(RES)

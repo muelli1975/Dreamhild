@@ -476,5 +476,20 @@
   "Denoise {},{}": "Denoise {}.{}",
   "Linkes Vergleichsbild auswählen.": "Select the left comparison image.",
   "Vergleichsbild": "Comparison image",
-  "Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.": "With two or more variants, the top-left menu selects the left image and the result selector below selects the right. With the same image on both sides, the divider appears only for a LUT preview."
+  "Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.": "With two or more variants, the top-left menu selects the left image and the result selector below selects the right. With the same image on both sides, the divider appears only for a LUT preview.",
+  "Warteschlange": "Queue",
+  "Bilder": "Images",
+  "Status": "Status",
+  "Läuft": "Running",
+  "Wartet": "Waiting",
+  "Pausiert": "Paused",
+  "Fortsetzen": "Resume",
+  "Alles abbrechen": "Cancel all",
+  "Nach Bild pausieren": "Pause after image",
+  "Pause vorgemerkt": "Pause requested",
+  "Warteschlange pausiert": "Queue paused",
+  "Auftrag anhängen": "Add to queue",
+  "Warteschlange …": "Queue …",
+  "Auftrag entfernen": "Remove job",
+  "Ein angehängter Auftrag übernimmt den aktuellen Entwurf einschließlich PNG-Einstellungen. Nach dem laufenden Bild kann die gesamte Warteschlange pausiert und später fortgesetzt werden.": "Adding a job captures the current draft, including imported PNG settings. The entire queue can pause after the current image and resume later."
 }
