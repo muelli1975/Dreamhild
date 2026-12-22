@@ -21,6 +21,11 @@ PREVIEW_BG = '#000000'
 
 
 def attach_text_menu(field):
+    if field.tk.getboolean(field.cget('undo')):
+        field.bind('<Tab>', 'tk::TabToWindow [tk_focusNext %W]\nbreak')
+        field.bind('<Shift-Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
+        field.bind('<ISO_Left_Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
+
     """RestoRenate's editing menu, including keyboard access at the insertion point."""
     menu = tk.Menu(field, name='textmenu', tearoff=False, background=SECONDARY_BG,
                    foreground=TEXT, activebackground=HOVER_BG, activeforeground=TEXT,
@@ -220,3 +225,17 @@ def apply_theme(window):
               bordercolor=[('disabled',BORDER),('selected',GOLD)],
               lightcolor=[('disabled',BORDER),('selected',GOLD)],
               darkcolor=[('disabled',BORDER),('selected',GOLD)])
+
+    # Colour only the outer edge. Keep the existing padding, hover and disabled states.
+    for role in ('TButton', 'Primary.TButton', 'TMenubutton', 'TEntry',
+                 'TSpinbox', 'TCombobox', 'Mode.TRadiobutton'):
+        edge = style.map(role, 'bordercolor')
+        style.map(role, bordercolor=[('focus', '!disabled', '!active', GOLD_LIGHT), *edge])
+        if role == 'TEntry':
+            for option in ('lightcolor', 'darkcolor'):
+                bevel = style.map(role, option)
+                style.map(role, **{option: [('focus', '!disabled', style.lookup(role, option)), *bevel]})
+        if role.endswith(('TButton', 'TMenubutton')):
+            # Hide the dotted inner mark without changing the size of the widget.
+            style.map(role, focuscolor=[('focus', '!disabled', '!active',
+                                          style.lookup(role, 'background', ('focus',)))])
