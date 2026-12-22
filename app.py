@@ -1,4 +1,5 @@
 """Dreamhild – portable Windows front end."""
+from dialog_buttons import DialogButton
 import download_view
 from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
@@ -1571,6 +1572,7 @@ class App:
             messagebox.showinfo('Dreamhild',tr('Keine eindeutigen Generierungsdaten in dieser PNG-Datei gefunden.'),parent=self.win)
             return
         dialog=tk.Toplevel(self.win)
+        dialog.withdraw()
         set_program_icon(dialog)
         dialog.title(tr('Einstellungen aus PNG …')+' · '+path.name)
         dialog.transient(self.win)
@@ -1687,9 +1689,11 @@ class App:
         actions=tk.Frame(panel,bg=PANEL)
         actions.pack(fill='x',pady=(10,0))
         if checks:
-            ttk.Button(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
-        ttk.Button(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
+            DialogButton(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
+        DialogButton(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=6)
         dialog.bind('<Escape>',lambda _:dialog.destroy())
+        dialog.update_idletasks()
+        dialog.deiconify()
         dialog.grab_set()
         dialog.focus_set()
         return dialog
