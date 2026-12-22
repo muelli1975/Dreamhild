@@ -37,13 +37,14 @@ def check_table_pixels(queue):
         for y in (0,height-1):
             assert max(pixels.getpixel((x,y))) < 110, (x,y,pixels.getpixel((x,y)))
     assert pixels.getpixel((width//2,height-10)) == (32,32,32)
-    for item in tree.get_children():
+    for index, item in enumerate(tree.get_children()):
         x,y,w,h = tree.bbox(item,'state')
         colors = set(pixels.crop((x,y,x+w,y+h)).getdata())
         if item in tree.selection():
             assert (198,169,94) in colors and min(max(c) for c in colors) < 70
         else:
-            assert (32,32,32) in colors and max(min(c) for c in colors) > 160
+            shade = 40 if index % 2 else 24
+            assert (shade,)*3 in colors and max(min(c) for c in colors) > 160, (index, shade)
 
 
 def check_package(app, labels, count=20):
@@ -418,7 +419,22 @@ def check_queue_display(app):
         frame = wintypes.HWND(int(str(win.tk.call('wm','frame',queue.window)),0))
         rect = wintypes.RECT()
         assert user.GetWindowRect(frame,ctypes.byref(rect))
+        extra = [Series(model, text, 2, (), (), None) for text in
+                 ('Blue hour by the river', 'Light in a forest clearing', 'An empty railway station')]
+        app.waiting[1].prompt = 'Morning mist above a lake'
+        app.waiting.extend(extra)
+        app.update_queue()
+        settle()
+        check_table_pixels(queue)
         ImageGrab.grab((rect.left,rect.top,rect.right,rect.bottom)).save(folder/'Dreamhild-Queue.png')
+        app.remove_jobs([extra[0]])
+        tree.selection_remove(second)
+        settle()
+        check_table_pixels(queue)
+        app.waiting[1].prompt = narrow
+        app.remove_jobs(extra[1:])
+        tree.selection_set(second)
+        settle()
         # The queue headings stay passive and share a single separator.
         x0, y0 = tree.winfo_rootx(), tree.winfo_rooty()
         columns = tree['columns']

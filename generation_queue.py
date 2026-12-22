@@ -8,7 +8,7 @@ from dialog_buttons import DialogButton
 from language import tr
 from model_hints import pointer_work_area
 from titlebar import bind_dialog_caption, restyle_tk_titlebar, set_program_icon
-from theme import APP_BG, BORDER, DIALOG_PADDING, PANEL_BG, TEXT, fit_result_name
+from theme import APP_BG, BORDER, DIALOG_PADDING, HOVER_BG, PANEL_BG, SECONDARY_BG, TEXT, fit_result_name
 
 
 def style_table_headings(tree):
@@ -73,6 +73,8 @@ class QueueWindow:
         self.list = ttk.Treeview(holder, style='Queue.Treeview', show='headings', selectmode='extended',
                                  columns=('state', 'count', 'model', 'prompt'), height=8)
         style_table_headings(self.list)
+        self.list.tag_configure('odd', background=SECONDARY_BG)
+        self.list.tag_configure('even', background=HOVER_BG)
         self.cell_font = font.Font(root=self.list, font=ttk.Style(self.list).lookup('Queue.Treeview','font'))
         status_width = max(100, self.cell_font.measure(tr('Abbruch läuft …')) + 12)
         for key, label, width in [('state', 'Status', status_width), ('count', 'Bilder', 80),
@@ -192,7 +194,8 @@ class QueueWindow:
         clipped = {}
         jobs = ([app.series] if app.series else []) + list(app.waiting)
         obsolete = set(self.list.get_children())
-        for job in jobs:
+        for index, job in enumerate(jobs):
+            tags = ('even' if index % 2 else 'odd',)
             key = str(id(job))
             state = ('Pausiert' if app.queue_paused else 'Läuft') if job is app.series else 'Wartet'
             if job is app.series and app.cancel.is_set():
@@ -207,9 +210,9 @@ class QueueWindow:
                 clipped[key] = job.prompt
             if key in obsolete:
                 obsolete.remove(key)
-                self.list.item(key, values=values)
+                self.list.item(key, values=values, tags=tags)
             else:
-                self.list.insert('', 'end', iid=key, values=values)
+                self.list.insert('', 'end', iid=key, values=values, tags=tags)
         for key in obsolete:
             self.list.delete(key)
         self.prompt_hint.update_rows(clipped)
