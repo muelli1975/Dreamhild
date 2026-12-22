@@ -150,3 +150,118 @@ def check_package(app, labels, count=20):
         app.cancel.set()
         app.engine.stop()
         win.destroy()
+
+
+def check_queue_display(app):
+    """Native paint and pointer test in a disposable copy of the exact built EXE."""
+    import ctypes
+    from ctypes import wintypes
+    import sys
+    from collections import Counter
+    from download_view import DownloadDialog, confirm
+    from generation_queue import Series
+    from model_hints import pointer_work_area
+
+    win = app.win
+    folder = ROOT/'work/queue-display'
+    if not folder.is_dir() or any(folder.iterdir()):
+        raise RuntimeError('Expected empty work/queue-display directory')
+    user = ctypes.windll.user32
+
+    def settle(delay=.2):
+        end = monotonic()+delay
+        while monotonic()<end:
+            win.update()
+            sleep(.015)
+
+    def capture_caption(window,name):
+        window.lift()
+        window.focus_force()
+        settle(.45)
+        frame = wintypes.HWND(int(str(window.tk.call('wm','frame',window)),0))
+        rect = wintypes.RECT()
+        assert user.GetWindowRect(frame,ctypes.byref(rect))
+        y = (rect.top+window.winfo_rooty())//2
+        x = window.winfo_rootx()+window.winfo_width()//2
+        image = ImageGrab.grab((x-10,y,x+10,y+1)).convert('RGB')
+        color = Counter(image.getdata()).most_common(1)[0][0]
+        ImageGrab.grab((rect.left,rect.top,rect.right,window.winfo_rooty()+2)).save(folder/name)
+        return color
+
+    try:
+        win.geometry('+5+30')
+        app.change_language('de')
+        colors = {}
+        def reference(dialog, _):
+            colors['download'] = capture_caption(dialog,'Download-Titelleiste.png')
+            dialog.cancel()
+        with patch.object(DownloadDialog,'wait_window',reference):
+            confirm(win,[('Photon V1',2000)],'de')
+        prompt = ('A small red camera on the summit of a mountain, with distant blue hills. '
+                  'Soft evening light falls on the lens.\n\nKeep the icon clearly readable at small sizes.')
+        # More than 100 narrow glyphs also fit in a sufficiently wide cell.
+        narrow = 'i' * 105
+        model = 'Z-Image Turbo · FP8'
+        app.series = Series(model,'Red camera',2,(),(),None,1)
+        app.waiting.extend([Series(model,prompt,2,(),(),None), Series(model,narrow,2,(),(),None)])
+        app.update_queue()
+        app.queue_button.invoke()
+        queue = app.queue_window
+        tree = queue.list
+        win.update()
+        queue.window.geometry(f'+{max(10,win.winfo_rootx()+win.winfo_width()-queue.window.winfo_width()-8)}+{win.winfo_rooty()+35}')
+        colors['queue'] = capture_caption(queue.window,'Warteschlange-Titelleiste.png')
+        assert colors['queue'] == colors['download'] and max(colors['queue']) <= 64, colors
+        if sys.getwindowsversion().build >= 22000:
+            assert colors['queue'] == (32,32,32), colors
+
+        first, second, third = tree.get_children()
+        assert tree.set(first,'prompt') == 'Red camera'
+        assert tree.set(second,'prompt').endswith('…')
+        def hover(item, column, edge=False):
+            x,y,w,h = tree.bbox(item,column)
+            user.SetCursorPos(tree.winfo_rootx()+x+(w-8 if edge else 12),tree.winfo_rooty()+y+h//2)
+            settle(.65)
+        hover(first,'prompt')
+        assert queue.prompt_hint.popup is None
+        hover(second,'prompt',True)
+        tip = queue.prompt_hint
+        assert tip.popup and tip.popup.winfo_ismapped()
+        label, = tip.viewport.winfo_children()
+        assert label.cget('text') == prompt
+        assert label.winfo_height() > 3*queue.cell_font.metrics('linespace')
+        x,y = tip.popup.winfo_rootx(),tip.popup.winfo_rooty()
+        l,t,r,b = pointer_work_area(tree,*tree.winfo_pointerxy())
+        assert l<=x and t<=y and x+tip.popup.winfo_width()<=r and y+tip.popup.winfo_height()<=b
+        left,top = win.winfo_rootx(),win.winfo_rooty()
+        ImageGrab.grab((min(left,x),min(top,y),max(left+win.winfo_width(),x+tip.popup.winfo_width()),
+                        max(top+win.winfo_height(),y+tip.popup.winfo_height()))).save(folder/'Dreamhild-1.2-Prompt-Tooltip.png')
+        hover(second,'model')
+        assert tip.popup is None
+
+        # Use the actual Tk heading separator drag, keeping the outer frame unchanged.
+        def drag_model_to(width):
+            x,y,w,_ = tree.bbox(first,'model')
+            edge = x+w-1
+            header = y//2
+            assert tree.identify_region(edge,header) == 'separator'
+            tree.event_generate('<ButtonPress-1>',x=edge,y=header)
+            tree.event_generate('<B1-Motion>',x=edge+width-w,y=header)
+            tree.event_generate('<ButtonRelease-1>',x=edge+width-w,y=header)
+            settle()
+        drag_model_to(62)
+        assert tree.set(first,'model').endswith('…')
+        # More space is available to the stretchable last column after the drag.
+        queue.window.geometry(f'{min(r-l-16,900)}x{queue.window.winfo_height()}+8+55')
+        settle()
+        assert tree.set(third,'prompt') == narrow
+        hover(third,'prompt')
+        assert tip.popup is None
+        drag_model_to(170)
+        assert tree.set(first,'model') == model
+        (folder/'result.json').write_text(json.dumps(dict(captions=colors,measured_font=str(queue.cell_font),
+            windows_build=sys.getwindowsversion().build,full_prompt=prompt,wide_cell_characters=len(narrow))),encoding='utf-8')
+    except Exception:
+        (folder/'error.txt').write_text(traceback.format_exc(),encoding='utf-8')
+    finally:
+        win.destroy()

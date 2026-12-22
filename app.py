@@ -51,7 +51,7 @@ from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DETAIL_MODELS
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
 EVENT_DRAIN_SECONDS = 0.015
-from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
+from theme import (fit_result_name, checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars, set_program_icon
 from progress_track import ProgressTrack
@@ -91,21 +91,6 @@ def processing_settings(settings):
         return {}
     return {group: {k: options[k] for k in OUTPUT_KEYS if isinstance(options.get(k), bool if k in ('detail','feet') else str)}
             for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
-
-
-def fit_result_name(title, measure, width):
-    if measure(title) <= width:
-        return title
-    if measure('…') > width:
-        return ''
-    low, high = 0, len(title)
-    while low < high:
-        mid = (low + high + 1) // 2
-        if measure(title[:mid] + '…') <= width:
-            low = mid
-        else:
-            high = mid - 1
-    return title[:low].rstrip() + '…'
 
 
 class ResultCombobox(ttk.Combobox):
@@ -2661,6 +2646,9 @@ def run_window(win):
     if win.tk.call("info", "commands", str(win)):
         win.update_idletasks()
         win.attributes("-alpha", 1.0)
+    if '--queue-display-check' in sys.argv:
+        from queue_package_check import check_queue_display
+        win.after(250,lambda: check_queue_display(app))
     if '--queue-package-check' in sys.argv:
         from queue_package_check import check_package
         win.after(250,lambda: check_package(app, SIZE_LABELS, 2 if '--short-series' in sys.argv else 20))

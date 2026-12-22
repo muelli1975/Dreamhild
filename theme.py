@@ -20,6 +20,21 @@ GOLD_LIGHT = '#c6a95e'
 PREVIEW_BG = '#000000'
 
 
+def fit_result_name(title, measure, width):
+    if measure(title) <= width:
+        return title
+    if measure('…') > width:
+        return ''
+    low, high = 0, len(title)
+    while low < high:
+        mid = (low + high + 1) // 2
+        if measure(title[:mid] + '…') <= width:
+            low = mid
+        else:
+            high = mid - 1
+    return title[:low].rstrip() + '…'
+
+
 def attach_text_menu(field):
     """RestoRenate's editing menu, including keyboard access at the insertion point."""
     menu = tk.Menu(field, name='textmenu', tearoff=False, background=SECONDARY_BG,

@@ -46,6 +46,8 @@ jobs:
         run: ./scripts/scan_package.ps1 smoke/Dreamhild
       - name: Review F1 in the extracted Windows application
         run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.2" review/Dreamhild-F1.png
+      - name: Check dialog caption, column resizing and tooltip in the extracted EXE
+        run: ./scripts/check_queue_display.ps1 smoke/Dreamhild
       - name: Prepare real Photon and ComfyUI CPU in the extracted test package
         shell: python
         run: |
@@ -73,6 +75,7 @@ jobs:
         with:
           name: Windows-F1
           path: |
+            smoke/Dreamhild/work/queue-display/*
             smoke/Dreamhild/work/queue-check/result.json
             review/Dreamhild-1.2-Warteschlange.png
             review/Dreamhild-F1.png
@@ -87,3 +90,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  modern-windows-display:
+    needs: portable
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.2_Test_Windows_x64
+          path: dist
+      - name: Verify the same ZIP and test its native caption and tooltip
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.2_Test_Windows_x64.zip'
+          $expected = ((Get-Content dist/SHA256SUMS.txt) -split '\s+')[0]
+          if ((Get-FileHash $archive).Hash -ne $expected) { throw 'Archive checksum mismatch' }
+          Expand-Archive $archive -DestinationPath smoke
+          ./scripts/check_queue_display.ps1 smoke/Dreamhild
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Queue-Display
+          path: smoke/Dreamhild/work/queue-display/*
+          if-no-files-found: error
+          retention-days: 7
