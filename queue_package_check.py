@@ -128,6 +128,16 @@ def check_package(app, labels, count=20):
         win.update_idletasks()
         assert app.append_button.cget('text') == tr('✓ Angehängt')
         assert app.append_button.instate(['!disabled']) and app.append_button.winfo_width() == before
+        button = app.append_button
+        style = ttk.Style(win)
+        def append_palette(states):
+            return tuple(style.lookup(str(button.cget('style')), option, states) for option in
+                         ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor', 'focuscolor'))
+        button.event_generate('<Leave>')
+        win.update_idletasks()
+        assert button.instate(['selected', '!active'])
+        assert append_palette(button.state()) == append_palette(('active',))
+        assert append_palette(button.state())[:2] == ('#c6a95e', '#111111')
         assert len(app.waiting) == 1 and app.waiting[0].total == count
         assert app.start.cget('text') == tr('Alles abbrechen')
         when_appended = app.series.completed
@@ -151,6 +161,7 @@ def check_package(app, labels, count=20):
         app.soft_stop.invoke()
         wait(lambda: app.queue_paused, 300)
         wait(lambda: app.append_button.cget('text') == tr('Auftrag anhängen'), 4)
+        assert button.instate(['!selected'])
         paused_at = sorted(output.glob('*.png'))
         assert 0 < len(paused_at) <= count
         assert len(app.waiting) == int(len(paused_at) < count)
@@ -203,6 +214,7 @@ def check_package(app, labels, count=20):
                   patch.object(application.download_view, 'confirm', return_value=False)):
                 app.append_button.invoke()
             assert len(app.waiting) == 2 and app.append_button.cget('text') == tr('Auftrag anhängen')
+            assert app.append_button.instate(['!selected'])
             app.remove_jobs(list(app.waiting))
             assert app.start.cget('text') == tr('Abbrechen')
             app.append_button.invoke()

@@ -2182,6 +2182,7 @@ class App:
         if self.append_feedback_timer is not None:
             self.win.after_cancel(self.append_feedback_timer)
             self.append_feedback_timer = None
+        self.append_button.state(['!selected'])
         self.append_button.configure(text=tr('Auftrag anhängen'))
 
     def submit(self,reuse,*,prompts=None,append=False):
@@ -2396,6 +2397,7 @@ class App:
         else:
             self.start_series(series)
         if append:
+            self.append_button.state(['selected'])
             self.append_button.configure(text=tr('✓ Angehängt'))
             self.append_feedback_timer = self.win.after(2000, self.reset_append_feedback)
 
