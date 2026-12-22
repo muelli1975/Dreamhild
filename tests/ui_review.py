@@ -2044,6 +2044,8 @@ def check_interface():
         app.prompts_menu.invoke(tr('Fooocus-Stile …'))
         dialog, = (w for w in win.winfo_children() if isinstance(w, StyleDialog))
         assert window_icon(dialog) == window_icon(win)
+        assert dialog.cancel_button.cget('text') == tr('Abbrechen')
+        assert dialog.apply_button.cget('text') == tr('Stil übernehmen')
         assert dialog.names.size() == 277
         win.update()
         names_font = font.Font(root=win, font=dialog.names.cget('font'))
@@ -2061,6 +2063,10 @@ def check_interface():
             for column_heading in dialog.names.master.grid_slaves(column=2):
                 if isinstance(column_heading, tk.Label):
                     assert column_heading.winfo_width() >= column_heading.winfo_reqwidth()
+            assert dialog.cancel_button.winfo_rooty() == dialog.apply_button.winfo_rooty()
+            assert dialog.cancel_button.winfo_rootx() + dialog.cancel_button.winfo_width() <= dialog.apply_button.winfo_rootx()
+            for action_button in (dialog.cancel_button, dialog.apply_button):
+                assert action_button.winfo_width() >= action_button.winfo_reqwidth()
             assert dialog.apply_button.winfo_rootx() + dialog.apply_button.winfo_width() <= dialog.winfo_rootx() + size[0]
         if key == 'cyber':
             dialog.names.selection_clear(0, 'end')

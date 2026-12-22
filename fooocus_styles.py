@@ -1,4 +1,5 @@
 """Browse the bundled Fooocus templates and apply them to editable prompts."""
+from dialog_buttons import DialogButton
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -72,9 +73,10 @@ class StyleDialog(tk.Toplevel):
                       wraplength=310).grid(row=5, column=2, sticky='w', padx=(12, 0), pady=(4, 0))
         buttons = ttk.Frame(panel)
         buttons.grid(row=6, column=0, columnspan=4, sticky='e', pady=(10, 0))
-        self.apply_button = ttk.Button(buttons, text=tr('Übernehmen'), command=self.apply)
-        self.apply_button.pack(side='left', padx=(0, 6))
-        ttk.Button(buttons, text=tr('Schließen'), command=self.destroy).pack(side='left')
+        self.cancel_button = DialogButton(buttons, text=tr('Abbrechen'), command=self.destroy)
+        self.cancel_button.pack(side='left', padx=(0, 6))
+        self.apply_button = DialogButton(buttons, text=tr('Stil übernehmen'), command=self.apply)
+        self.apply_button.pack(side='left')
         self.names.bind('<<ListboxSelect>>', self.show_selected)
         self.names.bind('<Return>', self.apply)
         self.bind('<Escape>', lambda _: self.destroy())

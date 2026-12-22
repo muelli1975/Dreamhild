@@ -251,6 +251,60 @@ def check_queue_display(app):
         ImageGrab.grab((rect.left,rect.top,rect.right,window.winfo_rooty()+2)).save(folder/name)
         return color
 
+    def check_dialog_button(dialog, button, name):
+        from dialog_buttons import DialogButton
+        assert isinstance(button, DialogButton)
+        dialog.lift()
+        dialog.focus_force()
+        settle()
+        x, y = button.winfo_rootx(), button.winfo_rooty()
+        w, h = button.winfo_width(), button.winfo_height()
+        def border(state, rgb):
+            settle(.3)
+            ctypes.windll.dwmapi.DwmFlush()
+            shot = ImageGrab.grab((x, y, x+w, y+h)).convert('RGB')
+            shot.save(folder/f'{name}-{state}.png')
+            assert sum(shot.getpixel((i, 0)) == rgb for i in range(w)) > w*.75, (name, state)
+        user.SetCursorPos(x+w//2, y+h//2)
+        border('Hover', (156, 124, 56))
+        user.SetCursorPos(dialog.winfo_rootx()+4, dialog.winfo_rooty()+4)
+        button.focus_force()
+        border('Fokus', (198, 169, 94))
+
+    def check_prompt_mark(assistant):
+        # Record both native Windows menus while Tk's post() is in its modal loop.
+        from threading import Thread
+        prompt = folder/'Test.txt'
+        prompt.write_text('Describe a landscape.', encoding='utf-8')
+        menu = assistant.system_menu
+        assistant.choose_system_prompt(prompt, False)
+        assistant.build_system_menu()
+        for index in (0, 1):
+            menu.invoke(index)
+            assistant.build_system_menu()
+            assert app.use_system_prompt == assistant.system_choice.get() == bool(index)
+            assert all(str(menu.entrycget(i, 'selectcolor')).lower() == '#c6a95e' for i in (0, 1))
+            def capture():
+                try:
+                    sleep(.65)
+                    ImageGrab.grab().save(folder/f'Systemprompt-{index}.png')
+                finally:
+                    user.keybd_event(0x1b,0,0,0)
+                    user.keybd_event(0x1b,0,2,0)
+            user.SetCursorPos(4,4)
+            assistant.lift()
+            assistant.focus_force()
+            settle()
+            worker = Thread(target=capture, daemon=True)
+            worker.start()
+            menu.post(120, 110)
+            worker.join()
+            menu.unpost()
+            settle()
+            assert (folder/f'Systemprompt-{index}.png').is_file()
+        assistant.choose_system_prompt(None, False)
+
+
     try:
         win.geometry('+5+30')
         app.change_language('de')
@@ -275,11 +329,20 @@ def check_queue_display(app):
             d = app.import_values({'positive':'A red camera', 'seed':123}, folder/'camera.png')
             verify_first_frame(d)
             assert win.grab_current() is d
+            if state == 'normal':
+                def children(parent):
+                    for child in parent.winfo_children():
+                        yield child
+                        yield from children(child)
+                cancel = next(b for b in children(d) if isinstance(b, ttk.Button) and b.cget('text') == 'Abbrechen')
+                check_dialog_button(d, cancel, 'PNG')
             d.destroy()
             with patch('preload_models.Thread'):
                 app.preloader.begin(('photon',))
             d = app.preloader.window
             verify_first_frame(d)
+            if state == 'normal':
+                check_dialog_button(d, app.preloader.stop, 'Modelldownloads')
             app.preloader.dismiss()
             app.preloader.open()
             verify_first_frame(d)
@@ -287,6 +350,13 @@ def check_queue_display(app):
             app.preloader.dismiss()
         win.state(initial_state)
         settle()
+        styles = app.open_styles()
+        settle()
+        assert styles.cancel_button.cget('text') == 'Abbrechen'
+        assert styles.apply_button.cget('text') == 'Stil übernehmen'
+        assert styles.cancel_button.winfo_rootx()+styles.cancel_button.winfo_width() <= styles.apply_button.winfo_rootx()
+        check_dialog_button(styles, styles.cancel_button, 'Fooocus')
+        styles.cancel_button.invoke()
         colors = {}
         def reference(dialog, _):
             colors['download'] = capture_caption(dialog,'Download-Titelleiste.png')
@@ -333,6 +403,7 @@ def check_queue_display(app):
         reference_margins = content_margins(app.assistant.chat.master.master)
         queue_margins = content_margins(tree.master.master)
         assert reference_margins == queue_margins == (10, 10, 10, 10), (reference_margins, queue_margins)
+        check_prompt_mark(app.assistant)
         app.assistant.close()
         colors['queue'] = capture_caption(queue.window,'Warteschlange-Titelleiste.png')
         assert colors['queue'] == colors['download'] and max(colors['queue']) <= 64, colors
