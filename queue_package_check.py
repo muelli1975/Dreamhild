@@ -1,5 +1,6 @@
 """Scripted interaction for the Windows test package, using the real ComfyUI backend."""
 import json
+import sys
 from time import monotonic, sleep
 import traceback
 from tkinter import ttk, filedialog
@@ -47,6 +48,7 @@ def check_table_pixels(queue):
 
 def check_package(app, labels, count=20):
     win = app.win
+    application = sys.modules[type(app).__module__]
     folder = ROOT / 'work/queue-check'
     # CI creates this empty directory in its disposable extracted package.
     if not folder.is_dir() or any(folder.iterdir()):
@@ -149,7 +151,7 @@ def check_package(app, labels, count=20):
         wait_until = monotonic() + 1
         wait(lambda: monotonic() >= wait_until, 4)
         assert paused_at == sorted(output.glob('*.png')) and elapsed == app.elapsed.get()
-        with patch('app.messagebox.showerror') as message:
+        with patch.object(application.messagebox, 'showerror') as message:
             app.soft_stop.invoke()
             wait(lambda: app.queue_paused and app.series.failed, 7200)
             message.assert_called_once()
@@ -177,13 +179,13 @@ def check_package(app, labels, count=20):
             assert store.event.wait(20)
             check(store.event)
         with (patch.object(app, 'prepare', wait_for_cancel),
-              patch('app.available_path', return_value=None),
-              patch('app.inspect_files', return_value={'models/checkpoints/test': 1000}),
-              patch('app.download_view.confirm', return_value=True) as consent):
+              patch.object(application, 'available_path', return_value=None),
+              patch.object(application, 'inspect_files', return_value={'models/checkpoints/test': 1000}),
+              patch.object(application.download_view, 'confirm', return_value=True) as consent):
             app.start.invoke()
             app.append_button.invoke()
             assert consent.call_count == 1 and len(app.waiting) == 1
-            with patch('app.inspect_files', return_value={'models/checkpoints/test': 1000, 'models/extra': 500}):
+            with patch.object(application, 'inspect_files', return_value={'models/checkpoints/test': 1000, 'models/extra': 500}):
                 app.append_button.invoke()
             assert consent.call_count == 2 and len(app.waiting) == 2
             assert len(consent.call_args.args[1]) == 1
