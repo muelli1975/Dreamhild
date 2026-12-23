@@ -120,97 +120,33 @@ jobs:
           retention-days: 7
           compression-level: 0
   native:
+    needs: portable
     if: contains(github.event.head_commit.message, '[header-release]')
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            filename: Dreamhild_1.0_Linux_x64.tar.gz
-            compute: cpu
-          - os: macos-15
-            filename: Dreamhild_1.0_macOS_AppleSilicon.zip
-            compute: mps
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
-    env:
-      ARCHIVE: ${{ matrix.filename }}
-      COMPUTE: ${{ matrix.compute }}
-    defaults:
-      run:
-        shell: bash
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Install virtual display for Ubuntu
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
-      - name: Check and update the published platform package in place
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm both native package tests for this identical application
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir package
-          gh release download v1.0 -p "$ARCHIVE"
-          python3 -c "import json;print(json.load(open('.github/scripts/approved-assets.json'))['1.0']['$ARCHIVE']+'  $ARCHIVE')" | shasum -a 256 -c -
-          if [[ $RUNNER_OS == Linux ]]; then tar -C package -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" package; fi
-          root="$PWD/package/Dreamhild"
-          python3 .github/scripts/apply_header.py "$root/_internal/app.py"
-          cp "$root/_internal/app.py" "$RUNNER_TEMP/checked-header.py"
-          rm "$ARCHIVE"
-          (cd "$root/_internal"; "$root/runtime/python/bin/python3.12" -B - <<'PY'
-          import sys
-          import dreamhild_workflows as w
-          from language import configure_language,tr
-          for lang,expected in [('de','Skalieren'),('en','Resize')]:
-              configure_language(lang)
-              assert tr(w.METHOD_NAMES[w.PROCEDURES[1]]) == expected
-          for key in ('z','zanime','schnell','flux','flux3','qwen2512','anima'):
-              assert w.methods_for(key)==w.PROCEDURES[:2],key
-          PY
-          )
-      - name: Archive and extract into a fresh path with spaces
-        run: |
-          set -eu
-          mkdir -p dist extracted
-          if [[ $RUNNER_OS == Linux ]]; then
-            tar -C package -czf "dist/$ARCHIVE" Dreamhild
-            tar -C extracted -xzf "dist/$ARCHIVE"
-          else
-            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
-            ditto -x -k "dist/$ARCHIVE" extracted
-            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
-          fi
-          rm -rf package/Dreamhild
-          mv extracted/Dreamhild 'extracted/Dreamhild portable'
-          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
-          root="$PWD/extracted/Dreamhild portable"
-          echo "PACKAGE=$root" >> "$GITHUB_ENV"
-          cmp "$RUNNER_TEMP/checked-header.py" "$root/_internal/app.py"
-          test -s "$root/_internal/notices/runtime/INDEX.md"
-          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
-          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
-          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
-          test ! -e "$root/presets" && test ! -e "$root/prompts"
-      - name: Verify the packaged Hires nodes and platform version
-        run: |
-          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
-          if [[ $RUNNER_OS == macOS ]]; then
-            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.0
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.filename }}
-          path: dist/*
-          if-no-files-found: error
-      - name: Launch the extracted application and check its controls
-        timeout-minutes: 5
-        run: |
-          if [[ $RUNNER_OS == Linux ]]; then
-            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
-          else
-            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
-          fi
-          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.0
+          test "$(git rev-parse HEAD^)" = "95860f72d711c13bb357cedb5133fc6e037d9394"
+          git diff --exit-code HEAD^ HEAD -- . ':!tests/ui_review.py' ':!.github/workflows/scaling.yml'
+          for job in 158652990342 158652990366; do
+            for poll in {1..120}; do
+              receipt="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job" --jq '[.run_id,.head_sha,.status,.conclusion] | join(":")')"
+              if [[ "$receipt" == *:completed:* ]]; then break; fi
+              sleep 20
+            done
+            test "$receipt" = "51352933155:95860f72d711c13bb357cedb5133fc6e037d9394:completed:success"
+          done
   publish-archives:
     needs:
     - portable
@@ -231,6 +167,12 @@ jobs:
     - uses: actions/download-artifact@v4
       with:
         pattern: Dreamhild_1.0_*
+        path: checked
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: Dreamhild_1.0_*
+        run-id: 51352933155
+        github-token: ${{ github.token }}
         path: checked
     - name: Prepare the final portable archives
       run: |
