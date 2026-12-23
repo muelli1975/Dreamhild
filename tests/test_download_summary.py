@@ -150,7 +150,9 @@ def check_dialogs(view):
                     for approve in (True, False):
                         def drive(dialog, window):
                             actions = dialog.initial_focus.master
-                            accept, cancel = actions.winfo_children()
+                            cancel = dialog.initial_focus
+                            accept, = [b for b in actions.winfo_children() if b is not cancel]
+                            self.assertEqual(cancel.cget('text'), 'Cancel' if lang == 'en' else 'Abbrechen')
                             expected = (('Herunterladen und starten', 'Download and start') if rows else
                                         ('Einrichten und starten', 'Set up and start'))
                             self.assertEqual(accept.cget('text'), expected[lang == 'en'])
