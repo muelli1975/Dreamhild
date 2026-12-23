@@ -91,7 +91,7 @@ def check_menu_text(box, name):
 
 
 def check_method_menu(app, win, sizes, folder):
-    from dreamhild_workflows import MODELS, LCM_PIXEL, LCM_METHODS, target_size
+    from dreamhild_workflows import DETAIL_MODELS, MODELS, LCM_PIXEL, LCM_METHODS, target_size
     from language import tr
     from theme import GOLD
     from dreamhild_workflows import LATENT, TURBO, WORK_SIZE, SD15_LATENT, hires_size
@@ -116,10 +116,12 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
-                available = key not in DISTILLED
-                assert bool(app.detail_check.winfo_ismapped()) == available
-                assert bool(app.feet_check.winfo_ismapped()) == available
-                if available:
+                detail_available = key in DETAIL_MODELS
+                if key == 'realanima':
+                    assert not detail_available and key not in DISTILLED
+                assert bool(app.detail_check.winfo_ismapped()) == detail_available
+                assert bool(app.feet_check.winfo_ismapped()) == detail_available
+                if detail_available:
                     assert app.detail_check.cget('text') == tr('Gesichter und Hände verfeinern')
                     assert not app.detail.get()
                     app.detail_check.toggle()
@@ -147,7 +149,7 @@ def check_method_menu(app, win, sizes, folder):
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
-                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (available and method not in LCM_METHODS)
+                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (key not in DISTILLED and method not in LCM_METHODS)
                         app.height.set('2160 px Höhe')
                         base_size = tuple(map(int,app.format.get().split(' × ')))
                         output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
