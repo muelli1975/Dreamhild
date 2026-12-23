@@ -79,3 +79,15 @@ Christoph reaffirmed on 2026-12-16: Dreamhild has not been released; do not reta
 Christoph confirmed on 2026-12-16: Dreamhild’s own source code uses MIT (Copyright 2026 Christoph Mueller), like RestoRenate. Preserve independent third-party licence texts and attribution, including exact-version build-environment notices. Keep the 21 bundled classic upscaler weights unchanged, including 8× NMKD Superscale (WTFPL; exact-file converter and archive evidence) and NickelbackFS (GPL-3.0-only; exact OpenModelDB hash). Document the residual provenance / GPL corresponding-source uncertainty; do not imply additional author permission. Do not remove examples, replace model files, or change workflows without Christoph’s agreement.
 
 Christoph confirmed on 2026-12-16 that the program icon and shared completion sound should not receive separate licence documentation, in line with his other projects. Preserve both assets unchanged.
+
+## Release notes
+
+Keep layout, focus, scrollbar appearance and verification details out of public release notes.
+
+Compare against the previous public release, including published updates to it. Describe what people can now do and which visible problems were fixed, in German first and English second, in the same file, docs/releases/<version>.md. Use this file for the public release description. Record workflow parameters, tile sizes and individual preset settings in the technical documentation. Keep those details out of release notes unless Christoph explicitly requests them.
+
+Review each item in both languages before publishing or updating a release. Keep it only if it helps someone choose a package, decide whether to update, install or use the program, or understand a visible change. Describe the result in concrete terms. For example, say that interrupted model downloads can resume. Leave out descriptions of the downloader and its certificate checks.
+
+Unless Christoph explicitly requests them, keep bundled script names, processing internals, CPU/GPU task allocation, logging, signing details, cosmetic changes and build or test reports in technical documentation. Keep practical requirements, limitations, necessary steps, required notices and warnings about changes to settings or possible data loss. Omit vague maintenance summaries and repeated explanations of the download table.
+
+Keep download links and checksums together in the download section. Verify any package source link against the build records for the published files, including after package replacements. Correct outdated links and remove duplicate references. When editing the wording alone, leave release files, checksums and tags unchanged.
