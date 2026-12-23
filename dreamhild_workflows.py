@@ -127,7 +127,7 @@ REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
-    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Upscale', PROCEDURES[2]: 'Hires Fix · Upscaler',
+    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Skalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     CLASSIC: 'Hires Fix · Ultimate',

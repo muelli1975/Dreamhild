@@ -35,7 +35,7 @@
   "{} vergrößert das Bild. Bei {} verfeinern und direkt speichern.": "{} enlarges the image. Refine at {} and save directly.",
   "DMD2 generiert in 8 Schritten. Bei {} in 4 Schritten verfeinern und direkt speichern.": "DMD2 generates in 8 steps. Refine at {} in 4 steps and save directly.",
   "Im Latentraum auf {} vergrößern, verfeinern und direkt speichern.": "Enlarge to {} in latent space, refine and save directly.",
-  "Upscale": "Upscale",
+  "Skalieren": "Resize",
   "Abbrechen": "Cancel",
   "Abbruch läuft …": "Cancelling …",
   "Abgebrochen": "Cancelled",

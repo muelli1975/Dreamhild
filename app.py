@@ -407,8 +407,8 @@ class App:
         method_row.grid(row=7, column=0, sticky='ew')
         method_row.columnconfigure(0, minsize=label_width)
         label(method_row,tr('Verfahren')).grid(row=0,column=0,sticky='w')
-        self.method_display = tk.StringVar(value=METHOD_NAMES[self.method.get()])
-        self.method.trace_add('write', lambda *_: self.method_display.set(METHOD_NAMES[self.method.get()]))
+        self.method_display = tk.StringVar(value=tr(METHOD_NAMES[self.method.get()]))
+        self.method.trace_add('write', lambda *_: self.method_display.set(tr(METHOD_NAMES[self.method.get()])))
         self.methodbox = ttk.Menubutton(method_row,textvariable=self.method_display,style='Target.TCombobox')
         self.controls.append((self.methodbox,'normal'))
         # Match the target-size field and reserve the widest method at the active font/DPI.
@@ -535,7 +535,7 @@ class App:
         dest.grid(row=9,column=0,sticky='ew',pady=(8,0))
         dest.columnconfigure(0,weight=1)
         label(dest,tr('Ausgabeordner'),True).grid(row=0,column=0,columnspan=2,sticky='w')
-        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=1,column=0,sticky='ew')
+        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry',takefocus=False).grid(row=1,column=0,sticky='ew')
         button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(4,0))
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
@@ -586,13 +586,14 @@ class App:
     def populate_methods(self,key):
         methods = methods_for(key)
         menu = self.method_menu
+        self.method_display.set(tr(METHOD_NAMES[self.method.get()]))
         self.method_hints.hide()
         menu.clear_entries()
         for heading, group in method_groups(key):
             if heading is not None:
                 menu.add_heading(tr(heading))
             for method in group:
-                menu.add_choice(METHOD_NAMES[method],method,None,menu=menu)
+                menu.add_choice(tr(METHOD_NAMES[method]),method,None,menu=menu)
         if self.method.get() not in methods:
             self.method.set(methods[0])
         menu.update_marks()
@@ -1269,7 +1270,7 @@ class App:
             name = lut_label(catalog()[look['id']])
             return f"{number}LUT · {name} · {look['strength']} % · {size[0]} × {size[1]}"
         method=recipe['method']
-        label = METHOD_NAMES.get(method, method)
+        label = tr(METHOD_NAMES.get(method, method))
         if method == CLASSIC:
             label += ' · ' + ORIGINAL_HIRES[recipe['model']].first + ' → Siax'
         else:
@@ -1871,7 +1872,7 @@ class App:
                     try:
                         if reuse or method not in (CLASSIC,*LATENT_METHODS):
                             shutil.copyfile(base,inputfile)
-                        report(tr('{} wird vorbereitet …', METHOD_NAMES[method]))
+                        report(tr('{} wird vorbereitet …', tr(METHOD_NAMES[method])))
                         graph=output_graph(current,inputfile.name,names,up,height,refine,method=method,fresh=not reuse,
                                            final_upscaler=final_up,upscale_target=exact)
                         variant=dict(current,source=base.name,method=method,upscaler=applied_up,height_output=height)

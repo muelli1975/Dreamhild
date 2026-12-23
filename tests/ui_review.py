@@ -144,12 +144,12 @@ def check_method_menu(app, win, sizes, folder):
                         index += 1
                     for method in choices:
                         assert menu.type(index) == 'radiobutton'
-                        assert menu.entrycget(index,'label') == METHOD_NAMES[method]
+                        assert menu.entrycget(index,'label') == tr(METHOD_NAMES[method])
                         assert menu.entrycget(index,'value') == method
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
-                        check_menu_text(app.methodbox,METHOD_NAMES[method])
+                        check_menu_text(app.methodbox,tr(METHOD_NAMES[method]))
                         index += 1
                 assert menu.index('end') == index-1
                 if key in ('dream','jug','z'):
@@ -1574,7 +1574,7 @@ def check_interface():
             win.geometry(f'{width}x{height}+0+0')
             for method in (LCM_BASE,LCM_LATENT,LCM_PIXEL):
                 app.method.set(method); win.update()
-                check_menu_text(app.methodbox, METHOD_NAMES[method])
+                check_menu_text(app.methodbox, tr(METHOD_NAMES[method]))
             snapshot(win,folder/(name+'-LCM-'+lang+'.png'))
     app.change_language('de')
     app.restore(dict(model=MODELS['dream'],method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
