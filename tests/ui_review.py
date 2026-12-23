@@ -1979,7 +1979,9 @@ def check_interface():
             assert menu.entrycget(index,'label') == 'Hires Fix · Ultimate'
             assert first in app.method_hint(CLASSIC) and label.split(' · ')[0] in app.method_hint(CLASSIC)
             assert 'Ultimate SD Upscale (Siax)' in app.method_hint(CLASSIC)
-            assert f'{first} → Siax' in app.summary.get()
+            assert app.summary.get() == tr('Ausgabe  {} × {} px',3240,2160)
+            variant=(None,dict(model=key,method=CLASSIC),None)
+            assert f'{first} → Siax' in app.result_label(None,variant,(3240,2160))
             assert 'UltraSharp' in app.method_hint(CLASSIC)
             from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
             for method in (SD15_LATENT,SD15_PIXEL,LCM_LATENT,LCM_PIXEL):
