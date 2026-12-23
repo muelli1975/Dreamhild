@@ -1665,6 +1665,7 @@ def check_interface():
     win.update()
     for up in ('vosr','ultra'):
         app.up.set(UPSCALERS[up])
+        app.final_up.set(UPSCALERS[up])
         for method in (PROCEDURES[1],PROCEDURES[2],LATENT,LATENT_TWO_PASS,TURBO):
             assert UPSCALERS[up] in app.method_hint(method)
     app.format.set('832 × 1216')
@@ -2019,7 +2020,8 @@ def check_interface():
             menu,index=app.up_menu.choices[UPSCALERS['remacri']]
             menu.invoke(index)
             win.update()
-            assert app.up.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
+            selected = app.up if key in SD15 else app.final_up
+            assert selected.get()==UPSCALERS['remacri'] and app.profile.get()=='Eigene Einstellungen'
             app.method.set(CLASSIC if key in SD15 else PROCEDURES[0])
             app.persist()
             win.update()
@@ -2561,7 +2563,7 @@ def check_interface():
         app.method.set(SD15_LATENT)
         assert not app.scale_variant()
         app.method.set(PROCEDURES[1])
-        app.up.set(UPSCALERS['ultra'])
+        app.final_up.set(UPSCALERS['ultra'])
         with TemporaryDirectory() as temp, ExitStack() as stack:
             stack.enter_context(patch('app.runtime_ready',return_value=True))
             stack.enter_context(patch('app.available_path',return_value=True))

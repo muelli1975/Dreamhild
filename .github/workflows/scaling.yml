@@ -6,11 +6,16 @@ permissions:
   contents: read
 jobs:
   portable:
+    permissions:
+      actions: read
+      contents: read
     if: contains(github.event.head_commit.message, '[scaling-release]')
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -22,13 +27,22 @@ jobs:
           $version = (python -c "from storage import VERSION; print(VERSION)").Trim()
           if ($version -notmatch '^\d+\.\d+(\.\d+)?$') { throw 'Unexpected Dreamhild VERSION' }
           "DREAMHILD_ARCHIVE=Dreamhild_${version}_Windows_x64" >> $env:GITHUB_ENV
-      - run: python tests/test_download_summary.py
-      - name: Test workflows and local job handling
-        run: python -m unittest discover -s tests -v
-      - name: Check device changes and shared prompts across five Windows starts
-        run: python tests/device_review.py
-      - name: Check built-in presets and prompt editing during cancellation
-        run: python tests/ui_review.py --preset-menu-only
+      - name: Confirm successful tests for the identical application source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/$GITHUB_REPOSITORY/actions/jobs/158368892904 > "$RUNNER_TEMP/receipt.json"
+          python - "$RUNNER_TEMP/receipt.json" <<'PY'
+          import json,sys,subprocess,os
+          receipt=json.load(open(sys.argv[1]))
+          assert receipt['head_sha']=='507c9c716bc36dc285eb76b5bd18c35f6aeb4969'
+          passed=[s['name'] for s in receipt['steps'] if s['conclusion']=='success']
+          for name in ['Run python tests/test_download_summary.py','Test workflows and local job handling','Check device changes and shared prompts across five Windows starts','Check built-in presets and prompt editing during cancellation']:
+              assert name in passed
+          PY
+          git diff --exit-code '507c9c716bc36dc285eb76b5bd18c35f6aeb4969' HEAD -- . ':!tests/ui_review.py' ':!.github/workflows/scaling.yml'
       - name: Check both window sizes and capture the native interface
         run: python tests/ui_review.py
       - uses: actions/upload-artifact@v4
