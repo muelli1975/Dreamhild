@@ -60,38 +60,7 @@
       "prompt": "A whimsical miniature fantasy settlement carved into jagged, frost-dusted slate crags, drifting through a freezing midnight blizzard. Intricately sculpted blown-glass dome cottages and verdigris copper pavilions perch along terraced cliff edges, interconnected by frosted filigree brass walkways. Amber candlebeams softly radiate from tiny leaded-glass windows, illuminating swirling snowflakes and icicles clinging to cedar eaves. On a suspended crystal bridge, a tiny elderly East Asian alchemist with a slender, stooped build and long braided silver hair tends an ornate brass brazier, warmly wrapped in a padded indigo-dyed silk haori, thick woolen leggings, and fur-lined leather boots. The floating landscape stretches across distant drifting ice-sheathed boulders, captured with crisp tilt-shift diorama focus, tactile velvet-soft snow textures, and deep sapphire atmospheric mist."
     }
   ],
-  "alb": [
-    {
-      "title": {
-        "de": "Schwerelos in der Raumstation",
-        "en": "Weightless on the Space Station"
-      },
-      "author": "albedobond",
-      "source": "https://civitai.com/images/39093382",
-      "prompt": "(masterpiece, best quality, score_9, score_8_up, ultra high resolution photo, girl has beautiful hand model hands:1.1),\n\nA breathtakingly beautiful young woman gracefully floats alone before a colossal space station window, captured with unparalleled photographic realism using professional medium format precision. Her visage, embodying flawless symmetry and timeless elegance, exudes raw emotional vulnerability as perfectly crystalline tears drift weightlessly before her expressive eyes. These eyes, deep pools of unspoken longing, fixate intensely on Earth, a vivid blue orb suspended within the star-strewn cosmos beyond the transparent barrier, conveying profound inner turmoil. Her exquisitely pale hands press gently yet deliberately against the immaculate glass, fingers arranged in an eloquent, meticulously crafted gesture of yearning and connection. Silky hair flows effortlessly in zero gravity, framing her impeccable features with graceful precision. Cinematic lighting harmoniously blends Earth's ambient azure radiance with the subtle shimmer of distant starlight, meticulously sculpting every nuance of her serene yet troubled expression. The stark contrast between the cold, intricate mechanical surroundings and her warm, human presence amplifies the emotional resonance, while flawless photographic technique captures each minute detail with stunning lifelike clarity, from the delicate tremor in her softly parted lips to the intricate interplay of light across the suspended teardrops. Every element is meticulously refined, embodying the essence of craftsmanship through mathematical precision and artistic excellence. This portrait transcends digital artifice, achieving pure photographic authenticity and immortalizing a singular moment where intimate human emotion meets the vast, serene solitude of the cosmos. (hand model hands:1.25)",
-      "negative": "(worst quality, normal quality, score_3, score_4, dirty_part:1.1), watermark_text, dirty_text, optical_illusion_photo, vague_fingertip"
-    },
-    {
-      "title": {
-        "de": "Frau der Elemente",
-        "en": "Woman of the Elements"
-      },
-      "author": "albedobond",
-      "source": "https://civitai.com/images/39692269",
-      "prompt": "(incredibly ultra lifelike, perfect professional precise, masterpiece, best quality extremely intricate detailed, extremely beautiful, light and shadow, amazing illust:1.1),\nA breathtaking full-body portrait of a woman embodying nature's elements, rendered with extraordinary detail. Her hair flows like autumn leaves with shimmering gold and amber tones, while her skin seamlessly integrates earth textures with emerging moss and tiny sprouts. Delicate vines form her limbs, adorned with meticulously detailed flowers and crystalline dewdrops. Shimmering water veins course through her form like living streams, catching and reflecting light. Her eyes hold the depth of the sky, complete with drifting clouds and atmospheric effects. The entire figure radiates organic vitality, with every element - from the smallest leaf to the most intricate water pattern - rendered in perfect detail. (Natural movement, elemental fusion, organic textures:1.2)",
-      "negative": "(worst quality, normal quality, score_3, score_4, low resolution details, bokeh:1.2)"
-    },
-    {
-      "title": {
-        "de": "Bibliothek im Riesenbaum",
-        "en": "Library in a Giant Tree"
-      },
-      "author": "albedobond",
-      "source": "https://civitai.com/images/39700991",
-      "prompt": "32k uhd resolution, incredibly ultra lifelike, perfect professional precise, masterpiece, best quality extremely intricate detailed, extremely beautiful, natural light and shadow, amazing,\nPainting, dreamscape of an Enchanted Library within a giant tree, at Dawn, Whimsical, Solarpunk, Warm Illumination, fluid, Oil on canvas, Focal length 35mm, Lark filter, Fibonacci spiral",
-      "negative": "worst quality"
-    }
-  ],
+  "sana15": [],
   "art": [
     {
       "title": {

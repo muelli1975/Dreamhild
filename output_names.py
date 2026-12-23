@@ -17,7 +17,7 @@ MODEL_NAMES = {
     'ponyultra': 'PonyRealism-V23ULTRA',
     'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
     'cyber': 'CyberRealistic', 'real': 'RealVisXL',
-    'jug': 'JuggernautXL', 'alb': 'AlbedoBaseXL', 'art': 'ArtUniverse',
+    'jug': 'JuggernautXL', 'sana15': 'SANA-1.5', 'sprint': 'SANA-Sprint', 'art': 'ArtUniverse',
     'night': 'NightVisionXL', 'illsemi': 'CyberIllustrious-Semi',
     'ill': 'CyberIllustrious', 'pony': 'CyberRealistic-Pony', 
     'z': 'Z-Image-Turbo', 'zanime': 'Z-Anime', 'flux': 'FLUX.2-Klein-4B', 'schnell': 'FLUX.1-Schnell',

@@ -103,30 +103,23 @@ class ControlsHelp(unittest.TestCase):
                                  ('LUT', 'LUT'), ('Bedienhilfe', 'Controls'), ('Schließen', 'Close')):
             self.assertEqual(ENGLISH[heading], english)
 
-    def test_preset_explanation_describes_settings_without_model_specific_examples(self):
-        entries = dict(pair for column in GUIDE_COLUMNS for _, rows in column for pair in rows)
-        action = entries['Prompt / Presets']
-        self.assertEqual(action, 'Prompt-Vorlagen speichern die Prompttexte. Presets speichern zusätzlich Modell, Generierungs- und Ausgabeeinstellungen.')
-        self.assertEqual(ENGLISH[action], 'Prompt templates store the prompt texts. Presets also store the model, generation and output settings.')
-        self.assertNotIn('3D-Brille', str(GUIDE_COLUMNS))
-
     def test_controls_stay_with_their_topics(self):
         sections = {heading: [key for key, _ in rows]
                     for column in GUIDE_COLUMNS for heading, rows in column}
         shortcuts = {
-            'Ansicht und Ergebnisse': {'Bildreihen', 'Trennlinie mit der linken Maustaste ziehen',
+            'Ansicht und Ergebnisse': {'Trennlinie mit der linken Maustaste ziehen',
                                        'F1', 'Bild auf / Bild ab', '← / →', 'Mausrad', 'Mitteltaste + Ziehen',
                                         'Strg + 1', 'Strg + 0 / Doppelklick / Esc'},
             'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
                     'Doppelklick auf den Regler'},
-            'Modell und Prompts': {'Prompt / Presets'},
             'Prompt-Assistenz': {'Enter im Chat', 'Umschalt + Enter im Chat',
                                   'Strg + Enter beim Bearbeiten eines Entwurfs'},
         }
         self.assertEqual(list(sections), list(shortcuts))
         for heading, bindings in shortcuts.items():
-            self.assertTrue(bindings.issubset(sections[heading]),heading)
+            self.assertEqual(bindings, set(sections[heading]), heading)
         keys = [key for group in sections.values() for key in group]
+        self.assertEqual(len(keys), 16)
         self.assertEqual(len(keys),len(set(keys)))
         # Guard against the previous button glossary and model catalogue creeping back in.
         removed = {'Im Chat scrollen', 'Prompt speichern …', 'Auswahl aufheben', 'Bearbeiten', 'Prompt übernehmen',

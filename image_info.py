@@ -53,7 +53,9 @@ def _details(metadata):
                       if n['class_type'] == 'SeedVR2Conditioning']
     for node in nodes:
         kind, inputs = node['class_type'], node['inputs']
-        if kind in ('CheckpointLoaderSimple', 'UNETLoader'):
+        if kind == 'DreamhildSana':
+            add(tr('Modell'), inputs.get('checkpoint'))
+        elif kind in ('CheckpointLoaderSimple', 'UNETLoader'):
             add(tr('Upscaler') if inputs in seedvr_loaders else tr('Modell'),
                 inputs.get('ckpt_name', inputs.get('unet_name')))
         elif kind in ('UpscaleModelLoader', 'VOSR2ModelLoader'):
@@ -61,7 +63,7 @@ def _details(metadata):
         elif kind == 'DreamhildKandinskySR':
             add(tr('Upscaler'), 'Kandinsky ImageSR')
         tiled = kind.startswith('UltimateSDUpscale')
-        if not tiled and kind not in ('KSampler', 'SamplerCustomAdvanced'):
+        if not tiled and kind not in ('KSampler', 'SamplerCustomAdvanced', 'DreamhildSana'):
             continue
         seed = inputs.get('seed', linked(inputs.get('noise')).get('noise_seed'))
         add(tr('Seed'), seed)

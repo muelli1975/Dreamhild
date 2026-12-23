@@ -14,24 +14,26 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 
 ## Generate and compare images
 
-1. Choose an image model and aspect ratio. **Prompt → Examples** offers three templates per model. Selecting one loads its prompt text and preserves the seed and image size. FLUX, Z-Image, Qwen-Image and Anima use a positive prompt only.
+1. Choose an image model and aspect ratio. **Prompt → Examples** lists the available templates. Selecting one loads its prompt text and preserves the seed and image size. FLUX, Z-Image, Qwen-Image, Anima and SANA-Sprint use a positive prompt only.
 2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image. With two or more variants, use the top-left menu to choose the left comparison image. The result selector below the image sets the right side. The ⓘ beside it opens information about the selected file.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
 
 While a series is running, use **Settings from PNG …** to load the next draft. **Add to queue** captures its seeds and settings immediately. The status line shows the job, current image and total images completed. **Queue …** lists jobs in processing order. Select waiting jobs together and press **Delete** to remove them. **Pause after image** pauses the entire queue after the current image. Following an error, **Resume** retries that image with the same seed. **Cancel all** stops the queue. Completed files are retained.
 
-Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Resize only**. Hires and standalone resizing offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for resizing. Smaller targets use Lanczos, larger targets use the selected upscaler, and images at the target size are saved directly.
+Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Resize**. Hires and standalone resizing offer 2×, 4×, heights of 1080, 1440, 2160 or 4320 px, and a custom long or short edge. The default height is 2160 px. Scale factors refer to the base image for Hires and the input image for resizing. Smaller targets use Lanczos, larger targets use the selected upscaler, and images at the target size are saved directly.
 
 **Export copy …** saves the selected result at full resolution. PNG copies the original file including its ComfyUI workflow. JPEG, TIFF, AVIF and WebP export a separate file without generation data.
 
 **Refine faces and hands** and **Refine feet** are independent options on Windows for SD 1.5, SDXL, Illustrious and Pony. The original image model redraws detected faces at denoise 0.35, hands at 0.50 and feet at 0.40. Each processed region uses 20 steps. SAM ViT-B refines the face mask. Hands and feet use a rectangular mask with feathered edges. First use downloads the required detectors and extensions. Only foot refinement needs the foot detector (137 MB).
 
-The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Resize only** refines before resizing. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
+The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Resize** refines before resizing. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
 
 **Hires Fix · Signature** processes 512 × 512 tiles in a checkerboard pattern for the final Siax pass in all four SD 1.5 profiles, with 20 steps per tile at 0.20 denoise.
 
-**Ultimate SD Upscale** uses the selected Hires upscaler (4× UltraSharp by default) to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.25 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
+SANA 1.5 and SANA-Sprint offer **Base** and **Resize**. Only SANA 1.5 uses a negative prompt. Both models share the text encoder and image decoder. Selecting the second model downloads only the missing files.
+
+**Ultimate SD Upscale** is available for SD 1.5, SDXL, Illustrious and Pony. It uses the selected Hires upscaler (4× UltraSharp by default) to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.25 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
 
 **Hires Fix · Upscaler** refines the upscaled image with the selected image model: at a height of 2160 px for SDXL, Illustrious and Pony, or twice the base size for SD 1.5. Select an output upscaler for larger targets. Smaller exports use Lanczos. **Hires Fix · Latent** refines in latent space.
 

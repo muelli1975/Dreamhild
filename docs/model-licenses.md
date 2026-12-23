@@ -1,13 +1,15 @@
 # Dreamhild · Modell- und Ressourcenlizenzen
 
-Stand 16. Dezember 2026. Dreamhilds eigener Quellcode steht unter [MIT](../LICENSE) (Copyright 2026 Christoph Mueller). Die Modelle, LoRAs, Embeddings und sonstigen Komponenten werden dadurch nicht neu lizenziert.
+Stand 23. Dezember 2026. Dreamhilds eigener Quellcode steht unter [MIT](../LICENSE) (Copyright 2026 Christoph Mueller). Die Modelle, LoRAs, Embeddings und sonstigen Komponenten werden dadurch nicht neu lizenziert.
 
-## 24 Bildgeneratoren
+## 25 Bildgeneratoren
 
-Alle 24 Generatorgewichte werden bei Bedarf durch den Nutzer geladen und nicht mit dem Windows-ZIP verteilt. Die [Downloadliste](../assets/downloads.json) dokumentiert die festgeschriebenen Quellen, Dateinamen, Größen und SHA-256-Prüfsummen. Eine Quantisierung oder ein Downloadspiegel befreit nicht von den Originalbedingungen. Die folgende Übersicht unterscheidet bestätigte Modellkartenangaben von den bisher dokumentierten Bedingungen, die in dieser Prüfung nicht erneut auf Originalseiten abrufbar waren. Insbesondere waren die exakten Civitai-Lizenzseiten weder über civitai.com noch civitai.red zuverlässig einsehbar; ihre Zusatzbedingungen sind daher vor einer andersartigen (z. B. kommerziellen) Nutzung anhand der jeweiligen Version zu prüfen.
+Alle 25 Generatorgewichte werden bei Bedarf durch den Nutzer geladen und nicht mit dem Windows-ZIP verteilt. Die [Downloadliste](../assets/downloads.json) dokumentiert die festgeschriebenen Quellen, Dateinamen, Größen und SHA-256-Prüfsummen. Eine Quantisierung oder ein Downloadspiegel befreit nicht von den Originalbedingungen. Die folgende Übersicht unterscheidet bestätigte Modellkartenangaben von den bisher dokumentierten Bedingungen, die in dieser Prüfung nicht erneut auf Originalseiten abrufbar waren. Insbesondere waren die exakten Civitai-Lizenzseiten weder über civitai.com noch civitai.red zuverlässig einsehbar; ihre Zusatzbedingungen sind daher vor einer andersartigen (z. B. kommerziellen) Nutzung anhand der jeweiligen Version zu prüfen.
 
 | Modell | Lizenzangabe / Grundlage | Quelle |
 | --- | --- | --- |
+| SANA 1.5 · 1.6B | Apache 2.0, [Gemma-Bedingungen für den Textencoder](https://ai.google.dev/gemma/terms) | [Modellkarte](https://huggingface.co/Efficient-Large-Model/SANA1.5_1.6B_1024px_diffusers) |
+| SANA-Sprint · 1.6B | Apache 2.0, [Gemma-Bedingungen für den Textencoder](https://ai.google.dev/gemma/terms) | [Modellkarte](https://huggingface.co/Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers) |
 | CyberRealistic Pony · v18.0 CoreShift | FAIPL · Pony-Basis (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/443821?modelVersionId=2884631) |
 | CyberRealistic Pony Semi-Realistic · v5 | FAIPL · Pony-Basis (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/709404?modelVersionId=2833750) |
 | Pony Realism · v2.3 ULTRA | FAIPL · Pony-Basis (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/372465?modelVersionId=1920896) |
@@ -17,7 +19,6 @@ Alle 24 Generatorgewichte werden bei Bedarf durch den Nutzer geladen und nicht m
 | CyberIllustrious · V10 | FAIPL · Illustrious-Basis (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/1125067?modelVersionId=2657063) |
 | RealVisXL · V5.0 | Open RAIL++-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/789646) |
 | Juggernaut XL · Ragnarok | Open RAIL++-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/1759168) |
-| AlbedoBase XL · 3.1 Large | Open RAIL++-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/1041855) |
 | Art Universe · 8 SDXL | Open RAIL++-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/2653358) |
 | NightVision XL · V900 | Open RAIL++-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/577919) |
 | DreamShaper 8 · SD 1.5 | Open RAIL-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/128713) |
@@ -60,7 +61,7 @@ Die vier bei Bedarf geladenen generativen Upscaler und die 21 mitgelieferten kla
 
 ## Mitgelieferte Beispielprompts und sonstige Ressourcen
 
-[examples.json](../assets/examples.json) enthält 72 Promptpaare (drei pro Checkpoint) mit Herkunftsangaben, aber keine Bilder. Eine gesonderte Weitergabefreigabe pro fremdem Prompttext ist nicht dokumentiert. Die [Civitai-Nutzungsbedingungen](https://civitai.com/content/tos) ergeben keine pauschale Berechtigung zur Weiterverteilung aller Texte außerhalb des Dienstes. Bei kurzen Tag-Listen kann die urheberrechtliche Schutzschwelle unterschritten sein; längere eigenständig formulierte Texte sind gesondert zu beurteilen ([§ 2 UrhG](https://www.gesetze-im-internet.de/urhg/__2.html)). Herkunftsnennung ersetzt keine eventuell erforderliche Erlaubnis. Die drei vom Nutzer übermittelten Pony-Realism-Prompts bleiben unverändert, ihre Urheberschaft konnte nicht separat verifiziert werden. Keine Beispiele wurden bei dieser Prüfung ersetzt; für eine öffentliche Veröffentlichung bleibt die Rechteklärung bzw. eine Entscheidung über selbst formulierte Alternativen offen.
+[examples.json](../assets/examples.json) enthält 69 Promptpaare (drei für jedes der 23 Modelle außerhalb der SANA-Familie) mit Herkunftsangaben, aber keine Bilder. Eine gesonderte Weitergabefreigabe pro fremdem Prompttext ist nicht dokumentiert. Die [Civitai-Nutzungsbedingungen](https://civitai.com/content/tos) ergeben keine pauschale Berechtigung zur Weiterverteilung aller Texte außerhalb des Dienstes. Bei kurzen Tag-Listen kann die urheberrechtliche Schutzschwelle unterschritten sein; längere eigenständig formulierte Texte sind gesondert zu beurteilen ([§ 2 UrhG](https://www.gesetze-im-internet.de/urhg/__2.html)). Herkunftsnennung ersetzt keine eventuell erforderliche Erlaubnis. Die drei vom Nutzer übermittelten Pony-Realism-Prompts bleiben unverändert, ihre Urheberschaft konnte nicht separat verifiziert werden. Keine Beispiele wurden bei dieser Prüfung ersetzt; für eine öffentliche Veröffentlichung bleibt die Rechteklärung bzw. eine Entscheidung über selbst formulierte Alternativen offen.
 
 Die 50 LUT-Dateien haben eine eigene [Quellen- und Lizenzliste](../assets/luts/CREDITS.md). Die sechs Fooocus-Stildateien bleiben unter GPLv3; siehe [Drittanbieterhinweise](../notices/INDEX.md).
 

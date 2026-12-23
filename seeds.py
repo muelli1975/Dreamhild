@@ -43,7 +43,9 @@ def _workflow_graph(workflow):
         inputs={}
         widgets=node.get('widgets_values')
         if isinstance(widgets,list) and widgets:
-            if kind=='KSamplerAdvanced' and len(widgets)>1:
+            if kind=='DreamhildSana':
+                inputs.update(zip(('checkpoint','text','negative','width','height','seed','steps','guidance'),widgets))
+            elif kind=='KSamplerAdvanced' and len(widgets)>1:
                 inputs['noise_seed']=widgets[1]
             elif kind in ('RandomNoise','SamplerCustom'):
                 inputs['noise_seed']=widgets[1 if kind=='SamplerCustom' and len(widgets)>1 else 0]
@@ -152,6 +154,20 @@ def _comfy_values(graph):
             else:
                 return None
         return None
+
+    # Only a direct output from our SANA node is a reusable base image.
+    outputs = [params for kind,params in graph.values() if kind=='SaveImage']
+    if len(outputs)==1:
+        kind, data = graph.get(source(outputs[0].get('images')),('',{}))
+        if kind=='DreamhildSana':
+            w,h = data.get('width'),data.get('height')
+            seed = data.get('seed')
+            if (all(type(v) is int and 0<v<100000 for v in (w,h)) and
+                    type(seed) is int and 0<=seed<=MAX_SEED and
+                    all(isinstance(data.get(k),str) for k in ('checkpoint','text','negative'))):
+                return dict(base=True,size=(w,h),seed=seed,positive=data['text'],
+                            negative=data['negative'],checkpoint=data['checkpoint'])
+            return {}
 
     samplers={key for key,(kind,_) in graph.items()
               if kind in ('KSampler','KSamplerAdvanced','SamplerCustom','SamplerCustomAdvanced')}

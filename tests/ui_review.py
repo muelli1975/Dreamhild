@@ -116,7 +116,7 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
-                available = key not in DISTILLED
+                available = key not in DISTILLED and key != 'sana15'
                 assert bool(app.detail_check.winfo_ismapped()) == available
                 assert bool(app.feet_check.winfo_ismapped()) == available
                 if available:
@@ -147,7 +147,7 @@ def check_method_menu(app, win, sizes, folder):
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
-                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (available and method not in LCM_METHODS)
+                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (key not in DISTILLED and method not in LCM_METHODS)
                         app.height.set('2160 px Höhe')
                         base_size = tuple(map(int,app.format.get().split(' × ')))
                         output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
@@ -239,9 +239,15 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
             win.update()
             assert not app.prompt_tabs['Negativ'].winfo_ismapped()
+            for key in ('sana15', 'sprint'):
+                app.restore(dict(model=MODELS[key]))
+                app.restore(app.model_defaults())
+                assert app.formatbox.get() == '1216 × 832 (~3:2)'
+                assert tuple(app.method_menu.choices)==PROCEDURES[:2]
+                assert app.method.get()==PROCEDURES[0]
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
-            assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
+            assert tuple(app.method_menu.choices) == PROCEDURES[:2]
     app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
     assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == 'Lanczos'
     # Only the smaller source needs an output upscaler at the same target height.
@@ -1436,7 +1442,7 @@ def check_interface():
     assert [w.cget('text') for w in first.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
         'SDXL', 'Illustrious', 'Pony', 'SD 1.5']
     assert [w.cget('text') for w in second.winfo_children() if w.winfo_class() in ('TLabel','Label') and not w.cget('textvariable')] == [
-        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'Zusatzmodelle', 'Prompt-Assistenz']
+        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'SANA', 'Zusatzmodelle', 'Prompt-Assistenz']
     model_names = [w.cget('text') for w in descendants(dialog.images) if isinstance(w, ctk.CTkCheckBox)]
     expected_names = [catalog[key] for _, keys in IMAGE_GROUPS for key in keys]
     assert model_names == expected_names + [LABELS[k] for k in (*EXTRAS,*ASSISTANTS)]
@@ -1539,7 +1545,7 @@ def check_interface():
             opener.invoke()
             choose.assert_called_once()
         assert [[heading for heading, _ in column] for column in GUIDE_COLUMNS] == [
-            ['Ansicht und Ergebnisse'], ['LUT', 'Modell und Prompts', 'Prompt-Assistenz']]
+            ['Ansicht und Ergebnisse'], ['LUT', 'Prompt-Assistenz']]
         for column, panel in zip(GUIDE_COLUMNS, panels.panels, strict=True):
             expected = []
             for heading, rows in column:
@@ -1677,7 +1683,7 @@ def check_interface():
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
-    assert glasses_models == {'real','jug','alb','art','night','cyberxl','dreamxl',
+    assert glasses_models == {'real','jug','art','night','cyberxl','dreamxl',
                               'illsemi','ill','perfect','pony','ponysemi','ponyultra'}
     # The model's own default wins over the previous automatic size.
     previous_state, previous_explicit = app.state(), app.size_explicit
@@ -1919,8 +1925,8 @@ def check_interface():
     win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
-    assert app.method_menu.index('end') == 2
+    assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+    assert app.method_menu.index('end') == 1
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']

@@ -53,7 +53,6 @@ PROMPT_STYLE = {
     'rev': 'Order the prompt by image type, subject and action, artistic style, then composition. Use specific phrases for the palette and lighting. Keep spatial relationships clear.',
     'cyber': 'Begin with the subject and scene. Develop a detailed photographic description of the action, camera position, surroundings, light and visible textures. Avoid score tags and external embeddings.',
     'photon': 'Write one natural English sentence describing a photograph of the subject, what is happening, the framing and the visible light.',
-    'alb': 'Write a detailed scene in connected, complete sentences. Describe the composition, spatial relationships, materials and how light falls across them from the chosen viewpoint.',
     'art': 'Give a visual art direction with a clear subject, palette, composition and medium.',
     'night': 'Describe the scene in full sentences as you would to another person. Show the action in its surroundings, the viewpoint and what the light reveals or hides.',
     'zanime': 'Write a detailed anime illustration in flowing natural sentences. Show the expression, gesture and pose within the setting. Describe line work, color, shading and background in relation to the subject.',
@@ -63,6 +62,8 @@ PROMPT_STYLE = {
 PROMPT_STYLE.update({
     'flux3': 'Write a concrete natural-language visual request, preserving exact counts, composition, and any quoted lettering.',
     'qwen2512': 'Describe the visible subject, style, materials, lighting and exact text in complete sentences.',
+    'sana15': 'Describe the subject, spatial relationships, medium and lighting in clear sentences.',
+    'sprint': 'Describe the main subject, setting and visual style directly in concise sentences.',
     'anima': 'Write a natural-language illustration description or concise lowercase tags. Specify medium and shading; omit generic quality tags by default.',
 })
 PROMPT_STYLE['schnell'] = PROMPT_STYLE['flux']

@@ -18,11 +18,8 @@ GUIDE_COLUMNS = (
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
             ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
-            ('Vergleichsbild', 'Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
-            ('Warteschlange', 'Angehängte Aufträge behalten ihre PNG- und Entwurfseinstellungen. Die Statuszeile zählt fertige Bilder über alle Aufträge. Nach einem Fehler versucht „Fortsetzen“ dasselbe Bild mit demselben Seed erneut.'),
-            ('Bildreihen', '„Start“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor. ⓘ zeigt die gespeicherten Werte des ausgewählten Bildes.'),
         )),
     ),
     (
@@ -32,9 +29,6 @@ GUIDE_COLUMNS = (
             ('C halten + ↑ / ↓', 'LUT-Stärke um 5 Prozentpunkte ändern'),
             ('Umschalt + Mausrad über dem Regler', 'LUT-Stärke um 5 Prozentpunkte ändern'),
             ('Doppelklick auf den Regler', 'Stärke auf 100 % zurücksetzen'),
-        )),
-        ('Modell und Prompts', (
-            ('Prompt / Presets', 'Prompt-Vorlagen speichern die Prompttexte. Presets speichern zusätzlich Modell, Generierungs- und Ausgabeeinstellungen.'),
         )),
         ('Prompt-Assistenz', (
             ('Enter im Chat', 'Nachricht senden'),

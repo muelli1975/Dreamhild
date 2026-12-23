@@ -37,6 +37,8 @@ CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
 # Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
 CAT['schnell'].append(CAT['z'][2])
 CAT['kandinsky'].extend(CAT['sr_tools'])
+for _sana in ('sana15', 'sprint'):
+    CAT[_sana].extend(CAT['sana_shared'])
 # Only the fixed Signature passes belong in these bundles.
 CAT['photon_hires'] = CAT['esr4'] + CAT['siax']
 CAT['cyber_hires'] = CAT['nickel'] + CAT['siax']
@@ -335,11 +337,17 @@ class Store:
                 raise RuntimeError(tr('Die Einrichtung ist fehlgeschlagen. Details in logs/setup.log.'))
 
     def sr_tools(self):
+        return self._wheel_bundle('kandinsky', 'sr-')
+
+    def sana_tools(self):
+        return self._wheel_bundle('sana_shared', 'sana-')
+
+    def _wheel_bundle(self, key, prefix):
         """Unpack only the pinned pure Python wheels already verified by ensure()."""
-        specs = {s['path']:s['sha256'] for s in CAT['kandinsky'] if s['path'].endswith('.whl')}
+        specs = {s['path']:s['sha256'] for s in CAT[key] if s['path'].endswith('.whl')}
         stamp = hashlib.sha256(json.dumps(specs,sort_keys=True).encode()).hexdigest()[:16]
-        target = ROOT/'work'/('sr-'+stamp)
-        with exclusive('sr-'+stamp,self.event):
+        target = ROOT/'work'/(prefix+stamp)
+        with exclusive(prefix+stamp,self.event):
             if target.is_dir():
                 return target
             target.parent.mkdir(exist_ok=True,parents=True)

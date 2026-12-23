@@ -5,16 +5,16 @@ from typing import NamedTuple
 import re
 from generation_models import NEW_MODELS, NEW_SIZES, NEW_ROLES, modern_graph
 
+SANA_MODELS = {'sana15': 'SANA 1.5 · 1.6B', 'sprint': 'SANA-Sprint · 1.6B'}
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponysemi': 'CyberRealistic Pony Semi-Realistic · v5',
           'ponyultra': 'Pony Realism · v2.3 ULTRA',
           'cyberxl': 'CyberRealistic XL · v10.0',
           'perfect': 'PerfectDeliberate · v10',
-
           'illsemi': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok',
-          'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
+          'art': 'Art Universe · 8 SDXL',
           'night': 'NightVision XL · V900',
           'dream': 'DreamShaper 8 · SD 1.5', 'photon': 'Photon V1 · SD 1.5',
           'rev': 'ReV Animated V2 Rebirth · SD 1.5',
@@ -23,14 +23,14 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B',
           'schnell': 'FLUX.1 [schnell]',
-          **NEW_MODELS}
-SDXL_MODELS = ('real','jug','alb','art','night','cyberxl','dreamxl')
+          **NEW_MODELS, **SANA_MODELS}
+SDXL_MODELS = ('real','jug','art','night','cyberxl','dreamxl')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
 PONY_MODELS = ('pony','ponysemi','ponyultra')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
-DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
+DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima', 'sprint')
 from upscale_sizes import upscale_size
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
@@ -123,7 +123,7 @@ BASE = {
     'pony': (30,5,'dpmpp_2m_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_2m_sde','exponential',1), 'z': (9,1,'euler_ancestral','beta',1),
-    'alb': (40,7,'dpmpp_2m_sde_heun','exponential',1), 'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
+    'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
     'cyber': (30,5,'dpmpp_sde','karras',1),
@@ -134,7 +134,7 @@ REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
-    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Nur skalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
+    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Skalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     SIGNATURE: SIGNATURE, ULTIMATE: ULTIMATE,
@@ -148,8 +148,8 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in DISTILLED:
-        return (*PROCEDURES[:2], ULTIMATE)
+    if key in DISTILLED or key in SANA_MODELS:
+        return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, SIGNATURE)
     return (*PROCEDURES, LATENT, LATENT_TWO_PASS, ULTIMATE, TURBO_BASE, TURBO)
@@ -238,6 +238,17 @@ def save(image, prefix):
 def base_graph(recipe, files):
     if isinstance(files,str):
         files={'checkpoint':files}
+    if recipe['model'] in SANA_MODELS:
+        key = recipe['model']
+        if (recipe['width'], recipe['height']) not in sizes_for(key):
+            raise ValueError(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
+        return {
+            '6': node('DreamhildSana', checkpoint=f'diffusion_pytorch_model.{key}.safetensors',
+                      text=recipe['positive'], negative='' if key=='sprint' else recipe['negative'],
+                      width=recipe['width'], height=recipe['height'], seed=recipe['seed'],
+                      steps=2 if key=='sprint' else 18, guidance=4.5 if key=='sprint' else 5.0),
+            '99': save(['6', 0], 'base'),
+        }
     if recipe['model'] in NEW_MODELS:
         return modern_graph(recipe, files)
     if recipe['model'] == 'schnell':
@@ -371,6 +382,8 @@ def ultimate_node(*, tile_size, kind='UltimateSDUpscale', **inputs):
 
 def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, target):
     key = recipe['model']
+    if ULTIMATE not in methods_for(key):
+        raise ValueError(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
     # Use the checkpoint's own conditioning, guidance and VAE. The actual saved
     # base image is the input, including when opening a previous generation.
     graph = base_graph(dict(recipe, base_pass=None), files)
@@ -380,24 +393,10 @@ def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, ta
     tile = SD15_ULTIMATE_TILE if key in SD15 else 1024
     denoise = .25
     graph['8'] = node('LoadImage', image=filename)
-    if key == 'flux':
-        # FLUX.2 Klein uses a resolution-dependent Flux2Scheduler. Match
-        # KSampler img2img: calculate the longer schedule and take its last
-        # four steps. USDU samples uniformly sized tiles including padding.
-        del graph['12']  # Noise is seeded by USDU for each tile.
-        schedule = graph['15']['inputs']
-        steps = schedule['steps']
-        full_steps = int(steps / denoise)
-        schedule.update(steps=full_steps, width=tile + 32, height=tile + 32)
-        graph['16'] = node('SplitSigmas', sigmas=sampling['sigmas'], step=full_steps - steps)
-        kind = 'UltimateSDUpscaleGuider'
-        params = dict(guider=sampling['guider'],
-                      sampler=sampling['sampler'], sigmas=['16', 1])
-    else:
-        kind = 'UltimateSDUpscale'
-        params = {name: sampling[name] for name in
-                  ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
-        params.update(steps=sampling['steps'] if key in DISTILLED else 20, denoise=denoise)
+    kind = 'UltimateSDUpscale'
+    params = {name: sampling[name] for name in
+              ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
+    params.update(steps=20, denoise=denoise)
     source_size = recipe['width'], recipe['height']
     working = hires_size(ULTIMATE, *source_size)
     if upscaler in ('lanczos', 'seedvr', 'seedvr7', 'vosr', 'kandinsky'):
@@ -534,6 +533,8 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
+    if recipe.get('model') in SANA_MODELS and (refine or method not in (None, PROCEDURES[1])):
+        raise ValueError(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
     if method is not None and method not in METHOD_NAMES:
         raise ValueError(tr('Unbekanntes Verfahren: {}', method))
     if method in BASE_METHODS and (recipe.get('detail') or recipe.get('feet')):

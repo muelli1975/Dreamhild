@@ -239,12 +239,29 @@ class RenderUpscalerSelection(unittest.TestCase):
                                          (work_w + delta, work_h))
                     self.assertEqual('SeedVR2' in self.ui.method_hint(method), delta > 0)
 
+    def test_sana_output_choices(self):
+        for model in ('sana15','sprint'):
+            for primary, label in UPSCALERS.items():
+                with self.subTest(model=model, primary=primary):
+                    preset = dict(BUILTIN_PRESETS['Standard'], model=MODELS[model], method=PROCEDURES[1],
+                                  size='1216 × 832', height='2×', up=label)
+                    self.ui.restore(preset)
+                    self.graphs = []
+                    self.ui.submit(False)
+                    self.assertEqual(len(self.graphs), 2)
+                    base, output = self.graphs
+                    self.assertEqual(base[0]['6']['class_type'], 'DreamhildSana')
+                    self.assertEqual(output[1]['upscaler'] or 'lanczos', primary)
+                    self.assertFalse(any(n['class_type'].startswith('UltimateSD') for n in output[0].values()))
+
     def test_ultimate_hires_and_output_choices(self):
         from output_names import variant_label
         from results import saved_variant
 
         ui = self.ui
         for model in MODELS:
+            if ULTIMATE not in methods_for(model):
+                continue
             width, height = sizes_for(model)[0]
             for primary, label in UPSCALERS.items():
                 with self.subTest(model=model, primary=primary):
@@ -276,7 +293,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                         self.assertEqual(params['upscale_by'], 2.)
                     self.assertEqual(graph['60']['inputs']['image'], ['47', 0])
                     self.assertEqual(graph['54']['inputs']['image'], ['68', 0])
-                    self.assertEqual('Guider' in tile['class_type'], model == 'flux')
+                    self.assertIn(tile['class_type'], ('UltimateSDUpscale','UltimateSDUpscaleNoUpscale'))
                     reopened = saved_variant({'model': model}, 1, variant_label(variant))
                     self.assertEqual((reopened['upscaler'], reopened['final_upscaler']), (primary, 'seedvr'))
 

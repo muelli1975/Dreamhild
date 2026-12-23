@@ -40,9 +40,12 @@ DESCRIPTIONS = {
     MODELS['jug']: (
         'Fotografie und filmische Szenen. Medium und Lichtstimmung angeben.',
         'Photography and cinematic scenes. Specify medium and lighting.'),
-    MODELS['alb']: (
-        'SDXL für Fotos und Illustration. Material, Licht und Perspektive beschreiben.',
-        'SDXL for photos and illustrations. Describe materials, lighting and perspective.'),
+    MODELS['sana15']: (
+        '18 Schritte. Motiv, Bildaufbau und Licht in ganzen Sätzen beschreiben.',
+        '18 steps. Describe the subject, composition and lighting in full sentences.'),
+    MODELS['sprint']: (
+        'Schnelle Bildgenerierung in 2 Schritten. Motiv und Stil direkt beschreiben.',
+        'Fast generation in 2 steps. Describe the subject and style directly.'),
     MODELS['art']: (
         'Künstlerische SDXL-Motive. Technik und Farbpalette angeben.',
         'Artistic SDXL images. Name the technique and palette.'),

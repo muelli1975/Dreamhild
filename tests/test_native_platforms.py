@@ -43,7 +43,7 @@ class NativePlatforms(TestCase):
     def test_native_model_menu_and_upsamplers_are_conservative(self):
         self.assertEqual(supported_models(MODELS, 'windows'), MODELS)
         for platform in ('linux','macos'):
-            self.assertEqual(set(supported_models(MODELS,platform)),set(MODELS)-set(DISTILLED))
+            self.assertEqual(set(supported_models(MODELS,platform)),(set(MODELS)-set(DISTILLED)) | {'sprint'})
             for compute in device_config(platform)[0]:
                 allowed = supported_upscalers(UPSCALERS,platform,compute)
                 self.assertTrue({'ultra','lanczos','esrplus'} <= allowed.keys())

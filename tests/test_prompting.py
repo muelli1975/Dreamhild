@@ -34,7 +34,6 @@ class Prompts(unittest.TestCase):
         self.assertTrue(NEGATIVE['real'].endswith('open mouth)'))
         self.assertTrue(NEGATIVE['pony'].startswith('score_6, score_5, score_4,'))
         self.assertEqual(NEGATIVE['jug'],'')
-        self.assertEqual(NEGATIVE['alb'],'')
 
     def test_model_defaults(self):
         self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))
@@ -59,7 +58,11 @@ class Prompts(unittest.TestCase):
                     recipe=dict(width=w,height=h,model=model,seed=12,positive=pos,negative=negative)
                     graph=base_graph(recipe,files)
                     self.assertEqual(png_values({'prompt': json.dumps(graph)})['positive'],pos)
-                    if model in ('flux3','anima'):
+                    if model in ('sana15','sprint'):
+                        params = graph['6']['inputs']
+                        self.assertEqual(params['text'],pos)
+                        self.assertEqual(params['negative'],negative if model=='sana15' else '')
+                    elif model in ('flux3','anima'):
                         self.assertEqual(graph['4']['inputs']['text'],'')
                     elif model in DISTILLED:
                         self.assertEqual(graph['4']['class_type'],'ConditioningZeroOut')
@@ -113,10 +116,14 @@ class Prompts(unittest.TestCase):
         from storage import CAT
         from dreamhild_workflows import sizes_for
         self.assertEqual(EXAMPLES.keys(),MODELS.keys())
+        self.assertIs(EXAMPLES['sana15'], EXAMPLES['sprint'])
         files=dict(flux_clip='clip',flux_text='qwen',flux_model='flux',flux_vae='vae',checkpoint='local.safetensors',
                    z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         sources=set()
         for key,items in EXAMPLES.items():
+            if key in ('sana15','sprint'):
+                self.assertEqual(items, [])  # Pending the author's selected sources.
+                continue
             self.assertEqual(len(items), 3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}

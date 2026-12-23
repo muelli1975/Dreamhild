@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 EXAMPLES = json.loads((Path(__file__).parent / 'assets/examples.json').read_text(encoding='utf-8'))
+EXAMPLES['sprint'] = EXAMPLES['sana15']
 
 START_PROMPT = (
     'A breathtakingly beautiful fairy, radiating an ethereal glow, stands amidst a dense, mystical nocturnal forest. '
@@ -39,7 +40,7 @@ NEGATIVE = {
     'illsemi': '(worst quality:1.2), (low quality:1.2), lowres, bad anatomy, bad hands',
 }
 
-for key in ('alb','art','night','zanime','dreamxl','flux3','qwen2512','anima'):
+for key in ('sana15','sprint','art','night','zanime','dreamxl','flux3','qwen2512','anima'):
     POSITIVE[key] = ''
     NEGATIVE[key] = ''
 
