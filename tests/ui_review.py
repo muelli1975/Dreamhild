@@ -116,7 +116,7 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
-                available = key not in DISTILLED and key != 'sana15'
+                available = key not in DISTILLED
                 assert bool(app.detail_check.winfo_ismapped()) == available
                 assert bool(app.feet_check.winfo_ismapped()) == available
                 if available:
@@ -147,7 +147,7 @@ def check_method_menu(app, win, sizes, folder):
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
-                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (key not in DISTILLED and method not in LCM_METHODS)
+                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (available and method not in LCM_METHODS)
                         app.height.set('2160 px Höhe')
                         base_size = tuple(map(int,app.format.get().split(' × ')))
                         output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
@@ -239,12 +239,6 @@ def check_method_menu(app, win, sizes, folder):
             app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
             win.update()
             assert not app.prompt_tabs['Negativ'].winfo_ismapped()
-            for key in ('sana15', 'sprint'):
-                app.restore(dict(model=MODELS[key]))
-                app.restore(app.model_defaults())
-                assert app.formatbox.get() == '1216 × 832 (~3:2)'
-                assert tuple(app.method_menu.choices)==PROCEDURES[:2]
-                assert app.method.get()==PROCEDURES[0]
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == PROCEDURES[:2]
@@ -1442,7 +1436,7 @@ def check_interface():
     assert [w.cget('text') for w in first.winfo_children() if w.winfo_class() in ('TLabel','Label')] == [
         'SDXL', 'Illustrious', 'Pony', 'SD 1.5']
     assert [w.cget('text') for w in second.winfo_children() if w.winfo_class() in ('TLabel','Label') and not w.cget('textvariable')] == [
-        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'SANA', 'Zusatzmodelle', 'Prompt-Assistenz']
+        'Z-Image', 'FLUX', 'Qwen-Image', 'Anima', 'Zusatzmodelle', 'Prompt-Assistenz']
     model_names = [w.cget('text') for w in descendants(dialog.images) if isinstance(w, ctk.CTkCheckBox)]
     expected_names = [catalog[key] for _, keys in IMAGE_GROUPS for key in keys]
     assert model_names == expected_names + [LABELS[k] for k in (*EXTRAS,*ASSISTANTS)]

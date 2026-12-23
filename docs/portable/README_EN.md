@@ -14,7 +14,7 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 
 ## Generate and compare images
 
-1. Choose an image model and aspect ratio. **Prompt → Examples** lists the available templates. Selecting one loads its prompt text and preserves the seed and image size. FLUX, Z-Image, Qwen-Image, Anima and SANA-Sprint use a positive prompt only.
+1. Choose an image model and aspect ratio. **Prompt → Examples** offers three templates per model. Selecting one loads its prompt text and preserves the seed and image size. FLUX, Z-Image, Qwen-Image and Anima use a positive prompt only.
 2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
 3. To process an existing image, select the base, choose a method and target size, then click **Render variant**. Drag the divider to compare the base with the variant. Zoom with the mouse wheel or double-click to fit the image. With two or more variants, use the top-left menu to choose the left comparison image. The result selector below the image sets the right side. The ⓘ beside it opens information about the selected file.
 4. Use **Open image …** to reopen a saved series. PNG files include the ComfyUI workflow. Keep related files together in the output folder so Dreamhild can find the series again.
@@ -30,8 +30,6 @@ Single images (PNG, JPEG, WebP, TIFF or BMP) open in **Resize**. Hires and stand
 The base image is kept for comparison. With either or both options, **Base** also saves a refined variant at the same size. **Resize** refines before resizing. **Hires Fix · Signature** refines the 2× intermediate image before the tile pass. Other Hires methods refine after the final Hires sampling step. All selected corrections are saved in the final variant.
 
 **Hires Fix · Signature** processes 512 × 512 tiles in a checkerboard pattern for the final Siax pass in all four SD 1.5 profiles, with 20 steps per tile at 0.20 denoise.
-
-SANA 1.5 and SANA-Sprint offer **Base** and **Resize**. Only SANA 1.5 uses a negative prompt. Both models share the text encoder and image decoder. Selecting the second model downloads only the missing files.
 
 **Ultimate SD Upscale** is available for SD 1.5, SDXL, Illustrious and Pony. It uses the selected Hires upscaler (4× UltraSharp by default) to enlarge the base image to twice its width and height. The selected image model refines 512-pixel tiles for SD 1.5 and 1024-pixel tiles for all other models at 0.25 denoise. Tiles are processed in chessboard order with 32 pixels of padding and an 8-pixel mask blur. The extra seam fix pass is disabled. Save at the working size, select an output upscaler for larger images, or use Lanczos for smaller outputs.
 

@@ -62,8 +62,6 @@ PROMPT_STYLE = {
 PROMPT_STYLE.update({
     'flux3': 'Write a concrete natural-language visual request, preserving exact counts, composition, and any quoted lettering.',
     'qwen2512': 'Describe the visible subject, style, materials, lighting and exact text in complete sentences.',
-    'sana15': 'Describe the subject, spatial relationships, medium and lighting in clear sentences.',
-    'sprint': 'Describe the main subject, setting and visual style directly in concise sentences.',
     'anima': 'Write a natural-language illustration description or concise lowercase tags. Specify medium and shading; omit generic quality tags by default.',
 })
 PROMPT_STYLE['schnell'] = PROMPT_STYLE['flux']

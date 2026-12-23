@@ -10,7 +10,7 @@ from prompt_snippets import CATALOG, SOURCES, insertion
 
 class Snippets(unittest.TestCase):
     def test_family_catalog_and_provenance(self):
-        self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image', 'SANA'} | {'Allgemein'})
+        self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image'} | {'Allgemein'})
         self.assertEqual(next(iter(CATALOG)), 'Allgemein')
         self.assertEqual(ENGLISH['Allgemein'], 'General')
         for family, fields in CATALOG.items():

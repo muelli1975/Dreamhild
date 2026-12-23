@@ -21,7 +21,7 @@ from upscalers import UPSCALERS
 from storage import CAT, ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime_python, UNIX_RUNTIME, NO_WINDOW, Cancelled, check
 from platform_runtime import MPS, device_type
 
-SAMPLERS = {'KSampler', 'SamplerCustomAdvanced', 'DreamhildSana'}
+SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
 TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale')
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
@@ -153,12 +153,7 @@ class Engine:
                   ('sr_tools','kandinsky_root') if key in files}
         if sr_env:
             config['dreamhild_sr_nodes']={'base_path':str(RES/'vendor/sr'),'custom_nodes':'.'}
-        sana_env = {}
-        if 'sana_model' in files:
-            config['dreamhild_sana'] = {'base_path':str(RES/'vendor/sana'), 'custom_nodes':'.'}
-            sana_env = {'DREAMHILD_SANA_MODEL':str(files['sana_model']),
-                        'DREAMHILD_SANA_TOOLS':str(files['sana_tools'])}
-        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()),tuple(sana_env.items()))
+        signature = (str(model_root),json.dumps(config,sort_keys=True),self.compute,tuple(sr_env.items()))
         if self.process and self.process.poll() is None and self.signature == signature:
             return
         self.stop()
@@ -192,11 +187,9 @@ class Engine:
             custom_nodes.extend(['ComfyUI-Impact-Pack', 'ComfyUI-Impact-Subpack'])
         if sr_env:
             custom_nodes.append('DreamhildSR')
-        if sana_env:
-            custom_nodes.append('DreamhildSana')
         if custom_nodes:
             args.extend(['--whitelist-custom-nodes', *custom_nodes])
-        env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env,**sana_env)
+        env = dict(os.environ, HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',**sr_env)
         if self.compute == MPS:
             # Apple's MPS decoder can abort the server at full SDXL resolution.
             args.append('--cpu-vae')

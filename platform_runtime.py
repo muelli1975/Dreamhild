@@ -54,9 +54,8 @@ def compute_probe(compute):
 def supported_models(models, platform):
     # Standard checkpoints are the first integration candidates. Native kernel /
     # precision / memory checks on the modern pipelines are still outstanding.
-    from dreamhild_workflows import DISTILLED, SANA_MODELS
-    return {k:v for k,v in models.items()
-            if platform == 'windows' or k in SANA_MODELS or k not in DISTILLED}
+    from dreamhild_workflows import DISTILLED
+    return {k:v for k,v in models.items() if platform == 'windows' or k not in DISTILLED}
 
 def supported_upscalers(upscalers, platform, compute):
     restricted = {'vosr', 'seedvr', 'seedvr7', 'kandinsky'} if platform != 'windows' else set()

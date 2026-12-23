@@ -5,7 +5,6 @@ from typing import NamedTuple
 import re
 from generation_models import NEW_MODELS, NEW_SIZES, NEW_ROLES, modern_graph
 
-SANA_MODELS = {'sana15': 'SANA 1.5 · 1.6B', 'sprint': 'SANA-Sprint · 1.6B'}
 MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponysemi': 'CyberRealistic Pony Semi-Realistic · v5',
           'ponyultra': 'Pony Realism · v2.3 ULTRA',
@@ -23,14 +22,14 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'z': 'Z-Image Turbo',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B',
           'schnell': 'FLUX.1 [schnell]',
-          **NEW_MODELS, **SANA_MODELS}
+          **NEW_MODELS}
 SDXL_MODELS = ('real','jug','art','night','cyberxl','dreamxl')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
 PONY_MODELS = ('pony','ponysemi','ponyultra')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
 Z_MODELS = ('z','zanime')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
-DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima', 'sprint')
+DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
 from upscale_sizes import upscale_size
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
@@ -148,7 +147,7 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in DISTILLED or key in SANA_MODELS:
+    if key in DISTILLED:
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, SIGNATURE)
@@ -238,17 +237,6 @@ def save(image, prefix):
 def base_graph(recipe, files):
     if isinstance(files,str):
         files={'checkpoint':files}
-    if recipe['model'] in SANA_MODELS:
-        key = recipe['model']
-        if (recipe['width'], recipe['height']) not in sizes_for(key):
-            raise ValueError(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
-        return {
-            '6': node('DreamhildSana', checkpoint=f'diffusion_pytorch_model.{key}.safetensors',
-                      text=recipe['positive'], negative='' if key=='sprint' else recipe['negative'],
-                      width=recipe['width'], height=recipe['height'], seed=recipe['seed'],
-                      steps=2 if key=='sprint' else 18, guidance=4.5 if key=='sprint' else 5.0),
-            '99': save(['6', 0], 'base'),
-        }
     if recipe['model'] in NEW_MODELS:
         return modern_graph(recipe, files)
     if recipe['model'] == 'schnell':
@@ -533,8 +521,6 @@ def upscale_stage(graph, image, files, upscaler, input_width, input_height, w, h
 
 def output_graph(recipe, filename, files, upscaler, height, refine, *, method=None, fresh=False,
                  final_upscaler='ultra', upscale_target=None):
-    if recipe.get('model') in SANA_MODELS and (refine or method not in (None, PROCEDURES[1])):
-        raise ValueError(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
     if method is not None and method not in METHOD_NAMES:
         raise ValueError(tr('Unbekanntes Verfahren: {}', method))
     if method in BASE_METHODS and (recipe.get('detail') or recipe.get('feet')):

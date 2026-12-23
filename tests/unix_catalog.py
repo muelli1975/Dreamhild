@@ -94,8 +94,7 @@ def upscalers():
         engine.stop()
 
 groups = {'sdxl': SDXL_MODELS, 'illustrations': (*ILLUSTRIOUS_MODELS, *PONY_MODELS), 'sd15': SD15}
-# tests/sana_render.py exercises the two standalone SANA pipelines at full resolution.
-assert set().union(*groups.values(), {'sana15','sprint'}) == set(supported_models(MODELS, storage.PLATFORM))
+assert set().union(*groups.values()) == set(supported_models(MODELS, storage.PLATFORM))
 groups.update(sdxl_first=SDXL_MODELS[:3], sdxl_last=SDXL_MODELS[3:],
               illustrious=ILLUSTRIOUS_MODELS, pony=PONY_MODELS)
 if group == 'upscalers':

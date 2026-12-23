@@ -14,7 +14,7 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 ## Bilder erzeugen und vergleichen
 
-1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** zeigt die verfügbaren Vorlagen. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image, Anima und SANA-Sprint verwenden ausschließlich den positiven Prompt.
+1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image und Anima verwenden ausschließlich den positiven Prompt.
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen. Ab zwei Varianten lässt sich oben links das linke Vergleichsbild wählen. Die Ergebnisauswahl unter dem Bild bestimmt die rechte Seite. Das ⓘ daneben öffnet die Informationen zur ausgewählten Datei.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
@@ -30,8 +30,6 @@ Einzelbilder (PNG, JPEG, WebP, TIFF oder BMP) werden mit **Skalieren** geöffnet
 Das Grundbild bleibt als Vergleich erhalten. Bei **Base** entsteht mit einer oder beiden Korrekturen eine verfeinerte Variante in derselben Größe. Bei **Skalieren** erfolgt die Korrektur vor dem Skalieren, bei **Hires Fix · Signature** am 2×-Zwischenbild vor dem Kacheldurchgang. Die anderen Hires-Verfahren korrigieren nach dem letzten Hires-Samplerschritt. Alle gewählten Korrekturen werden in der fertigen Variante gespeichert.
 
 **Hires Fix · Signature** verwendet beim abschließenden Siax-Durchgang in allen vier SD-1.5-Profilen 512 × 512 Pixel große Kacheln im Schachbrettmuster. Pro Kachel werden 20 Schritte mit Denoise 0,20 berechnet.
-
-SANA 1.5 und SANA-Sprint bieten **Base** und **Skalieren**. Nur SANA 1.5 verwendet einen Negativprompt. Beide Modelle nutzen denselben Textencoder und Bilddecoder. Beim zweiten Modell werden nur die noch fehlenden Dateien geladen.
 
 Für SD 1.5, SDXL, Illustrious und Pony steht **Ultimate SD Upscale** zur Verfügung. Das Verfahren vergrößert das Grundbild mit dem gewählten Hires-Upscaler auf die doppelte Breite und Höhe. Voreingestellt ist 4× UltraSharp. Das gewählte Bildmodell verfeinert die Kacheln mit Denoise 0,25. SD 1.5 verwendet 512-Pixel-Kacheln, alle anderen Modelle 1024-Pixel-Kacheln. Die Kacheln werden im Schachbrettmuster mit 32 Pixeln Kontext und 8 Pixeln Maskenweichzeichnung bearbeitet. Die zusätzliche Nahtkorrektur ist ausgeschaltet. Bei der Arbeitsgröße wird direkt gespeichert. Für eine größere Ausgabe lässt sich der Ausgabe-Upscaler wählen, kleinere Ausgaben werden mit Lanczos skaliert.
 

@@ -46,7 +46,6 @@ IMAGE_GROUPS = (
     ('FLUX', alphabetical(FLUX_MODELS)),
     ('Qwen-Image', ('qwen2512',)),
     ('Anima', ('anima',)),
-    ('SANA', ('sana15','sprint')),
 )
 EXTRAS = ('glasses','dmd','lcm')
 if not storage.UNIX_RUNTIME:
@@ -60,7 +59,6 @@ NOTES = {
     'detail_face_hand':'Apache 2.0', 'detail_sam':'Apache 2.0', 'detail_foot':'OpenRAIL',
     'detailer':'GPL-3.0 / AGPL-3.0',
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
-    'sana15':'Apache 2.0 · Gemma', 'sprint':'Apache 2.0 · Gemma',
     'anima':'CircleStone Non-Commercial License 1.2',
     'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
@@ -105,8 +103,6 @@ MODEL_PAGES = {
     'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
     'anima':'https://huggingface.co/circlestone-labs/Anima',
     'dreamxl': 'https://civitai.com/models/license/126688',
-    'sana15': 'https://huggingface.co/Efficient-Large-Model/SANA1.5_1.6B_1024px_diffusers',
-    'sprint': 'https://huggingface.co/Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers',
     'art': 'https://civitai.com/models/license/2653358',
     'cyberxl': 'https://civitai.com/models/license/2840768',
     'jug': 'https://civitai.com/models/license/1759168',
@@ -235,8 +231,7 @@ class PreloadDialog(tk.Toplevel):
                 if key.startswith('assistant'):
                     key = app.assistant_bundle('qwen' if key == 'assistant' else key.removeprefix('assistant_'))
                 row=tk.Frame(panel,bg=PANEL_BG)
-                # The extra SANA section needs one more heading and two rows.
-                spacing=2 if panel is self.upscalers else 3 if panel is second and 'sana15' in app.available_models else 5
+                spacing=2 if panel is self.upscalers else 5
                 row.pack(fill='x',pady=(0,0 if compact else spacing))
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))

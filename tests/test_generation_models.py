@@ -16,8 +16,8 @@ from storage import CAT
 
 class GenerationModels(TestCase):
     def test_exact_catalog_and_pinned_bundles(self):
-        self.assertEqual(len(MODELS),25)
-        self.assertEqual(len(IMAGE_GROUPS),9)
+        self.assertEqual(len(MODELS),23)
+        self.assertEqual(len(IMAGE_GROUPS),8)
         self.assertFalse({'par','zavy','rv','ponyrealism','rv_hires','ernie'} & CAT.keys())
         self.assertNotIn('ernie', MODELS)
         self.assertNotIn('ernie', EXAMPLES)
@@ -50,30 +50,6 @@ class GenerationModels(TestCase):
         self.assertNotIn('krea2',EXAMPLES)
         self.assertFalse(any('krea' in spec['path'].lower() for specs in CAT.values() for spec in specs))
         self.assertEqual(CAT['flux3'][2],CAT['flux'][2])
-
-    def test_sana_bundles_and_workflows(self):
-        shared = {s['path'] for s in CAT['sana_shared']}
-        bundles = [{s['path'] for s in CAT[k]} for k in ('sana15','sprint')]
-        self.assertEqual(bundles[0] & bundles[1], shared)
-        self.assertTrue(any('/text_encoder/' in p for p in shared))
-        self.assertTrue(any('/vae/' in p for p in shared))
-        for key, steps, guidance, negative in (('sana15',18,5.,'blur'),('sprint',2,4.5,'')):
-            for spec in CAT[key]:
-                self.assertGreater(spec['size'],0)
-                self.assertRegex(spec['sha256'], r'^[0-9a-f]{64}$')
-                if not spec['path'].endswith('.whl'):
-                    self.assertRegex(spec['url'],r'/resolve/[0-9a-f]{40}/')
-            filename = Path(CAT[key][0]['path']).name
-            self.assertEqual(checkpoint_key(filename),key)
-            for w,h in sizes_for(key):
-                with self.subTest(model=key, size=(w,h)):
-                    recipe = dict(model=key,seed=12,width=w,height=h,positive='a red scarf',negative='blur')
-                    graph = base_graph(recipe, {'sana_model':filename})
-                    node = graph['6']
-                    self.assertEqual(node['class_type'],'DreamhildSana')
-                    self.assertEqual(node['inputs'],dict(checkpoint=filename,text='a red scarf',negative=negative,
-                                                       width=w,height=h,seed=12,steps=steps,guidance=guidance))
-                    self.assertEqual(png_values({'prompt':json.dumps(graph)})['size'],(w,h))
 
     def test_pony_realism_ultra_exact_checkpoint_and_sampling(self):
         from dreamhild_workflows import LATENT, LATENT_TWO_PASS, TURBO_BASE, TURBO, output_graph
@@ -118,7 +94,7 @@ class GenerationModels(TestCase):
     def test_agreed_model_default_sizes(self):
         # Explicit independent expectations, not derived from the production lists.
         expected = {
-            'real': (1216, 832), 'jug': (1216, 832), 'sana15': (1216, 832), 'sprint': (1216, 832),
+            'real': (1216, 832), 'jug': (1216, 832),
             'art': (1216, 832), 'night': (1216, 832), 'cyberxl': (1216, 832),
             'dreamxl': (1216, 832), 'ill': (1216, 832), 'illsemi': (1216, 832),
             'perfect': (1216, 832), 'pony': (1216, 832), 'ponysemi': (1216, 832),
@@ -194,7 +170,7 @@ class GenerationModels(TestCase):
                   (1360,768),(768,1360),(1568,672)]
         qwen = [(1584,1056),(1056,1584),(1328,1328),(1472,1104),(1104,1472),(1664,928),(928,1664)]
         families = {'SDXL':sdxl, 'Illustrious':sdxl,'Pony':sdxl,'SD 1.5':sd15,
-                    'Z-Image':z,'FLUX':flux,'Qwen-Image':qwen,'Anima':one_mp,'SANA':sdxl}
+                    'Z-Image':z,'FLUX':flux,'Qwen-Image':qwen,'Anima':one_mp}
         for family,keys in IMAGE_GROUPS:
             for key in keys:
                 with self.subTest(model=key):

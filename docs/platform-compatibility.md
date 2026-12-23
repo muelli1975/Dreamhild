@@ -12,7 +12,7 @@ Auf macOS und Ubuntu verwendet Dreamhild eine mitgelieferte Python-Laufzeit. Bei
 
 Bei klassischen Checkpoints mit Apple Metal läuft das Sampling auf der GPU. VAE-Kodierung und -Dekodierung laufen auf der CPU, damit auch große SDXL-Bilder verarbeitet werden können.
 
-Der native Bildkatalog umfasst die klassischen Checkpoints der Familien SD 1.5, SDXL, Illustrious und Pony sowie SANA 1.5 und SANA-Sprint mit Base und Skalieren. Für Z-Image, FLUX, Qwen-Image, Anima und die vier Verfahren zur Detailrekonstruktion steht die native Freigabe aus. Die Bildmodell-Auswahl, der Vorabdownload und das Öffnen vorhandener PNG-Serien berücksichtigen diese Grenzen. Alle 21 klassischen Upscaler-Gewichte sind im Paket enthalten. Lanczos benötigt keine Modelldatei.
+Der native Bildkatalog umfasst die klassischen Checkpoints der Familien SD 1.5, SDXL, Illustrious und Pony. Für Z-Image, FLUX, Qwen-Image, Anima und die vier Verfahren zur Detailrekonstruktion steht die native Freigabe aus. Die Bildmodell-Auswahl, der Vorabdownload und das Öffnen vorhandener PNG-Serien berücksichtigen diese Grenzen. Alle 21 klassischen Upscaler-Gewichte sind im Paket enthalten. Lanczos benötigt keine Modelldatei.
 
 ## Frühere native Paketprüfung der klassischen Modelle
 

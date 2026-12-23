@@ -36,7 +36,7 @@ from fooocus_styles import StyleDialog
 from model_hints import ModelHints
 from generation_models import NEW_SIZES, NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import SANA_MODELS, GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, enlarges, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, enlarges, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, invalid_preset_field, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
@@ -1857,9 +1857,6 @@ class App:
             if k == 'schnell':
                 roles = ('flux_model', 'flux_clip', 'flux_text', 'flux_vae')
                 files.update(zip(roles, paths, strict=True))
-            elif k in SANA_MODELS:
-                files['sana_model'] = paths[0]
-                files['sana_tools'] = store.sana_tools()
             elif k in NEW_ROLES:
                 files.update(zip(NEW_ROLES[k],paths,strict=True))
             elif k in DISTILLED:
@@ -2755,18 +2752,6 @@ def run_window(win):
             from looks import Look, apply_look
             assert len(catalog())==50
             assert EXAMPLES.keys()==MODELS.keys()
-            for key, label in SANA_MODELS.items():
-                if key not in app.available_models:
-                    continue
-                app.restore(dict(model=label, method=PROCEDURES[0]))
-                app.restore(app.model_defaults())
-                win.update_idletasks()
-                assert app.format.get() == "1216 × 832"
-                assert app.prompt_model == key
-                assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-                assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (key == 'sana15')
-                assert not app.detail_check.winfo_ismapped() and not app.feet_check.winfo_ismapped()
-                assert app.examples_menu.index('end') == (len(EXAMPLES[key])-1 if EXAMPLES[key] else None)
             # The bundled presets and prompt pairs must be available in a fresh
             # executable even though no JSON files are shipped in user folders.
             for name,preset in BUILTIN_PRESETS.items():

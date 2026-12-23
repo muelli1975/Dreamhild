@@ -60,35 +60,6 @@
       "prompt": "A whimsical miniature fantasy settlement carved into jagged, frost-dusted slate crags, drifting through a freezing midnight blizzard. Intricately sculpted blown-glass dome cottages and verdigris copper pavilions perch along terraced cliff edges, interconnected by frosted filigree brass walkways. Amber candlebeams softly radiate from tiny leaded-glass windows, illuminating swirling snowflakes and icicles clinging to cedar eaves. On a suspended crystal bridge, a tiny elderly East Asian alchemist with a slender, stooped build and long braided silver hair tends an ornate brass brazier, warmly wrapped in a padded indigo-dyed silk haori, thick woolen leggings, and fur-lined leather boots. The floating landscape stretches across distant drifting ice-sheathed boulders, captured with crisp tilt-shift diorama focus, tactile velvet-soft snow textures, and deep sapphire atmospheric mist."
     }
   ],
-  "sana15": [
-    {
-      "title": {
-        "de": "Astronaut in weißen Rosen",
-        "en": "Astronaut in White Roses"
-      },
-      "prompt": "An astronaut lying in the middle of white ROSES, in the style of Unsplash photography.",
-      "source": "Dreamhild · Projektauswahl",
-      "negative": ""
-    },
-    {
-      "title": {
-        "de": "Rosenköpfchen mit Tolle",
-        "en": "Lovebird with a Pompadour"
-      },
-      "prompt": "Peach-faced lovebird with a slick pompadour.",
-      "source": "Dreamhild · Projektauswahl",
-      "negative": ""
-    },
-    {
-      "title": {
-        "de": "Porsche 911 am Strand von Malibu",
-        "en": "Porsche 911 at Malibu Beach"
-      },
-      "prompt": "an old porsche 911 in turkis color parking at malibu beach. Shoot from the front low level with kodak portra 160. Ultra realistic, muted tones. intercooler inlet, modern front lips.",
-      "source": "Dreamhild · Projektauswahl",
-      "negative": ""
-    }
-  ],
   "art": [
     {
       "title": {

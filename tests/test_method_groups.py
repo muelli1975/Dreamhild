@@ -13,7 +13,7 @@ class MethodGroups(unittest.TestCase):
         for key in MODELS:
             with self.subTest(key=key):
                 groups = method_groups(key)
-                if key in DISTILLED or key == 'sana15':
+                if key in DISTILLED:
                     self.assertEqual(groups, ((None, PROCEDURES[:2]),))
                 elif key in SD15:
                     self.assertEqual(groups, (
@@ -30,7 +30,7 @@ class MethodGroups(unittest.TestCase):
                 self.assertEqual(len(flattened),len(set(flattened)))
                 labels = [METHOD_NAMES[method] for method in flattened]
                 self.assertEqual(len(labels), len(set(labels)))
-                if key in DISTILLED or key == 'sana15':
+                if key in DISTILLED:
                     expected = ['Base', 'Skalieren']
                 elif key in SD15:
                     expected = ['Base', 'Skalieren', 'Hires Fix · Upscaler',
