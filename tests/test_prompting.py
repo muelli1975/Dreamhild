@@ -121,9 +121,6 @@ class Prompts(unittest.TestCase):
                    z_model='z',z_text='qwen',z_vae='ae',modern_model='m',modern_text='t',modern_vae='v',modern_enhancer='e',modern_lora='l')
         sources=set()
         for key,items in EXAMPLES.items():
-            if key in ('sana15','sprint'):
-                self.assertEqual(items, [])  # Pending the author's selected sources.
-                continue
             self.assertEqual(len(items), 3)
             for lang in ('de','en'):
                 titles={item['title'][lang] for item in items}
@@ -131,6 +128,16 @@ class Prompts(unittest.TestCase):
                 self.assertTrue(all(title.strip() and '\n' not in title for title in titles))
             for item in items:
                 with self.subTest(model=key,source=item['source']):
+                    if key in ('sana15','sprint'):
+                        self.assertEqual(item['source'], 'Dreamhild · Projektauswahl')
+                        self.assertTrue(item['prompt'].strip())
+                        self.assertEqual(item['negative'],'')
+                        width,height=sizes_for(key)[0]
+                        graph=base_graph(dict(width=width,height=height,model=key,seed=12,
+                                              positive=item['prompt'],negative=''),files)
+                        self.assertEqual(graph['6']['inputs']['text'],item['prompt'])
+                        self.assertEqual(graph['6']['inputs']['negative'],'')
+                        continue
                     self.assertTrue(item['author'].strip())
                     url = urlsplit(item['source'])
                     self.assertEqual(url.scheme, 'https')
