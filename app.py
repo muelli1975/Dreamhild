@@ -260,12 +260,14 @@ class App:
                  font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
         self.subtitle = tk.Label(header, text=tr('Bildgenerierung'), bg=BG, fg=MUTED)
         self.subtitle.grid(row=0, column=1, sticky='w', padx=12, pady=(6,0))
-        self.profilebox=ttk.Menubutton(header,text='Presets',style='Input.TMenubutton')
-        self.profilebox.grid(row=0,column=3)
+        # RestoRenate header sizing is local to these three menu buttons.
+        ttk.Style(win).configure('Header.TMenubutton', padding=(9, 5))
+        self.profilebox=ttk.Menubutton(header,text='Presets',style='Header.TMenubutton')
+        self.profilebox.grid(row=0,column=3,padx=(0,4))
         options=dict(tearoff=False,background=SECONDARY_BG,foreground=TEXT,
                      activebackground=HOVER_BG,activeforeground=TEXT,disabledforeground=DISABLED)
-        self.compute_button=ttk.Menubutton(header,style='Input.TMenubutton')
-        self.compute_button.grid(row=0,column=2,padx=(0,5))
+        self.compute_button=ttk.Menubutton(header,style='Header.TMenubutton')
+        self.compute_button.grid(row=0,column=2,padx=(0,4))
         self.compute_menu=tk.Menu(self.compute_button,**options)
         for key in COMPUTE_DEVICES:
             self.compute_menu.add_radiobutton(variable=self.compute,value=key,command=self.choose_compute)
@@ -285,12 +287,12 @@ class App:
                 self.controls.append((control, 'normal'))
             return control
 
-        self.language_button = ttk.Menubutton(header, text=LANGUAGES[self.language], style='Input.TMenubutton')
-        language_menu = tk.Menu(self.language_button, tearoff=False)
+        self.language_button = ttk.Menubutton(header, text=LANGUAGES[self.language], style='Header.TMenubutton')
+        language_menu = tk.Menu(self.language_button, **options)
         for code, name in LANGUAGES.items():
             language_menu.add_command(label=name, command=lambda code=code: self.change_language(code))
         self.language_button.configure(menu=language_menu)
-        self.language_button.grid(row=0, column=5, padx=(5,0))
+        self.language_button.grid(row=0, column=4, padx=(0,4))
         self.controls.append((self.language_button, 'normal'))
         footer = tk.Frame(win, bg=PANEL, padx=12, pady=3 if compact else 7)
         footer.pack(side='bottom', fill='x', padx=14, pady=(3,3) if compact else (9,8))
@@ -2532,6 +2534,17 @@ def run_window(win):
             win.attributes("-alpha", 1.0)
     if '--smoke-test' in sys.argv:
         def smoke():
+            # Exercise the actual packaged controls, including the language menu.
+            win.update_idletasks()
+            buttons = (app.compute_button, app.profilebox, app.language_button)
+            for button in buttons:
+                assert str(button.cget('style')) == 'Header.TMenubutton'
+                assert button.winfo_width() >= button.winfo_reqwidth()
+            for left, right in zip(buttons, buttons[1:]):
+                assert right.winfo_x() - left.winfo_x() - left.winfo_width() == 4
+            languages = win.nametowidget(str(app.language_button.cget('menu')))
+            for option in ('background', 'foreground', 'activebackground', 'activeforeground'):
+                assert str(languages.cget(option)) == str(app.compute_menu.cget(option))
             from looks import Look, apply_look
             assert len(catalog())==50
             assert EXAMPLES.keys()==MODELS.keys()

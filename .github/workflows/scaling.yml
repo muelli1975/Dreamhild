@@ -1,104 +1,239 @@
-name: Dreamhild 1.1 scaling maintenance
+name: Dreamhild 1.1 header maintenance
 on:
   push:
     branches: [maintenance/scaling-1.1]
 permissions:
   contents: read
 jobs:
-  publish-desktop:
-    if: contains(github.event.head_commit.message, '[scaling-release]')
+  portable:
+    if: contains(github.event.head_commit.message, '[header-release]')
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python tests/test_download_summary.py
+      - name: Run the complete regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Check method and output menus in German and English
+        run: python tests/ui_review.py --method-menu-only
+      - name: Check both assistant fields at compact and normal sizes
+        run: python tests/ui_review.py
+      - name: Package portable Windows x64 executable
+        run: python pack.py
+      - name: Start the executable from the finished ZIP
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.1_Windows_x64.zip'
+          Expand-Archive $archive -DestinationPath smoke
+          $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Ultimate SD Upscale nodes missing' }
+          $hires = @(Get-ChildItem 'smoke/Dreamhild/_internal/vendor/hires' -Directory)
+          if ($hires.Count -ne 1 -or $hires[0].Name -ne 'ComfyUI_UltimateSDUpscale') { throw 'Unexpected Hires extension in Windows test build' }
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/assets/detail_backend.py')) { throw 'Detailer setup missing' }
+          if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
+          $process = Start-Process $app -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Application startup timed out' }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
+          (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Scan the extracted release package with Microsoft Defender
+        run: ./scripts/scan_package.ps1 smoke/Dreamhild
+      - name: Review F1 in the extracted Windows application
+        run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.1" review/Dreamhild-F1.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-F1
+          path: |
+            review/Dreamhild-F1.png
+            work/ui/Dreamhild-assistant-fields-*.png
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_1.1_Windows_x64
+          path: |
+            dist/Dreamhild_1.1_Windows_x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  native:
+    if: contains(github.event.head_commit.message, '[header-release]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filename: Dreamhild_1.1_Linux_x64.tar.gz
+            compute: cpu
+          - os: macos-15
+            filename: Dreamhild_1.1_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Check and update the published platform package in place
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir package
+          gh release download v1.1 -p "$ARCHIVE"
+          python3 -c "import json;print(json.load(open('.github/scripts/approved-assets.json'))['1.1']['$ARCHIVE']+'  $ARCHIVE')" | shasum -a 256 -c -
+          if [[ $RUNNER_OS == Linux ]]; then tar -C package -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" package; fi
+          root="$PWD/package/Dreamhild"
+          python3 .github/scripts/apply_header.py "$root/_internal/app.py"
+          cp "$root/_internal/app.py" "$RUNNER_TEMP/checked-header.py"
+          rm "$ARCHIVE"
+          (cd "$root/_internal"; "$root/runtime/python/bin/python3.12" -B - <<'PY'
+          import sys
+          import dreamhild_workflows as w
+          from language import configure_language,tr
+          for lang,expected in [('de','Skalieren'),('en','Resize')]:
+              configure_language(lang)
+              assert tr(w.METHOD_NAMES[w.PROCEDURES[1]]) == expected
+          for key in ('z','zanime','schnell','flux','flux3','qwen2512','anima'):
+              assert w.methods_for(key)==w.PROCEDURES[:2],key
+          PY
+          )
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp "$RUNNER_TEMP/checked-header.py" "$root/_internal/app.py"
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Verify the packaged Hires nodes and platform version
+        run: |
+          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+          if [[ $RUNNER_OS == macOS ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.1
+  publish-archives:
+    needs:
+    - portable
+    - native
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_name: desktop-input-publish-${{ github.run_attempt }}
+      matrix: ${{ steps.archives.outputs.matrix }}
+      sha256: ${{ steps.archives.outputs.sha256 }}
+      bundle: ${{ steps.handoff.outputs.artifact-id }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: Dreamhild_1.1_*
+        path: checked
+    - name: Prepare the final portable archives
+      run: |
+        mkdir packages
+        find checked -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv {} packages/ \;
+      env:
+        GH_TOKEN: ${{ github.token }}
+    - name: Stage the final release archives
+      id: archives
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: stage
+        app: Dreamhild
+        packages: packages
+        roots: packages
+    - name: Keep the exact release input
+      id: handoff
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-input-publish-${{ github.run_attempt }}
+        path: .release-ui/handoff.tar
+        include-hidden-files: true
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+  publish-desktop:
+    needs: publish-archives
+    if: needs.publish-archives.outputs.bundle != ''
     permissions:
       contents: read
       actions: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.publish-archives.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-    - name: Confirm both successful desktop checks on the same handoff
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        set -euo pipefail
-        for id in 158383474122 158383474136; do
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id" --jq '[.run_id,.head_sha,.conclusion] | join(":")' | grep -Fx '51268976576:d106e2308a0af9e5b0365731f77fbb934c318e20:success'
-        done
-        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17636877519" --jq '.digest' | grep -Fx 'sha256:9d4cd410189365cb970d18c74000516eaf0f53cf1896c91d481b6e65f79716ec'
-        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17645004698" --jq '.digest' | grep -Fx 'sha256:cf37135c520ca8cc2d09e4ffa438bc31a0b07da92964a60af93fdebdfbccc4fb'
-        gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/158447303000/logs" > "$RUNNER_TEMP/mac.log"
-        grep -F 'sha256: be9de7d9ce0caa290d646fcc5f57d623503bda85d9ffe2f89f2d8370391c3176' "$RUNNER_TEMP/mac.log"
-        for attempt in first second; do
-          grep -F "Dreamhild_1.1_macOS_AppleSilicon.zip/$attempt " "$RUNNER_TEMP/mac.log" | grep -F '"Dreamhild 1.1", [5, 31, 984, 677]'
-        done
-        grep -F 'dream_ink.py", line 14' "$RUNNER_TEMP/mac.log"
     - uses: actions/download-artifact@v4
       with:
-        name: desktop-evidence-publish-arm-2
-        run-id: 51287266202
-        github-token: ${{ github.token }}
-        path: desktop-evidence
-    - name: Verify the two recorded macOS 26 prompt markers with split menu label recognition
-      run: |
-        set -eu
-        command -v tesseract || (sudo apt-get update && sudo apt-get install -y tesseract-ocr)
-        python3 -m pip install numpy Pillow
-        python3 - desktop-evidence/Dreamhild_1.1_macOS_AppleSilicon.zip/menu <<'PY'
-        """Find both menu labels and measure the actual selected marker on the recorded screen."""
-        from pathlib import Path
-        import re,sys,subprocess,csv,io
-        import numpy as np
-        from PIL import Image
-        out=Path(sys.argv[1])
-        for selected in (0,1):
-            img=out/('desktop-'+str(selected)+'.png')
-            rows=list(csv.DictReader(io.StringIO(subprocess.check_output(['tesseract',str(img),'stdout','--psm','11','tsv'],text=True,stderr=subprocess.DEVNULL)),delimiter='\t'))
-            def boxes(needles):
-                return [(int(r['left']),int(r['top']),int(r['width']),int(r['height'])) for r in rows if any(n in re.sub('[^a-z0-9]','',r['text'].casefold()) for n in needles)]
-            first=boxes(('dreamhildstandard','hildstandard'));second=boxes(('qaprompt','qapromp','aprompt'))
-            # macOS 26: Tesseract sometimes splits Dreamhild-Standard into two words.
-            # Require the matching adjacent tokens on a single baseline above QA-Prompt.
-            for left,top,width,height in boxes(('dream',)):
-                for end,y,w,h in boxes(('standard',)):
-                    if abs(y-top)<=4 and left+width-4<=end<=left+width+28:
-                        first.append((left,top,end+w-left,max(h,height)))
-            pairs=[(a,b) for a in first for b in second if abs(a[0]-b[0])<42 and 8<=b[1]-a[1]<=58]
-            # The checkmark next to the second row sometimes prevents OCR of
-            # that row. Verify its text pixels against the first capture and
-            # require its name in the active field and an aligned first row.
-            if selected==1 and not pairs:
-                assert any(abs(x-ref_a[0])<4 and abs(y-ref_a[1])<4 for x,y,_,_ in first)
-                assert any(abs(x-ref_b[0])<12 and y<ref_a[1]-50 for x,y,_,_ in second)
-                x,y,w,h=ref_b
-                area=(x,y,x+w,y+h)
-                before=np.array(reference.crop(area).convert('L'),dtype=float)
-                now=np.array(Image.open(img).crop(area).convert('L'),dtype=float)
-                score=np.corrcoef(before.flatten(),now.flatten())[0,1]
-                print('Custom menu label image correlation:',score)
-                assert score>0.9 and before.std()>10
-                pairs=[(ref_a,ref_b)]
-            assert pairs,[(r['text'],r['left'],r['top']) for r in rows if r['text'].strip()]
-            a,b=min(pairs,key=lambda p:abs(p[0][0]-p[1][0]));pic=Image.open(img).convert('RGB')
-            if selected==0: ref_a,ref_b,reference=a,b,pic
-            counts=[]
-            for index,(x,y,w,h) in enumerate([a,b]):
-                x=max(a[0],b[0])
-                if abs(a[1]-b[1])<20 and index==1:y=a[1]+22
-                roi=np.array(pic.crop((max(0,x-45),y-3,x-1,y+h+3)),dtype='int16')
-                counts.append(int((np.abs(roi-[198,169,94]).max(axis=2)<=12).sum()))
-            assert counts[selected]>=3 and counts[1-selected]<3,(selected,counts,a,b)
-            pic.crop((max(0,min(a[0],b[0])-45),max(0,a[1]-12),min(pic.width,max(a[0]+a[2],b[0]+b[2])+60),min(pic.height,b[1]+b[3]+30))).save(out/('systemprompt-'+str(selected)+'.png'))
-            print('SYSTEM_PROMPT_VERIFIED',selected,counts,flush=True)
-        PY
-    - uses: actions/upload-artifact@v4
+        name: ${{ needs.publish-archives.outputs.artifact_name }}
+        path: .release-ui
+    - uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
       with:
-        name: verified-arm-menu
-        path: desktop-evidence/**/menu/systemprompt-*.png
+        mode: native
+        app: Dreamhild
+        target: ${{ matrix.target }}
+        sha256: ${{ needs.publish-archives.outputs.sha256 }}
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-evidence-publish-${{ matrix.target }}-${{ github.run_attempt }}
+        path: desktop-evidence
         if-no-files-found: error
         retention-days: 7
   publish:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      actions: read
     needs:
+    - portable
+    - native
+    - publish-archives
     - publish-desktop
     if: success() && needs.publish-desktop.result == 'success'
     steps:
@@ -107,16 +242,14 @@ jobs:
         persist-credentials: false
     - uses: actions/download-artifact@v4
       with:
-        name: desktop-input-publish-2
-        run-id: 51268976576
-        github-token: ${{ github.token }}
+        name: ${{ needs.publish-archives.outputs.artifact_name }}
         path: .release-ui
     - name: Restore the archives that passed native checks
       uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
       with:
         mode: restore
         app: Dreamhild
-        sha256: be9de7d9ce0caa290d646fcc5f57d623503bda85d9ffe2f89f2d8370391c3176
+        sha256: ${{ needs.publish-archives.outputs.sha256 }}
     - name: Collect verified archives
       run: |
         python .github/scripts/refresh_scaling.py 1.1
