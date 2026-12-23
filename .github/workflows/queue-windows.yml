@@ -119,7 +119,7 @@ jobs:
         run: |
           $zip = 'TransCora_1.2_Windows_x64.zip'
           gh release download v1.2 --repo muelli1975/TransCora --pattern $zip
-          if ((Get-FileHash $zip).Hash -ne '2e1e2f10ecf1385dd534e0a60bda2b9af0805e29f7864cec870f27dbdf656acc') { throw 'TransCora reference checksum mismatch' }
+          if ((Get-FileHash $zip).Hash -ne '3d6a9fe13db2c896438ed6a110df2a800cecbf4bb855f79bf796963a59f4ffe7') { throw 'TransCora reference checksum mismatch' }
           Expand-Archive $zip -DestinationPath reference
           $exe = Get-ChildItem reference -Recurse -Filter TransCora.exe | Select-Object -First 1
           if (!$exe) { throw 'Missing TransCora reference executable' }

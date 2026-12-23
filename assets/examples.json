@@ -577,7 +577,7 @@
       },
       "author": "SamMantos",
       "source": "https://civitai.com/images/125960322",
-      "prompt": "a lone armored traveler wearing a long weathered cloak standing at the edge of a towering cliff while gripping a staff planted into the rocky ground, the figure facing outward toward a colossal dragon soaring through the distant sky with vast wings spread wide, positioned above a vast fantasy valley filled with winding rivers, ancient ruins and distant mountain ranges fading into mist, epic wide landscape composition captured from a low rear camera angle behind the traveler looking outward across the cliff edge so the traveler appears small against the immense environment, the figure placed near the lower foreground while the dragon dominates the distant sky and the valley stretches toward the horizon with deep atmospheric perspective, dramatic golden sunset light spilling across the mountains and clouds creating long glowing highlights along the cliff edges while warm light reflects across the dragonâs wings, soft volumetric rays breaking through scattered clouds while long shadows fall across the valley floor, epic fantasy concept art with cinematic color grading using warm gold, deep orange, cool blue shadows and atmospheric mist with painterly textures and grand scale environment, only one traveler standing on a cliff facing a single distant dragon over a vast valley landscape, no additional characters, no text, no watermark, highly detailed"
+      "prompt": "a lone armored traveler wearing a long weathered cloak standing at the edge of a towering cliff while gripping a staff planted into the rocky ground, the figure facing outward toward a colossal dragon soaring through the distant sky with vast wings spread wide, positioned above a vast fantasy valley filled with winding rivers, ancient ruins and distant mountain ranges fading into mist, epic wide landscape composition captured from a low rear camera angle behind the traveler looking outward across the cliff edge so the traveler appears small against the immense environment, the figure placed near the lower foreground while the dragon dominates the distant sky and the valley stretches toward the horizon with deep atmospheric perspective, dramatic golden sunset light spilling across the mountains and clouds creating long glowing highlights along the cliff edges while warm light reflects across the dragon’s wings, soft volumetric rays breaking through scattered clouds while long shadows fall across the valley floor, epic fantasy concept art with cinematic color grading using warm gold, deep orange, cool blue shadows and atmospheric mist with painterly textures and grand scale environment, only one traveler standing on a cliff facing a single distant dragon over a vast valley landscape, no additional characters, no text, no watermark, highly detailed"
     },
     {
       "title": {
@@ -743,5 +743,36 @@
       "prompt": "anime illustration, a Shinto shrine festival on a snowy winter night, stone steps and a large torii gate covered in snow, rows of paper lanterns glowing warm orange along the path, small food stalls with steam rising into the cold air, visitors in coats and scarves, a miko in white and red, snowflakes falling softly and settling on the lanterns and roof, deep blue night sky, warm light against cool shadows, tranquil festive mood, detailed background, cinematic composition, anime cel shading"
     }
   ],
-  "realanima": []
+  "realanima": [
+    {
+      "title": {
+        "de": "Spider-Gwen in der Stadt",
+        "en": "Spider-Gwen in the City"
+      },
+      "author": "magic_studio",
+      "source": "https://civitai.com/images/140218610",
+      "prompt": "RAW photo, photography, amateur quality.\nRealistic hair, realistic skin, realistic illumination, realistic shadows.\n\nspider-gwen from Spider-Verse,suit, short blond hair with pink streaks, city buildings background,slim body,20yo,1girl,spider-gwen",
+      "negative": "3d,cartoon,game,anime,illustration,paint,blurry,flat"
+    },
+    {
+      "title": {
+        "de": "Rothaarige im weißen Kleid I",
+        "en": "Redhead in a White Dress I"
+      },
+      "author": "magic_studio",
+      "source": "https://civitai.com/images/140486426",
+      "prompt": "RAW photo, photography, amateur quality. Realistic hair, realistic skin, realistic illumination, realistic shadows. Analog, cinematic, hdr, low light\n\nBeautiful redhead girl, white dress, face closeup, closed mouth",
+      "negative": "3d,cartoon,game,anime,manga,illustration,paint,blurry,flat,ugly,abstract,flat cartoon,minimalist"
+    },
+    {
+      "title": {
+        "de": "Rothaarige im weißen Kleid II",
+        "en": "Redhead in a White Dress II"
+      },
+      "author": "magic_studio",
+      "source": "https://civitai.com/images/140486442",
+      "prompt": "RAW photo, photography, amateur quality. Realistic hair, realistic skin, realistic illumination, realistic shadows. Analog, cinematic, hdr, low light\n\nBeautiful redhead girl, white dress, face closeup, closed mouth",
+      "negative": "3d,cartoon,game,anime,manga,illustration,paint,blurry,flat,ugly,abstract,flat cartoon,minimalist"
+    }
+  ]
 }
