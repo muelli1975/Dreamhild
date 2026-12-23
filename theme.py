@@ -232,7 +232,7 @@ def apply_theme(window):
     style.configure('Queue.TFrame', background=APP_BG)
     style.configure('Queue.Treeview', background=PANEL_BG, fieldbackground=PANEL_BG,
                     foreground=TEXT, rowheight=25, font='TkDefaultFont')
-    style.map('Queue.Treeview', background=[('selected', GOLD_LIGHT)],
+    style.map('Queue.Treeview', bordercolor=[('focus', BORDER)], background=[('selected', GOLD_LIGHT)],
               foreground=[('selected', APP_BG)])
     style.configure('Queue.Treeview.Heading', background=PANEL_BG, foreground=GOLD_LIGHT)
     style.map('Queue.Treeview.Heading', background=[('pressed', PANEL_BG), ('active', PANEL_BG)],
