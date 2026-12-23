@@ -7,146 +7,115 @@ permissions:
 jobs:
   portable:
     if: contains(github.event.head_commit.message, '[header-release]')
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install build dependencies
-        run: python -m pip install -r requirements-build.txt
-      - name: Determine package identity
-        shell: pwsh
-        run: |
-          $version = (python -c "from storage import VERSION; print(VERSION)").Trim()
-          if ($version -notmatch '^\d+\.\d+(\.\d+)?$') { throw 'Unexpected Dreamhild VERSION' }
-          "DREAMHILD_ARCHIVE=Dreamhild_${version}_Windows_x64" >> $env:GITHUB_ENV
-      - run: python tests/test_download_summary.py
-      - name: Test workflows and local job handling
-        run: python -m unittest discover -s tests -v
-      - name: Check device changes and shared prompts across five Windows starts
-        run: python tests/device_review.py
-      - name: Check built-in presets and prompt editing during cancellation
-        run: python tests/ui_review.py --preset-menu-only
-      - name: Check both window sizes and capture the native interface
-        run: python tests/ui_review.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Dreamhild_UI
-          path: work/ui/*.png
-          retention-days: 7
-      - name: Build windowed executable
-        run: python pack.py
-      - name: Record package identity and check with Defender if available
-        shell: pwsh
-        run: |
-          Get-FileHash "dist/${env:DREAMHILD_ARCHIVE}.zip", dist/Dreamhild/Dreamhild.exe -Algorithm SHA256 | Format-List
-          Get-AuthenticodeSignature dist/Dreamhild/Dreamhild.exe | Format-List Status,StatusMessage
-          $status = $null
-          if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
-            $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
-          }
-          if (-not $status -or -not $status.AntivirusEnabled) {
-            Write-Host '::warning::Microsoft Defender Antivirus is unavailable on this runner. No malware scan result.'
-            'Microsoft Defender Antivirus unavailable: no scan result.' >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            # Definitions on a fresh runner are often already up to date. Updating
-            # them unnecessarily can restart Defender while its scan is starting.
-            if (!$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) {
-              Update-MpSignature -ErrorAction Continue
-              for ($attempt=0; $attempt -lt 24; $attempt++) {
-                $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
-                if ($status.AntivirusEnabled -and $status.AntivirusSignatureLastUpdated -ge (Get-Date).AddDays(-1)) { break }
-                Start-Sleep -Seconds 5
-              }
-              if (!$status.AntivirusEnabled -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-1)) { throw 'Defender definitions unavailable or stale' }
-            }
-            $status | Format-List AntivirusEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated
-            $defender = Get-ChildItem "$env:ProgramData/Microsoft/Windows Defender/Platform/*/MpCmdRun.exe" -ErrorAction SilentlyContinue |
-              Sort-Object LastWriteTime -Descending | Select-Object -First 1
-            if ($defender) { $scanner = $defender.FullName }
-            else { $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe" }
-            if (-not (Test-Path $scanner)) { throw 'Defender command line scanner is missing' }
-            & $scanner -Scan -ScanType 3 -File (Resolve-Path dist/Dreamhild).Path -DisableRemediation
-            if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan returned $LASTEXITCODE" }
-            'Defender reported no detections in the unpacked onedir package; this is not a guarantee of safety.' >> $env:GITHUB_STEP_SUMMARY
-          }
-      - name: Verify the actual portable archive
-        shell: pwsh
-        run: |
-          Expand-Archive "dist/${env:DREAMHILD_ARCHIVE}.zip" -DestinationPath smoke
-          if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
-          $licences = @('LICENSE', '_internal/notices/INDEX.md', '_internal/notices/runtime/INDEX.md', '_internal/docs/model-licenses.md', '_internal/docs/upscaler-licenses.md', '_internal/assets/luts/CREDITS.md', '_internal/notices/CC-BY-4.0.txt', '_internal/notices/CC-BY-NC-SA-4.0.txt', '_internal/notices/CC-BY-SA-4.0.txt', '_internal/notices/WTFPL-2.0.txt', '_internal/notices/Real-ESRGAN-BSD-3-Clause.txt', '_internal/notices/AI-Forever-Real-ESRGAN-BSD-3-Clause.txt', '_internal/notices/Fooocus-GPL-3.0.txt', '_internal/vendor/ComfyUI-VOSR2/LICENSE', '_internal/vendor/hires/ComfyUI_UltimateSDUpscale/LICENSE')
-          foreach ($licence in $licences) {
-            if (-not (Test-Path "smoke/Dreamhild/$licence" -PathType Leaf)) { throw "Missing licence: $licence" }
-          }
-          if ((Get-FileHash LICENSE).Hash -ne (Get-FileHash smoke/Dreamhild/LICENSE).Hash) { throw 'MIT licence was changed in packaging' }
-          foreach ($notice in (Get-ChildItem notices -File)) {
-            if ((Get-FileHash $notice.FullName).Hash -ne (Get-FileHash "smoke/Dreamhild/_internal/notices/$($notice.Name)").Hash) { throw "Changed licence text: $($notice.Name)" }
-          }
-          if (-not (Test-Path smoke/Dreamhild/_internal/docs/embeddings.md)) { throw 'Embedding guide missing' }
-          if (-not (Test-Path smoke/Dreamhild/_internal/docs/generation-models.md)) { throw 'Generation model guide missing' }
-          if (-not (Test-Path smoke/Dreamhild/_internal/cpu_threads.py -PathType Leaf)) { throw 'CPU thread probe missing' }
-          foreach ($guide in 'README_EN.md','README_DE.md') {
-            if (-not (Test-Path "smoke/Dreamhild/$guide" -PathType Leaf)) { throw "Missing $guide" }
-          }
-          $examples = Get-Content 'smoke/Dreamhild/_internal/assets/examples.json' -Raw | ConvertFrom-Json
-          $downloads = Get-Content 'smoke/Dreamhild/_internal/assets/downloads.json' -Raw | ConvertFrom-Json
-          $models = @($examples.PSObject.Properties)
-          if ($models.Count -ne 24) { throw 'Expected 24 checkpoint example groups in the portable archive' }
-          foreach ($model in $models) {
-            if (@($model.Value).Count -ne 3) { throw "Expected three prompts for $($model.Name)" }
-            if ($null -eq $downloads.PSObject.Properties[$model.Name]) { throw "Checkpoint missing from download manifest: $($model.Name)" }
-          }
-          if ($downloads.ponyultra[0].sha256 -ne '06b76e07b79f3955fe7c0beb15b5b6043c895c39cbdb9f66a9c9bed402f5a302') { throw 'Incorrect Pony Realism ULTRA payload' }
-          if ($null -ne $downloads.PSObject.Properties['chroma'] -or $null -ne $downloads.PSObject.Properties['ernie']) { throw 'Retired models must not be bundled in the catalogue' }
-          if (Test-Path smoke/Dreamhild/_internal/vendor/gguf) { throw 'Retired FLUX.1 GGUF adapter must not be packaged' }
-          $sr = 'smoke/Dreamhild/_internal/vendor/sr/DreamhildSR'
-          if (-not (Test-Path "$sr/__init__.py") -or (Get-ChildItem "$sr/*.py").Count -ne 1) { throw 'Unexpected SR adapter set' }
-          foreach ($folder in 'prompts','presets') {
-            $path = "smoke/Dreamhild/$folder"
-            if ((Test-Path $path) -and (Get-ChildItem $path -File -Filter '*.json')) { throw "Factory templates must not be stored in user files: $folder" }
-          }
-          $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
-          $p = Start-Process $app -ArgumentList '--smoke-test' -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'GUI smoke test timed out' }
-          if ($p.ExitCode -ne 0 -or -not (Test-Path smoke/Dreamhild/work/smoke-ok)) { throw 'GUI smoke test failed' }
-          Get-FileHash "dist/${env:DREAMHILD_ARCHIVE}.zip" -Algorithm SHA256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.DREAMHILD_ARCHIVE }}
-          path: dist/${{ env.DREAMHILD_ARCHIVE }}.zip
-          retention-days: 7
-          compression-level: 0
-  native:
-    needs: portable
-    if: contains(github.event.head_commit.message, '[header-release]')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Confirm both native package tests for this identical application
+      - name: Require the successful Windows and Linux package checks for these sources
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "95860f72d711c13bb357cedb5133fc6e037d9394"
-          git diff --exit-code HEAD^ HEAD -- . ':!tests/ui_review.py' ':!.github/workflows/scaling.yml'
-          for job in 158652990342 158652990366; do
-            for poll in {1..120}; do
-              receipt="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job" --jq '[.run_id,.head_sha,.status,.conclusion] | join(":")')"
-              if [[ "$receipt" == *:completed:* ]]; then break; fi
-              sleep 20
-            done
-            test "$receipt" = "51352933155:95860f72d711c13bb357cedb5133fc6e037d9394:completed:success"
-          done
+          test "$(git rev-parse HEAD^)" = "08050fabcf5b04a480056499ea71512937ff1ddc"
+          test "$(git rev-parse HEAD^^)" = "95860f72d711c13bb357cedb5133fc6e037d9394"
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/scaling.yml'
+          git diff --exit-code HEAD^^ HEAD -- . ':!tests/ui_review.py' ':!.github/workflows/scaling.yml'
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/158656485185" --jq '[.run_id,.head_sha,.conclusion] | join(":")' | grep -Fx '51353953390:08050fabcf5b04a480056499ea71512937ff1ddc:success'
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/158652990342" --jq '[.run_id,.head_sha,.conclusion] | join(":")' | grep -Fx '51352933155:95860f72d711c13bb357cedb5133fc6e037d9394:success'
+  native:
+    if: contains(github.event.head_commit.message, '[header-release]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            filename: Dreamhild_1.0_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Check and update the published platform package in place
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir package
+          gh release download v1.0 -p "$ARCHIVE"
+          python3 -c "import json;print(json.load(open('.github/scripts/approved-assets.json'))['1.0']['$ARCHIVE']+'  $ARCHIVE')" | shasum -a 256 -c -
+          if [[ $RUNNER_OS == Linux ]]; then tar -C package -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" package; fi
+          root="$PWD/package/Dreamhild"
+          python3 .github/scripts/apply_header.py "$root/_internal/app.py"
+          cp "$root/_internal/app.py" "$RUNNER_TEMP/checked-header.py"
+          rm "$ARCHIVE"
+          (cd "$root/_internal"; "$root/runtime/python/bin/python3.12" -B - <<'PY'
+          import sys
+          import dreamhild_workflows as w
+          from language import configure_language,tr
+          for lang,expected in [('de','Skalieren'),('en','Resize')]:
+              configure_language(lang)
+              assert tr(w.METHOD_NAMES[w.PROCEDURES[1]]) == expected
+          for key in ('z','zanime','schnell','flux','flux3','qwen2512','anima'):
+              assert w.methods_for(key)==w.PROCEDURES[:2],key
+          PY
+          )
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp "$RUNNER_TEMP/checked-header.py" "$root/_internal/app.py"
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Verify the packaged Hires nodes and platform version
+        run: |
+          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+          if [[ $RUNNER_OS == macOS ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.0
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.0
   publish-archives:
     needs:
     - portable
@@ -170,10 +139,16 @@ jobs:
         path: checked
     - uses: actions/download-artifact@v4
       with:
-        pattern: Dreamhild_1.0_*
+        name: Dreamhild_1.0_Windows_x64
+        path: checked/windows
+        run-id: 51353953390
+        github-token: ${{ github.token }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: Dreamhild_1.0_Linux_x64.tar.gz
+        path: checked/linux
         run-id: 51352933155
         github-token: ${{ github.token }}
-        path: checked
     - name: Prepare the final portable archives
       run: |
         mkdir packages
