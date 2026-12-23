@@ -858,7 +858,13 @@ def check_interface():
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
     assert app.prompts_button.grid_info()['column'] == 0
     assert app.prompts_button.cget('style') == 'Prompt.Input.TMenubutton'
-    assert app.profilebox.cget('style') == 'Input.TMenubutton'
+    header_buttons = (app.compute_button, app.profilebox, app.language_button)
+    for button in header_buttons:
+        assert str(button.cget('style')) == 'Header.TMenubutton'
+        check_menu_text(button, button.cget('text'))
+    assert tuple(int(str(x)) for x in win.tk.splitlist(style.lookup('Header.TMenubutton','padding'))) == (9,5)
+    for left, right in zip(header_buttons, header_buttons[1:]):
+        assert right.winfo_x() - left.winfo_x() - left.winfo_width() == 4
     assert int(style.lookup('Prompt.Input.TMenubutton','width')) == 0
     assert as_font(style.lookup('Input.TMenubutton','font'))['weight'] == 'normal'
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
