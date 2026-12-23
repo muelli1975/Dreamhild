@@ -14,7 +14,7 @@ class MethodGroups(unittest.TestCase):
             with self.subTest(key=key):
                 groups = method_groups(key)
                 if key in DISTILLED:
-                    self.assertEqual(groups, ((None, (*PROCEDURES[:2], ULTIMATE)),))
+                    self.assertEqual(groups, ((None, PROCEDURES[:2]),))
                 elif key in SD15:
                     self.assertEqual(groups, (
                         ('Standardverfahren', (*PROCEDURES[:2], SD15_PIXEL, SD15_LATENT, ULTIMATE, SIGNATURE)),
@@ -31,13 +31,13 @@ class MethodGroups(unittest.TestCase):
                 labels = [METHOD_NAMES[method] for method in flattened]
                 self.assertEqual(len(labels), len(set(labels)))
                 if key in DISTILLED:
-                    expected = ['Base', 'Nur skalieren', 'Ultimate SD Upscale']
+                    expected = ['Base', 'Skalieren']
                 elif key in SD15:
-                    expected = ['Base', 'Nur skalieren', 'Hires Fix · Upscaler',
+                    expected = ['Base', 'Skalieren', 'Hires Fix · Upscaler',
                                 'Hires Fix · Latent', 'Ultimate SD Upscale', 'Hires Fix · Signature',
                                 'LCM · Base', 'LCM · Hires Fix · Upscaler', 'LCM · Hires Fix · Latent']
                 else:
-                    expected = ['Base', 'Nur skalieren', 'Hires Fix · Upscaler',
+                    expected = ['Base', 'Skalieren', 'Hires Fix · Upscaler',
                                 'Hires Fix · Latent', 'Hires Fix · Latent 2-Pass', 'Ultimate SD Upscale',
                                 'DMD2 · Base', 'DMD2 · Hires Fix']
                 self.assertEqual(labels, expected)

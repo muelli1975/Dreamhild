@@ -31,7 +31,7 @@ class GenerationModels(TestCase):
                 paths=App.prepare(None,store,[key])
                 self.assertEqual(tuple(paths),NEW_ROLES[key])
                 self.assertEqual(checkpoint_key(paths['modern_model'].name),key)
-                self.assertEqual(methods_for(key),(*PROCEDURES[:2], ULTIMATE))
+                self.assertEqual(methods_for(key),PROCEDURES[:2])
                 for spec in CAT[key]:
                     self.assertGreater(spec['size'],0)
                     self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)

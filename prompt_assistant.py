@@ -273,10 +273,10 @@ class PromptAssistant(tk.Toplevel):
         menu.delete(0, 'end')
         path = self.app.system_prompt_file()
         self.system_choice = tk.BooleanVar(self, value=self.app.use_system_prompt)
-        menu.add_radiobutton(label=tr('Dreamhild-Standard'), variable=self.system_choice, value=False,
+        menu.add_radiobutton(selectcolor=GOLD_LIGHT, label=tr('Dreamhild-Standard'), variable=self.system_choice, value=False,
                              command=lambda: self.choose_system_prompt(path, False))
         if path:
-            menu.add_radiobutton(label=path.name, variable=self.system_choice, value=True,
+            menu.add_radiobutton(selectcolor=GOLD_LIGHT, label=path.name, variable=self.system_choice, value=True,
                                  command=lambda: self.choose_system_prompt(path, True))
         menu.add_separator()
         if path:

@@ -22,8 +22,7 @@ from storage import CAT, ROOT, RES, CPU, NVIDIA, RUNTIMES, runtime_root, runtime
 from platform_runtime import MPS, device_type
 
 SAMPLERS = {'KSampler', 'SamplerCustomAdvanced'}
-TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale', 'UltimateSDUpscaleGuider',
-                'UltimateSDUpscaleGuiderNoUpscale')
+TILED_STAGES = ('UltimateSDUpscale', 'UltimateSDUpscaleNoUpscale')
 VOSR_PHASES = {'decode': 'Bild wird dekodiert', 'color_alignment': 'Farben werden angeglichen'}
 STAGES = {
     'LoadImage': 'Grundbild wird eingelesen', 'CLIPTextEncode': 'Prompt wird verarbeitet',

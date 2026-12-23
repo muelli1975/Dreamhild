@@ -271,7 +271,7 @@ def check_method_menu(app, win, sizes, folder):
             assert not app.prompt_tabs['Negativ'].winfo_ismapped()
             app.restore(dict(model=MODELS['z']))
             assert app.method.get() == PROCEDURES[0]
-            assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
+            assert tuple(app.method_menu.choices) == PROCEDURES[:2]
     app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
     assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == 'Lanczos'
     # Only the smaller source needs an output upscaler at the same target height.
@@ -1951,8 +1951,8 @@ def check_interface():
     win.geometry(previous_geometry)
     app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
-    assert tuple(app.method_menu.choices) == (*PROCEDURES[:2], ULTIMATE)
-    assert app.method_menu.index('end') == 2
+    assert tuple(app.method_menu.choices) == PROCEDURES[:2]
+    assert app.method_menu.index('end') == 1
     assert WORK_SIZE not in app.size_menu.choices
     assert app.upbox.instate(['!disabled']) and app.upbox.cget('text')=='VOSR 2.0'
     assert app.up_menu.choices['VOSR 2.0']

@@ -1,0 +1,263 @@
+name: Dreamhild 1.1 scaling maintenance
+on:
+  push:
+    branches: [maintenance/scaling-1.1]
+permissions:
+  contents: read
+jobs:
+  portable:
+    if: contains(github.event.head_commit.message, '[scaling-release]')
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python tests/test_download_summary.py
+      - name: Run the complete regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Check method and output menus in German and English
+        run: python tests/ui_review.py --method-menu-only
+      - name: Check both assistant fields at compact and normal sizes
+        run: python tests/ui_review.py
+      - name: Package portable Windows x64 executable
+        run: python pack.py
+      - name: Start the executable from the finished ZIP
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.1_Windows_x64.zip'
+          Expand-Archive $archive -DestinationPath smoke
+          $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Ultimate SD Upscale nodes missing' }
+          $hires = @(Get-ChildItem 'smoke/Dreamhild/_internal/vendor/hires' -Directory)
+          if ($hires.Count -ne 1 -or $hires[0].Name -ne 'ComfyUI_UltimateSDUpscale') { throw 'Unexpected Hires extension in Windows test build' }
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/assets/detail_backend.py')) { throw 'Detailer setup missing' }
+          if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
+          $process = Start-Process $app -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Application startup timed out' }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
+          (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Scan the extracted release package with Microsoft Defender
+        run: ./scripts/scan_package.ps1 smoke/Dreamhild
+      - name: Review F1 in the extracted Windows application
+        run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.1" review/Dreamhild-F1.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-F1
+          path: |
+            review/Dreamhild-F1.png
+            work/ui/Dreamhild-assistant-fields-*.png
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_1.1_Windows_x64
+          path: |
+            dist/Dreamhild_1.1_Windows_x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  native:
+    if: contains(github.event.head_commit.message, '[scaling-release]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filename: Dreamhild_1.1_Linux_x64.tar.gz
+            compute: cpu
+          - os: macos-15
+            filename: Dreamhild_1.1_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Check and update the published platform package in place
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir package
+          gh release download v1.1 -p "$ARCHIVE"
+          python3 -c "import json;print(json.load(open('.github/scripts/approved-assets.json'))['1.1']['$ARCHIVE']+'  $ARCHIVE')" | shasum -a 256 -c -
+          if [[ $RUNNER_OS == Linux ]]; then tar -C package -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" package; fi
+          root="$PWD/package/Dreamhild"
+          python3 .github/scripts/native_labels.py "$root/_internal" 1.1
+          cp dreamhild_workflows.py "$root/_internal/"
+          if [[ 1.1 == 1.1 ]]; then
+            cp engine.py "$root/_internal/"
+            cp docs/portable/README_{DE,EN}.md "$root/"
+            cp docs/generation-models.md "$root/_internal/docs/"
+          fi
+          rm "$ARCHIVE"
+          (cd "$root/_internal"; "$root/runtime/python/bin/python3.12" -B - <<'PY'
+          import sys
+          import dreamhild_workflows as w
+          from language import configure_language,tr
+          for lang,expected in [('de','Skalieren'),('en','Resize')]:
+              configure_language(lang)
+              assert tr(w.METHOD_NAMES[w.PROCEDURES[1]]) == expected
+          for key in ('z','zanime','schnell','flux','flux3','qwen2512','anima'):
+              assert w.methods_for(key)==w.PROCEDURES[:2],key
+          PY
+          )
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp dreamhild_workflows.py "$root/_internal/dreamhild_workflows.py"
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Verify the packaged Hires nodes and platform version
+        run: |
+          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+          if [[ $RUNNER_OS == macOS ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.1
+  publish-archives:
+    needs:
+    - portable
+    - native
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_name: desktop-input-publish-${{ github.run_attempt }}
+      matrix: ${{ steps.archives.outputs.matrix }}
+      sha256: ${{ steps.archives.outputs.sha256 }}
+      bundle: ${{ steps.handoff.outputs.artifact-id }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: Dreamhild_1.1_*
+        path: checked
+    - name: Prepare the final portable archives
+      run: |
+        mkdir packages
+        find checked -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv {} packages/ \;
+      env:
+        GH_TOKEN: ${{ github.token }}
+    - name: Stage the final release archives
+      id: archives
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: stage
+        app: Dreamhild
+        packages: packages
+        roots: packages
+    - name: Keep the exact release input
+      id: handoff
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-input-publish-${{ github.run_attempt }}
+        path: .release-ui/handoff.tar
+        include-hidden-files: true
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+  publish-desktop:
+    needs: publish-archives
+    if: needs.publish-archives.outputs.bundle != ''
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.publish-archives.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.publish-archives.outputs.artifact_name }}
+        path: .release-ui
+    - uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: native
+        app: Dreamhild
+        target: ${{ matrix.target }}
+        sha256: ${{ needs.publish-archives.outputs.sha256 }}
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-evidence-publish-${{ matrix.target }}-${{ github.run_attempt }}
+        path: desktop-evidence
+        if-no-files-found: error
+        retention-days: 7
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    needs:
+    - portable
+    - native
+    - publish-archives
+    - publish-desktop
+    if: success() && needs.publish-desktop.result == 'success'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.publish-archives.outputs.artifact_name }}
+        path: .release-ui
+    - name: Restore the archives that passed native checks
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: restore
+        app: Dreamhild
+        sha256: ${{ needs.publish-archives.outputs.sha256 }}
+    - name: Collect verified archives
+      run: |
+        python .github/scripts/refresh_scaling.py 1.1
+      env:
+        GH_TOKEN: ${{ github.token }}
+

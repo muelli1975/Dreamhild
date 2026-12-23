@@ -656,7 +656,7 @@ class App:
         dest.grid(row=9,column=0,sticky='ew',pady=(8,0))
         dest.columnconfigure(0,weight=1)
         label(dest,tr('Ausgabeordner'),True).grid(row=0,column=0,columnspan=2,sticky='w')
-        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=1,column=0,sticky='ew')
+        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry',takefocus=False).grid(row=1,column=0,sticky='ew')
         button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(4,0))
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
@@ -1614,7 +1614,7 @@ class App:
             tk.Label(panel,text=tr('Nur Hochskalierung dokumentiert. Generierungsdaten können in der Eingabedatei „{}“ stehen.',source[:150]),
                      bg=PANEL,fg=MUTED,wraplength=480,justify='left').pack(anchor='w')
             if name:
-                option('upscale',tr('Nur skalieren')+' · '+name)
+                option('upscale',tr('Skalieren')+' · '+name)
             else:
                 tk.Label(panel,text=upscale_file[:150],bg=PANEL,fg=MUTED).pack(anchor='w')
             if height:

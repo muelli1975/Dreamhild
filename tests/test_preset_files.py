@@ -36,7 +36,7 @@ class PresetFilesTest(unittest.TestCase):
                                       prompt=preset['prompt'], negative=preset['negative']))
         self.assertIn(preset['method'], methods_for('illsemi'))
         self.assertEqual(sha256(preset['prompt'].encode('utf-8')).hexdigest(),
-                         '6c44deaf5a17dd208238f5edb1ebee252b0bbc8e5583a42852b3901640b4af35')
+                         '2bba21de9031c10d9aa75e83f86e759d89420d3f89bc169cdf5642a77689441c')
         self.assertEqual(sha256(preset['negative'].encode('utf-8')).hexdigest(),
                          '90178aebcb705748ac99cc5b1a21cee752b30b3dad6efa1e143e698177194172')
         self.assertTrue(reserved_name('StereoFine'))

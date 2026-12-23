@@ -16,6 +16,8 @@ import storage
 
 class TransferTests(unittest.TestCase):
     def test_request_overlaps_local_verification(self):
+        import gc
+        gc.collect()  # Finalize previous Tk widgets on the main thread.
         received = Event()
         checking = Event()
         payload = b'transfer payload'
