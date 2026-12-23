@@ -2,9 +2,9 @@
 
 Stand 23. Dezember 2026. Dreamhilds eigener Quellcode steht unter [MIT](../LICENSE) (Copyright 2026 Christoph Mueller). Die Modelle, LoRAs, Embeddings und sonstigen Komponenten werden dadurch nicht neu lizenziert.
 
-## 23 Bildgeneratoren
+## 25 Bildgeneratoren
 
-Alle 23 Generatorgewichte werden bei Bedarf durch den Nutzer geladen und nicht mit dem Windows-ZIP verteilt. Die [Downloadliste](../assets/downloads.json) dokumentiert die festgeschriebenen Quellen, Dateinamen, Größen und SHA-256-Prüfsummen. Eine Quantisierung oder ein Downloadspiegel befreit nicht von den Originalbedingungen. Die folgende Übersicht unterscheidet bestätigte Modellkartenangaben von den bisher dokumentierten Bedingungen, die in dieser Prüfung nicht erneut auf Originalseiten abrufbar waren. Insbesondere waren die exakten Civitai-Lizenzseiten weder über civitai.com noch civitai.red zuverlässig einsehbar; ihre Zusatzbedingungen sind daher vor einer andersartigen (z. B. kommerziellen) Nutzung anhand der jeweiligen Version zu prüfen.
+Alle 25 Generatorgewichte werden bei Bedarf durch den Nutzer geladen und nicht mit dem Windows-ZIP verteilt. Die [Downloadliste](../assets/downloads.json) dokumentiert die festgeschriebenen Quellen, Dateinamen, Größen und SHA-256-Prüfsummen. Eine Quantisierung oder ein Downloadspiegel befreit nicht von den Originalbedingungen. Die folgende Übersicht unterscheidet bestätigte Modellkartenangaben von den bisher dokumentierten Bedingungen, die in dieser Prüfung nicht erneut auf Originalseiten abrufbar waren. Insbesondere waren die exakten Civitai-Lizenzseiten weder über civitai.com noch civitai.red zuverlässig einsehbar; ihre Zusatzbedingungen sind daher vor einer andersartigen (z. B. kommerziellen) Nutzung anhand der jeweiligen Version zu prüfen.
 
 | Modell | Lizenzangabe / Grundlage | Quelle |
 | --- | --- | --- |
@@ -25,11 +25,13 @@ Alle 23 Generatorgewichte werden bei Bedarf durch den Nutzer geladen und nicht m
 | CyberRealistic Final · SD 1.5 | Open RAIL-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/2681234) |
 | DreamShaper XL · 1.0 Alpha 2 | Open RAIL++-M (bisher dokumentiert; genaue Versionsbedingungen nicht erneut abrufbar) | [Modell-/Lizenzseite](https://civitai.com/models/license/126688) |
 | Z-Image Turbo | Apache 2.0 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) |
+| Beyond Reality 3.0 · FP8 | Apache 2.0 (Modellkarte) | [Nurburgring](https://huggingface.co/Nurburgring/BEYOND_REALITY_Z_IMAGE) |
 | Z-Anime · Distill 8-Step FP8 | Apache 2.0 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/SeeSee21/Z-Anime) |
 | FLUX.2 [klein] 4B | Apache 2.0 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) |
 | FLUX.1 [schnell] | Apache 2.0 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/black-forest-labs/FLUX.1-schnell) |
 | FLUX.3 Image Klein · INT8 | FLUX Kommunity License v1.0 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) |
 | Qwen-Image-2512 · Lightning | Apache 2.0 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/Qwen/Qwen-Image-2512) |
+| Real Dream Anima V5 | [CircleStone Non-Commercial License 1.2](https://huggingface.co/circlestone-labs/Anima) des Basismodells. Im Hugging-Face-Repository ist keine eigene Lizenz angegeben. | [sinatra-rd](https://huggingface.co/sinatra-rd/real-dream-anima) · [V5 auf Civitai](https://civitai.com/models/153568?modelVersionId=3247052) |
 | Anima Turbo · v1.2 | CircleStone Non-Commercial License 1.2 (Modellkarte) | [Modell-/Lizenzseite](https://huggingface.co/circlestone-labs/Anima) |
 
 
@@ -59,7 +61,7 @@ Die vier bei Bedarf geladenen generativen Upscaler und die 21 mitgelieferten kla
 
 ## Mitgelieferte Beispielprompts und sonstige Ressourcen
 
-[examples.json](../assets/examples.json) enthält 69 Promptpaare (drei pro Checkpoint) mit Herkunftsangaben, aber keine Bilder. Eine gesonderte Weitergabefreigabe pro fremdem Prompttext ist nicht dokumentiert. Die [Civitai-Nutzungsbedingungen](https://civitai.com/content/tos) ergeben keine pauschale Berechtigung zur Weiterverteilung aller Texte außerhalb des Dienstes. Bei kurzen Tag-Listen kann die urheberrechtliche Schutzschwelle unterschritten sein; längere eigenständig formulierte Texte sind gesondert zu beurteilen ([§ 2 UrhG](https://www.gesetze-im-internet.de/urhg/__2.html)). Herkunftsnennung ersetzt keine eventuell erforderliche Erlaubnis. Die drei vom Nutzer übermittelten Pony-Realism-Prompts bleiben unverändert, ihre Urheberschaft konnte nicht separat verifiziert werden. Keine Beispiele wurden bei dieser Prüfung ersetzt; für eine öffentliche Veröffentlichung bleibt die Rechteklärung bzw. eine Entscheidung über selbst formulierte Alternativen offen.
+[examples.json](../assets/examples.json) enthält die ausgewählten Beispielprompts mit Herkunftsangaben, aber keine Bilder. Eine gesonderte Weitergabefreigabe pro fremdem Prompttext ist nicht dokumentiert. Die [Civitai-Nutzungsbedingungen](https://civitai.com/content/tos) ergeben keine pauschale Berechtigung zur Weiterverteilung aller Texte außerhalb des Dienstes. Bei kurzen Tag-Listen kann die urheberrechtliche Schutzschwelle unterschritten sein; längere eigenständig formulierte Texte sind gesondert zu beurteilen ([§ 2 UrhG](https://www.gesetze-im-internet.de/urhg/__2.html)). Herkunftsnennung ersetzt keine eventuell erforderliche Erlaubnis. Die drei vom Nutzer übermittelten Pony-Realism-Prompts bleiben unverändert, ihre Urheberschaft konnte nicht separat verifiziert werden. Keine Beispiele wurden bei dieser Prüfung ersetzt; für eine öffentliche Veröffentlichung bleibt die Rechteklärung bzw. eine Entscheidung über selbst formulierte Alternativen offen.
 
 Die 50 LUT-Dateien haben eine eigene [Quellen- und Lizenzliste](../assets/luts/CREDITS.md). Die sechs Fooocus-Stildateien bleiben unter GPLv3; siehe [Drittanbieterhinweise](../notices/INDEX.md).
 

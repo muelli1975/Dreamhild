@@ -20,10 +20,12 @@ Stand 13. Dezember 2026. Die Links führen zu den geprüften Modellversionen. Di
 | SD 1.5 | [DreamShaper 8 · SD 1.5](https://civitai.com/models/4384?modelVersionId=128713) | BadDream ist die Empfehlung von Lykon und steht in allen zehn Galeriebeispielen. UnrealisticDream kommt in sieben, FastNegativeV2 in drei vor. Dreamhild setzt BadDream als Vorgabe und bietet UnrealisticDream optional an. |
 | SD 1.5 | [Photon V1 · SD 1.5](https://civitai.com/models/84728?modelVersionId=90072) | Der Entwickler rät, negative Embeddings nur bei konkretem Bedarf zu verwenden. Dreamhild bleibt bei der Textvorgabe. |
 | SD 1.5 | [ReV Animated V2 Rebirth · SD 1.5](https://civitai.com/models/7371?modelVersionId=428862) | Der Autor nennt EasyNegative, Deep Negative, bad_prompt_version2, bad-artist, bad-artist-anime und bad-quality. Dreamhild bietet EasyNegative optional an. |
+| Z-Image | [Beyond Reality 3.0 FP8](https://huggingface.co/Nurburgring/BEYOND_REALITY_Z_IMAGE) | CFG 1, kein eigenes Negativpromptfeld. |
 | Z-Image | [Z-Anime · Distill 8-Step FP8](https://huggingface.co/SeeSee21/Z-Anime) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | Z-Image | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | FLUX | [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | FLUX | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Der Dreamhild-Workflow hat kein eigenes Negativpromptfeld. |
 | FLUX | [FLUX.3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) | CFG 1, kein eigenes Negativpromptfeld. |
 | Qwen-Image | [Qwen-Image-2512 Lightning](https://huggingface.co/lightx2v/Qwen-Image-2512-Lightning) | CFG 1, kein eigenes Negativpromptfeld. |
+| Anima | [Real Dream Anima V5](https://huggingface.co/sinatra-rd/real-dream-anima) | CFG 4, editierbarer Negativprompt ohne vorgegebenes Embedding. |
 | Anima | [Anima Turbo 1.2](https://huggingface.co/circlestone-labs/Anima) | CFG 1, kein eigenes Negativpromptfeld. |

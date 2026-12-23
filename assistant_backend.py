@@ -62,8 +62,10 @@ PROMPT_STYLE = {
 PROMPT_STYLE.update({
     'flux3': 'Write a concrete natural-language visual request, preserving exact counts, composition, and any quoted lettering.',
     'qwen2512': 'Describe the visible subject, style, materials, lighting and exact text in complete sentences.',
+    'realanima': 'Describe a realistic photograph in natural English. Specify the subject, expression or action, framing, light and visible textures.',
     'anima': 'Write a natural-language illustration description or concise lowercase tags. Specify medium and shading; omit generic quality tags by default.',
 })
+PROMPT_STYLE['beyond'] = PROMPT_STYLE['z']
 PROMPT_STYLE['schnell'] = PROMPT_STYLE['flux']
 PROMPT_STYLE['dreamxl'] = PROMPT_STYLE['dream']
 

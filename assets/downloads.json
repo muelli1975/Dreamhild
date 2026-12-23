@@ -547,6 +547,17 @@
       "sha256": "287b8474ffb15e361dbde51da5bce2770fcf038a144b5ad92083d217d549cb31"
     }
   ],
+  "beyond": [
+    {
+      "path": "models/diffusion_models/beyond-reality-z-image-3.0-fp8.safetensors",
+      "size": 6154970792,
+      "sha256": "ab44f02763ca9546c3f58ecf1df8a3248077529dee933ead0009391190b43119",
+      "url": "https://huggingface.co/Nurburgring/BEYOND_REALITY_Z_IMAGE/resolve/86c0558acf83072afa3183b10beecda083dece37/BEYOND%20REALITY%20SUPER%20Z%20IMAGE%203.0%20%E6%B5%93%E5%A6%86%E6%B7%A1%E6%8A%B9%E6%80%BB%E7%9B%B8%E5%AE%9C%20FP8.safetensors?download=true",
+      "repo": "Nurburgring/BEYOND_REALITY_Z_IMAGE",
+      "revision": "86c0558acf83072afa3183b10beecda083dece37",
+      "source_path": "BEYOND REALITY SUPER Z IMAGE 3.0 浓妆淡抹总相宜 FP8.safetensors"
+    }
+  ],
   "assistant_gemma": [
     {
       "path": "models/prompt_assistant/gemma-4-E4B_q4_0-it.gguf",
@@ -808,6 +819,17 @@
       "repo": "Comfy-Org/Qwen-Image_ComfyUI",
       "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
       "source_path": "split_files/vae/qwen_image_vae.safetensors"
+    }
+  ],
+  "realanima": [
+    {
+      "path": "models/diffusion_models/real-dream-v5-anima-bf16.safetensors",
+      "size": 4182233424,
+      "sha256": "8e380dc6f2673feabf652bc10b4e326f514b600e55ac454aa451f7cd8e59cbc1",
+      "url": "https://huggingface.co/sinatra-rd/real-dream-anima/resolve/bc29edc1b49ed34726ffc02674fc9b1afcb04136/real-dream-v5-anima-bf16.safetensors?download=true",
+      "repo": "sinatra-rd/real-dream-anima",
+      "revision": "bc29edc1b49ed34726ffc02674fc9b1afcb04136",
+      "source_path": "real-dream-v5-anima-bf16.safetensors"
     }
   ],
   "detail_face_hand": [

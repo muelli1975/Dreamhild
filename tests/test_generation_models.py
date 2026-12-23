@@ -16,7 +16,7 @@ from storage import CAT
 
 class GenerationModels(TestCase):
     def test_exact_catalog_and_pinned_bundles(self):
-        self.assertEqual(len(MODELS),23)
+        self.assertEqual(len(MODELS),25)
         self.assertEqual(len(IMAGE_GROUPS),8)
         self.assertFalse({'par','zavy','rv','ponyrealism','rv_hires','ernie'} & CAT.keys())
         self.assertNotIn('ernie', MODELS)
@@ -37,6 +37,11 @@ class GenerationModels(TestCase):
                     self.assertEqual(len(bytes.fromhex(spec['sha256'])),32)
                     self.assertRegex(spec['url'],r'/resolve/[0-9a-f]{40}/')
                 self.assertEqual(len(EXAMPLES[key]), 3)
+        for key, shared in (('beyond','z'), ('realanima','anima')):
+            self.assertEqual(CAT[key][1:], CAT[shared][1:])
+            self.assertNotEqual(CAT[key][0]['sha256'], CAT[shared][0]['sha256'])
+            self.assertEqual(checkpoint_key(Path(CAT[key][0]['path']).name), key)
+            self.assertEqual(methods_for(key), PROCEDURES[:2])
         self.assertEqual(CAT['qwen2512'][2],CAT['anima'][2])
         self.assertEqual(CAT['schnell'][3],CAT['z'][2])
         for mapping in (MODELS, CAT, EXAMPLES, NEGATIVE, POSITIVE, NEW_MODELS, NEW_ROLES):
@@ -100,9 +105,9 @@ class GenerationModels(TestCase):
             'perfect': (1216, 832), 'pony': (1216, 832), 'ponysemi': (1216, 832),
             'ponyultra': (1216, 832),
             'dream': (768, 512), 'photon': (768, 512), 'rev': (768, 512),
-            'cyber': (768, 512), 'z': (1536, 1024), 'zanime': (1536, 1024),
+            'cyber': (768, 512), 'z': (1536, 1024), 'zanime': (1536, 1024), 'beyond': (1536, 1024),
             'flux': (1536, 1024), 'schnell': (1536, 1024), 'flux3': (1248, 832),
-            'qwen2512': (1584, 1056), 'anima': (1248, 832),
+            'qwen2512': (1584, 1056), 'anima': (1248, 832), 'realanima': (1248, 832),
         }
         self.assertEqual(set(expected), set(MODELS))
         for key, size in expected.items():
@@ -134,6 +139,7 @@ class GenerationModels(TestCase):
     def test_graph_and_metadata_each_supported_size(self):
         expected={'flux3':(16,'flux3','EmptyFlux2LatentImage'),
                   'qwen2512':(8,'qwen_image','EmptySD3LatentImage'),
+                  'realanima':(23,'stable_diffusion','EmptyLatentImage'),
                   'anima':(8,'stable_diffusion','EmptyLatentImage')}
         for key,(steps,clip,latent) in expected.items():
             files={role:Path(spec['path']).name for role,spec in zip(NEW_ROLES[key],CAT[key],strict=True)}
@@ -143,7 +149,8 @@ class GenerationModels(TestCase):
                     recipe=dict(model=key,width=w,height=h,positive='A sign reads "WINTER".',negative='',seed=42)
                     graph=base_graph(recipe,files)
                     sampler=graph['6']['inputs']
-                    self.assertEqual((sampler['steps'],sampler['cfg'],sampler['sampler_name'],sampler['scheduler'],sampler['denoise']),(steps,1,'euler','simple',1))
+                    cfg, name = (4,'er_sde') if key=='realanima' else (1,'euler')
+                    self.assertEqual((sampler['steps'],sampler['cfg'],sampler['sampler_name'],sampler['scheduler'],sampler['denoise']),(steps,cfg,name,'simple',1))
                     self.assertEqual(graph['2']['inputs']['type'],clip)
                     self.assertEqual(graph['5']['class_type'],latent)
                     self.assertEqual(png_values({'prompt':json.dumps(graph)}),dict(size=(w,h),base=True,seed=42,positive=recipe['positive'],negative='',checkpoint=files['modern_model']))

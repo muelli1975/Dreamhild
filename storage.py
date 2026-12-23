@@ -33,6 +33,8 @@ for embedding in CAT['dream'][1:]:
     CAT[Path(embedding['path']).stem] = [embedding]
 # Share the text encoder and VAE between the catalogued models.
 CAT['zanime'].extend(CAT['z'][1:])
+CAT['beyond'].extend(CAT['z'][1:])
+CAT['realanima'].extend(CAT['anima'][1:])
 CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
 # Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
 CAT['schnell'].append(CAT['z'][2])

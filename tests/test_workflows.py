@@ -26,7 +26,12 @@ class Workflows(unittest.TestCase):
         for model in Z_MODELS:
             files = dict(z_model='model', z_text='text', z_vae='vae')
             base = base_graph(dict(RECIPE,model=model), files)
-            self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5}[model])
+            self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5, 'beyond':3.0}[model])
+            if model == 'beyond':
+                params = base['6']['inputs']
+                self.assertEqual(tuple(params[k] for k in ('steps','cfg','sampler_name','scheduler','denoise')),
+                                 (12,1,'euler','simple',1))
+                self.assertEqual(base['4']['class_type'], 'ConditioningZeroOut')
             self.assertEqual(base['6']['inputs']['model'], ['10',0])
             self.assertEqual(methods_for(model), PROCEDURES[:2])
             for w,h in Z_SIZES:
@@ -53,7 +58,7 @@ class Workflows(unittest.TestCase):
         for key in MODELS:
             w, h = sizes_for(key)[0]
             recipe = dict(RECIPE, model=key, width=w, height=h, method=ULTIMATE, seed=193)
-            if key in DISTILLED:
+            if key in DISTILLED or key == 'realanima':
                 with self.assertRaises(ValueError):
                     output_graph(recipe, 'saved.png', {}, 'ultra', h*2, True, method=ULTIMATE)
                 self.assertEqual(saved_variant({'model':key},1,'UltimateSDUpscale')['method'],'view')
@@ -286,6 +291,9 @@ class Workflows(unittest.TestCase):
                 params = graph['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                                  (4,1,'euler','simple',1))
+            elif key == 'realanima':
+                self.assertEqual(graph['4']['inputs']['text'], recipe['negative'])
+                self.assertFalse(any(n['class_type'] in ('LoraLoaderModelOnly','ModelSamplingAuraFlow') for n in graph.values()))
             elif key in ('anima','qwen2512','flux3'):
                 self.assertEqual(graph['6']['inputs']['steps'],16 if key=='flux3' else 8)
                 self.assertEqual(graph['6']['inputs']['cfg'],1.0)

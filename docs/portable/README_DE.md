@@ -14,7 +14,7 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 ## Bilder erzeugen und vergleichen
 
-1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image und Anima verwenden ausschließlich den positiven Prompt.
+1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image und Anima Turbo verwenden ausschließlich den positiven Prompt. Real Dream Anima V5 unterstützt auch einen Negativprompt.
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
 3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen. Ab zwei Varianten lässt sich oben links das linke Vergleichsbild wählen. Die Ergebnisauswahl unter dem Bild bestimmt die rechte Seite. Das ⓘ daneben öffnet die Informationen zur ausgewählten Datei.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.

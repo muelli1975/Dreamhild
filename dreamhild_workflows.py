@@ -20,6 +20,7 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'cyber': 'CyberRealistic Final · SD 1.5',
           'dreamxl': 'DreamShaper XL · 1.0 Alpha 2',
           'z': 'Z-Image Turbo',
+          'beyond': 'Beyond Reality 3.0 · FP8',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B',
           'schnell': 'FLUX.1 [schnell]',
           **NEW_MODELS}
@@ -27,9 +28,11 @@ SDXL_MODELS = ('real','jug','art','night','cyberxl','dreamxl')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
 PONY_MODELS = ('pony','ponysemi','ponyultra')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
-Z_MODELS = ('z','zanime')
+Z_MODELS = ('z','zanime','beyond')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
 DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
+# Real Dream takes negative conditioning while sharing Anima's two output methods.
+BASE_AND_SCALE_ONLY = (*DISTILLED, 'realanima')
 from upscale_sizes import upscale_size
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
@@ -124,6 +127,7 @@ BASE = {
     'ill': (30,5,'dpmpp_2m_sde','exponential',1), 'z': (9,1,'euler_ancestral','beta',1),
     'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1),
+    'beyond': (12,1,'euler','simple',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
     'cyber': (30,5,'dpmpp_sde','karras',1),
     'rev': (30,8.5,'dpmpp_2m','karras',1),
@@ -147,7 +151,7 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in DISTILLED:
+    if key in BASE_AND_SCALE_ONLY:
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, SIGNATURE)

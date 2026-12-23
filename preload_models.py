@@ -45,7 +45,7 @@ IMAGE_GROUPS = (
     ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', alphabetical(FLUX_MODELS)),
     ('Qwen-Image', ('qwen2512',)),
-    ('Anima', ('anima',)),
+    ('Anima', ('anima','realanima')),
 )
 EXTRAS = ('glasses','dmd','lcm')
 if not storage.UNIX_RUNTIME:
@@ -60,6 +60,7 @@ NOTES = {
     'detailer':'GPL-3.0 / AGPL-3.0',
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
     'anima':'CircleStone Non-Commercial License 1.2',
+    'realanima':'CircleStone Non-Commercial License 1.2', 'beyond':'Apache 2.0',
     'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
     'zanime':'Apache 2.0', 'nickel':'GPL-3.0-only',
@@ -96,7 +97,11 @@ LICENSE_TIPS = {
     'nmkd8': 'Der Modellkatalog von waifu2x-ios und ein Archiv nennen WTFPL für genau diese 8×-Datei mit identischer SHA-256-Prüfsumme. Eine direkte Bestätigung des Autors fehlt.',
 }
 
+LICENSE_TIPS['realanima'] = LICENSE_TIPS['anima']
+
 MODEL_PAGES = {
+    'realanima':'https://huggingface.co/sinatra-rd/real-dream-anima',
+    'beyond':'https://huggingface.co/Nurburgring/BEYOND_REALITY_Z_IMAGE',
     'detail_sam':'https://github.com/facebookresearch/segment-anything',
     'detailer':'https://github.com/ltdrdata/ComfyUI-Impact-Pack',
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
