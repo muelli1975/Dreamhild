@@ -28,7 +28,7 @@ class Workflows(unittest.TestCase):
             base = base_graph(dict(RECIPE,model=model), files)
             self.assertEqual(base['10']['inputs']['shift'], {'z':3.0, 'zanime':3.5}[model])
             self.assertEqual(base['6']['inputs']['model'], ['10',0])
-            self.assertEqual(methods_for(model), (*PROCEDURES[:2], ULTIMATE))
+            self.assertEqual(methods_for(model), PROCEDURES[:2])
             for w,h in Z_SIZES:
                 recipe = dict(RECIPE,model=model,width=w,height=h)
                 for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
@@ -46,9 +46,6 @@ class Workflows(unittest.TestCase):
         from output_names import variant_label
         from results import saved_variant
         from unittest.mock import Mock
-        steps = {'z': 9, 'zanime': 8, 'schnell': 4, 'flux': 4,
-                 'flux3': 16, 'qwen2512': 8, 'anima': 8}
-        self.assertEqual(set(steps), set(DISTILLED))
         from contextlib import nullcontext
         store = Mock()
         store.queue_missing.return_value = nullcontext()
@@ -56,6 +53,11 @@ class Workflows(unittest.TestCase):
         for key in MODELS:
             w, h = sizes_for(key)[0]
             recipe = dict(RECIPE, model=key, width=w, height=h, method=ULTIMATE, seed=193)
+            if key in DISTILLED:
+                with self.assertRaises(ValueError):
+                    output_graph(recipe, 'saved.png', {}, 'ultra', h*2, True, method=ULTIMATE)
+                self.assertEqual(saved_variant({'model':key},1,'UltimateSDUpscale')['method'],'view')
+                continue
             files = {role: path.name for role, path in App.prepare(
                 None, store, ['dream_checkpoint' if key == 'dream' else key, 'ultra', 'clear']).items()}
             base = base_graph(recipe, files)
@@ -70,31 +72,16 @@ class Workflows(unittest.TestCase):
                         self.assertEqual((params['tile_width'], params['tile_height']), (tile, tile))
                         self.assertEqual((params['mode_type'], params['tile_padding'], params['mask_blur'],
                                           params['seam_fix_mode']), ('Chess', 32, 8, 'None'))
-                        if key in ('z', 'zanime'):
-                            self.assertEqual(graph['2']['inputs']['type'], 'lumina2')
-                            self.assertEqual(graph['2']['inputs']['clip_name'], 'qwen_3_4b.safetensors')
-                            self.assertEqual(graph['3']['inputs']['clip'], ['2', 0])
-                            self.assertEqual(params['positive'], ['3', 0])
-                            self.assertEqual(graph['11']['inputs']['vae_name'], 'ae.safetensors')
-                            self.assertEqual(params['vae'], ['11', 0])
                         self.assertEqual(params['upscale_by'], 2)
                         self.assertEqual(params['seed'], recipe['seed'])
                         self.assertEqual(params['vae'], base['7']['inputs']['vae'])
                         self.assertEqual(graph[params['image'][0]]['inputs']['image'], 'saved.png')
                         self.assertEqual(graph[params['upscale_model'][0]]['inputs']['model_name'], files['ultra'])
-                        if key == 'flux':
-                            self.assertEqual(graph['47']['class_type'], 'UltimateSDUpscaleGuider')
-                            self.assertEqual(graph['13'], base['13'])
-                            self.assertEqual(graph['14'], base['14'])
-                            self.assertEqual(graph['15']['class_type'], 'Flux2Scheduler')
-                            self.assertEqual(graph['15']['inputs']['steps'], 16)
-                            self.assertEqual(graph['16']['inputs']['step'], 12)
-                            self.assertEqual(params['sigmas'], ['16', 1])
-                        else:
-                            self.assertEqual(params['steps'], steps.get(key, 20))
-                            self.assertEqual(params['denoise'], .25)
-                            for field in ('model', 'positive', 'negative', 'sampler_name', 'scheduler', 'cfg'):
-                                self.assertEqual(params[field], base['6']['inputs'][field])
+                        self.assertEqual(graph['47']['class_type'],'UltimateSDUpscale')
+                        self.assertEqual(params['steps'], 20)
+                        self.assertEqual(params['denoise'], .25)
+                        for field in ('model', 'positive', 'negative', 'sampler_name', 'scheduler', 'cfg'):
+                            self.assertEqual(params[field], base['6']['inputs'][field])
                         if factor == 2:
                             self.assertEqual(graph['99']['inputs']['images'], ['47', 0])
                         else:

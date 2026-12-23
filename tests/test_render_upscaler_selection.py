@@ -239,6 +239,8 @@ class RenderUpscalerSelection(unittest.TestCase):
 
         ui = self.ui
         for model in MODELS:
+            if ULTIMATE not in methods_for(model):
+                continue
             width, height = sizes_for(model)[0]
             for primary, label in UPSCALERS.items():
                 with self.subTest(model=model, primary=primary):
@@ -270,7 +272,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                         self.assertEqual(params['upscale_by'], 2.)
                     self.assertEqual(graph['60']['inputs']['image'], ['47', 0])
                     self.assertEqual(graph['54']['inputs']['image'], ['68', 0])
-                    self.assertEqual('Guider' in tile['class_type'], model == 'flux')
+                    self.assertIn(tile['class_type'], ('UltimateSDUpscale','UltimateSDUpscaleNoUpscale'))
                     reopened = saved_variant({'model': model}, 1, variant_label(variant))
                     self.assertEqual((reopened['upscaler'], reopened['final_upscaler']), (primary, 'seedvr'))
 

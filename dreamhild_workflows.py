@@ -134,7 +134,7 @@ REFINE = {key: (15, *values[1:4], .30) for key,values in BASE.items()}
 SD15_PASSES = {SD15_LATENT: (20, .55), SD15_PIXEL: (15, .35)}
 
 METHOD_NAMES = {
-    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Nur skalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
+    PROCEDURES[0]: 'Base', PROCEDURES[1]: 'Skalieren', PROCEDURES[2]: 'Hires Fix · Upscaler',
     LATENT: 'Hires Fix · Latent', LATENT_TWO_PASS: LATENT_TWO_PASS, TURBO_BASE: 'DMD2 · Base', TURBO: 'DMD2 · Hires Fix',
     SD15_LATENT: 'Hires Fix · Latent', SD15_PIXEL: 'Hires Fix · Upscaler',
     SIGNATURE: SIGNATURE, ULTIMATE: ULTIMATE,
@@ -149,7 +149,7 @@ def sizes_for(key):
 
 def methods_for(key):
     if key in DISTILLED:
-        return (*PROCEDURES[:2], ULTIMATE)
+        return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, SIGNATURE)
     return (*PROCEDURES, LATENT, LATENT_TWO_PASS, ULTIMATE, TURBO_BASE, TURBO)
@@ -371,6 +371,8 @@ def ultimate_node(*, tile_size, kind='UltimateSDUpscale', **inputs):
 
 def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, target):
     key = recipe['model']
+    if ULTIMATE not in methods_for(key):
+        raise ValueError(tr('Unbekanntes Verfahren: {}', ULTIMATE))
     # Use the checkpoint's own conditioning, guidance and VAE. The actual saved
     # base image is the input, including when opening a previous generation.
     graph = base_graph(dict(recipe, base_pass=None), files)
@@ -380,24 +382,10 @@ def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, ta
     tile = SD15_ULTIMATE_TILE if key in SD15 else 1024
     denoise = .25
     graph['8'] = node('LoadImage', image=filename)
-    if key == 'flux':
-        # FLUX.2 Klein uses a resolution-dependent Flux2Scheduler. Match
-        # KSampler img2img: calculate the longer schedule and take its last
-        # four steps. USDU samples uniformly sized tiles including padding.
-        del graph['12']  # Noise is seeded by USDU for each tile.
-        schedule = graph['15']['inputs']
-        steps = schedule['steps']
-        full_steps = int(steps / denoise)
-        schedule.update(steps=full_steps, width=tile + 32, height=tile + 32)
-        graph['16'] = node('SplitSigmas', sigmas=sampling['sigmas'], step=full_steps - steps)
-        kind = 'UltimateSDUpscaleGuider'
-        params = dict(guider=sampling['guider'],
-                      sampler=sampling['sampler'], sigmas=['16', 1])
-    else:
-        kind = 'UltimateSDUpscale'
-        params = {name: sampling[name] for name in
-                  ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
-        params.update(steps=sampling['steps'] if key in DISTILLED else 20, denoise=denoise)
+    kind = 'UltimateSDUpscale'
+    params = {name: sampling[name] for name in
+              ('model', 'positive', 'negative', 'cfg', 'sampler_name', 'scheduler')}
+    params.update(steps=20, denoise=denoise)
     source_size = recipe['width'], recipe['height']
     working = hires_size(ULTIMATE, *source_size)
     if upscaler in ('lanczos', 'seedvr', 'seedvr7', 'vosr', 'kandinsky'):

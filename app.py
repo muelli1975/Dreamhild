@@ -1614,7 +1614,7 @@ class App:
             tk.Label(panel,text=tr('Nur Hochskalierung dokumentiert. Generierungsdaten können in der Eingabedatei „{}“ stehen.',source[:150]),
                      bg=PANEL,fg=MUTED,wraplength=480,justify='left').pack(anchor='w')
             if name:
-                option('upscale',tr('Nur skalieren')+' · '+name)
+                option('upscale',tr('Skalieren')+' · '+name)
             else:
                 tk.Label(panel,text=upscale_file[:150],bg=PANEL,fg=MUTED).pack(anchor='w')
             if height:
