@@ -60,8 +60,23 @@ jobs:
                     if abs(y-top)<=4 and left+width-4<=end<=left+width+28:
                         first.append((left,top,end+w-left,max(h,height)))
             pairs=[(a,b) for a in first for b in second if abs(a[0]-b[0])<42 and 8<=b[1]-a[1]<=58]
+            # The checkmark next to the second row sometimes prevents OCR of
+            # that row. Verify its text pixels against the first capture and
+            # require its name in the active field and an aligned first row.
+            if selected==1 and not pairs:
+                assert any(abs(x-ref_a[0])<4 and abs(y-ref_a[1])<4 for x,y,_,_ in first)
+                assert any(abs(x-ref_b[0])<12 and y<ref_a[1]-50 for x,y,_,_ in second)
+                x,y,w,h=ref_b
+                area=(x,y,x+w,y+h)
+                before=np.array(reference.crop(area).convert('L'),dtype=float)
+                now=np.array(Image.open(img).crop(area).convert('L'),dtype=float)
+                score=np.corrcoef(before.flatten(),now.flatten())[0,1]
+                print('Custom menu label image correlation:',score)
+                assert score>0.9 and before.std()>10
+                pairs=[(ref_a,ref_b)]
             assert pairs,[(r['text'],r['left'],r['top']) for r in rows if r['text'].strip()]
             a,b=min(pairs,key=lambda p:abs(p[0][0]-p[1][0]));pic=Image.open(img).convert('RGB')
+            if selected==0: ref_a,ref_b,reference=a,b,pic
             counts=[]
             for index,(x,y,w,h) in enumerate([a,b]):
                 x=max(a[0],b[0])
