@@ -29,7 +29,9 @@ def window_icon(window):
     get_class = user.GetClassLongPtrW
     get_class.argtypes = [wintypes.HWND, ctypes.c_int]
     get_class.restype = ctypes.c_size_t
-    return query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14)
+    from test_controls_help import icon_pixels
+    # Tk may allocate two different HICONs for the same ICO.
+    return icon_pixels(query(hwnd, 0x7f, 1, 0) or get_class(hwnd, -14))
 
 
 def snapshot(win, dest):
@@ -89,7 +91,7 @@ def check_menu_text(box, name):
 
 
 def check_method_menu(app, win, sizes, folder):
-    from dreamhild_workflows import MODELS, LCM_PIXEL, LCM_METHODS, target_size
+    from dreamhild_workflows import DETAIL_MODELS, MODELS, LCM_PIXEL, LCM_METHODS, target_size
     from language import tr
     from theme import GOLD
     from dreamhild_workflows import LATENT, TURBO, WORK_SIZE, SD15_LATENT, hires_size
@@ -114,10 +116,12 @@ def check_method_menu(app, win, sizes, folder):
                 app.restore(dict(model=label,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
-                available = key not in DISTILLED
-                assert bool(app.detail_check.winfo_ismapped()) == available
-                assert bool(app.feet_check.winfo_ismapped()) == available
-                if available:
+                detail_available = key in DETAIL_MODELS
+                if key == 'realanima':
+                    assert not detail_available and key not in DISTILLED
+                assert bool(app.detail_check.winfo_ismapped()) == detail_available
+                assert bool(app.feet_check.winfo_ismapped()) == detail_available
+                if detail_available:
                     assert app.detail_check.cget('text') == tr('Gesichter und Hände verfeinern')
                     assert not app.detail.get()
                     app.detail_check.toggle()
@@ -145,7 +149,7 @@ def check_method_menu(app, win, sizes, folder):
                         menu.invoke(index)
                         win.update_idletasks()
                         assert app.method.get() == method and app.state()['method'] == method
-                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (available and method not in LCM_METHODS)
+                        assert bool(app.prompt_tabs['Negativ'].winfo_ismapped()) == (key not in DISTILLED and method not in LCM_METHODS)
                         app.height.set('2160 px Höhe')
                         base_size = tuple(map(int,app.format.get().split(' × ')))
                         output = base_size if method in BASE_METHODS else target_size(*base_size,2160)
@@ -824,7 +828,13 @@ def check_interface():
     assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
     assert app.prompts_button.grid_info()['column'] == 0
     assert app.prompts_button.cget('style') == 'Prompt.Input.TMenubutton'
-    assert app.profilebox.cget('style') == 'Input.TMenubutton'
+    header_buttons = (app.compute_button, app.profilebox, app.language_button)
+    for button in header_buttons:
+        assert str(button.cget('style')) == 'Header.TMenubutton'
+        check_menu_text(button, button.cget('text'))
+    assert tuple(int(str(x)) for x in win.tk.splitlist(style.lookup('Header.TMenubutton','padding'))) == (9,5)
+    for left, right in zip(header_buttons, header_buttons[1:]):
+        assert right.winfo_x() - left.winfo_x() - left.winfo_width() == 4
     assert int(style.lookup('Prompt.Input.TMenubutton','width')) == 0
     assert as_font(style.lookup('Input.TMenubutton','font'))['weight'] == 'normal'
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
@@ -1537,7 +1547,7 @@ def check_interface():
             opener.invoke()
             choose.assert_called_once()
         assert [[heading for heading, _ in column] for column in GUIDE_COLUMNS] == [
-            ['Ansicht und Ergebnisse'], ['LUT', 'Modell und Prompts', 'Prompt-Assistenz']]
+            ['Ansicht und Ergebnisse'], ['LUT', 'Prompt-Assistenz']]
         for column, panel in zip(GUIDE_COLUMNS, panels.panels, strict=True):
             expected = []
             for heading, rows in column:
@@ -1675,7 +1685,7 @@ def check_interface():
         sound.assert_called_once()
     assert list(app.model_menu.choices)==[MODELS[k] for _,keys in IMAGE_GROUPS for k in keys]
     glasses_models = {key for group,keys in IMAGE_GROUPS if group in ('SDXL','Illustrious','Pony') for key in keys}
-    assert glasses_models == {'real','jug','alb','art','night','cyberxl','dreamxl',
+    assert glasses_models == {'real','jug','art','night','cyberxl','dreamxl',
                               'illsemi','ill','perfect','pony','ponysemi','ponyultra'}
     # The model's own default wins over the previous automatic size.
     previous_state, previous_explicit = app.state(), app.size_explicit
@@ -2474,8 +2484,9 @@ def check_interface():
         app.seed.set('18446744073709551615');app.count.set('3')
         app.submit(False)
         assert app.busy and entered.wait(2)
-        assert all(w.instate(['disabled']) for w in (app.modelbox,app.methodbox,app.formatbox,
-                   app.size_button,app.upbox,app.profilebox,app.language_button,app.apply))
+        assert all(w.instate(['disabled']) for w in (app.language_button,app.apply))
+        assert all(w.instate(['!disabled']) for w in (app.modelbox,app.methodbox,app.formatbox,
+                   app.size_button,app.profilebox,app.png_settings_button,app.append_button))
         assert all(w.instate(['!disabled']) for w in (seed_entry,app.countbox,app.clear_seed))
         assert app.glasses_check.cget('state')=='normal' and not app.glasses.get()
         app.clear_seed.invoke()
@@ -2485,13 +2496,12 @@ def check_interface():
         app.countbox.insert(0,'1')
         app.glasses_check.toggle()
         assert app.glasses.get() and app.variant_count==1 and app.seed.get()=='73'
-        assert app.soft_stop.cget('text')==tr('Nach Variante stoppen')
+        assert app.soft_stop.cget('text')==tr('Nach Bild pausieren')
         assert app.preload_button.instate(['!disabled']) and app.soft_stop.instate(['!disabled'])
         assert app.prompts_button.instate(['!disabled'])
         app.examples_menu.invoke(0)
         assert app.state()['prompt'] != saved['prompt']
         app.prompt_defaults()
-        assert app.defaults_button.instate(['disabled'])
         for field, tab, text in [(app.prompt,'Positiv','next positive'),(app.negative,'Negativ','next negative')]:
             app.prompt_tab.set(tab)
             app.switch_prompt()
@@ -2516,7 +2526,7 @@ def check_interface():
         finish_job()
         assert app.start.cget('text')=='Start' and app.start.instate(['!disabled'])
         assert app.state()['glasses'] and app.state()['variants']==1 and app.state()['seed']=='73'
-        assert app.soft_stop.cget('text')==tr('Nach Bild stoppen')
+        assert app.soft_stop.cget('text')==tr('Nach Bild pausieren')
         assert rendered==[(saved['prompt'],'',saved['prompt'],'')]*3
         assert [base[1]['seed'] for base,_ in app.results]==[2**64-1,0,1]
         assert app.last_seed==1 and not app.busy
@@ -2787,7 +2797,10 @@ def check_interface():
             assert graph['20']['inputs']['model_name']=='ultra.pth'
             assert all(v['class_type']!='KSampler' for v in graph.values())
             portrait=dict(base_recipe,width=512,height=768)
-            app.accept_base((Path('portrait.png'),portrait,1),Image.new('RGB',(512,768)))
+            portrait_path = Path(temp)/'portrait.png'
+            portrait_image = Image.new('RGB',(512,768))
+            portrait_image.save(portrait_path)
+            app.accept_base((portrait_path,portrait,1),portrait_image)
             large=Image.new('RGB',(1024,1536),'green')
             large.save(hires)
             app.accept_variant((hires,dict(portrait,method=SD15_LATENT),1),large)

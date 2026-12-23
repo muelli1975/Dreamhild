@@ -4,7 +4,7 @@
 
 Dreamhild ist ein portables Programm zur lokalen Bildgenerierung mit ComfyUI. Aus einem Prompt erzeugt ein Bildmodell zunächst ein Grundbild. Dieses lässt sich verfeinern, vergrößern und direkt mit seinen Varianten vergleichen. Farblooks lassen sich als zusätzliche Variante speichern. Eine optionale lokale Prompt-Assistenz hilft beim Formulieren von Bildideen.
 
-Version 1.1 unterstützt Windows x64, macOS ab 15 auf Apple Silicon und Ubuntu 24.04 x86-64. Der Modellumfang hängt von der Plattform ab. [Plattformübersicht](docs/platform-compatibility.md)
+Version 1.2 unterstützt Windows x64, macOS ab 15 auf Apple Silicon und Ubuntu 24.04 x86-64. Der Modellumfang hängt von der Plattform ab. [Plattformübersicht](docs/platform-compatibility.md)
 
 ## Schnellstart
 
@@ -12,7 +12,7 @@ Version 1.1 unterstützt Windows x64, macOS ab 15 auf Apple Silicon und Ubuntu 2
 2. Bildmodell und Ausgabeordner wählen. Über **Modelle vorab laden …** lassen sich Laufzeit und Modelldateien vor der ersten Berechnung herunterladen.
 3. Einen Prompt eingeben oder unter **Prompt → Beispiele** auswählen und auf **Start** klicken. **F1** öffnet die Bedienhilfe mit den Tastenkürzeln.
 
-Die Oberfläche ist auf Deutsch und Englisch verfügbar. Unter Windows stehen 24 Bildmodelle in acht Familien zur Wahl. macOS und Ubuntu bieten 17 Modelle aus SD 1.5, SDXL, Illustrious und Pony. Alle drei Pakete enthalten 21 klassische Upscaler. Die Voreinstellung für die Bildberechnung ist NVIDIA unter Windows, Apple Metal auf dem Mac und CPU unter Ubuntu. Windows und macOS bieten zusätzlich einen CPU-Modus, Windows auch einen experimentellen AMD-Modus (ROCm). Nach dem Laden der benötigten Dateien funktioniert die Bildgenerierung offline.
+Die Oberfläche ist auf Deutsch und Englisch verfügbar. Unter Windows stehen 25 Bildmodelle in acht Familien zur Wahl. macOS und Ubuntu bieten 16 Modelle aus SD 1.5, SDXL, Illustrious und Pony. Alle drei Pakete enthalten 21 klassische Upscaler. Die Voreinstellung für die Bildberechnung ist NVIDIA unter Windows, Apple Metal auf dem Mac und CPU unter Ubuntu. Windows und macOS bieten zusätzlich einen CPU-Modus, Windows auch einen experimentellen AMD-Modus (ROCm). Nach dem Laden der benötigten Dateien funktioniert die Bildgenerierung offline.
 
 Dreamhilds eigener Quellcode steht unter der [MIT-Lizenz](LICENSE). Für Ressourcen von Drittanbietern gelten weiterhin deren jeweilige Lizenzen.
 

@@ -34,7 +34,6 @@ class Prompts(unittest.TestCase):
         self.assertTrue(NEGATIVE['real'].endswith('open mouth)'))
         self.assertTrue(NEGATIVE['pony'].startswith('score_6, score_5, score_4,'))
         self.assertEqual(NEGATIVE['jug'],'')
-        self.assertEqual(NEGATIVE['alb'],'')
 
     def test_model_defaults(self):
         self.assertEqual((POSITIVE['perfect'], NEGATIVE['perfect']), ('', ''))

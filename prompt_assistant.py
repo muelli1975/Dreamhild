@@ -21,7 +21,7 @@ from dreamhild_workflows import DISTILLED, MODELS
 from assistant_backend import complete, prepare_assistant, normalize_reply, revision_target, german_prompt, local_gguf
 from storage import ROOT, Store, CAT, write_json, Cancelled, exclusive
 from selection_menu import SelectionMenu
-from theme import (APP_BG, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
+from theme import (APP_BG, DIALOG_PADDING, PANEL_BG, SECONDARY_BG, HOVER_BG, GOLD_LIGHT, TEXT,
                    BORDER, MUTED, attach_text_menu, attach_tooltip, checkbox, prompt_editor)
 
 
@@ -114,7 +114,7 @@ class PromptAssistant(tk.Toplevel):
         self.events = Queue()
         self.working = False
         self.protocol('WM_DELETE_WINDOW', self.close)
-        body = ttk.Frame(self, padding=10)
+        body = ttk.Frame(self, padding=DIALOG_PADDING)
         body.pack(fill='both', expand=True)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(1, weight=1)
@@ -429,6 +429,9 @@ class PromptAssistant(tk.Toplevel):
             self.editor.bind('<<Modified>>',self.text_changed)
             self.editor.bind('<Control-Return>',lambda _:self.edit_draft(None) or 'break')
             attach_text_menu(self.editor)
+            self.editor.bind('<Tab>', 'tk::TabToWindow [tk_focusNext %W]\nbreak')
+            self.editor.bind('<Shift-Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
+            self.editor.bind('<ISO_Left_Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
             self.chat.window_create('end',window=self.editor)
             self.inline.append(self.editor)
         else:

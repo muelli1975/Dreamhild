@@ -10,27 +10,29 @@ MODELS = {'pony': 'CyberRealistic Pony · v18.0 CoreShift',
           'ponyultra': 'Pony Realism · v2.3 ULTRA',
           'cyberxl': 'CyberRealistic XL · v10.0',
           'perfect': 'PerfectDeliberate · v10',
-
           'illsemi': 'CyberIllustrious Semi-Realistic · V1.1',
           'ill': 'CyberIllustrious · V10', 'real': 'RealVisXL · V5.0',
           'jug': 'Juggernaut XL · Ragnarok',
-          'alb': 'AlbedoBase XL · 3.1 Large', 'art': 'Art Universe · 8 SDXL',
+          'art': 'Art Universe · 8 SDXL',
           'night': 'NightVision XL · V900',
           'dream': 'DreamShaper 8 · SD 1.5', 'photon': 'Photon V1 · SD 1.5',
           'rev': 'ReV Animated V2 Rebirth · SD 1.5',
           'cyber': 'CyberRealistic Final · SD 1.5',
           'dreamxl': 'DreamShaper XL · 1.0 Alpha 2',
           'z': 'Z-Image Turbo',
+          'beyond': 'Beyond Reality 3.0 · FP8',
           'zanime': 'Z-Anime · Distill 8-Step FP8', 'flux': 'FLUX.2 [klein] 4B',
           'schnell': 'FLUX.1 [schnell]',
           **NEW_MODELS}
-SDXL_MODELS = ('real','jug','alb','art','night','cyberxl','dreamxl')
+SDXL_MODELS = ('real','jug','art','night','cyberxl','dreamxl')
 ILLUSTRIOUS_MODELS = ('illsemi','ill','perfect')
 PONY_MODELS = ('pony','ponysemi','ponyultra')
 GLASSES_MODELS = frozenset((*SDXL_MODELS, *ILLUSTRIOUS_MODELS, *PONY_MODELS))
-Z_MODELS = ('z','zanime')
+Z_MODELS = ('z','zanime','beyond')
 FLUX_MODELS = ('schnell', 'flux', 'flux3')
 DISTILLED = (*Z_MODELS, *FLUX_MODELS, 'qwen2512', 'anima')
+# Real Dream takes negative conditioning while sharing Anima's two output methods.
+BASE_AND_SCALE_ONLY = (*DISTILLED, 'realanima')
 from upscale_sizes import upscale_size
 from upscalers import UPSCALERS
 PROCEDURES = ('Nur Grundbild', 'Hochskalieren', 'Hochskalieren und verfeinern')
@@ -123,8 +125,9 @@ BASE = {
     'pony': (30,5,'dpmpp_2m_sde','karras',1), 'illsemi': (30,5,'dpmpp_sde','karras',1),
     'real': (30,7,'dpmpp_sde','karras',1), 'jug': (30,5,'dpmpp_2m_sde','karras',1),
     'ill': (30,5,'dpmpp_2m_sde','exponential',1), 'z': (9,1,'euler_ancestral','beta',1),
-    'alb': (40,7,'dpmpp_2m_sde_heun','exponential',1), 'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
+    'art': (28,5,'dpmpp_2m_sde_heun','exponential',1),
     'night': (30,2.5,'dpmpp_2m_sde','sgm_uniform',1),
+    'beyond': (12,1,'euler','simple',1),
     'zanime': (8,1,'euler_ancestral','beta',1),
     'cyber': (30,5,'dpmpp_sde','karras',1),
     'rev': (30,8.5,'dpmpp_2m','karras',1),
@@ -148,7 +151,7 @@ def sizes_for(key):
     return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
 
 def methods_for(key):
-    if key in DISTILLED:
+    if key in BASE_AND_SCALE_ONLY:
         return PROCEDURES[:2]
     if key in SD15:
         return (*PROCEDURES[:2], SD15_LATENT, SD15_PIXEL, *LCM_METHODS, ULTIMATE, SIGNATURE)
@@ -372,7 +375,7 @@ def ultimate_node(*, tile_size, kind='UltimateSDUpscale', **inputs):
 def ultimate_graph(recipe, filename, files, upscaler, height, final_upscaler, target):
     key = recipe['model']
     if ULTIMATE not in methods_for(key):
-        raise ValueError(tr('Unbekanntes Verfahren: {}', ULTIMATE))
+        raise ValueError(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
     # Use the checkpoint's own conditioning, guidance and VAE. The actual saved
     # base image is the input, including when opening a previous generation.
     graph = base_graph(dict(recipe, base_pass=None), files)

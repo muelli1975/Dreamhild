@@ -1,4 +1,4 @@
-# Dreamhild 1.1 · Plattformen
+# Dreamhild 1.2 · Plattformen
 
 | Zielplattform | Start | Bildgenerierung | Prompt-Assistenz |
 | --- | --- | --- | --- |
@@ -10,11 +10,11 @@ Das gesamte Paket in einen beschreibbaren Ordner entpacken. Auf macOS liegen die
 
 Auf macOS und Ubuntu verwendet Dreamhild eine mitgelieferte Python-Laufzeit. Beim ersten Bildauftrag oder Vorabladen installiert es die zur Geräteauswahl passende PyTorch- und ComfyUI-Umgebung. Modelle werden anhand der hinterlegten SHA-256-Prüfsumme geprüft. Nach abgeschlossener Einrichtung arbeitet die Anwendung lokal. Die Prompt-Assistenz verwendet einen mitgelieferten nativen llama.cpp-Server und lädt das ausgewählte Sprachmodell bei Bedarf.
 
-Bei Apple Metal läuft das Sampling auf der GPU. VAE-Kodierung und -Dekodierung laufen auf der CPU, damit auch große SDXL-Bilder verarbeitet werden können.
+Bei klassischen Checkpoints mit Apple Metal läuft das Sampling auf der GPU. VAE-Kodierung und -Dekodierung laufen auf der CPU, damit auch große SDXL-Bilder verarbeitet werden können.
 
 Der native Bildkatalog umfasst die klassischen Checkpoints der Familien SD 1.5, SDXL, Illustrious und Pony. Für Z-Image, FLUX, Qwen-Image, Anima und die vier Verfahren zur Detailrekonstruktion steht die native Freigabe aus. Die Bildmodell-Auswahl, der Vorabdownload und das Öffnen vorhandener PNG-Serien berücksichtigen diese Grenzen. Alle 21 klassischen Upscaler-Gewichte sind im Paket enthalten. Lanczos benötigt keine Modelldatei.
 
-## Native Paketprüfung
+## Frühere native Paketprüfung der klassischen Modelle
 
 Die Prüfungen liefen mit entpackten Archiven auf Ubuntu 24.04 x86-64 und auf einem virtualisierten Apple M1 mit macOS 15 und 7 GiB Arbeitsspeicher. Alle 17 klassischen Checkpoints erzeugten auf Ubuntu mit CPU und auf macOS mit Metal und CPU ein PNG. Für die Katalogprüfung wurden kompakte Testbilder verwendet, auf dem Mac zum Teil mit drei Sampling-Schritten. Geprüft wurden außerdem die klassischen Upscaler, die ComfyUI-Metadaten sowie die Übersetzung im Promptfeld mit Qwen und Gemma bei geschlossenem Assistenzfenster.
 

@@ -7,6 +7,8 @@ from math import ceil, gcd
 from pathlib import Path
 from technical_logs import TechnicalLog, prepare_technical_logs
 import queue
+from collections import deque
+from generation_queue import QueueWindow, Series
 import upscale_sizes as sizes
 import image_export
 from image_info import image_information
@@ -50,7 +52,7 @@ from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DETAIL_MODELS
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
 EVENT_DRAIN_SECONDS = 0.015
-from theme import (checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
+from theme import (fit_result_name, checkbox, APP_BG as BG, PANEL_BG as PANEL, SECONDARY_BG, BORDER, TEXT, MUTED,
                    GOLD, GOLD_LIGHT, HOVER_BG, DISABLED, apply_theme, bind_editor_focus, prompt_editor, attach_tooltip, set_control_state)
 from titlebar import install_tk_titlebars, set_program_icon
 from progress_track import ProgressTrack
@@ -90,21 +92,6 @@ def processing_settings(settings):
         return {}
     return {group: {k: options[k] for k in OUTPUT_KEYS if isinstance(options.get(k), bool if k in ('detail','feet') else str)}
             for group, options in saved.items() if group in ('gpu', CPU) and isinstance(options, dict)}
-
-
-def fit_result_name(title, measure, width):
-    if measure(title) <= width:
-        return title
-    if measure('…') > width:
-        return ''
-    low, high = 0, len(title)
-    while low < high:
-        mid = (low + high + 1) // 2
-        if measure(title[:mid] + '…') <= width:
-            low = mid
-        else:
-            high = mid - 1
-    return title[:low].rstrip() + '…'
 
 
 class ResultCombobox(ttk.Combobox):
@@ -174,6 +161,12 @@ class App:
         self.job_source=None
         self.cancel=threading.Event()
         self.busy=False
+        self.series = None
+        self.waiting = deque()
+        self.queue_paused = False
+        self.queue_window = None
+        self.finished_jobs = self.finished_images = 0
+        self.paused_at = None
         self.closing=False
         self.restart_requested = False
         self.job_keys=()
@@ -221,6 +214,8 @@ class App:
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
         self.summary=tk.StringVar()
+        self.footer_status = tk.StringVar(win, value=self.status.get())
+        self.status.trace_add('write', self.update_footer)
         self.caption=tk.StringVar()
         self.prompt_model = 'jug'
         self.model=tk.StringVar(value=MODELS[self.prompt_model])
@@ -260,12 +255,14 @@ class App:
                  font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
         self.subtitle = tk.Label(header, text=tr('Bildgenerierung'), bg=BG, fg=MUTED)
         self.subtitle.grid(row=0, column=1, sticky='w', padx=12, pady=(6,0))
-        self.profilebox=ttk.Menubutton(header,text='Presets',style='Input.TMenubutton')
-        self.profilebox.grid(row=0,column=3)
+        # RestoRenate header sizing is local to these three menu buttons.
+        ttk.Style(win).configure('Header.TMenubutton', padding=(9, 5))
+        self.profilebox=ttk.Menubutton(header,text='Presets',style='Header.TMenubutton')
+        self.profilebox.grid(row=0,column=3,padx=(0,4))
         options=dict(tearoff=False,background=SECONDARY_BG,foreground=TEXT,
                      activebackground=HOVER_BG,activeforeground=TEXT,disabledforeground=DISABLED)
-        self.compute_button=ttk.Menubutton(header,style='Input.TMenubutton')
-        self.compute_button.grid(row=0,column=2,padx=(0,5))
+        self.compute_button=ttk.Menubutton(header,style='Header.TMenubutton')
+        self.compute_button.grid(row=0,column=2,padx=(0,4))
         self.compute_menu=tk.Menu(self.compute_button,**options)
         for key in COMPUTE_DEVICES:
             self.compute_menu.add_radiobutton(variable=self.compute,value=key,command=self.choose_compute)
@@ -285,18 +282,18 @@ class App:
                 self.controls.append((control, 'normal'))
             return control
 
-        self.language_button = ttk.Menubutton(header, text=LANGUAGES[self.language], style='Input.TMenubutton')
-        language_menu = tk.Menu(self.language_button, tearoff=False)
+        self.language_button = ttk.Menubutton(header, text=LANGUAGES[self.language], style='Header.TMenubutton')
+        language_menu = tk.Menu(self.language_button, **options)
         for code, name in LANGUAGES.items():
             language_menu.add_command(label=name, command=lambda code=code: self.change_language(code))
         self.language_button.configure(menu=language_menu)
-        self.language_button.grid(row=0, column=5, padx=(5,0))
+        self.language_button.grid(row=0, column=4, padx=(0,4))
         self.controls.append((self.language_button, 'normal'))
         footer = tk.Frame(win, bg=PANEL, padx=12, pady=3 if compact else 7)
         footer.pack(side='bottom', fill='x', padx=14, pady=(3,3) if compact else (9,8))
         footer.columnconfigure(1, weight=1)
         button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(row=0, column=0, padx=(0,8))
-        tk.Label(footer, textvariable=self.status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
+        tk.Label(footer, textvariable=self.footer_status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
         self.elapsed=tk.StringVar()
         tk.Label(footer,textvariable=self.elapsed,bg=PANEL,fg=MUTED,anchor='e').grid(row=0,column=2,sticky='e')
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
@@ -539,9 +536,17 @@ class App:
         ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
         self.start = button(actions,tr('Start'),self.start_clicked,primary=True,lock=False)
         self.start.grid(row=1,column=0,sticky='ew')
-        self.soft_stop=button(actions,tr('Nach Bild stoppen'),self.stop_after_current,lock=False)
-        self.soft_stop.grid(row=1,column=1,padx=(5,0))
+        self.soft_stop=button(actions,tr('Nach Bild pausieren'),self.stop_after_current,lock=False)
+        self.soft_stop.grid(row=1,column=1,sticky='ew',padx=(5,0))
         self.soft_stop.state(['disabled'])
+        self.append_feedback_timer = None
+        self.append_button = button(actions,tr('Auftrag anhängen'),
+                                    lambda: self.submit(self.single_upscale(), append=True),lock=False)
+        self.append_button.configure(style='Append.Input.TButton')
+        self.append_button.grid(row=2,column=0,sticky='ew',pady=(4,0))
+        self.append_button.state(['disabled'])
+        self.queue_button = button(actions,tr('Warteschlange …'),self.open_queue,lock=False)
+        self.queue_button.grid(row=2,column=1,sticky='ew',padx=(5,0),pady=(4,0))
         right = tk.Frame(body,bg=PANEL,padx=preview_padding,pady=8)
         right.grid(row=0,column=1,sticky='nsew')
         right.columnconfigure(0,weight=1)
@@ -588,7 +593,7 @@ class App:
         image_actions.columnconfigure(0, minsize=caption_width)
         self.open_image_button=button(image_actions,tr('Bild öffnen …'),self.open_base)
         self.open_image_button.grid(row=0,column=1)
-        self.png_settings_button=button(image_actions,tr('Einstellungen aus PNG …'),self.import_png_settings)
+        self.png_settings_button=button(image_actions,tr('Einstellungen aus PNG …'),self.import_png_settings,lock=False)
         self.png_settings_button.grid(row=0,column=2,padx=(4,0))
         attach_tooltip(self.png_settings_button,lambda:tr('Prompt, Seed, Modell und weitere gespeicherte Einstellungen zur Übernahme auswählen.'))
         self.export_button = button(view_head,tr('Kopie exportieren …'),self.export_copy,lock=False)
@@ -656,7 +661,7 @@ class App:
         dest.grid(row=9,column=0,sticky='ew',pady=(8,0))
         dest.columnconfigure(0,weight=1)
         label(dest,tr('Ausgabeordner'),True).grid(row=0,column=0,columnspan=2,sticky='w')
-        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry').grid(row=1,column=0,sticky='ew')
+        ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry',takefocus=False).grid(row=1,column=0,sticky='ew')
         button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(4,0))
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(6,0))
@@ -792,9 +797,12 @@ class App:
         if self.controls_help is not None and self.controls_help.winfo_exists():
             self.controls_help.destroy()
             self.controls_help = controls_dialog(self.win)
+        if self.queue_window and self.queue_window.window.winfo_exists():
+            self.queue_window.update_language()
         if self.assistant is not None:
             self.assistant.update_language()
         self.preloader.update_language()
+        self.update_queue()
         self.status.set(tr('Bereit'))
         self.persist()
 
@@ -1074,7 +1082,7 @@ class App:
         self.preset_update=None
         current=self.state()
         defaults=current==self.model_defaults()
-        self.defaults_button.configure(state='disabled' if self.busy or defaults else 'normal')
+        self.defaults_button.configure(state='disabled' if (self.busy and not self.series) or defaults else 'normal')
         saved=self.profile.get()
         # Editing a setting must not silently activate a different named preset.
         if upscaler_roles(selected_preset(saved, self.presets)) == current:
@@ -1194,7 +1202,7 @@ class App:
         return True
 
     def save_profile(self,prompt_only=False):
-        if self.busy and not prompt_only:return
+        if self.busy and not self.series and not prompt_only:return
         state=self.state()
         title='Prompt' if prompt_only else 'Preset'
         if prompt_only:
@@ -1221,7 +1229,7 @@ class App:
         self.change_saved(entries,name,state)
 
     def delete_profile(self,name,prompt_only=False):
-        if self.busy and not prompt_only:return
+        if self.busy and not self.series and not prompt_only:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries:return
         if messagebox.askyesno('Prompt' if prompt_only else 'Preset',tr('„{}“ löschen?',name),parent=self.win, language=self.language, action=(('Prompt löschen', 'Delete prompt') if prompt_only else ('Preset löschen', 'Delete preset'))):
@@ -1254,12 +1262,12 @@ class App:
         self.persist()
 
     def reset_model(self):
-        if self.busy:return
+        if self.busy and not self.series:return
         self.profile.set('Modellvorgabe')
         self.apply_profile()
 
     def apply_profile(self):
-        if self.busy:return
+        if self.busy and not self.series:return
         name=self.profile.get()
         if name=='Modellvorgabe':
             self.restore(self.model_defaults())
@@ -1283,7 +1291,7 @@ class App:
         return 'break'
 
     def select_output(self):
-        if self.busy:return
+        if self.busy and not self.series:return
         directory=filedialog.askdirectory(title=tr('Ausgabeordner wählen'),initialdir=self.output)
         if directory:self.output=Path(directory);self.destination.set(str(self.output));self.persist()
 
@@ -1413,6 +1421,8 @@ class App:
     def accept_base(self, result, image):
         if self.busy:
             self.job_source = (result, image)
+            if self.series:
+                self.series.source = self.job_source
         self.last_seed = result[1]['seed']
         first = result[1].get('variation', 1) == 1
         if first:
@@ -1543,11 +1553,123 @@ class App:
         self.variant_count=VARIANT_COUNTS.get(self.count.get(),self.variant_count)
         self.clear_seed.configure(state='normal' if self.seed.get() else 'disabled')
         if not self.busy:
-            self.soft_stop.configure(text=tr('Nach Variante stoppen') if self.variant_count>1 else tr('Nach Bild stoppen'),state='disabled')
+            self.soft_stop.configure(text=tr('Nach Bild pausieren'),state='disabled')
 
     def stop_after_current(self):
+        if self.queue_paused:
+            self.start_series(self.series)
+            return
         self.stop_after.set()
-        self.soft_stop.configure(text=tr('Stopp vorgemerkt'),state='disabled')
+        self.soft_stop.configure(text=tr('Pause vorgemerkt'),state='disabled')
+
+    def open_queue(self):
+        if self.queue_window and self.queue_window.window.winfo_exists():
+            self.queue_window.refresh()
+        else:
+            self.queue_window = QueueWindow(self)
+        self.queue_window.show()
+
+    def update_footer(self, *_):
+        job = self.series
+        detail = self.status.get()
+        if job is None:
+            self.footer_status.set(detail)
+            return
+        position = self.finished_jobs + 1
+        jobs = position + len(self.waiting)
+        completed = self.finished_images + job.completed
+        total = self.finished_images + job.total + sum(item.total for item in self.waiting)
+        parts = []
+        if self.cancel.is_set():
+            parts.append(tr('Abbruch läuft …'))
+        elif job.failed:
+            parts.append(tr('Fehler'))
+        elif self.queue_paused:
+            parts.append(tr('Pausiert'))
+        if jobs > 1:
+            parts.append(tr('Auftrag {}/{}', position, jobs))
+        parts.append(tr('Bild {}/{}', min(job.completed+1, job.total), job.total))
+        if jobs > 1 or self.queue_paused:
+            parts.append(tr('Gesamt {}/{} fertig', completed, total))
+        if detail and not self.queue_paused and not self.cancel.is_set():
+            parts.append(detail)
+        self.footer_status.set(' · '.join(parts))
+
+    def abort_label(self):
+        return tr('Alles abbrechen' if self.waiting else 'Abbrechen')
+
+    def update_queue(self):
+        if self.busy and not self.cancel.is_set():
+            self.start.configure(text=self.abort_label())
+        self.update_footer()
+        if self.queue_window and self.queue_window.window.winfo_exists():
+            self.queue_window.refresh()
+
+    def start_series(self, series):
+        if not self.busy:
+            self.finished_jobs = self.finished_images = 0
+            self.started_at = monotonic()
+        elif self.paused_at is not None:
+            self.started_at += monotonic() - self.paused_at
+        self.paused_at = None
+        self.series = series
+        series.failed = False
+        self.queue_paused = False
+        self.job_keys = series.keys
+        self.run(lambda store: series.render(store, series), play_sound=True, source=series.source)
+        self.update_queue()
+
+    def remove_jobs(self, jobs):
+        for job in jobs:
+            if job in self.waiting:
+                self.waiting.remove(job)
+        if self.series in jobs and self.series.failed:
+            if self.series.completed:
+                self.finished_images += self.series.completed
+                self.finished_jobs += 1
+            if self.waiting:
+                self.series = self.waiting.popleft()
+                self.job_keys = self.series.keys
+                self.status.set(tr('Warteschlange pausiert'))
+            else:
+                self.abort_queue()
+        self.update_queue()
+
+    def advance_queue(self, kind, message):
+        if self.cancel.is_set() or self.closing:
+            self.waiting.clear()
+            self.series = None
+        elif kind == 'error':
+            self.series.failed = True
+        elif self.series.completed == self.series.total:
+            self.finished_jobs += 1
+            self.finished_images += self.series.completed
+            self.series = self.waiting.popleft() if self.waiting else None
+        if not self.series:
+            self.queue_paused = False
+            self.paused_at = None
+            self.update_queue()
+            return False
+        if kind == 'error' or self.stop_after.is_set():
+            self.queue_paused = True
+            self.paused_at = monotonic()
+            self.job_keys = self.series.keys
+            self.status.set(tr('Warteschlange pausiert'))
+            self.soft_stop.configure(text=tr('Fortsetzen'),state='normal')
+            self.update_queue()
+            if kind == 'error':
+                messagebox.showerror('Dreamhild', message, parent=self.win)
+        else:
+            self.start_series(self.series)
+        return True
+
+    def abort_queue(self):
+        self.cancel.set()
+        self.waiting.clear()
+        if self.queue_paused:
+            self.queue_paused = False
+            self.events.put(('done','Gestoppt'))
+        self.update_queue()
 
     def import_png_settings(self):
         path=filedialog.askopenfilename(parent=self.win,title=tr('Einstellungen aus PNG …'),initialdir=self.settings.get('input_folder',str(ROOT/'output')),filetypes=[('PNG','*.png')])
@@ -1684,7 +1806,8 @@ class App:
                 self.switch_prompt()
             self.settings['input_folder']=str(path.parent)
             self.refresh()
-            self.status.set(tr('Einstellungen übernommen · {}',path.name))
+            if not self.busy:
+                self.status.set(tr('Einstellungen übernommen · {}',path.name))
             dialog.destroy()
         actions=tk.Frame(panel,bg=PANEL)
         actions.pack(fill='x',pady=(10,0))
@@ -1706,7 +1829,8 @@ class App:
 
     def start_clicked(self):
         if self.busy:
-            self.cancel.set()
+            self.abort_queue()
+            self.append_button.state(['disabled'])
             self.pending_preview=None
             self.preview_after=0.0
             self.start.state(['disabled'])
@@ -1968,6 +2092,8 @@ class App:
         target=0 if error else self.output_height()
         if not self.busy:
             self.start.configure(text=tr('Skalieren' if single else 'Start'),state='disabled' if error else 'normal')
+        if self.busy:
+            self.append_button.configure(state='normal' if self.series and not self.cancel.is_set() else 'disabled')
         ordinary = ordinary_method(method)
         separate_output = method in (*HIRES_SIZES,PROCEDURES[2])
         if target or shared_targets:
@@ -2022,9 +2148,9 @@ class App:
         primary = self.final_up if method == PROCEDURES[1] else self.up
         self.up_menu.set_selection(primary)
         self.upbox.configure(textvariable=self.inactive_output if pure_auto else primary,
-                             state='normal' if needs_up and not self.busy else 'disabled')
+                             state='normal' if needs_up and (not self.busy or self.series) else 'disabled')
         self.final_box.configure(textvariable=self.final_up if needs_output else self.inactive_output,
-                                 state='normal' if needs_output and not self.busy else 'disabled')
+                                 state='normal' if needs_output and (not self.busy or self.series) else 'disabled')
         self.seed_button.configure(state='normal' if self.last_seed is not None else 'disabled')
         for widget in (self.zoom_button,self.fit_button):
             widget.configure(state='normal' if self.base or self.variant else 'disabled')
@@ -2054,8 +2180,30 @@ class App:
             check(event)
             yield
 
-    def submit(self,reuse,*,prompts=None):
-        if self.busy or self.closing or (reuse and not self.base):return
+    def reset_append_feedback(self):
+        if self.append_feedback_timer is not None:
+            self.win.after_cancel(self.append_feedback_timer)
+            self.append_feedback_timer = None
+        self.append_button.state(['!selected'])
+        self.append_button.configure(text=tr('Auftrag anhängen'))
+
+    def submit(self,reuse,*,prompts=None,append=False):
+        if append:
+            self.reset_append_feedback()
+
+        def reject(reason):
+            self.status.set(reason)
+            if append:
+                messagebox.showinfo(tr('Auftrag nicht angehängt'), reason, parent=self.win)
+
+        if self.closing:
+            return
+        if reuse and not self.base:
+            return reject(tr('Zuerst ein Bild generieren oder öffnen.'))
+        if self.busy and not append:
+            return
+        if append and (not self.series or self.cancel.is_set()):
+            return reject(tr('Zum Anhängen muss eine Serie laufen oder pausiert sein.'))
         if reuse:
             recipe=dict(self.base[1]);base_path=self.base[0]
             if self.single_upscale():
@@ -2067,7 +2215,8 @@ class App:
         else:
             subject=prompts[0] if prompts else self.prompt.get('1.0','end-1c')
             if not subject.strip():
-                self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set();self.status.set(tr('Bitte einen positiven Prompt eingeben.'));return
+                self.prompt_tab.set('Positiv');self.switch_prompt();self.prompt.focus_set()
+                return reject(tr('Bitte einen positiven Prompt eingeben.'))
             key=identity(MODELS,self.model.get())
             value=self.seed.get().strip()
             seed=parse_seed(value)
@@ -2087,15 +2236,14 @@ class App:
         single = reuse and self.single_upscale()
         if not single:
             if recipe.get('model') not in self.available_models:
-                self.status.set(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
-                return
-            if method not in methods_for(recipe['model']):return
+                return reject(tr('Dieses Modell ist auf dieser Plattform noch nicht freigegeben.'))
+            if method not in methods_for(recipe['model']):
+                return reject(tr('Das gewählte Verfahren ist für dieses Modell nicht verfügbar.'))
         source_size=recipe['width'],recipe['height']
         try:
             exact=self.upscale_size(source_size) if method not in BASE_METHODS else None
         except ValueError as exc:
-            self.status.set(str(exc))
-            return
+            return reject(str(exc))
         height=exact[1] if exact else self.output_height(source_size)
         supported = recipe.get('model') in DETAIL_MODELS and not UNIX_RUNTIME
         detail, feet = self.detail.get() and supported, self.feet.get() and supported
@@ -2146,45 +2294,60 @@ class App:
             except (OSError, ValueError) as exc:
                 messagebox.showerror(tr('Modelldownloads'), str(exc), parent=self.win)
                 return
-            rows = download_view.component_rows(pending)
-            if UNIX_RUNTIME and self.runtime_key in missing:
+            shared = {}
+            native_approved = False
+            if append and self.series:
+                for job in (self.series, *self.waiting):
+                    for path, size in job.approved.items():
+                        shared[path] = max(size, shared.get(path, -1))
+                    native_approved |= job.native_runtime_approved
+            rows = download_view.component_rows({path: size for path, size in pending.items()
+                                                 if size > shared.get(path, -1)})
+            if UNIX_RUNTIME and self.runtime_key in missing and not native_approved:
                 rows.append(('ComfyUI · Python', None))
-            if not download_view.confirm(self.win, rows, self.language):
+            if rows and not download_view.confirm(self.win, rows, self.language):
                 return
-        self.job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
+        job_keys=tuple(dict.fromkeys([*keys,*sorted(overlapping-set(keys))]))
         look=None if single else self.look_controls.armed()
         input_image=(self.variant_image or self.base_image) if single else None
-        self.persist()
-        def process(store):
+        output = self.output
+        source = (self.base, self.base_image) if reuse else (None, None)
+        def process(store, series):
             store.approve_extra = lambda path, size: self.approve_extra_download(path, size, store.event)
             store.approved_paths = pending
             files=self.prepare(store,keys)
             with self.gpu_for_inference(image=True, event=self.cancel, status=store.status):
-                render(store, files)
+                render(store, files, series)
 
-        def render(store, files):
+        # Keep published intermediate files across a retry of the same image.
+        saved_base = saved_variant = None
+        def render(store, files, series):
+            nonlocal saved_base, saved_variant
             self.engine.start(files,store.status,self.cancel,ultimate=method == ULTIMATE)
             names={key:p.name for key,p in files.items()}
             def preview(im):self.events.put(('preview',(im,preview_size)))
-            for n,(index,subject,current_seed) in enumerate(jobs,1):
+            for offset in range(series.completed, len(jobs)):
+                index,subject,current_seed = jobs[offset]
+                n = offset + 1
                 check(self.cancel)
                 if n>1:
-                    if self.stop_after.is_set():break
                     self.events.put(('next_image',None))
                 current=dict(recipe,seed=current_seed,subject=subject,positive=subject)
                 if prompts:current.update(prompt_index=index, prompt_count=len(subjects),prompt_variation=(n-1)%len(seeds)+1)
                 if not reuse:current.update(variation=n,variation_count=len(jobs))
-                prefix=tr('Bild {}/{} · ', n, len(jobs)) if len(jobs)>1 else ''
-                def report(msg):store.status(prefix+msg)
-                def node_status(msg,percent):self.events.put(('node_status',(prefix+msg,percent)))
-                base=base_path
+                report = store.status
+                def node_status(msg,percent):self.events.put(('node_status',(msg,percent)))
+                base = saved_base or base_path
                 if base is None:
                     report(tr('Grundbild wird generiert …'))
                     graph=base_graph(current,names)
                     preview_size=(current['width'],current['height'])
-                    base,elapsed=self.engine.render(graph,current,self.output,node_status,preview,self.cancel)
+                    base,elapsed=self.engine.render(graph,current,output,node_status,preview,self.cancel)
+                    saved_base = base
                     self.events.put(('base',(base,current,elapsed)))
-                if has_variant:
+                if saved_variant is not None:
+                    result, variant = saved_variant
+                elif has_variant:
                     check(self.cancel)
                     inputfile=self.engine.input/(uuid.uuid4().hex+'.png')
                     try:
@@ -2205,23 +2368,46 @@ class App:
                         if final_up:
                             variant['final_upscaler']=final_up
                         preview_size=exact or target_size(current['width'],current['height'],height)
-                        result,elapsed=self.engine.render(graph,variant,self.output,node_status,preview,self.cancel)
+                        result,elapsed=self.engine.render(graph,variant,output,node_status,preview,self.cancel)
+                        saved_variant = result, variant
                         self.events.put(('variant',(result,variant,elapsed)))
                     finally:
                         inputfile.unlink(missing_ok=True)
                 if look:
                     report(tr('LUT wird angewendet …'))
                     original=base.with_name(current.get('original_base',base.name))
-                    graded=export_variant(result if has_variant else base,original,self.output,
+                    graded=export_variant(result if has_variant else base,original,output,
                                           variant if has_variant else current,look,self.cancel)
                     self.events.put(('variant',graded))
-        self.run(process, play_sound=True)
+                saved_base = saved_variant = None
+                series.completed = n
+                self.events.put(('queue_progress',None))
+                if self.stop_after.is_set():
+                    break
+        series = Series(recipe.get('checkpoint') or tr('Einzelbild'), subjects[0], len(jobs),
+                        job_keys, source, process, approved=pending,
+                        native_runtime_approved=UNIX_RUNTIME and self.runtime_key in missing)
+        # Consent dialogs run a nested Tk loop. The previous series may have finished.
+        if self.closing:
+            return
+        if append and self.cancel.is_set():
+            return reject(tr('Die Warteschlange wurde abgebrochen.'))
+        self.persist()
+        if self.busy:
+            self.waiting.append(series)
+            self.update_queue()
+        else:
+            self.start_series(series)
+        if append:
+            self.append_button.state(['selected'])
+            self.append_button.configure(text=tr('✓ Angehängt'))
+            self.append_feedback_timer = self.win.after(2000, self.reset_append_feedback)
 
-    def run(self,work, *, after_work=None, play_sound=False):
+    def run(self,work, *, after_work=None, play_sound=False, source=None):
         self.after_work = after_work
         self.play_on_finish = play_sound
         # A selection change must never change the source of a running job.
-        self.job_source = (self.base, self.base_image)
+        self.job_source = source if source is not None else (self.base, self.base_image)
         self.follow_latest = True
         self.busy=True;self.cancel.clear()
         if self.assistant is not None:
@@ -2229,11 +2415,16 @@ class App:
         self.embeddings.refresh()
         self.look_controls.update_image()
         self.stop_after.clear()
-        self.soft_stop.configure(state='normal')
-        self.started_at=monotonic()
+        self.soft_stop.configure(text=tr('Nach Bild pausieren'), state='normal' if self.series else 'disabled')
+        if self.series is None:
+            self.started_at=monotonic()
         # A valid variant can run even if the new base cannot be enlarged.
-        self.start.configure(text=tr('Abbrechen'), state='normal')
-        for widget,_ in self.controls:set_control_state(widget,'disabled')
+        self.start.configure(text=self.abort_label(), state='normal')
+        for widget,_ in self.controls:
+            if not self.series or widget in (self.language_button,self.compute_button,self.open_image_button):
+                set_control_state(widget,'disabled')
+        if self.series:
+            self.refresh()
         self.apply.configure(state='disabled')
         self.export_button.configure(state='disabled')
         self.status.set(tr('Modelldateien werden geprüft …'))
@@ -2242,7 +2433,9 @@ class App:
             try:
                 work(Store(lambda msg:self.events.put(('status',msg)),self.cancel,lambda value:self.events.put(('progress',value))))
                 self.events.put(('done','Gestoppt' if self.stop_after.is_set() else 'Fertig'))
-            except Cancelled:self.events.put(('done','Gestoppt'))
+            except Cancelled:
+                self.cancel.set()
+                self.events.put(('done','Gestoppt'))
             except Exception as exc:
                 TechnicalLog(ROOT/'logs/application.log').write(traceback.format_exc())
                 self.events.put(('error',str(exc)))
@@ -2260,7 +2453,7 @@ class App:
 
     def drain(self):
         self.preloader.tick()
-        if self.busy and self.started_at is not None:
+        if self.busy and self.started_at is not None and not self.queue_paused:
             seconds=int(monotonic()-self.started_at)
             self.elapsed.set(f'{seconds//60:02d}:{seconds%60:02d}')
         # A backlog of render events must not monopolize Tk's input loop,
@@ -2313,9 +2506,17 @@ class App:
                     self.accept_base(value, picture)
                 else:
                     self.accept_variant(value, picture)
+            elif kind == 'queue_progress':
+                self.update_queue()
             elif kind in ('done','error'):
                 self.pending_preview=None
                 self.preview_after=0.0
+                was_series = self.series is not None
+                if self.series and self.advance_queue(kind, value):
+                    continue
+                if kind == 'done' and self.stop_after.is_set() and not self.cancel.is_set():
+                    value = 'Fertig'
+                self.append_button.state(['disabled'])
                 self.busy=False
                 if self.assistant is not None:
                     self.assistant.update_generate_button()
@@ -2325,7 +2526,11 @@ class App:
                 self.display_result()
                 self.schedule_preset_update()
                 self.start.configure(text=tr('Start'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
-                if value == 'Fertig':
+                if value == 'Fertig' and was_series:
+                    self.status.set(tr('Fertig · {} · {}',
+                        tr('1 Bild') if self.finished_images == 1 else tr('{} Bilder', self.finished_images),
+                        tr('1 Auftrag') if self.finished_jobs == 1 else tr('{} Aufträge', self.finished_jobs)))
+                elif value == 'Fertig':
                     self.status.set(tr('Fertig · {:.1f} s', monotonic() - self.started_at))
                 else:
                     self.status.set(tr(value))
@@ -2476,7 +2681,7 @@ class App:
             if not messagebox.askyesno('Dreamhild',tr('Laufende Aufträge beenden und das Fenster schließen?'),parent=self.win, language=self.language, action=('Beenden und schließen', 'Stop and close')):
                 return
             self.closing=True
-            self.cancel.set()
+            self.abort_queue()
             self.preloader.abort()
             self.status.set(tr('Wird beendet …'))
             return
@@ -2538,8 +2743,57 @@ def run_window(win):
     if win.tk.call("info", "commands", str(win)):
         win.update_idletasks()
         win.attributes("-alpha", 1.0)
+    if '--queue-display-check' in sys.argv:
+        from queue_package_check import check_queue_display
+        win.after(250,lambda: check_queue_display(app))
+    if '--queue-package-check' in sys.argv:
+        from queue_package_check import check_package
+        win.after(250,lambda: check_package(app, SIZE_LABELS, 2 if '--short-series' in sys.argv else 20))
     if '--smoke-test' in sys.argv:
         def smoke():
+            # Exercise the actual packaged controls, including the language menu.
+            win.update_idletasks()
+            buttons = (app.compute_button, app.profilebox, app.language_button)
+            for button in buttons:
+                assert str(button.cget('style')) == 'Header.TMenubutton'
+                assert button.winfo_width() >= button.winfo_reqwidth()
+            for left, right in zip(buttons, buttons[1:]):
+                assert right.winfo_x() - left.winfo_x() - left.winfo_width() == 4
+            languages = win.nametowidget(str(app.language_button.cget('menu')))
+            for option in ('background', 'foreground', 'activebackground', 'activeforeground'):
+                assert str(languages.cget(option)) == str(app.compute_menu.cget(option))
+            # Exercise the actual comparison widget in the extracted package.
+            from types import SimpleNamespace
+            view = app.canvas
+            with Image.new('RGB', (480, 320), 'gray') as pixels:
+                view.set_images(pixels, pixels, reset=True)
+                view.zoom, view.center, view.divider = 1.75, (.4, .6), .25
+                win.update_idletasks()
+                for widget, state in ((app.prompt, 0), (view, 4), (view, 8)):
+                    assert app.look_controls.key_press(SimpleNamespace(widget=widget, keysym="z", state=state)) is None
+                    assert not view.actual
+                event = SimpleNamespace(widget=view, keysym='z', state=0)
+                for _ in range(2):
+                    assert app.look_controls.key_press(event) == 'break'
+                assert view.actual and view.center == (.5, .5)
+                app.look_controls.key_release(event)
+                released = tk.BooleanVar(win)
+                win.after(45, released.set, True)
+                win.wait_variable(released)
+                assert not view.actual and (view.zoom, view.center) == (1.75, (.4, .6))
+                x, y = view.coords('handle')
+                event = SimpleNamespace(x=x + 3, y=y)
+                view.press(event)
+                assert view.divider == .25
+                view.double_click(event)
+                assert view.divider == .5 and view.zoom == 1.75
+                win.update_idletasks()
+                view.press(event)
+                win.update_idletasks()
+                view.double_click(event)
+                assert view.zoom == 1.0 and not view.actual
+                view.set_images(None, reset=True)
+                win.update_idletasks()
             from looks import Look, apply_look
             assert len(catalog())==50
             assert EXAMPLES.keys()==MODELS.keys()

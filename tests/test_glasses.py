@@ -22,7 +22,7 @@ class Glasses(unittest.TestCase):
                            seed=917,glasses=True)
 
     def test_explicit_opt_in(self):
-        self.assertEqual(len(GLASSES_MODELS),13)
+        self.assertEqual(len(GLASSES_MODELS),12)
         for key in MODELS:
             with self.subTest(key=key):
                 recipe = dict(self.recipe,model=key)

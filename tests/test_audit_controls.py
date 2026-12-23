@@ -52,7 +52,7 @@ class AuditControls(unittest.TestCase):
 
     def test_invalid_import_and_help_in_both_languages(self):
         help_text = next(text for column in GUIDE_COLUMNS for _, rows in column
-                         for label, text in rows if label == 'Bildreihen')
+                         for label, text in rows if label == 'F1')
         for language in ('de', 'en'):
             self.ui.change_language(language)
             self.choose(self.ui.profile_menu, preset_key('Standard'))
@@ -63,4 +63,4 @@ class AuditControls(unittest.TestCase):
             self.assertIn('method', self.ui.status.get())
             self.assertEqual(self.ui.state(), previous)
             self.assertEqual(self.ui.profile.get(), preset_key('Standard'))
-            self.assertIn(self.ui.start.cget('text'), tr(help_text))
+            self.assertEqual(tr(help_text), 'Bedienhilfe öffnen oder schließen' if language == 'de' else 'Open or close controls')

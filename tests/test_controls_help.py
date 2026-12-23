@@ -7,6 +7,31 @@ from language import ENGLISH
 
 
 
+def icon_pixels(handle):
+    import ctypes
+    from ctypes import wintypes
+
+    class IconInfo(ctypes.Structure):
+        _fields_ = [('icon', wintypes.BOOL), ('x', wintypes.DWORD), ('y', wintypes.DWORD),
+                    ('mask', wintypes.HBITMAP), ('color', wintypes.HBITMAP)]
+
+    user, gdi = ctypes.windll.user32, ctypes.windll.gdi32
+    user.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(IconInfo)]
+    gdi.GetBitmapBits.argtypes = [wintypes.HBITMAP, wintypes.LONG, ctypes.c_void_p]
+    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+    info = IconInfo()
+    assert handle and user.GetIconInfo(handle, ctypes.byref(info)), 'Missing window icon'
+    try:
+        count = gdi.GetBitmapBits(info.color, 0, None)
+        assert count > 0
+        bits = ctypes.create_string_buffer(count)
+        assert gdi.GetBitmapBits(info.color, count, bits) == count
+        return bits.raw
+    finally:
+        gdi.DeleteObject(info.color)
+        gdi.DeleteObject(info.mask)
+
+
 def check_opening(window, icon_path):
     """Check the opening frame and repeat after CTk's delayed icon timer."""
     import sys
@@ -17,30 +42,13 @@ def check_opening(window, icon_path):
     import tkinter as tk
 
     user = ctypes.windll.user32
-    gdi = ctypes.windll.gdi32
-    class IconInfo(ctypes.Structure):
-        _fields_ = [('icon', wintypes.BOOL), ('x', wintypes.DWORD), ('y', wintypes.DWORD),
-                    ('mask', wintypes.HBITMAP), ('color', wintypes.HBITMAP)]
-    user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    user.SendMessageW.restype = ctypes.c_ssize_t
-    user.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(IconInfo)]
-    gdi.GetBitmapBits.argtypes = [wintypes.HBITMAP, wintypes.LONG, ctypes.c_void_p]
-    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
 
     def pixels(widget, size):
         frame = int(str(widget.tk.call('wm', 'frame', widget)), 0)
-        handle = user.SendMessageW(frame, 0x7f, size, 0)  # WM_GETICON
-        info = IconInfo()
-        assert handle and user.GetIconInfo(handle, ctypes.byref(info)), 'Missing window icon'
-        try:
-            count = gdi.GetBitmapBits(info.color, 0, None)
-            assert count > 0
-            bits = ctypes.create_string_buffer(count)
-            assert gdi.GetBitmapBits(info.color, count, bits) == count
-            return bits.raw
-        finally:
-            gdi.DeleteObject(info.color)
-            gdi.DeleteObject(info.mask)
+        query = user.SendMessageW
+        query.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        query.restype = ctypes.c_ssize_t
+        return icon_pixels(query(frame, 0x7f, size, 0))
 
     window.update_idletasks()
     first_geometry = window.geometry()
@@ -63,8 +71,8 @@ def check_opening(window, icon_path):
 
 
 class ControlsHelp(unittest.TestCase):
-    def test_shared_help_text_matches_resto_renate_15_verbatim(self):
-        # RestoRenate v1.5: look_controls.GUIDE_COLUMNS and language.ENGLISH.
+    def test_shared_help_text_matches_resto_renate_17_verbatim(self):
+        # RestoRenate v1.7: look_controls.GUIDE_COLUMNS and language.ENGLISH.
         # The two applications share these functions; wording is not independent.
         reference = (
             ('Trennlinie mit der linken Maustaste ziehen', 'Vorher und Nachher vergleichen',
@@ -74,9 +82,11 @@ class ControlsHelp(unittest.TestCase):
             ('Mausrad', 'Ansichtszoom', 'Mouse wheel', 'View zoom'),
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben',
              'Middle-button drag', 'Pan magnified view'),
+            ('Doppelklick auf den Griff', 'Trennlinie zentrieren', 'Double-click the handle', 'Center the divider'),
+            ('Z halten', 'Temporäre 100-%-Ansicht', 'Hold Z', 'Momentary 100% inspection'),
             ('Strg + 1', '100-%-Ansicht', 'Ctrl + 1', '100% view'),
-            ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen',
-             'Ctrl + 0 / double-click / Esc', 'Fit view'),
+            ('Strg + 0 / Esc / Doppelklick ins Bild', 'Ansicht einpassen',
+             'Ctrl + 0 / Esc / double-click the image', 'Fit view'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis',
              'Page Up / Page Down', 'Previous / next result'),
             ('F1', 'Bedienhilfe öffnen oder schließen', 'F1', 'Open or close controls'),
@@ -95,30 +105,24 @@ class ControlsHelp(unittest.TestCase):
                                  ('LUT', 'LUT'), ('Bedienhilfe', 'Controls'), ('Schließen', 'Close')):
             self.assertEqual(ENGLISH[heading], english)
 
-    def test_preset_explanation_describes_settings_without_model_specific_examples(self):
-        entries = dict(pair for column in GUIDE_COLUMNS for _, rows in column for pair in rows)
-        action = entries['Prompt / Presets']
-        self.assertEqual(action, 'Prompt-Vorlagen speichern die Prompttexte. Presets speichern zusätzlich Modell, Generierungs- und Ausgabeeinstellungen.')
-        self.assertEqual(ENGLISH[action], 'Prompt templates store the prompt texts. Presets also store the model, generation and output settings.')
-        self.assertNotIn('3D-Brille', str(GUIDE_COLUMNS))
-
     def test_controls_stay_with_their_topics(self):
         sections = {heading: [key for key, _ in rows]
                     for column in GUIDE_COLUMNS for heading, rows in column}
         shortcuts = {
-            'Ansicht und Ergebnisse': {'Bildreihen', 'Trennlinie mit der linken Maustaste ziehen',
+            'Ansicht und Ergebnisse': {'Klick ins Vorschaubild', 'Doppelklick auf den Griff', 'Z halten', 'Linkes Vergleichsbild', 'Entf in der Warteschlange',
+                                       'Trennlinie mit der linken Maustaste ziehen',
                                        'F1', 'Bild auf / Bild ab', '← / →', 'Mausrad', 'Mitteltaste + Ziehen',
-                                        'Strg + 1', 'Strg + 0 / Doppelklick / Esc'},
-            'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
+                                        'Strg + 1', 'Strg + 0 / Esc / Doppelklick ins Bild'},
+            'LUT': {'Mauszeiger über einem LUT-Eintrag', 'Beibehalten', 'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
                     'Doppelklick auf den Regler'},
-            'Modell und Prompts': {'Prompt / Presets'},
             'Prompt-Assistenz': {'Enter im Chat', 'Umschalt + Enter im Chat',
                                   'Strg + Enter beim Bearbeiten eines Entwurfs'},
         }
         self.assertEqual(list(sections), list(shortcuts))
         for heading, bindings in shortcuts.items():
-            self.assertTrue(bindings.issubset(sections[heading]),heading)
+            self.assertEqual(bindings, set(sections[heading]), heading)
         keys = [key for group in sections.values() for key in group]
+        self.assertEqual(len(keys), 23)
         self.assertEqual(len(keys),len(set(keys)))
         # Guard against the previous button glossary and model catalogue creeping back in.
         removed = {'Im Chat scrollen', 'Prompt speichern …', 'Auswahl aufheben', 'Bearbeiten', 'Prompt übernehmen',

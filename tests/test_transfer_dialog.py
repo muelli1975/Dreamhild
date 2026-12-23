@@ -16,6 +16,10 @@ import storage
 
 class TransferTests(unittest.TestCase):
     def test_request_overlaps_local_verification(self):
+        # Dispose of Tk images from the GUI tests on the thread that owns Tcl
+        # before creating the HTTP and transfer threads.
+        import gc
+        gc.collect()
         received = Event()
         checking = Event()
         payload = b'transfer payload'

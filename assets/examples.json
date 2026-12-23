@@ -60,38 +60,6 @@
       "prompt": "A whimsical miniature fantasy settlement carved into jagged, frost-dusted slate crags, drifting through a freezing midnight blizzard. Intricately sculpted blown-glass dome cottages and verdigris copper pavilions perch along terraced cliff edges, interconnected by frosted filigree brass walkways. Amber candlebeams softly radiate from tiny leaded-glass windows, illuminating swirling snowflakes and icicles clinging to cedar eaves. On a suspended crystal bridge, a tiny elderly East Asian alchemist with a slender, stooped build and long braided silver hair tends an ornate brass brazier, warmly wrapped in a padded indigo-dyed silk haori, thick woolen leggings, and fur-lined leather boots. The floating landscape stretches across distant drifting ice-sheathed boulders, captured with crisp tilt-shift diorama focus, tactile velvet-soft snow textures, and deep sapphire atmospheric mist."
     }
   ],
-  "alb": [
-    {
-      "title": {
-        "de": "Schwerelos in der Raumstation",
-        "en": "Weightless on the Space Station"
-      },
-      "author": "albedobond",
-      "source": "https://civitai.com/images/39093382",
-      "prompt": "(masterpiece, best quality, score_9, score_8_up, ultra high resolution photo, girl has beautiful hand model hands:1.1),\n\nA breathtakingly beautiful young woman gracefully floats alone before a colossal space station window, captured with unparalleled photographic realism using professional medium format precision. Her visage, embodying flawless symmetry and timeless elegance, exudes raw emotional vulnerability as perfectly crystalline tears drift weightlessly before her expressive eyes. These eyes, deep pools of unspoken longing, fixate intensely on Earth, a vivid blue orb suspended within the star-strewn cosmos beyond the transparent barrier, conveying profound inner turmoil. Her exquisitely pale hands press gently yet deliberately against the immaculate glass, fingers arranged in an eloquent, meticulously crafted gesture of yearning and connection. Silky hair flows effortlessly in zero gravity, framing her impeccable features with graceful precision. Cinematic lighting harmoniously blends Earth's ambient azure radiance with the subtle shimmer of distant starlight, meticulously sculpting every nuance of her serene yet troubled expression. The stark contrast between the cold, intricate mechanical surroundings and her warm, human presence amplifies the emotional resonance, while flawless photographic technique captures each minute detail with stunning lifelike clarity, from the delicate tremor in her softly parted lips to the intricate interplay of light across the suspended teardrops. Every element is meticulously refined, embodying the essence of craftsmanship through mathematical precision and artistic excellence. This portrait transcends digital artifice, achieving pure photographic authenticity and immortalizing a singular moment where intimate human emotion meets the vast, serene solitude of the cosmos. (hand model hands:1.25)",
-      "negative": "(worst quality, normal quality, score_3, score_4, dirty_part:1.1), watermark_text, dirty_text, optical_illusion_photo, vague_fingertip"
-    },
-    {
-      "title": {
-        "de": "Frau der Elemente",
-        "en": "Woman of the Elements"
-      },
-      "author": "albedobond",
-      "source": "https://civitai.com/images/39692269",
-      "prompt": "(incredibly ultra lifelike, perfect professional precise, masterpiece, best quality extremely intricate detailed, extremely beautiful, light and shadow, amazing illust:1.1),\nA breathtaking full-body portrait of a woman embodying nature's elements, rendered with extraordinary detail. Her hair flows like autumn leaves with shimmering gold and amber tones, while her skin seamlessly integrates earth textures with emerging moss and tiny sprouts. Delicate vines form her limbs, adorned with meticulously detailed flowers and crystalline dewdrops. Shimmering water veins course through her form like living streams, catching and reflecting light. Her eyes hold the depth of the sky, complete with drifting clouds and atmospheric effects. The entire figure radiates organic vitality, with every element - from the smallest leaf to the most intricate water pattern - rendered in perfect detail. (Natural movement, elemental fusion, organic textures:1.2)",
-      "negative": "(worst quality, normal quality, score_3, score_4, low resolution details, bokeh:1.2)"
-    },
-    {
-      "title": {
-        "de": "Bibliothek im Riesenbaum",
-        "en": "Library in a Giant Tree"
-      },
-      "author": "albedobond",
-      "source": "https://civitai.com/images/39700991",
-      "prompt": "32k uhd resolution, incredibly ultra lifelike, perfect professional precise, masterpiece, best quality extremely intricate detailed, extremely beautiful, natural light and shadow, amazing,\nPainting, dreamscape of an Enchanted Library within a giant tree, at Dawn, Whimsical, Solarpunk, Warm Illumination, fluid, Oil on canvas, Focal length 35mm, Lark filter, Fibonacci spiral",
-      "negative": "worst quality"
-    }
-  ],
   "art": [
     {
       "title": {
@@ -601,6 +569,35 @@
       "prompt": "Create a refined and highly detailed anime illustration of Villetta Nu from Code Geass, shown sitting indoors on a bed in a composed and elegant pose while looking directly at the viewer. Make her clearly recognizable, with long gray hair tied into a high ponytail, yellow eyes, dark skin, bold lipstick, subtle eye makeup, and a confident mature expression. Her outfit should feel true to her stylish military-inspired aesthetic, including a fitted white shirt, red necktie, dark skirt, black belt, long boots, and long gloves with a sleek polished look. Use warm indoor lamplight and a sophisticated bedroom setting with soft shadows, clean furniture, and a rich color atmosphere. The image should feel classy, commanding, stylish, and unmistakably like Villetta."
     }
   ],
+  "beyond": [
+    {
+      "title": {
+        "de": "Wanderer vor dem Drachen",
+        "en": "Traveler Facing a Dragon"
+      },
+      "author": "SamMantos",
+      "source": "https://civitai.com/images/125960322",
+      "prompt": "a lone armored traveler wearing a long weathered cloak standing at the edge of a towering cliff while gripping a staff planted into the rocky ground, the figure facing outward toward a colossal dragon soaring through the distant sky with vast wings spread wide, positioned above a vast fantasy valley filled with winding rivers, ancient ruins and distant mountain ranges fading into mist, epic wide landscape composition captured from a low rear camera angle behind the traveler looking outward across the cliff edge so the traveler appears small against the immense environment, the figure placed near the lower foreground while the dragon dominates the distant sky and the valley stretches toward the horizon with deep atmospheric perspective, dramatic golden sunset light spilling across the mountains and clouds creating long glowing highlights along the cliff edges while warm light reflects across the dragon’s wings, soft volumetric rays breaking through scattered clouds while long shadows fall across the valley floor, epic fantasy concept art with cinematic color grading using warm gold, deep orange, cool blue shadows and atmospheric mist with painterly textures and grand scale environment, only one traveler standing on a cliff facing a single distant dragon over a vast valley landscape, no additional characters, no text, no watermark, highly detailed"
+    },
+    {
+      "title": {
+        "de": "Kriegerin mit Drachen",
+        "en": "Warrior with a Dragon"
+      },
+      "author": "SamMantos",
+      "source": "https://civitai.com/images/125960118",
+      "prompt": "a fierce female warrior standing on a rocky ledge with a massive, roaring dragon behind her. The dragon has dark, scaly skin, glowing orange eyes, and sharp, menacing teeth. Its large mouth is open, revealing bright red, fiery breath that snakes around the warrior. The warrior has long, black hair flowing in the wind, and she wears a dark, armored corset with gold accents, and a red, flowing skirt. Her left arm is covered in black armor, and she holds a large, red, flaming sword with intricate designs in her right hand. The background is a dark, stormy sky with red and orange flames and smoke. The camera angle is slightly low, looking up at the warrior and the dragon, emphasizing their dominance and power. The texture of the dragon's scales is detailed and realistic, while the flames have a dynamic, almost liquid quality. The overall style is dark fantasy, with a dramatic, high-contrast color palette dominated by blacks, reds, and oranges. The composition and lighting create a sense of intensity and danger, highlighting the warrior's strength and the dragon's ferocity."
+    },
+    {
+      "title": {
+        "de": "Porträt mit Blütenprojektion",
+        "en": "Portrait with Projected Flowers"
+      },
+      "author": "SamMantos",
+      "source": "https://civitai.com/images/123528016",
+      "prompt": "Close-up portrait of a woman with closed eyes, floral patterns softly projected onto her skin and sheer dress, moody red and blue lighting, soft shadows, poetic and mystical atmosphere, artistic fashion photography, surreal and tender, dreamy surrealism, expressive and emotional."
+    }
+  ],
   "z": [
     {
       "title": {
@@ -744,6 +741,38 @@
       "author": "Nikita Chernyi",
       "source": "https://rakshazi.me/blog/anima-prompting-skill/#snowy-shrine",
       "prompt": "anime illustration, a Shinto shrine festival on a snowy winter night, stone steps and a large torii gate covered in snow, rows of paper lanterns glowing warm orange along the path, small food stalls with steam rising into the cold air, visitors in coats and scarves, a miko in white and red, snowflakes falling softly and settling on the lanterns and roof, deep blue night sky, warm light against cool shadows, tranquil festive mood, detailed background, cinematic composition, anime cel shading"
+    }
+  ],
+  "realanima": [
+    {
+      "title": {
+        "de": "Spider-Gwen in der Stadt",
+        "en": "Spider-Gwen in the City"
+      },
+      "author": "magic_studio",
+      "source": "https://civitai.com/images/140218610",
+      "prompt": "RAW photo, photography, amateur quality.\nRealistic hair, realistic skin, realistic illumination, realistic shadows.\n\nspider-gwen from Spider-Verse,suit, short blond hair with pink streaks, city buildings background,slim body,20yo,1girl,spider-gwen",
+      "negative": "3d,cartoon,game,anime,illustration,paint,blurry,flat"
+    },
+    {
+      "title": {
+        "de": "Rothaarige im weißen Kleid I",
+        "en": "Redhead in a White Dress I"
+      },
+      "author": "magic_studio",
+      "source": "https://civitai.com/images/140486426",
+      "prompt": "RAW photo, photography, amateur quality. Realistic hair, realistic skin, realistic illumination, realistic shadows. Analog, cinematic, hdr, low light\n\nBeautiful redhead girl, white dress, face closeup, closed mouth",
+      "negative": "3d,cartoon,game,anime,manga,illustration,paint,blurry,flat,ugly,abstract,flat cartoon,minimalist"
+    },
+    {
+      "title": {
+        "de": "Rothaarige im weißen Kleid II",
+        "en": "Redhead in a White Dress II"
+      },
+      "author": "magic_studio",
+      "source": "https://civitai.com/images/140486442",
+      "prompt": "RAW photo, photography, amateur quality. Realistic hair, realistic skin, realistic illumination, realistic shadows. Analog, cinematic, hdr, low light\n\nBeautiful redhead girl, white dress, face closeup, closed mouth",
+      "negative": "3d,cartoon,game,anime,manga,illustration,paint,blurry,flat,ugly,abstract,flat cartoon,minimalist"
     }
   ]
 }

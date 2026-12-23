@@ -6,7 +6,7 @@ from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
 import tkinter as tk
-from titlebar import set_program_icon
+from titlebar import bind_dialog_caption, set_program_icon
 from tkinter import font, ttk
 from textwrap import fill
 import webbrowser
@@ -45,7 +45,7 @@ IMAGE_GROUPS = (
     ('Z-Image', alphabetical(Z_MODELS)),
     ('FLUX', alphabetical(FLUX_MODELS)),
     ('Qwen-Image', ('qwen2512',)),
-    ('Anima', ('anima',)),
+    ('Anima', ('anima','realanima')),
 )
 EXTRAS = ('glasses','dmd','lcm')
 if not storage.UNIX_RUNTIME:
@@ -60,10 +60,11 @@ NOTES = {
     'detailer':'GPL-3.0 / AGPL-3.0',
     'flux3':'FLUX Kommunity License v1.0', 'qwen2512':'Apache 2.0',
     'anima':'CircleStone Non-Commercial License 1.2',
+    'realanima':'CircleStone Non-Commercial License 1.2', 'beyond':'Apache 2.0',
     'kandinsky':'MIT / Apache 2.0',
     'assistant':'Apache 2.0', 'assistant_gemma':'Apache 2.0', 'z':'Apache 2.0',
     'zanime':'Apache 2.0', 'nickel':'GPL-3.0-only',
-    **dict.fromkeys(('alb','art','cyberxl','dreamxl','jug','night','real','glasses'),'Open RAIL++-M'),
+    **dict.fromkeys(('art','cyberxl','dreamxl','jug','night','real','glasses'),'Open RAIL++-M'),
     **dict.fromkeys(('cyber','dream','photon'),'Open RAIL-M'),
     **dict.fromkeys(('ill','illsemi','perfect'),'FAIPL · Illustrious-Basis'),
     **dict.fromkeys(('pony','ponysemi','ponyultra'),'FAIPL · Pony-Basis'),
@@ -96,14 +97,17 @@ LICENSE_TIPS = {
     'nmkd8': 'Der Modellkatalog von waifu2x-ios und ein Archiv nennen WTFPL für genau diese 8×-Datei mit identischer SHA-256-Prüfsumme. Eine direkte Bestätigung des Autors fehlt.',
 }
 
+LICENSE_TIPS['realanima'] = LICENSE_TIPS['anima']
+
 MODEL_PAGES = {
+    'realanima':'https://huggingface.co/sinatra-rd/real-dream-anima',
+    'beyond':'https://huggingface.co/Nurburgring/BEYOND_REALITY_Z_IMAGE',
     'detail_sam':'https://github.com/facebookresearch/segment-anything',
     'detailer':'https://github.com/ltdrdata/ComfyUI-Impact-Pack',
     'flux3':'https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy',
     'qwen2512':'https://huggingface.co/Qwen/Qwen-Image-2512',
     'anima':'https://huggingface.co/circlestone-labs/Anima',
     'dreamxl': 'https://civitai.com/models/license/126688',
-    'alb': 'https://civitai.com/models/license/1041855',
     'art': 'https://civitai.com/models/license/2653358',
     'cyberxl': 'https://civitai.com/models/license/2840768',
     'jug': 'https://civitai.com/models/license/1759168',
@@ -193,7 +197,7 @@ class PreloadDialog(tk.Toplevel):
         super().__init__(app.win,bg=APP_BG)
         self.withdraw()
         set_program_icon(self)
-        download_view.refresh_download_caption(self)
+        bind_dialog_caption(self)
         self.app, self.start = app, start
         self.title(tr('Modelle vorab laden …'))
         self.transient(app.win)

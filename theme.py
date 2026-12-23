@@ -17,7 +17,23 @@ MUTED = '#b8b8b8'
 DISABLED = '#727272'
 GOLD = '#9c7c38'
 GOLD_LIGHT = '#c6a95e'
+DIALOG_PADDING = 10
 PREVIEW_BG = '#000000'
+
+
+def fit_result_name(title, measure, width):
+    if measure(title) <= width:
+        return title
+    if measure('…') > width:
+        return ''
+    low, high = 0, len(title)
+    while low < high:
+        mid = (low + high + 1) // 2
+        if measure(title[:mid] + '…') <= width:
+            low = mid
+        else:
+            high = mid - 1
+    return title[:low].rstrip() + '…'
 
 
 def attach_text_menu(field):
@@ -59,6 +75,9 @@ def prompt_editor(parent, *, height, width):
                     padx=7, pady=6, font=('Segoe UI', 10))
     field.grid(row=0, column=0, sticky='nsew')
     attach_text_menu(field)
+    field.bind('<Tab>', 'tk::TabToWindow [tk_focusNext %W]\nbreak')
+    field.bind('<Shift-Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
+    field.bind('<ISO_Left_Tab>', 'tk::TabToWindow [tk_focusPrev %W]\nbreak')
     return field
 
 
@@ -209,6 +228,15 @@ def apply_theme(window):
     window.option_add('*TCombobox*Listbox.selectBackground', HOVER_BG)
     window.option_add('*TCombobox*Listbox.selectForeground', TEXT)
 
+    # TransCora's table inherits its border and header contours from clam.
+    style.configure('Queue.TFrame', background=APP_BG)
+    style.configure('Queue.Treeview', background=PANEL_BG, fieldbackground=PANEL_BG,
+                    foreground=TEXT, rowheight=25, font='TkDefaultFont')
+    style.map('Queue.Treeview', bordercolor=[('focus', BORDER)], background=[('selected', GOLD_LIGHT)],
+              foreground=[('selected', APP_BG)])
+    style.configure('Queue.Treeview.Heading', background=PANEL_BG, foreground=GOLD_LIGHT)
+    style.map('Queue.Treeview.Heading', background=[('pressed', PANEL_BG), ('active', PANEL_BG)],
+              relief=[('pressed', 'raised')])
     style.configure('TFrame', background=PANEL_BG)
     style.configure('TLabel', background=PANEL_BG, foreground=TEXT)
     style.layout('Mode.TRadiobutton', [('Radiobutton.border', {'sticky':'nswe','children':[
@@ -220,3 +248,26 @@ def apply_theme(window):
               bordercolor=[('disabled',BORDER),('selected',GOLD)],
               lightcolor=[('disabled',BORDER),('selected',GOLD)],
               darkcolor=[('disabled',BORDER),('selected',GOLD)])
+
+    # Colour only the outer edge. Keep the existing padding, hover and disabled states.
+    for role in ('TButton', 'Primary.TButton', 'TMenubutton', 'TEntry',
+                 'TSpinbox', 'TCombobox', 'Mode.TRadiobutton'):
+        edge = style.map(role, 'bordercolor')
+        style.map(role, bordercolor=[('focus', '!disabled', '!active', GOLD_LIGHT), *edge])
+        if role == 'TEntry':
+            for option in ('lightcolor', 'darkcolor'):
+                bevel = style.map(role, option)
+                style.map(role, **{option: [('focus', '!disabled', style.lookup(role, option)), *bevel]})
+        if role.endswith(('TButton', 'TMenubutton')):
+            # Hide the dotted inner mark without changing the size of the widget.
+            style.map(role, focuscolor=[('focus', '!disabled', '!active',
+                                          style.lookup(role, 'background', ('focus',)))])
+
+    # Match Start's full border while retaining the ordinary text colour.
+    style.configure('Append.Input.TButton', bordercolor=GOLD, lightcolor=GOLD, darkcolor=GOLD)
+    append_map = style.map('Primary.TButton')
+    # Hold the hover palette for the confirmation without forcing the pointer state.
+    for option in ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor', 'focuscolor'):
+        hover = style.lookup('Primary.TButton', option, ('active',))
+        append_map[option].insert(0, ('selected', hover))
+    style.map('Append.Input.TButton', **append_map)

@@ -21,7 +21,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-VERSION = '1.1'
+VERSION = '1.2'
 RES = Path(__file__).resolve().parent
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else (RES.parent if RES.name == '_internal' else RES)
 PLATFORM = target_platform(RES)
@@ -33,6 +33,8 @@ for embedding in CAT['dream'][1:]:
     CAT[Path(embedding['path']).stem] = [embedding]
 # Share the text encoder and VAE between the catalogued models.
 CAT['zanime'].extend(CAT['z'][1:])
+CAT['beyond'].extend(CAT['z'][1:])
+CAT['realanima'].extend(CAT['anima'][1:])
 CAT['seedvr7'].append(CAT['seedvr'][1])  # Both checkpoints use the same VAE.
 # Z-Image and FLUX.1 share the same VAE; Kandinsky keeps its own GGUF dependency.
 CAT['schnell'].append(CAT['z'][2])

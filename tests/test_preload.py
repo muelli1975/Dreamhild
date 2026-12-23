@@ -25,13 +25,14 @@ class Preloads(unittest.TestCase):
         from dreamhild_workflows import MODELS
         images=[k for _,keys in IMAGE_GROUPS for k in keys]
         self.assertCountEqual(images,list(MODELS))
-        self.assertEqual(len(images),24)
+        self.assertEqual(len(images),25)
         self.assertEqual([title for title,_ in IMAGE_GROUPS],['SDXL','Illustrious','Pony','SD 1.5','Z-Image','FLUX','Qwen-Image','Anima'])
         for title,keys in IMAGE_GROUPS:
             names=[MODELS[k].split(' · ')[0].casefold() for k in keys]
             self.assertEqual(names,sorted(names),title)
         self.assertEqual(dict(IMAGE_GROUPS)['Pony'],('pony','ponysemi','ponyultra'))
-        self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('zanime','z'))
+        self.assertEqual(dict(IMAGE_GROUPS)['Z-Image'],('beyond','zanime','z'))
+        self.assertEqual(dict(IMAGE_GROUPS)['Anima'],('anima','realanima'))
         self.assertEqual(dict(IMAGE_GROUPS)['FLUX'],('schnell','flux','flux3'))
         self.assertEqual(OPTIONAL_UPSCALERS,('kandinsky','seedvr','seedvr7','vosr'))
         expected_extras = ('glasses','dmd','lcm')

@@ -1,8 +1,7 @@
 """Bilingual download consent and selection summary for portable applications."""
 from dialog_buttons import DialogButton
-import sys
 import tkinter as tk
-from titlebar import set_program_icon
+from titlebar import bind_dialog_caption, set_program_icon
 from pathlib import PurePosixPath
 from tkinter import font, simpledialog, ttk
 
@@ -189,48 +188,6 @@ class PreloadDownloadList(DownloadList):
             self._resize(desired)
 
 
-def refresh_download_caption(window):
-    """Refresh this dialog's native frame on older Windows compositors."""
-    if sys.platform != 'win32' or sys.getwindowsversion().build >= 22000:
-        return
-    import ctypes
-    from ctypes import wintypes
-    from titlebar import restyle_tk_titlebar
-
-    def refresh():
-        if not window.winfo_ismapped() or not restyle_tk_titlebar(window):
-            return
-        hwnd = int(window.tk.call('wm', 'frame', window._w), 0)
-        user = ctypes.WinDLL('user32', winmode=0x00000800)
-        user.GetActiveWindow.restype = wintypes.HWND
-        message = user.SendMessageW
-        message.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
-        message.restype = wintypes.LPARAM
-        # WM_NCACTIVATE redraws the non-client area without moving keyboard focus.
-        active = user.GetActiveWindow() == hwnd
-        if active:
-            message(hwnd, 0x0086, 0, 0)
-        message(hwnd, 0x0086, int(active), 0)
-
-    pending = None
-
-    def schedule(event):
-        nonlocal pending
-        if event.widget is window:
-            if pending is not None:
-                window.after_cancel(pending)
-            # The shared titlebar handler repeats its repaint after 100 ms.
-            pending = window.after(125, refresh)
-
-    def cancel(event):
-        if event.widget is window and pending is not None:
-            window.after_cancel(pending)
-
-    window.bind('<Map>', schedule, add='+')
-    window.bind('<FocusIn>', schedule, add='+')
-    window.bind('<Destroy>', cancel, add='+')
-
-
 def activate_button(event):
     event.widget.invoke()
     return 'break'
@@ -254,7 +211,7 @@ class DownloadDialog(simpledialog.Dialog):
     def body(self, master):
         if self.rows:
             set_program_icon(self)
-        refresh_download_caption(self)
+        bind_dialog_caption(self)
         self.configure(background='#202020')
         master.configure(background='#202020')
         text = ('Für diesen Auftrag müssen folgende Komponenten heruntergeladen werden.' if self.german else
@@ -276,8 +233,8 @@ class DownloadDialog(simpledialog.Dialog):
         actions.pack(fill='x', padx=12, pady=8)
         text = ('Herunterladen und starten' if self.german else 'Download and start') if self.rows else (
                 'Einrichten und starten' if self.german else 'Set up and start')
-        DialogButton(actions, text=text, command=self.ok).pack(side='right')
         cancel = DialogButton(actions, text='Abbrechen' if self.german else 'Cancel', command=self.cancel)
+        DialogButton(actions, text=text, command=self.ok).pack(side='right')
         cancel.pack(side='right', padx=6)
         self.initial_focus = cancel
         self.bind('<Escape>', self.cancel)

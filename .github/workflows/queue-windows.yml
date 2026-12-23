@@ -1,0 +1,133 @@
+name: Dreamhild 1.2 Windows test build
+on:
+  push:
+    branches: [development/1.2]
+permissions:
+  contents: read
+jobs:
+  portable:
+    if: contains(github.event.head_commit.message, '[windows-test]')
+    runs-on: windows-2022
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-build.txt
+      - name: Run the complete regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Check method and output menus in German and English
+        run: python tests/ui_review.py --method-menu-only
+      - name: Check both assistant fields at compact and normal sizes
+        run: python tests/ui_review.py
+      - name: Package portable Windows x64 executable
+        run: python pack.py
+      - name: Start the executable from the finished ZIP
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.2_Windows_x64.zip'
+          Rename-Item $archive 'Dreamhild_1.2_Test_Windows_x64.zip'
+          $archive = 'dist/Dreamhild_1.2_Test_Windows_x64.zip'
+          Expand-Archive $archive -DestinationPath smoke
+          $app = Resolve-Path 'smoke/Dreamhild/Dreamhild.exe'
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py')) { throw 'Ultimate SD Upscale nodes missing' }
+          $hires = @(Get-ChildItem 'smoke/Dreamhild/_internal/vendor/hires' -Directory)
+          if ($hires.Count -ne 1 -or $hires[0].Name -ne 'ComfyUI_UltimateSDUpscale') { throw 'Unexpected Hires extension in Windows test build' }
+          if (-not (Test-Path 'smoke/Dreamhild/_internal/assets/detail_backend.py')) { throw 'Detailer setup missing' }
+          if ((Get-ChildItem 'smoke/Dreamhild/models/upscale_models' -File).Count -ne 21) { throw 'Incomplete upscaler set' }
+          $process = Start-Process $app -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Application startup timed out' }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path 'smoke/Dreamhild/work/smoke-ok')) { throw 'Packaged application startup failed' }
+          (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $archive -Leaf) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Scan the extracted release package with Microsoft Defender
+        run: ./scripts/scan_package.ps1 smoke/Dreamhild
+      - name: Review F1 in the extracted Windows application
+        run: python tests/check_f1_windows.py smoke/Dreamhild/Dreamhild.exe "Dreamhild 1.2" review/Dreamhild-F1.png
+      - name: Check dialog caption, column resizing and tooltip in the extracted EXE
+        run: ./scripts/check_queue_display.ps1 smoke/Dreamhild
+      - name: Prepare real Photon and ComfyUI CPU in the extracted test package
+        shell: python
+        run: |
+          import json, sys, threading
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          import storage
+          storage.ROOT = Path('smoke/Dreamhild').resolve()
+          store = storage.Store(print,threading.Event())
+          store.runtime(storage.RUNTIMES[storage.CPU])
+          store.ensure('photon')
+          (storage.ROOT/'settings.json').write_text(json.dumps(dict(compute=storage.CPU,language='de')))
+          (storage.ROOT/'work/queue-check').mkdir()
+      - name: Check visible queue, PNG import, pause, and both two-image series in Dreamhild.exe
+        shell: pwsh
+        run: |
+          $p = Start-Process 'smoke/Dreamhild/Dreamhild.exe' -ArgumentList '--queue-package-check','--short-series' -PassThru
+          if (-not $p.WaitForExit(8100000)) { $p.Kill(); throw 'Queue check timed out' }
+          $dir = 'smoke/Dreamhild/work/queue-check'
+          if (Test-Path "$dir/error.txt") { Get-Content "$dir/error.txt"; throw 'Queue check failed' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir/result.json")) { throw 'No passing queue report' }
+          Get-Content "$dir/result.json"
+          Copy-Item "$dir/Dreamhild-1.2-Warteschlange.png" review/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-F1
+          path: |
+            smoke/Dreamhild/work/queue-display/*
+            smoke/Dreamhild/work/queue-check/result.json
+            review/Dreamhild-1.2-Warteschlange.png
+            review/Dreamhild-F1.png
+            work/ui/Dreamhild-assistant-fields-*.png
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dreamhild_1.2_Test_Windows_x64
+          path: |
+            dist/Dreamhild_1.2_Test_Windows_x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  modern-windows-display:
+    needs: portable
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dreamhild_1.2_Test_Windows_x64
+          path: dist
+      - name: Verify the same ZIP and test its native caption and tooltip
+        shell: pwsh
+        run: |
+          $archive = 'dist/Dreamhild_1.2_Test_Windows_x64.zip'
+          $expected = ((Get-Content dist/SHA256SUMS.txt) -split '\s+')[0]
+          if ((Get-FileHash $archive).Hash -ne $expected) { throw 'Archive checksum mismatch' }
+          Expand-Archive $archive -DestinationPath smoke
+          ./scripts/check_queue_display.ps1 smoke/Dreamhild
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Capture the released TransCora 1.2 window at the same display scale
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'TransCora_1.2_Windows_x64.zip'
+          gh release download v1.2 --repo muelli1975/TransCora --pattern $zip
+          if ((Get-FileHash $zip).Hash -ne '3d6a9fe13db2c896438ed6a110df2a800cecbf4bb855f79bf796963a59f4ffe7') { throw 'TransCora reference checksum mismatch' }
+          Expand-Archive $zip -DestinationPath reference
+          $exe = Get-ChildItem reference -Recurse -Filter TransCora.exe | Select-Object -First 1
+          if (!$exe) { throw 'Missing TransCora reference executable' }
+          python -m pip install Pillow==11.3.0
+          python scripts/compare_transcora_queue.py $exe.FullName smoke/Dreamhild/work/queue-display
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Queue-Display
+          path: smoke/Dreamhild/work/queue-display/*
+          if-no-files-found: error
+          retention-days: 7
