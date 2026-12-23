@@ -2762,6 +2762,38 @@ def run_window(win):
             languages = win.nametowidget(str(app.language_button.cget('menu')))
             for option in ('background', 'foreground', 'activebackground', 'activeforeground'):
                 assert str(languages.cget(option)) == str(app.compute_menu.cget(option))
+            # Exercise the actual comparison widget in the extracted package.
+            from types import SimpleNamespace
+            view = app.canvas
+            with Image.new('RGB', (480, 320), 'gray') as pixels:
+                view.set_images(pixels, pixels, reset=True)
+                view.zoom, view.center, view.divider = 1.75, (.4, .6), .25
+                win.update_idletasks()
+                for widget, state in ((app.prompt, 0), (view, 4), (view, 8)):
+                    assert app.look_controls.key_press(SimpleNamespace(widget=widget, keysym="z", state=state)) is None
+                    assert not view.actual
+                event = SimpleNamespace(widget=view, keysym='z', state=0)
+                for _ in range(2):
+                    assert app.look_controls.key_press(event) == 'break'
+                assert view.actual and view.center == (.5, .5)
+                app.look_controls.key_release(event)
+                released = tk.BooleanVar(win)
+                win.after(45, released.set, True)
+                win.wait_variable(released)
+                assert not view.actual and (view.zoom, view.center) == (1.75, (.4, .6))
+                x, y = view.coords('handle')
+                event = SimpleNamespace(x=x + 3, y=y)
+                view.press(event)
+                assert view.divider == .25
+                view.double_click(event)
+                assert view.divider == .5 and view.zoom == 1.75
+                win.update_idletasks()
+                view.press(event)
+                win.update_idletasks()
+                view.double_click(event)
+                assert view.zoom == 1.0 and not view.actual
+                view.set_images(None, reset=True)
+                win.update_idletasks()
             from looks import Look, apply_look
             assert len(catalog())==50
             assert EXAMPLES.keys()==MODELS.keys()

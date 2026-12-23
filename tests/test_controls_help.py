@@ -71,8 +71,8 @@ def check_opening(window, icon_path):
 
 
 class ControlsHelp(unittest.TestCase):
-    def test_shared_help_text_matches_resto_renate_15_verbatim(self):
-        # RestoRenate v1.5: look_controls.GUIDE_COLUMNS and language.ENGLISH.
+    def test_shared_help_text_matches_resto_renate_17_verbatim(self):
+        # RestoRenate v1.7: look_controls.GUIDE_COLUMNS and language.ENGLISH.
         # The two applications share these functions; wording is not independent.
         reference = (
             ('Trennlinie mit der linken Maustaste ziehen', 'Vorher und Nachher vergleichen',
@@ -82,9 +82,11 @@ class ControlsHelp(unittest.TestCase):
             ('Mausrad', 'Ansichtszoom', 'Mouse wheel', 'View zoom'),
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben',
              'Middle-button drag', 'Pan magnified view'),
+            ('Doppelklick auf den Griff', 'Trennlinie zentrieren', 'Double-click the handle', 'Center the divider'),
+            ('Z halten', 'Temporäre 100-%-Ansicht', 'Hold Z', 'Momentary 100% inspection'),
             ('Strg + 1', '100-%-Ansicht', 'Ctrl + 1', '100% view'),
-            ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen',
-             'Ctrl + 0 / double-click / Esc', 'Fit view'),
+            ('Strg + 0 / Esc / Doppelklick ins Bild', 'Ansicht einpassen',
+             'Ctrl + 0 / Esc / double-click the image', 'Fit view'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis',
              'Page Up / Page Down', 'Previous / next result'),
             ('F1', 'Bedienhilfe öffnen oder schließen', 'F1', 'Open or close controls'),
@@ -107,10 +109,11 @@ class ControlsHelp(unittest.TestCase):
         sections = {heading: [key for key, _ in rows]
                     for column in GUIDE_COLUMNS for heading, rows in column}
         shortcuts = {
-            'Ansicht und Ergebnisse': {'Trennlinie mit der linken Maustaste ziehen',
+            'Ansicht und Ergebnisse': {'Klick ins Vorschaubild', 'Doppelklick auf den Griff', 'Z halten', 'Linkes Vergleichsbild', 'Entf in der Warteschlange',
+                                       'Trennlinie mit der linken Maustaste ziehen',
                                        'F1', 'Bild auf / Bild ab', '← / →', 'Mausrad', 'Mitteltaste + Ziehen',
-                                        'Strg + 1', 'Strg + 0 / Doppelklick / Esc'},
-            'LUT': {'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
+                                        'Strg + 1', 'Strg + 0 / Esc / Doppelklick ins Bild'},
+            'LUT': {'Mauszeiger über einem LUT-Eintrag', 'Beibehalten', 'C', 'C halten + ← / →', 'C halten + ↑ / ↓', 'Umschalt + Mausrad über dem Regler',
                     'Doppelklick auf den Regler'},
             'Prompt-Assistenz': {'Enter im Chat', 'Umschalt + Enter im Chat',
                                   'Strg + Enter beim Bearbeiten eines Entwurfs'},
@@ -119,7 +122,7 @@ class ControlsHelp(unittest.TestCase):
         for heading, bindings in shortcuts.items():
             self.assertEqual(bindings, set(sections[heading]), heading)
         keys = [key for group in sections.values() for key in group]
-        self.assertEqual(len(keys), 16)
+        self.assertEqual(len(keys), 23)
         self.assertEqual(len(keys),len(set(keys)))
         # Guard against the previous button glossary and model catalogue creeping back in.
         removed = {'Im Chat scrollen', 'Prompt speichern …', 'Auswahl aufheben', 'Bearbeiten', 'Prompt übernehmen',
