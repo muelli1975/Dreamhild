@@ -219,6 +219,11 @@ class LookControls:
             self.view.after_cancel(pending)
         if event.state & 0x0c:  # Ctrl / Alt combinations belong to the application.
             return None
+        if key == 'z' and self.view.left is not None:
+            if key not in self.held:
+                self.held.add(key)
+                self.view.hold_detail()
+            return 'break'
         if self.available and key == 'c':
             if key not in self.held:
                 self.held.add(key)
@@ -251,7 +256,9 @@ class LookControls:
     def finish_release(self, key):
         self.release_jobs.pop(key, None)
         self.held.discard(key)
-        if not self.used_c and self.available:
+        if key == 'z':
+            self.view.release_detail()
+        elif not self.used_c and self.available:
             self.enabled.set(not self.enabled.get())
             self.toggle_changed()
 
@@ -260,6 +267,7 @@ class LookControls:
             self.view.after_cancel(job)
         self.release_jobs.clear()
         self.held.clear()
+        self.view.release_detail()
 
     def refresh(self):
         active = self.available and self.enabled.get()

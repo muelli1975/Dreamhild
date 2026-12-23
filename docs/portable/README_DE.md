@@ -16,7 +16,7 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image und Anima verwenden ausschließlich den positiven Prompt.
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
-3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Mit dem Mausrad zoomen, mit einem Doppelklick die Ansicht einpassen.
+3. Für eine Bearbeitung das Grundbild wählen, das Verfahren und die Zielgröße einstellen und **Variante berechnen** anklicken. Die Trennlinie mit der Maus ziehen, um Grundbild und Variante zu vergleichen. Ein Klick ins Bild versetzt die Trennlinie, ein Doppelklick auf den Griff zentriert sie. Mit dem Mausrad zoomen und mit einem Doppelklick ins Bild die Ansicht einpassen. **Z** für eine vorübergehende 100-%-Ansicht gedrückt halten.
 4. Über **Bild öffnen …** lässt sich eine gespeicherte Bildreihe erneut öffnen. Die PNG-Dateien enthalten den ComfyUI-Workflow. Zusammengehörige Dateien im selben Ausgabeordner belassen, damit Dreamhild die Reihe wiederfindet.
 
 **Hires Fix · Upscaler** verfeinert nach der Hochskalierung mit dem gewählten Bildmodell: bei SDXL, Illustrious und Pony auf der Zielgröße, bei SD 1.5 auf der doppelten Grundgröße. **Hires Fix · Latent** verfeinert im Latentraum.

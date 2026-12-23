@@ -60,12 +60,15 @@ class Comparison(tk.Canvas):
         self.actual = False
         self.center = (0.5, 0.5)
         self.divider = 0.5
+        self.pressed_handle = False
+        self.detail_state = None
+        self.fit = fit
         self.pending = self.cache_key = None
         self.view = None
         self.bind('<Configure>', lambda _: self.redraw())
         self.bind('<ButtonPress-1>', self.press)
         self.bind('<B1-Motion>', self.drag)
-        self.bind('<Double-Button-1>', lambda _: fit())
+        self.bind('<Double-Button-1>', self.double_click)
         self.bind('<Enter>', self.pointer)
         self.bind('<Motion>', self.pointer)
         self.bind('<Leave>',lambda _:self.update_pointer())
@@ -87,11 +90,24 @@ class Comparison(tk.Canvas):
         self.reference_size = reference_size
         self.left, self.right = left, right
         if reset:
+            self.detail_state = None
+            self.pressed_handle = False
             self.actual, self.zoom = False, 1.0
             self.center = (0.5, 0.5)
             self.divider = 0.5
         self.cache_key = None
         self.redraw()
+
+    def hold_detail(self):
+        if self.left is not None and self.detail_state is None:
+            self.detail_state = self.zoom, self.actual, self.center
+            self.set_zoom(True)
+
+    def release_detail(self):
+        if self.detail_state is not None:
+            self.zoom, self.actual, self.center = self.detail_state
+            self.detail_state = None
+            self.redraw()
 
     def set_zoom(self, actual):
         self.actual, self.zoom = actual, 1.0
@@ -165,18 +181,31 @@ class Comparison(tk.Canvas):
     def update_pointer(self,x=None,y=None):
         over = False
         if x is not None and self.comparing:
-            grip=self.coords('handle')
             line=self.coords('divider')
             over=bool(line and line[1]<=y<=line[3] and abs(line[0]-x)<=9)
-            if grip:
-                over |= math.hypot(x-grip[0],y-grip[1]) <= HANDLE_RADIUS
+            over |= self.over_handle(x, y)
         cursor='sb_h_double_arrow' if over else ''
         if cursor != self.cget('cursor'):
             self.configure(cursor=cursor)
 
+    def over_handle(self, x, y):
+        grip = self.coords('handle')
+        return bool(grip) and math.hypot(x - grip[0], y - grip[1]) <= HANDLE_RADIUS
+
     def press(self,event):
         self.focus_set()
-        self.drag(event)
+        # The first click on the picture can move the handle under the pointer.
+        self.pressed_handle = self.over_handle(event.x, event.y)
+        if not self.pressed_handle:
+            self.drag(event)
+
+    def double_click(self, event):
+        if self.pressed_handle and self.over_handle(event.x, event.y):
+            self.divider = 0.5
+            self.redraw()
+        else:
+            self.fit()
+        return 'break'
 
     def drag(self,event):
         if self.view and self.comparing:
