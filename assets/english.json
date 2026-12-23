@@ -244,7 +244,17 @@
   "Sprachmodellwechsel nach der laufenden Antwort möglich.": "You can change the language model once the current reply is finished.",
   "Start fehlgeschlagen. Details in logs/launcher_error.log.": "Startup failed. See logs/launcher_error.log for details.",
   "Stopp vorgemerkt": "Stop requested",
-  "Strg + 0 / Doppelklick / Esc": "Ctrl + 0 / double-click / Esc",
+  "Klick ins Vorschaubild": "Click in the preview",
+  "Trennlinie an die angeklickte Stelle versetzen": "Move the divider to the clicked position",
+  "Doppelklick auf den Griff": "Double-click the handle",
+  "Trennlinie zentrieren": "Center the divider",
+  "Z halten": "Hold Z",
+  "Temporäre 100-%-Ansicht": "Momentary 100% inspection",
+  "Strg + 0 / Esc / Doppelklick ins Bild": "Ctrl + 0 / Esc / double-click the image",
+  "Mauszeiger über einem LUT-Eintrag": "Hover over a LUT menu item",
+  "Farblook vorübergehend anzeigen": "Preview the look without selecting it",
+  "Linkes Vergleichsbild": "Left comparison image",
+  "Ab zwei Varianten im Menü oben links auswählen": "With two or more variants, choose the image from the top left menu",
   "Strg + 1": "Ctrl + 1",
   "Szenenzusammenhang wird geprüft …": "Checking scene continuity …",
   "Text speichern": "Save text",
@@ -474,7 +484,5 @@
   "Upscaler": "Upscaler",
   "Sampler": "Sampler",
   "Denoise {},{}": "Denoise {}.{}",
-  "Linkes Vergleichsbild auswählen.": "Select the left comparison image.",
-  "Vergleichsbild": "Comparison image",
-  "Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.": "With two or more variants, the top-left menu selects the left image and the result selector below selects the right. With the same image on both sides, the divider appears only for a LUT preview."
+  "Linkes Vergleichsbild auswählen.": "Select the left comparison image."
 }

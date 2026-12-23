@@ -12,13 +12,16 @@ from theme import BORDER, GOLD_LIGHT, PANEL_BG, SECONDARY_BG, TEXT
 GUIDE_COLUMNS = (
     (
         ('Ansicht und Ergebnisse', (
+            ('Klick ins Vorschaubild', 'Trennlinie an die angeklickte Stelle versetzen'),
             ('Trennlinie mit der linken Maustaste ziehen', 'Vorher und Nachher vergleichen'),
+            ('Doppelklick auf den Griff', 'Trennlinie zentrieren'),
             ('← / →', 'Nach einem Klick ins Vorschaubild die Trennlinie verschieben'),
             ('Mausrad', 'Ansichtszoom'),
             ('Mitteltaste + Ziehen', 'Vergrößerte Ansicht verschieben'),
             ('Strg + 1', '100-%-Ansicht'),
-            ('Strg + 0 / Doppelklick / Esc', 'Ansicht einpassen'),
-            ('Vergleichsbild', 'Ab zwei Varianten wählt das Menü oben links das linke Bild, die Ergebnisauswahl unten das rechte. Ist dasselbe Bild gewählt, erscheint der Schieber nur bei einer LUT-Vorschau.'),
+            ('Z halten', 'Temporäre 100-%-Ansicht'),
+            ('Strg + 0 / Esc / Doppelklick ins Bild', 'Ansicht einpassen'),
+            ('Linkes Vergleichsbild', 'Ab zwei Varianten im Menü oben links auswählen'),
             ('Bild auf / Bild ab', 'Vorheriges / nächstes Ergebnis'),
             ('F1', 'Bedienhilfe öffnen oder schließen'),
             ('Bildreihen', '„Start“ beginnt eine neue Bildreihe. „Variante berechnen“ ergänzt die aktuelle Reihe. „Bild öffnen …“ lädt eine gespeicherte Bildreihe oder ein Einzelbild zum Skalieren. „Einstellungen aus PNG …“ wählt alle übernehmbaren Werte vor. ⓘ zeigt die gespeicherten Werte des ausgewählten Bildes.'),
@@ -27,6 +30,8 @@ GUIDE_COLUMNS = (
     (
         ('LUT', (
             ('C', 'LUT ein-/ausschalten'),
+            ('Mauszeiger über einem LUT-Eintrag', 'Farblook vorübergehend anzeigen'),
+            ('Beibehalten', 'LUT und Stärke für weitere Bilder übernehmen'),
             ('C halten + ← / →', 'Durch Looks blättern'),
             ('C halten + ↑ / ↓', 'LUT-Stärke um 5 Prozentpunkte ändern'),
             ('Umschalt + Mausrad über dem Regler', 'LUT-Stärke um 5 Prozentpunkte ändern'),
