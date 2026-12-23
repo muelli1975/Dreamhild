@@ -23,7 +23,7 @@ jobs:
         done
         gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17636877519" --jq '.digest' | grep -Fx 'sha256:9d4cd410189365cb970d18c74000516eaf0f53cf1896c91d481b6e65f79716ec'
         gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17645004698" --jq '.digest' | grep -Fx 'sha256:cf37135c520ca8cc2d09e4ffa438bc31a0b07da92964a60af93fdebdfbccc4fb'
-        gh api "repos/$GITHUB_REPOSITORY/actions/jobs/158447303000/logs" > "$RUNNER_TEMP/mac.log"
+        gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/158447303000/logs" > "$RUNNER_TEMP/mac.log"
         grep -F 'sha256: be9de7d9ce0caa290d646fcc5f57d623503bda85d9ffe2f89f2d8370391c3176' "$RUNNER_TEMP/mac.log"
         for attempt in first second; do
           grep -F "Dreamhild_1.1_macOS_AppleSilicon.zip/$attempt " "$RUNNER_TEMP/mac.log" | grep -F '"Dreamhild 1.1", [5, 31, 984, 677]'
