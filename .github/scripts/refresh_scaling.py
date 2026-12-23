@@ -28,12 +28,6 @@ for name,new in with_files.items():
 marker='Paket-Quellstand / Package source: https://github.com/'+repo+'/commit/'
 assert body.count(marker)==1
 body=body.split(marker)[0]+marker+os.environ['GITHUB_SHA']+'\n'
-if v=='1.1':
-    for before,after in [('für alle Modellfamilien wählbar','für SD 1.5, SDXL, Illustrious und Pony wählbar'),
-                         ('for every model family','for SD 1.5, SDXL, Illustrious and Pony'),
-                         ('„Nur skalieren“','„Skalieren“')]:
-        assert before in body
-        body=body.replace(before,after)
 subprocess.run([sys.executable,str(Path(__file__).with_name('refresh_assets.py')),v,str(folder)],check=True)
 after=snapshot()
 assert after['id']==r['id'] and after['body']==r['body']

@@ -1,4 +1,4 @@
-name: Dreamhild 1.0 scaling maintenance
+name: Dreamhild 1.0 header maintenance
 on:
   push:
     branches: [maintenance/scaling-1.0]
@@ -6,16 +6,11 @@ permissions:
   contents: read
 jobs:
   portable:
-    permissions:
-      actions: read
-      contents: read
-    if: contains(github.event.head_commit.message, '[scaling-release]')
+    if: contains(github.event.head_commit.message, '[header-release]')
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 8
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -27,22 +22,13 @@ jobs:
           $version = (python -c "from storage import VERSION; print(VERSION)").Trim()
           if ($version -notmatch '^\d+\.\d+(\.\d+)?$') { throw 'Unexpected Dreamhild VERSION' }
           "DREAMHILD_ARCHIVE=Dreamhild_${version}_Windows_x64" >> $env:GITHUB_ENV
-      - name: Confirm successful tests for the identical application source
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          gh api repos/$GITHUB_REPOSITORY/actions/jobs/158368892904 > "$RUNNER_TEMP/receipt.json"
-          python - "$RUNNER_TEMP/receipt.json" <<'PY'
-          import json,sys,subprocess,os
-          receipt=json.load(open(sys.argv[1]))
-          assert receipt['head_sha']=='507c9c716bc36dc285eb76b5bd18c35f6aeb4969'
-          passed=[s['name'] for s in receipt['steps'] if s['conclusion']=='success']
-          for name in ['Run python tests/test_download_summary.py','Test workflows and local job handling','Check device changes and shared prompts across five Windows starts','Check built-in presets and prompt editing during cancellation']:
-              assert name in passed
-          PY
-          git diff --exit-code '507c9c716bc36dc285eb76b5bd18c35f6aeb4969' HEAD -- . ':!tests/ui_review.py' ':!.github/workflows/scaling.yml'
+      - run: python tests/test_download_summary.py
+      - name: Test workflows and local job handling
+        run: python -m unittest discover -s tests -v
+      - name: Check device changes and shared prompts across five Windows starts
+        run: python tests/device_review.py
+      - name: Check built-in presets and prompt editing during cancellation
+        run: python tests/ui_review.py --preset-menu-only
       - name: Check both window sizes and capture the native interface
         run: python tests/ui_review.py
       - uses: actions/upload-artifact@v4
@@ -133,9 +119,102 @@ jobs:
           path: dist/${{ env.DREAMHILD_ARCHIVE }}.zip
           retention-days: 7
           compression-level: 0
+  native:
+    if: contains(github.event.head_commit.message, '[header-release]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filename: Dreamhild_1.0_Linux_x64.tar.gz
+            compute: cpu
+          - os: macos-15
+            filename: Dreamhild_1.0_macOS_AppleSilicon.zip
+            compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display for Ubuntu
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+      - name: Check and update the published platform package in place
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir package
+          gh release download v1.0 -p "$ARCHIVE"
+          python3 -c "import json;print(json.load(open('.github/scripts/approved-assets.json'))['1.0']['$ARCHIVE']+'  $ARCHIVE')" | shasum -a 256 -c -
+          if [[ $RUNNER_OS == Linux ]]; then tar -C package -xzf "$ARCHIVE"; else ditto -x -k "$ARCHIVE" package; fi
+          root="$PWD/package/Dreamhild"
+          python3 .github/scripts/apply_header.py "$root/_internal/app.py"
+          cp "$root/_internal/app.py" "$RUNNER_TEMP/checked-header.py"
+          rm "$ARCHIVE"
+          (cd "$root/_internal"; "$root/runtime/python/bin/python3.12" -B - <<'PY'
+          import sys
+          import dreamhild_workflows as w
+          from language import configure_language,tr
+          for lang,expected in [('de','Skalieren'),('en','Resize')]:
+              configure_language(lang)
+              assert tr(w.METHOD_NAMES[w.PROCEDURES[1]]) == expected
+          for key in ('z','zanime','schnell','flux','flux3','qwen2512','anima'):
+              assert w.methods_for(key)==w.PROCEDURES[:2],key
+          PY
+          )
+      - name: Archive and extract into a fresh path with spaces
+        run: |
+          set -eu
+          mkdir -p dist extracted
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -C package -czf "dist/$ARCHIVE" Dreamhild
+            tar -C extracted -xzf "dist/$ARCHIVE"
+          else
+            ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+            ditto -x -k "dist/$ARCHIVE" extracted
+            codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+          fi
+          rm -rf package/Dreamhild
+          mv extracted/Dreamhild 'extracted/Dreamhild portable'
+          (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          root="$PWD/extracted/Dreamhild portable"
+          echo "PACKAGE=$root" >> "$GITHUB_ENV"
+          cmp "$RUNNER_TEMP/checked-header.py" "$root/_internal/app.py"
+          test -s "$root/_internal/notices/runtime/INDEX.md"
+          test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+          test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+          test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+          test ! -e "$root/presets" && test ! -e "$root/prompts"
+      - name: Verify the packaged Hires nodes and platform version
+        run: |
+          test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+          if [[ $RUNNER_OS == macOS ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.0
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.filename }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Launch the extracted application and check its controls
+        timeout-minutes: 5
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+          else
+            "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+          fi
+          test "$(cat "$PACKAGE/work/smoke-ok")" = 1.0
   publish-archives:
     needs:
     - portable
+    - native
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -151,18 +230,6 @@ jobs:
         persist-credentials: false
     - uses: actions/download-artifact@v4
       with:
-        pattern: Dreamhild_1.0_*
-        path: checked
-    - name: Require the successful Linux and macOS package checks from the same sources
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        gh api repos/$GITHUB_REPOSITORY/actions/runs/51268437171 --jq '.head_sha' | grep -Fx '6380c081e42718dc3e1766260358aa6a63ebbdbb'
-        gh api repos/$GITHUB_REPOSITORY/actions/runs/51268437171/jobs --jq '[.jobs[]|select(.name|startswith("native ("))|.conclusion] | sort | join(",")' | grep -Fx 'success,success'
-    - uses: actions/download-artifact@v4
-      with:
-        github-token: ${{ github.token }}
-        run-id: 51268437171
         pattern: Dreamhild_1.0_*
         path: checked
     - name: Prepare the final portable archives
@@ -224,6 +291,7 @@ jobs:
       contents: write
     needs:
     - portable
+    - native
     - publish-archives
     - publish-desktop
     if: success() && needs.publish-desktop.result == 'success'
