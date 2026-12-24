@@ -80,9 +80,16 @@ Christoph confirmed on 2026-12-16: Dreamhild’s own source code uses MIT (Copyr
 
 Christoph confirmed on 2026-12-16 that the program icon and shared completion sound should not receive separate licence documentation, in line with his other projects. Preserve both assets unchanged.
 
-## Test branch builds
+## Development builds
 
-Record intermediate cleanup and development milestones as source commits on the test branch. Build and upload only the finished, agreed version. An intermediate Windows package or additional CI build requires an explicit request for that package.
+Record intermediate cleanup and development milestones as source commits on the shared development branch. Build and upload only the finished, agreed version. An intermediate Windows package or additional CI build requires an explicit request for that package.
+
+## Branch policy
+
+- Keep `main` at the current published version. Use one shared `development/<version>` branch for the next version and, only when needed, at most one `maintenance/<version>` branch per older version still being maintained.
+- Before starting work, identify the existing branch for the intended version and verify its source state. Reuse it even if it has an older name. If the correct branch is unclear, ask Christoph before creating another one.
+- Commit individual fixes, documentation and help changes on the appropriate version branch. Run tests, package checks and releases from that same branch or its exact commit. Do not create separate branches for these tasks.
+- Leave historical and completed test branches untouched. Present cleanup candidates and obtain Christoph's explicit approval before deleting any branch.
 
 ## Release notes
 
