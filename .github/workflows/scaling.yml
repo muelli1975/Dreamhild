@@ -1,7 +1,7 @@
 name: Dreamhild 1.0 header maintenance
 on:
   push:
-    branches: [maintenance/scaling-1.0]
+    branches: [maintenance/1.0]
 permissions:
   contents: read
 jobs:
