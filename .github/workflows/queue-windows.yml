@@ -1,12 +1,11 @@
 name: Dreamhild 1.2 Windows test build
 on:
-  push:
-    branches: [development/1.2]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   portable:
-    if: contains(github.event.head_commit.message, '[windows-test]')
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-2022
     timeout-minutes: 170
     steps:
