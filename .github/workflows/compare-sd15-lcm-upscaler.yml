@@ -1,9 +1,5 @@
 name: SD 1.5 LCM Upscaler Hires step comparison
 on:
-  push:
-    branches: [test]
-    paths:
-      - '.github/workflows/compare-sd15-lcm-upscaler.yml'
   workflow_dispatch:
 permissions:
   contents: read

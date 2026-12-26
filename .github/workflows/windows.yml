@@ -2,7 +2,7 @@ name: Dreamhild Windows build
 on:
   workflow_dispatch:
   push:
-    branches: [main, test]
+    branches: [main]
     paths:
       - '**.py'
       - 'assets/**'

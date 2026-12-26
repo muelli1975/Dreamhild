@@ -31,7 +31,7 @@ SOURCES = {
     'Mage · Chroma-Promptleitfaden': 'https://www.mage.space/models/chroma/prompting-guide',
     'CircleStone Labs · Anima': 'https://huggingface.co/circlestone-labs/Anima',
     'CircleStone Labs · Anima Turbo 1.2': 'https://civitai.com/models/2458426?modelVersionId=3497765',
-    'Dreamhild · Modellbeispiele': 'https://github.com/muelli1975/Dreamhild/blob/test/assets/examples.json',
+    'Dreamhild · Modellbeispiele': 'https://github.com/muelli1975/Dreamhild/blob/v1.1/assets/examples.json',
 }
 
 WATERMARK = Snippet('watermark, text, signature, logo', 'Community · Promptgalerie')
