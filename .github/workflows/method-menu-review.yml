@@ -1,10 +1,6 @@
 name: Dreamhild method menu review
 on:
   workflow_dispatch:
-  push:
-    branches: [test]
-    paths:
-      - '.github/workflows/method-menu-review.yml'
 concurrency:
   group: dreamhild-method-menu-review-${{ github.ref }}
   cancel-in-progress: true
