@@ -368,6 +368,10 @@ class App:
             widget = event.widget
             if not str(widget).startswith(str(form) + '.') or not bar.winfo_ismapped():
                 return
+            # Tk notifies parent frames too. Only reveal the actual focus
+            # target so a fully visible field stays still during activation.
+            if str(widget) != str(win.tk.call('focus', '-displayof', win._w)):
+                return
             y = widget.winfo_rooty() - scroll.winfo_rooty()
             end = y + widget.winfo_height() - scroll.winfo_height()
             if y < 0 or end > 0:
