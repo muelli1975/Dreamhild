@@ -1,5 +1,6 @@
 """RestoRenate's responsive F1 guide with Dreamhild's actions."""
 from dialog_buttons import DialogButton
+from titlebar import bind_dialog_caption
 from language import tr
 from pathlib import Path
 from model_hints import pointer_work_area
@@ -167,6 +168,7 @@ class GuidePanels(tk.Frame):
 def controls_dialog(parent):
     dialog = tk.Toplevel(parent)
     dialog.withdraw()
+    bind_dialog_caption(dialog)
     dialog.attributes('-alpha', 0)
     dialog.transient(parent)
     if dialog.tk.call('tk', 'windowingsystem') == 'win32':
