@@ -295,7 +295,10 @@ class App:
         footer_padding = (3, 3) if compact else (9, 8)
         footer.pack(side='bottom', fill='x', padx=14, pady=footer_padding)
         footer.columnconfigure(1, weight=1)
-        button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(row=0, column=0, padx=(0,8))
+        footer.columnconfigure(0, minsize=112 + 8)
+        footer.rowconfigure(0, minsize=28)
+        button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(
+            row=0, column=0, padx=(0, 8), sticky='nsew')
         tk.Label(footer, textvariable=self.footer_status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
         self.elapsed=tk.StringVar()
         tk.Label(footer,textvariable=self.elapsed,bg=PANEL,fg=MUTED,anchor='e').grid(row=0,column=2,sticky='e')
