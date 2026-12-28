@@ -337,7 +337,7 @@ class PreloadDialog(tk.Toplevel):
         limit = bottom-top-64-footer.winfo_reqheight()-top_gap
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
         scrollbar_width = bar.winfo_reqwidth()
-        usable_width = right - left - 24 - 2*14
+        usable_width = right - left - 40 - 2*14
         if body.winfo_reqwidth() + scrollbar_width > usable_width:
             self.images.configure(padx=4)
             self.upscalers.configure(padx=4)
@@ -410,7 +410,7 @@ class PreloadDialog(tk.Toplevel):
         self.shared_runtime.set('')
         self.update_idletasks()
         width,height = self.winfo_reqwidth(),self.winfo_reqheight()
-        x = max(left+8,min(center_x-width//2,right-width-8))
+        x = max(left+8,min(center_x-width//2,right-width-24))
         y = max(top+8,min(center_y-height//2,bottom-height-56))
         self.geometry(f'+{x}+{y}')
         self.scan()

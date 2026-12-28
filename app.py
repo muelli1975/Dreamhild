@@ -309,10 +309,13 @@ class App:
         body.rowconfigure(0, weight=1)
         sidebar = tk.Frame(body, bg=PANEL, padx=12, pady=4 if compact else 10)
         sidebar.grid(row=0,column=0,sticky='ns',padx=(0,panel_gap))
-        sidebar.rowconfigure(0, weight=1)
+        sidebar.rowconfigure(1, weight=1)
+        for row in (0, 2):
+            tk.Frame(sidebar, bg=BORDER, height=1, bd=0).grid(
+                row=row, column=0, columnspan=2, sticky='ew')
         sidebar.columnconfigure(0, weight=1)
         scroll = tk.Canvas(sidebar, highlightthickness=0, background=PANEL, width=330, height=150)
-        scroll.grid(row=0,column=0,sticky='nsew')
+        scroll.grid(row=1,column=0,sticky='nsew')
         bar = ttk.Scrollbar(sidebar, orient='vertical', command=scroll.yview)
         # Keep the preview width fixed when the scaling fields trigger scrolling.
         sidebar.columnconfigure(1, minsize=bar.winfo_reqwidth())
@@ -345,7 +348,7 @@ class App:
             scroll.configure(scrollregion=(0, 0, content_width, content_height))
             scroll.itemconfigure(window, width=content_width, height=content_height)
             if needs_scroll:
-                bar.grid(row=0,column=1,sticky='ns')
+                bar.grid(row=1,column=1,sticky='ns')
             else:
                 bar.grid_remove()
                 scroll.yview_moveto(0)
@@ -357,6 +360,16 @@ class App:
             if str(event.widget).startswith(str(form)) and bar.winfo_ismapped() and event.widget.winfo_class() != 'Text':
                 scroll.yview_scroll(-1 if event.delta > 0 else 1, 'units')
         win.bind('<MouseWheel>', scroll_sidebar, add='+')
+
+        def reveal_focus(event):
+            widget = event.widget
+            if not str(widget).startswith(str(form) + '.') or not bar.winfo_ismapped():
+                return
+            y = widget.winfo_rooty() - scroll.winfo_rooty()
+            end = y + widget.winfo_height() - scroll.winfo_height()
+            if y < 0 or end > 0:
+                scroll.yview_moveto(scroll.yview()[0] + (y if y < 0 else end) / max(1, form.winfo_height()))
+        win.bind('<FocusIn>', reveal_focus, add='+')
 
         def label(parent, text, bold=False, *, muted=False):
             return tk.Label(parent, text=text, bg=PANEL, fg=MUTED if muted else TEXT,
@@ -536,7 +549,7 @@ class App:
         self.controls.extend(((self.side_entry,'normal'),(self.size_button,'normal')))
 
         actions = ttk.Frame(sidebar)
-        actions.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(5,0))
+        actions.grid(row=3,column=0,columnspan=2,sticky='ew',pady=(5,0))
         actions.columnconfigure(0,weight=1)
         ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
         self.start = button(actions,tr('Start'),self.start_clicked,primary=True,lock=False)
@@ -725,6 +738,7 @@ class App:
         required = fixed + form.winfo_reqheight() + full - current + 4
         height = min(max(height, required), win.winfo_screenheight() - 95)
         self.win.geometry(f'{width}x{height}')
+        ui.fit_window(win, width, max(height, required), (MIN_WINDOW_WIDTH, 480))
         win.after_idle(fit_minimum_width)
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)

@@ -12,7 +12,8 @@ from tempfile import NamedTemporaryFile
 from queue import Queue, Empty
 from threading import Event, Thread
 import tkinter as tk
-from titlebar import set_program_icon
+from titlebar import set_program_icon, bind_dialog_caption
+import ui_standard as ui
 from tkinter import filedialog, ttk
 import app_dialogs as messagebox
 
@@ -92,6 +93,9 @@ class PromptAssistant(tk.Toplevel):
         self.save_timer = None
         self.geometry('820x680')
         self.minsize(480, 420)
+        ui.fit_window(self, 820, 680, (480, 420))
+        bind_dialog_caption(self)
+        self.bind('<Escape>', lambda event: self.close())
         self.transient(app.win)
         self.messages, self.drafts, self.turns = [], [], []
         # Transcript indices never change. The current series and the last
