@@ -1,0 +1,50 @@
+name: Dreamhild 1.3 · Windows UI 0.4 test only
+'on':
+  push:
+    branches:
+    - development/1.3
+permissions:
+  contents: read
+jobs:
+  windows-test:
+    if: contains(github.event.head_commit.message, '[ui04-test]')
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONUTF8: '1'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.10
+    - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      shell: powershell
+    - run: python tests/ui_prepare.py ui_standard.py
+      name: Include opt-in measurement in the test build
+    - run: python -m pip install -r requirements-build.txt
+    - name: Package portable Windows x64 executable
+      run: python pack.py
+    - run: python tests/ui_pack.py Dreamhild 1.3 "dist/Dreamhild_*_Windows_x64.zip"
+      name: Stage Windows test archive and SHA-256
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Dreamhild-1.3-Windows-Test
+        path: ui-package/
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+    - run: python -m pip install Pillow
+      name: Set up desktop capture
+    - run: python tests/ui_windows.py Dreamhild 1.3
+      name: Exercise freshly extracted EXE in both languages at 96, 120 and 144 DPI
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Dreamhild-1.3-Windows-UI-Checks
+        path: ui-results/
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+      if: always()
