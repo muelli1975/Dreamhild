@@ -1,0 +1,17 @@
+# Dreamhild 1.3 · Entwicklungsstand
+
+Maßgeblich ist der [gemeinsame Gestaltungs- und Bedienstandard 0.4](https://github.com/muelli1975/StereoFine/blob/140a4b61a5b26b782615d330fef3ea610db3dd9f/docs/Gestaltungs-und-Bedienstandard_0.4.md). Die Fassung vom 28. Dezember 2026 legt insbesondere die Zustände für Hover, Tastaturfokus und gesperrte Aktionen fest. Sie ergänzt die bisherigen projektspezifischen Vorgaben.
+
+## Besonderheiten und Prüffälle
+
+Das Formular berücksichtigt die zusätzlichen Skalierungszeilen vor dem Anzeigen. „Auftrag anhängen“ übernimmt die Startfarben. „✓ Angehängt“ bleibt eine vorübergehende Bestätigung. Prompt, Assistenz und Warteschlange bleiben getrennt.
+
+## Wartung
+
+Die lokalen Module [ui_standard.py](ui_standard.py) ermöglichen den Offline-Betrieb. [Die gemeinsamen Tests](tests/test_ui_standard.py) prüfen den festgelegten Quellstand und die Interaktion mit Tk. Für die grafischen Tests wird eine aktive Anzeige benötigt.
+
+Änderungen an den gemeinsamen Regeln zuerst in der zentralen Referenz dokumentieren. Bei einer Übernahme die Module mit dem gemeinsamen Stand vergleichen, Prüfsummen abgleichen und die Bedienung am jeweiligen Programm prüfen.
+
+## Abnahme vor einer Veröffentlichung
+
+Abschnitt 9 der Referenz gilt auch für diese Fassung. Am fertigen Paket den ersten sichtbaren Fensteraufbau und wiederholt geöffnete Dialoge prüfen. Auf Deutsch und Englisch die längste mitgelieferte Auswahl geöffnet und geschlossen messen. Mit Full HD bei 100 %, 125 % und 150 % beginnen. Maus, Tab in beiden Richtungen, Eingabetasten, laufende Aufträge und Abbruch prüfen. Die automatisierten Quelltests decken nur einen Teil dieser Abnahme ab.

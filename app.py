@@ -1,4 +1,5 @@
 """Dreamhild – portable Windows front end."""
+import ui_standard as ui
 from dialog_buttons import DialogButton
 import download_view
 from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
@@ -138,6 +139,7 @@ class ResultCombobox(ttk.Combobox):
 class App:
     def __init__(self, win):
         self.win=win
+        ui.install(win, starts=("Append.Input.TButton",))
         self.settings=load_json(ROOT/'settings.json',{})
         if not isinstance(self.settings,dict):
             self.settings={}
@@ -290,7 +292,8 @@ class App:
         self.language_button.grid(row=0, column=4, padx=(0,4))
         self.controls.append((self.language_button, 'normal'))
         footer = tk.Frame(win, bg=PANEL, padx=12, pady=3 if compact else 7)
-        footer.pack(side='bottom', fill='x', padx=14, pady=(3,3) if compact else (9,8))
+        footer_padding = (3, 3) if compact else (9, 8)
+        footer.pack(side='bottom', fill='x', padx=14, pady=footer_padding)
         footer.columnconfigure(1, weight=1)
         button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(row=0, column=0, padx=(0,8))
         tk.Label(footer, textvariable=self.footer_status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
@@ -327,13 +330,15 @@ class App:
         form.rowconfigure(3,weight=1)
         window = scroll.create_window(0,0,window=form,anchor='nw')
 
+        sidebar_min = 0
+
         def fit_sidebar(_=None):
             width, height = form.winfo_reqwidth(), form.winfo_reqheight()
             available = scroll.winfo_height()
             needs_scroll = height > available
             # Keep both columns within the same panel width. When the bar is
             # hidden, the fields can use its column up to the stop button.
-            sidebar.columnconfigure(0, minsize=width)
+            sidebar.columnconfigure(0, minsize=max(sidebar_min, width))
             scroll.grid_configure(columnspan=1 if needs_scroll else 2)
             content_width = scroll.winfo_width()
             content_height = max(height, available)
@@ -535,6 +540,7 @@ class App:
         actions.columnconfigure(0,weight=1)
         ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
         self.start = button(actions,tr('Start'),self.start_clicked,primary=True,lock=False)
+        ui.action(self.start, "start")
         self.start.grid(row=1,column=0,sticky='ew')
         self.soft_stop=button(actions,tr('Nach Bild pausieren'),self.stop_after_current,lock=False)
         self.soft_stop.grid(row=1,column=1,sticky='ew',padx=(5,0))
@@ -705,6 +711,20 @@ class App:
         for section in (sidebar, self.look_controls.frame, self.look_controls.settings, self.look_controls.toggles):
             section.bind('<Configure>', fit_minimum_width, add='+')
         self.fit_minimum_width = fit_minimum_width
+        # Measure the tallest regular form while the window is still hidden.
+        # The rows already exist, so no change of model, method or preset is needed.
+        win.update_idletasks()
+        sidebar_min = form.winfo_reqwidth()
+        rows = ((self.up_label, self.upbox), (self.final_label, self.final_box),
+                (self.height_label_widget, self.size_row))
+        full = sum(max(w.winfo_reqheight() for w in row) for row in rows) + 13
+        current = scaling.winfo_reqheight() + 5 if scaling.winfo_manager() else 0
+        # A withdrawn Tk root may still report 1 × 1. Use requested sizes only.
+        fixed = (header.winfo_reqheight() + footer.winfo_reqheight() + sum(footer_padding)
+                 + sidebar.winfo_reqheight() - scroll.winfo_reqheight())
+        required = fixed + form.winfo_reqheight() + full - current + 4
+        height = min(max(height, required), win.winfo_screenheight() - 95)
+        self.win.geometry(f'{width}x{height}')
         win.after_idle(fit_minimum_width)
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
@@ -1600,6 +1620,7 @@ class App:
 
     def update_queue(self):
         if self.busy and not self.cancel.is_set():
+            ui.action(self.start, "danger")
             self.start.configure(text=self.abort_label())
         self.update_footer()
         if self.queue_window and self.queue_window.window.winfo_exists():
@@ -2091,6 +2112,7 @@ class App:
         error=self.upscale_error() if shared_targets else ''
         target=0 if error else self.output_height()
         if not self.busy:
+            ui.action(self.start, "start")
             self.start.configure(text=tr('Skalieren' if single else 'Start'),state='disabled' if error else 'normal')
         if self.busy:
             self.append_button.configure(state='normal' if self.series and not self.cancel.is_set() else 'disabled')
@@ -2419,6 +2441,7 @@ class App:
         if self.series is None:
             self.started_at=monotonic()
         # A valid variant can run even if the new base cannot be enlarged.
+        ui.action(self.start, "danger")
         self.start.configure(text=self.abort_label(), state='normal')
         for widget,_ in self.controls:
             if not self.series or widget in (self.language_button,self.compute_button,self.open_image_button):
@@ -2525,6 +2548,7 @@ class App:
                 for widget,state in self.controls:set_control_state(widget,state)
                 self.display_result()
                 self.schedule_preset_update()
+                ui.action(self.start, "start")
                 self.start.configure(text=tr('Start'),state='normal');self.job_keys=();self.update_seed_controls();self.refresh()
                 if value == 'Fertig' and was_series:
                     self.status.set(tr('Fertig · {} · {}',
