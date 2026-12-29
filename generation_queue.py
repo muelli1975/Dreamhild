@@ -6,6 +6,7 @@ from tkinter import font, ttk
 
 from dialog_buttons import DialogButton
 from language import tr
+from windows_dpi import pixels
 from model_hints import pointer_work_area
 from titlebar import bind_dialog_caption, restyle_tk_titlebar, set_program_icon
 from theme import APP_BG, BORDER, DIALOG_PADDING, HOVER_BG, PANEL_BG, SECONDARY_BG, TEXT, fit_result_name
@@ -76,11 +77,12 @@ class QueueWindow:
         self.list.tag_configure('odd', background=SECONDARY_BG)
         self.list.tag_configure('even', background=HOVER_BG)
         self.cell_font = font.Font(root=self.list, font=ttk.Style(self.list).lookup('Queue.Treeview','font'))
-        status_width = max(100, self.cell_font.measure(tr('Abbruch läuft …')) + 12)
-        for key, label, width in [('state', 'Status', status_width), ('count', 'Bilder', 80),
-                                  ('model', 'Modell', 170), ('prompt', 'Prompt', 280)]:
+        px = pixels(self.window)
+        status_width = max(px(100), self.cell_font.measure(tr('Abbruch läuft …')) + px(12))
+        for key, label, width in [('state', 'Status', status_width), ('count', 'Bilder', px(80)),
+                                  ('model', 'Modell', px(170)), ('prompt', 'Prompt', px(280))]:
             self.list.heading(key, text=tr(label))
-            self.list.column(key, width=width, stretch=key == 'prompt', minwidth=60)
+            self.list.column(key, width=width, stretch=key == 'prompt', minwidth=px(60))
         self.list.grid(row=0, column=0, sticky='nsew')
         self.list.bind('<Delete>', self.remove_selected)
         modifier = 'Command' if self.window.tk.call('tk', 'windowingsystem') == 'aqua' else 'Control'

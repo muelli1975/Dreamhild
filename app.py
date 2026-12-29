@@ -1,5 +1,6 @@
 """Dreamhild – portable Windows front end."""
 import ui_standard as ui
+import windows_dpi
 from dialog_buttons import DialogButton
 import download_view
 from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
@@ -139,6 +140,8 @@ class ResultCombobox(ttk.Combobox):
 class App:
     def __init__(self, win):
         self.win=win
+        windows_dpi.sync_dpi(win)
+        px = windows_dpi.pixels(win)
         ui.install(win, starts=("Append.Input.TButton",))
         self.settings=load_json(ROOT/'settings.json',{})
         if not isinstance(self.settings,dict):
@@ -202,10 +205,10 @@ class App:
         self.after_work = None
         self.play_on_finish = False
         self.win.title(f'Dreamhild – {VERSION}')
-        width = min(1280, win.winfo_screenwidth() - 40)
-        height = min(860, win.winfo_screenheight() - 95)
+        width = min(px(1280), win.winfo_screenwidth() - px(40))
+        height = min(px(860), win.winfo_screenheight() - px(95))
         self.win.geometry(f'{width}x{height}')
-        self.win.minsize(min(MIN_WINDOW_WIDTH, width), min(480, height))
+        self.win.minsize(min(px(MIN_WINDOW_WIDTH), width), min(px(480), height))
         self.win.configure(bg=BG)
         if sys.platform=='win32': self.win.iconbitmap(default=str(RES/'assets/dreamhild.ico'))
         elif win.tk.call('tk', 'windowingsystem') == 'x11':
@@ -213,6 +216,7 @@ class App:
                 self._program_icon = ImageTk.PhotoImage(source, master=win)
             win.iconphoto(True, self._program_icon)
         apply_theme(win)
+        windows_dpi.scale_controls(win)
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
         self.summary=tk.StringVar()
@@ -249,7 +253,7 @@ class App:
         win.bind('<Prior>', lambda event: self.browse(event,-1))
         win.bind('<Next>', lambda event: self.browse(event,1))
         win.bind('<F1>', lambda _: self.help())
-        compact = min(win.maxsize()[1], win.winfo_screenheight()) < 860
+        compact = min(win.maxsize()[1], win.winfo_screenheight()) < px(860)
         header = tk.Frame(win, bg=BG, padx=18, pady=2 if compact else 4)
         header.pack(fill='x')
         header.columnconfigure(1, weight=1)
@@ -261,7 +265,7 @@ class App:
                                  font=ui.heading_font(win, subtitle=True), pady=0)
         self.subtitle.pack(anchor='w')
         # RestoRenate header sizing is local to these three menu buttons.
-        ttk.Style(win).configure('Header.TMenubutton', padding=(9, 5))
+        ttk.Style(win).configure('Header.TMenubutton', padding=(px(9), px(5)))
         self.profilebox=ttk.Menubutton(header,text='Presets',style='Header.TMenubutton')
         self.profilebox.grid(row=0,column=3,padx=(0,4))
         options=dict(tearoff=False,background=SECONDARY_BG,foreground=TEXT,
@@ -298,8 +302,8 @@ class App:
         footer_padding = (3, 3) if compact else (9, 8)
         footer.pack(side='bottom', fill='x', padx=14, pady=footer_padding)
         footer.columnconfigure(1, weight=1)
-        footer.columnconfigure(0, minsize=112 + 8)
-        footer.rowconfigure(0, minsize=28)
+        footer.columnconfigure(0, minsize=px(112) + 8)
+        footer.rowconfigure(0, minsize=px(28))
         button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(
             row=0, column=0, padx=(0, 8), sticky='nsew')
         tk.Label(footer, textvariable=self.footer_status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
@@ -320,7 +324,7 @@ class App:
             tk.Frame(sidebar, bg=BORDER, height=1, bd=0).grid(
                 row=row, column=0, columnspan=2, sticky='ew')
         sidebar.columnconfigure(0, weight=1)
-        scroll = tk.Canvas(sidebar, highlightthickness=0, background=PANEL, width=330, height=150)
+        scroll = tk.Canvas(sidebar, highlightthickness=0, background=PANEL, width=px(330), height=px(150))
         scroll.grid(row=1,column=0,sticky='nsew')
         bar = ttk.Scrollbar(sidebar, orient='vertical', command=scroll.yview)
         # Keep the preview width fixed when the scaling fields trigger scrolling.
@@ -333,9 +337,9 @@ class App:
         menu_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TMenubutton', 'font'))
         label_font = font.nametofont('TkDefaultFont')
         label_width = max(label_font.measure(v) for v in ('Varianten pro Bild', 'Variations per image', 'Ausgabe-Upscaler', 'Output upscaler')) + 8
-        menu_width = max(menu_font.measure(v) for v in MODELS.values()) + 32
-        scaler_width = max(menu_font.measure(v) for v in UPSCALERS.values()) + 32
-        form.columnconfigure(0, weight=1, minsize=max(350, menu_width, label_width + scaler_width))
+        menu_width = max(menu_font.measure(v) for v in MODELS.values()) + px(32)
+        scaler_width = max(menu_font.measure(v) for v in UPSCALERS.values()) + px(32)
+        form.columnconfigure(0, weight=1, minsize=max(px(350), menu_width, label_width + scaler_width))
         form.rowconfigure(3,weight=1)
         window = scroll.create_window(0,0,window=form,anchor='nw')
 
@@ -730,9 +734,9 @@ class App:
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
                           image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
-            minimum = min(max(MIN_WINDOW_WIDTH, required), win.winfo_screenwidth() - 40)
+            minimum = min(max(px(MIN_WINDOW_WIDTH), required), win.winfo_screenwidth() - px(40))
             if minimum != win.minsize()[0]:
-                win.minsize(minimum, min(480, height))
+                win.minsize(minimum, min(px(480), height))
 
         for section in (sidebar, self.look_controls.frame, self.look_controls.settings, self.look_controls.toggles):
             section.bind('<Configure>', fit_minimum_width, add='+')
@@ -749,9 +753,9 @@ class App:
         fixed = (header.winfo_reqheight() + footer.winfo_reqheight() + sum(footer_padding)
                  + sidebar.winfo_reqheight() - scroll.winfo_reqheight())
         required = fixed + form.winfo_reqheight() + full - current + 4
-        height = min(max(height, required), win.winfo_screenheight() - 95)
+        height = min(max(height, required), win.winfo_screenheight() - px(95))
         self.win.geometry(f'{width}x{height}')
-        ui.fit_window(win, width, max(height, required), (MIN_WINDOW_WIDTH, 480))
+        ui.fit_window(win, width, max(height, required), (px(MIN_WINDOW_WIDTH), px(480)))
         win.after_idle(fit_minimum_width)
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
@@ -2748,6 +2752,7 @@ class App:
         self.win.destroy()
 
 def main():
+    windows_dpi.enable_dpi()
     win=tk.Tk()
     win.withdraw()
     if sys.platform.startswith("linux"):
