@@ -1,0 +1,150 @@
+name: Dreamhild 1.3 · Linux and macOS package tests
+'on':
+  push:
+    branches:
+    - development/1.3
+    paths:
+    - .github/workflows/unix-test.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+jobs:
+  native:
+    if: contains(github.event.head_commit.message, '[unix-test]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - os: ubuntu-24.04
+          filename: Dreamhild_1.3_Linux_x64.tar.gz
+          compute: cpu
+        - os: macos-15
+          filename: Dreamhild_1.3_macOS_AppleSilicon.zip
+          compute: mps
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      ARCHIVE: ${{ matrix.filename }}
+      COMPUTE: ${{ matrix.compute }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: df4d203c9a86a6775cf7b68a4c8675d44efb97d8
+        persist-credentials: false
+    - name: Set the development version in the temporary macOS bundle template
+      shell: bash
+      run: |-
+        plutil -replace CFBundleShortVersionString -string 1.3 scripts/macos/Info.plist
+        plutil -replace CFBundleVersion -string 1.3 scripts/macos/Info.plist
+      if: runner.os == 'macOS'
+    - name: Install virtual display for Ubuntu
+      if: runner.os == 'Linux'
+      run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1
+    - name: Build native portable package
+      run: bash scripts/package_unix.sh "$PWD/package/Dreamhild"
+    - name: Archive and extract into a fresh path with spaces
+      run: |
+        set -eu
+        mkdir -p dist extracted
+        if [[ $RUNNER_OS == Linux ]]; then
+          tar -C package -czf "dist/$ARCHIVE" Dreamhild
+          tar -C extracted -xzf "dist/$ARCHIVE"
+        else
+          ditto -c -k --keepParent package/Dreamhild "dist/$ARCHIVE"
+          ditto -x -k "dist/$ARCHIVE" extracted
+          codesign --verify --strict extracted/Dreamhild/Dreamhild.app
+        fi
+        rm -rf package/Dreamhild
+        mv extracted/Dreamhild 'extracted/Dreamhild portable'
+        (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+        root="$PWD/extracted/Dreamhild portable"
+        echo "PACKAGE=$root" >> "$GITHUB_ENV"
+        cmp app.py "$root/_internal/app.py"
+        cmp LICENSE "$root/LICENSE"
+        while IFS= read -r -d '' file; do
+          cmp "$file" "$root/_internal/$file"
+        done < <(find notices -type f -print0)
+        test -s "$root/_internal/notices/runtime/INDEX.md"
+        test -s "$root/_internal/vendor/ComfyUI/LICENSE"
+        test -s "$root/_internal/notices/llama.cpp-LICENSE.txt"
+        test "$(find "$root/models/upscale_models" -type f | wc -l)" -eq 21
+        test ! -e "$root/presets" && test ! -e "$root/prompts"
+    - name: Verify the packaged Hires nodes and platform version
+      run: |
+        test -f "$PACKAGE/_internal/vendor/hires/ComfyUI_UltimateSDUpscale/usdu_nodes.py"
+        if [[ $RUNNER_OS == macOS ]]; then
+          test "$(plutil -extract CFBundleShortVersionString raw "$PACKAGE/Dreamhild.app/Contents/Info.plist")" = 1.3
+        fi
+    - name: Launch the extracted application and check its controls
+      timeout-minutes: 5
+      run: |
+        if [[ $RUNNER_OS == Linux ]]; then
+          xvfb-run -a "$PACKAGE/Start.sh" --smoke-test
+        else
+          "$PACKAGE/Dreamhild.app/Contents/MacOS/Dreamhild" --smoke-test
+        fi
+        test "$(cat "$PACKAGE/work/smoke-ok")" = 1.3
+    - name: Collect the exact archive and record its checksum
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        packages=(dist/"$ARCHIVE")
+        test "${#packages[@]}" -eq 1
+        archive="${packages[0]}"
+        test -s "$archive"
+        mkdir unix-test
+        ln "$archive" unix-test/
+        git rev-parse HEAD > unix-test/SOURCE.txt
+        (cd unix-test && shasum -a 256 "$(basename "$archive")" > SHA256SUMS.txt)
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) target=linux ;;
+          macOS-ARM64) target=arm ;;
+          macOS-X64) target=intel ;;
+          *) exit 1 ;;
+        esac
+        echo "target=$target" >> "$GITHUB_OUTPUT"
+      id: package
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Dreamhild-1.3-${{ runner.os }}-${{ runner.arch }}-Test
+        path: unix-test/
+        retention-days: 14
+        if-no-files-found: error
+        compression-level: 0
+    - name: Stage only the test archive
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@036a8de4efd77908fcf70d3ac021e97b9c765d59
+      id: stage
+      with:
+        mode: stage
+        app: Dreamhild
+        packages: unix-test
+        roots: unix-test
+    - name: Clear staging links before unpacking
+      shell: bash
+      run: rm -r unix-test
+    - name: Observe first launch and restart on the native desktop
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@036a8de4efd77908fcf70d3ac021e97b9c765d59
+      with:
+        mode: native
+        app: Dreamhild
+        target: ${{ steps.package.outputs.target }}
+        sha256: ${{ steps.stage.outputs.sha256 }}
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: Dreamhild-1.3-${{ runner.os }}-${{ runner.arch }}-Desktop
+        path: desktop-evidence/
+        retention-days: 14
+        if-no-files-found: warn
+    - name: Test source contracts with the packaged interpreter
+      run: |
+        gui=()
+        if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a -s "-screen 0 2560x1600x24"); fi
+        "${gui[@]}" "$PACKAGE"/runtime/python/bin/python3.12 -m unittest discover -s tests -q
+        "${gui[@]}" "$PACKAGE"/runtime/python/bin/python3.12 tests/test_download_summary.py
