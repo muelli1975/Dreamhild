@@ -2,6 +2,7 @@
 from language import tr
 import tkinter as tk
 from tkinter import font, ttk
+import ui_standard
 
 
 
@@ -221,8 +222,7 @@ def apply_theme(window):
             yield ('Menubutton.label' if name.endswith('textarea') else name), options
     style.layout('Target.TCombobox', list(menu_layout(style.layout('TCombobox'))))
     style.configure('Target.TCombobox', anchor='w', font='TkTextFont')
-    style.configure('TScrollbar', background=BORDER, troughcolor=SECONDARY_BG, arrowcolor=MUTED)
-    style.map('TScrollbar', background=[('active', HOVER_BG)])
+    ui_standard.control_colors(style, numbers=True)
     window.option_add('*TCombobox*Listbox.background', SECONDARY_BG)
     window.option_add('*TCombobox*Listbox.foreground', TEXT)
     window.option_add('*TCombobox*Listbox.selectBackground', HOVER_BG)

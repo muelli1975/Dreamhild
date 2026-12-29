@@ -364,8 +364,11 @@ class App:
 
         def scroll_sidebar(event):
             if str(event.widget).startswith(str(form)) and bar.winfo_ismapped() and event.widget.winfo_class() != 'Text':
-                scroll.yview_scroll(-1 if event.delta > 0 else 1, 'units')
+                scroll.yview_scroll(-1 if event.num == 4 or event.delta > 0 else 1, 'units')
         win.bind('<MouseWheel>', scroll_sidebar, add='+')
+        if win.tk.call("tk", "windowingsystem") == "x11":
+            for seq in ("<Button-4>", "<Button-5>"):
+                win.bind(seq, lambda e: scroll_sidebar(e) if isinstance(e.widget, ttk.Spinbox) else None, add="+")
 
         def reveal_focus(event):
             widget = event.widget
