@@ -250,13 +250,16 @@ class App:
         win.bind('<Next>', lambda event: self.browse(event,1))
         win.bind('<F1>', lambda _: self.help())
         compact = min(win.maxsize()[1], win.winfo_screenheight()) < 860
-        header = tk.Frame(win, bg=BG, padx=18, pady=5 if compact else 10)
+        header = tk.Frame(win, bg=BG, padx=18, pady=2 if compact else 4)
         header.pack(fill='x')
         header.columnconfigure(1, weight=1)
-        tk.Label(header, text='Dreamhild', bg=BG, fg=GOLD_LIGHT,
-                 font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
-        self.subtitle = tk.Label(header, text=tr('Bildgenerierung'), bg=BG, fg=MUTED)
-        self.subtitle.grid(row=0, column=1, sticky='w', padx=12, pady=(6,0))
+        brand = tk.Frame(header, bg=BG)
+        brand.grid(row=0, column=0, sticky='w')
+        tk.Label(brand, text='Dreamhild', bg=BG, fg=GOLD_LIGHT,
+                 font=ui.heading_font(win), pady=0).pack(anchor='w')
+        self.subtitle = tk.Label(brand, text=tr('Bildgenerierung'), bg=BG, fg=MUTED,
+                                 font=ui.heading_font(win, subtitle=True), pady=0)
+        self.subtitle.pack(anchor='w')
         # RestoRenate header sizing is local to these three menu buttons.
         ttk.Style(win).configure('Header.TMenubutton', padding=(9, 5))
         self.profilebox=ttk.Menubutton(header,text='Presets',style='Header.TMenubutton')

@@ -162,7 +162,7 @@ def apply_theme(window):
     ctk.set_appearance_mode('dark')
     style = ttk.Style(window)
     style.theme_use('clam')
-    style.configure('.', background=APP_BG, foreground=TEXT, font=('Segoe UI', 10),
+    style.configure('.', background=APP_BG, foreground=TEXT, font='TkDefaultFont',
                     bordercolor=BORDER, darkcolor=BORDER, lightcolor=BORDER)
     style.configure('TButton', background=SECONDARY_BG, foreground=TEXT, padding=(9, 5), focusthickness=1,
                     focuscolor=GOLD_LIGHT)
