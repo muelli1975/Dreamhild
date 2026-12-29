@@ -201,7 +201,7 @@ class App:
         self.base_image = self.variant_image = None
         self.after_work = None
         self.play_on_finish = False
-        self.win.title('Dreamhild '+VERSION)
+        self.win.title(f'Dreamhild – {VERSION}')
         width = min(1280, win.winfo_screenwidth() - 40)
         height = min(860, win.winfo_screenheight() - 95)
         self.win.geometry(f'{width}x{height}')
