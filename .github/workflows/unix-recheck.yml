@@ -31,7 +31,7 @@ jobs:
         (cd dist && sha256sum -c SHA256SUMS.txt)
         test "$(cat dist/SOURCE.txt)" = "$(git rev-parse HEAD)"
         sudo apt-get update -qq
-        sudo apt-get install -y xvfb xauth libgl1
+        sudo apt-get install -y xvfb xauth libgl1 xdotool
       shell: bash
     - name: Use real style names in the two headless button doubles
       run: |-
@@ -47,17 +47,75 @@ jobs:
          s=p.read_text()
          assert old in s
          p.write_text(s.replace(old,new+'\n'+old,1))
+        from pathlib import Path
+        p=Path('tests/test_download_summary.py')
+        s=p.read_text()
+        old="                            accept, cancel = actions.winfo_children()"
+        assert s.count(old)==1
+        p.write_text(s.replace(old,'''                            dialog.update()
+                                    cancel = dialog.initial_focus
+                                    accept, = [w for w in actions.winfo_children() if w is not cancel]
+                                    self.assertEqual(cancel.cget('text'), 'Abbrechen' if lang == 'de' else 'Cancel')
+                                    self.assertIs(cancel.tk_focusNext(),accept)
+                                    self.assertIs(accept.tk_focusPrev(),cancel)
+                                    self.assertIsInstance(accept,ttk.Button)'''))
         p=Path('tests/test_ui_standard.py')
         s=p.read_text()
-        needle='                box.event_generate(sequence, **kw)'
-        assert s.count(needle)==1
-        p.write_text(s.replace(needle,'''                print("Wheel",root.tk.call("info","patchlevel"),box.bind_class("TSpinbox","<<Increment>>"),sequence,focus,root.focus_get(),disabled,value,flush=True)
-        '''+needle))
+        old='                box.event_generate(sequence, **kw)'
+        assert s.count(old)==1
+        p.write_text(s.replace(old,"""                if sequence in ('<Button-4>', '<Button-5>'):
+                            import subprocess
+                            subprocess.run(['xdotool','mousemove',str(box.winfo_rootx()+14),str(box.winfo_rooty()+8)],check=True)
+                            root.update()
+                            subprocess.run(['xdotool','click',sequence[-2]],check=True)
+                        else:
+                            box.event_generate(sequence, **kw)"""))
         PYTHON
       shell: bash
     - name: Check extracted download dialogs
-      run: xvfb-run -a "$PACKAGE/runtime/python/bin/python3.12" tests/test_download_summary.py
+      run: xvfb-run -a "$PACKAGE/runtime/python/bin/python3.12" -c 'import sys,runpy;sys.path.insert(0,sys.argv[1]);import download_view; assert runpy.run_path("tests/test_download_summary.py")["check_dialogs"](download_view)'
+        "$PACKAGE/_internal"
       shell: bash
+    - name: Exercise both wheel directions via XTest on the packaged adapter
+      if: always()
+      run: |-
+        xvfb-run -a "$PACKAGE/runtime/python/bin/python3.12" - <<'PYTHON'
+        import os,subprocess,sys,tkinter as tk
+        from tkinter import ttk
+        from pathlib import Path
+        sys.path.insert(0,str(Path(os.environ["PACKAGE"])/"_internal"))
+        import ui_standard as ui
+        root=tk.Tk()
+        ui.install(root)
+        ui.control_colors(ttk.Style(root),numbers=True)
+        box=ttk.Spinbox(root,from_=1,to=100)
+        box.pack()
+        root.update()
+        out=[]
+        print("Tk",root.tk.call('info','patchlevel'),ui.__file__)
+        for sequence in ['<MouseWheel>','<Button-4>','<Button-5>']:
+         root.bind(sequence,lambda event:out.append((event.num,event.delta)))
+        subprocess.run(['xdotool','mousemove',str(box.winfo_rootx()+15),str(box.winfo_rooty()+8)],check=True)
+        root.update()
+        fail=[]
+        for num,delta in [(4,1),(5,-1)]:
+         for focus,disabled,value in [(root,False,5),(box,False,5),(box,False,100),(box,False,1),(box,True,5)]:
+            box.state(['!disabled'])
+            box.set(value)
+            focus.focus_force()
+            root.update()
+            assert root.focus_get() is focus
+            if disabled:box.state(['disabled'])
+            out.clear()
+            subprocess.run(['xdotool','click',str(num)],check=True)
+            root.update()
+            consume=focus is box and not disabled
+            expected=max(1,min(100,value+delta)) if consume else value
+            print('X11',num,focus,disabled,value,box.get(),out,flush=True)
+            if int(box.get())!=expected or len(out)!=int(not consume):fail.append((num,str(focus),disabled,value,box.get(),list(out)))
+        assert not fail,fail
+        root.destroy()
+        PYTHON
     - name: Run all regression tests with the original package interpreter
       run: xvfb-run -a -s "-screen 0 2560x1600x24" "$PACKAGE/runtime/python/bin/python3.12" -m unittest discover -s tests -q
       shell: bash
