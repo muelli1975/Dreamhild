@@ -22,7 +22,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(set(g),visited)
 
     def test_z_image_base_and_regular_upscale(self):
-        from dreamhild_workflows import Z_SIZES, Z_MODELS, PROCEDURES, methods_for
+        from dreamhild_workflows import sizes_for, Z_MODELS, PROCEDURES, methods_for
         for model in Z_MODELS:
             files = dict(z_model='model', z_text='text', z_vae='vae')
             base = base_graph(dict(RECIPE,model=model), files)
@@ -34,7 +34,7 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(base['4']['class_type'], 'ConditioningZeroOut')
             self.assertEqual(base['6']['inputs']['model'], ['10',0])
             self.assertEqual(methods_for(model), PROCEDURES[:2])
-            for w,h in Z_SIZES:
+            for w,h in sizes_for(model):
                 recipe = dict(RECIPE,model=model,width=w,height=h)
                 for up,expected in [('esrplus','2x'),('ultra',FILES['ultra'])]:
                     graph = output_graph(recipe,'saved.png',dict(FILES,esrplus2='2x',esrplus4='4x'),
@@ -150,7 +150,8 @@ class Workflows(unittest.TestCase):
     def test_flux_base_sizes(self):
         from dreamhild_workflows import sizes_for
         sizes = sizes_for('flux')
-        self.assertEqual(sizes[0], (1536, 1024))
+        self.assertEqual(sizes[0], (1248, 832))
+        self.assertIn((1536, 1024), sizes)
         self.assertIn((1024, 1536), sizes)
         files = dict(flux_model='flux', flux_text='qwen', flux_vae='vae')
         for width, height in sizes:
@@ -287,7 +288,7 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(graph['13']['inputs']['cfg'],1.0)
             elif key == 'schnell':
                 self.assertEqual(graph['1'], dict(class_type='UNETLoader', inputs=dict(unet_name='flux', weight_dtype='default')))
-                self.assertEqual(sizes_for(key)[0], (1536, 1024))
+                self.assertEqual(sizes_for(key)[0], (1248, 832))
                 params = graph['6']['inputs']
                 self.assertEqual((params['steps'],params['cfg'],params['sampler_name'],params['scheduler'],params['denoise']),
                                  (4,1,'euler','simple',1))

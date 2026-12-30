@@ -107,12 +107,32 @@ SD15_ULTIMATE_TILE = 512
 SD15_SIZES = [(768,512), (512,768), (512,512), (640,512), (512,640), (768,576), (576,768), (768,432), (432,768)]
 # Selection order: 3:2 first (model default pair), square, then other ratios
 # from narrower to wider. Each supported landscape/portrait pair stays together.
-Z_SIZES = [(1536,1024), (1024,1536), (1216,832), (832,1216), (1248,832), (832,1248),
-           (1024,1024), (1152,896), (896,1152), (1152,864), (864,1152),
-           (1280,720), (720,1280), (1344,768), (768,1344), (1920,1088), (1088,1920),
-           (1344,576), (576,1344)]
-FLUX_SIZES = [(1536,1024), (1024,1536), (1248,832), (832,1248), (1024,1024),
+PERFECT_SIZES = [*SIZES[:2], (1440,960), (960,1440), (1536,1024), (1024,1536), *SIZES[2:]]
+FLUX_SIZES = [(1248,832), (832,1248), (1536,1024), (1024,1536), (1024,1024),
               (1280,720), (720,1280)]
+
+
+def _z_sizes(key):
+    sizes = [(1536,1024), (1024,1536), (1216,832), (832,1216), (1248,832), (832,1248),
+             (1024,1024)]
+    if key != 'zanime':
+        sizes.append((1280,1280))
+    sizes.extend([(1152,896), (896,1152)])
+    if key == 'beyond':
+        sizes.extend([(1440,1120), (1120,1440)])
+    sizes.extend([(1152,864), (864,1152)])
+    if key != 'zanime':
+        sizes.extend([(1472,1104), (1104,1472)])
+    sizes.extend([(1280,720), (720,1280), (1344,768), (768,1344)])
+    if key != 'zanime':
+        sizes.extend([(1536,864), (864,1536)])
+    sizes.extend([(1920,1088), (1088,1920), (1344,576), (576,1344)])
+    if key == 'beyond':
+        sizes.extend([(1680,720), (720,1680)])
+    return sizes
+
+
+Z_SIZES = {key: _z_sizes(key) for key in Z_MODELS}
 # Steps, CFG, sampler, scheduler and denoise for each ordinary image pass.
 BASE = {
     'dreamxl': (30,8,'dpmpp_2s_ancestral','normal',1),
@@ -148,7 +168,9 @@ def sizes_for(key):
     """The first size is the family default and fallback for incompatible sizes."""
     if key in NEW_SIZES: return NEW_SIZES[key]
     if key in FLUX_MODELS: return FLUX_SIZES
-    return SD15_SIZES if key in SD15 else Z_SIZES if key in Z_MODELS else SIZES
+    if key == 'perfect': return PERFECT_SIZES
+    if key in Z_SIZES: return Z_SIZES[key]
+    return SD15_SIZES if key in SD15 else SIZES
 
 def methods_for(key):
     if key in BASE_AND_SCALE_ONLY:

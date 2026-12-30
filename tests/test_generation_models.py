@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 from threading import Event
 
-from app import App
+from app import App, SIZE_LABELS
 from dreamhild_workflows import ULTIMATE, MODELS, methods_for, PROCEDURES, sizes_for, base_graph
 from generation_models import NEW_MODELS, NEW_ROLES
 from preload_models import IMAGE_GROUPS
@@ -106,7 +106,7 @@ class GenerationModels(TestCase):
             'ponyultra': (1216, 832),
             'dream': (768, 512), 'photon': (768, 512), 'rev': (768, 512),
             'cyber': (768, 512), 'z': (1536, 1024), 'zanime': (1536, 1024), 'beyond': (1536, 1024),
-            'flux': (1536, 1024), 'schnell': (1536, 1024), 'flux3': (1248, 832),
+            'flux': (1248, 832), 'schnell': (1248, 832), 'flux3': (1248, 832),
             'qwen2512': (1584, 1056), 'anima': (1248, 832), 'realanima': (1248, 832),
         }
         self.assertEqual(set(expected), set(MODELS))
@@ -136,6 +136,17 @@ class GenerationModels(TestCase):
                         self.assertEqual(app.format.get(), '{} × {}'.format(*expected))
                         self.assertEqual(app.size_explicit, retain)
 
+    def test_flux_restore_automatic_size_manual_choice_and_preset(self):
+        for key in ('flux', 'schnell'):
+            for explicit in (False, True, None):
+                with self.subTest(model=key, size_explicit=explicit):
+                    app = Mock(prompt_model=key, available_models=MODELS, available_upscalers={})
+                    app.model.get.return_value = MODELS[key]
+                    app.format.set.side_effect = lambda value: setattr(app.format.get, 'return_value', value)
+                    App.restore(app, {'model': MODELS[key], 'size': '1536 × 1024'}, size_explicit=explicit)
+                    self.assertEqual(app.format.get(), '1248 × 832' if explicit is False else '1536 × 1024')
+                    self.assertEqual(app.size_explicit, explicit is not False)
+
     def test_graph_and_metadata_each_supported_size(self):
         expected={'flux3':(16,'flux3','EmptyFlux2LatentImage'),
                   'qwen2512':(8,'qwen_image','EmptySD3LatentImage'),
@@ -163,7 +174,7 @@ class GenerationModels(TestCase):
                         self.assertEqual(graph['13']['inputs']['value'],recipe['positive'])
 
     def test_exact_supported_format_order_for_every_family(self):
-        # Independent literal fixtures: existing sizes preserved, only reordered.
+        # Check each complete list independently of the workflow definitions.
         sdxl = [(1216,832),(832,1216),(1024,1024),(1152,896),(896,1152),
                 (1344,768),(768,1344),(1536,640),(640,1536)]
         sd15 = [(768,512),(512,768),(512,512),(640,512),(512,640),
@@ -172,17 +183,23 @@ class GenerationModels(TestCase):
              (1024,1024),(1152,896),(896,1152),(1152,864),(864,1152),
              (1280,720),(720,1280),(1344,768),(768,1344),(1920,1088),(1088,1920),
              (1344,576),(576,1344)]
-        flux = [(1536,1024),(1024,1536),(1248,832),(832,1248),(1024,1024),(1280,720),(720,1280)]
+        z_turbo = [*z[:7],(1280,1280),*z[7:11],(1472,1104),(1104,1472),
+                   *z[11:15],(1536,864),(864,1536),*z[15:]]
+        beyond = [*z_turbo[:10],(1440,1120),(1120,1440),*z_turbo[10:],(1680,720),(720,1680)]
+        perfect = [*sdxl[:2],(1440,960),(960,1440),(1536,1024),(1024,1536),*sdxl[2:]]
+        flux = [(1248,832),(832,1248),(1536,1024),(1024,1536),(1024,1024),(1280,720),(720,1280)]
         one_mp = [(1248,832),(832,1248),(1024,1024),(1184,880),(880,1184),
-                  (1360,768),(768,1360),(1568,672)]
+                  (1360,768),(768,1360),(1568,672),(672,1568)]
         qwen = [(1584,1056),(1056,1584),(1328,1328),(1472,1104),(1104,1472),(1664,928),(928,1664)]
         families = {'SDXL':sdxl, 'Illustrious':sdxl,'Pony':sdxl,'SD 1.5':sd15,
                     'Z-Image':z,'FLUX':flux,'Qwen-Image':qwen,'Anima':one_mp}
+        overrides = {'z':z_turbo, 'beyond':beyond, 'perfect':perfect, 'flux3':one_mp}
         for family,keys in IMAGE_GROUPS:
             for key in keys:
                 with self.subTest(model=key):
-                    expected = one_mp if key=='flux3' else families[family]
+                    expected = overrides.get(key, families[family])
                     self.assertEqual(sizes_for(key),expected)
+                    self.assertTrue(all(f'{w} × {h}' in SIZE_LABELS for w,h in expected))
                     self.assertEqual(len(expected),len(set(expected)))
                     alignment = 8 if family=='SD 1.5' else 16
                     self.assertTrue(all(w%alignment==0 and h%alignment==0 for w,h in expected))

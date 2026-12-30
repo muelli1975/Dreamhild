@@ -36,9 +36,9 @@ from prompt_assistant import PromptAssistant
 from selection_menu import HeadingMenu, SelectionMenu
 from fooocus_styles import StyleDialog
 from model_hints import ModelHints
-from generation_models import NEW_SIZES, NEW_ROLES
+from generation_models import NEW_ROLES
 from upscalers import GROUPS as UPSCALE_GROUPS
-from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, FLUX_SIZES, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, enlarges, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
+from dreamhild_workflows import GLASSES_MODELS, use_glasses, ORIGINAL_HIRES, METHOD_NAMES, Z_MODELS, DISTILLED, TURBO_BASE, SD15_HIRES, SD15_PIXEL, SD15_LATENT, WORK_SIZE, output_size, enlarges, output_scaler, LCM_BASE, LCM_METHODS, LCM_HIRES, LCM_REFINE_STEPS, ordinary_method
 from prompt_snippets import CATALOG as SNIPPETS, insert_snippet
 from preset_files import change_file, invalid_preset_field, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, custom_labels, preset_key,
@@ -49,7 +49,7 @@ from storage import NVIDIA, AMD, CPU, COMPUTE_DEVICES, RUNTIMES, DEFAULT_COMPUTE
 from platform_runtime import supported_models, supported_upscalers
 from embeddings import EmbeddingPicker, active as active_embeddings
 from storage import VERSION, ROOT, RES, CAT, Store, Cancelled, check, exclusive, runtime_ready, available_path, load_json, write_json
-from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DETAIL_MODELS, LATENT, LATENT_METHODS, LATENT_TWO_PASS, TURBO, SD15_SIZES, Z_SIZES, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, SIZES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
+from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DETAIL_MODELS, LATENT, LATENT_METHODS, LATENT_TWO_PASS, TURBO, sizes_for, methods_for, method_groups, MODELS, UPSCALERS, PROCEDURES, base_graph, output_graph, target_size, hires_size, HIRES_SIZES, uses_upscaler
 
 MIN_WINDOW_WIDTH = 950
 SERIES_PREVIEW_SECONDS = 2.0
@@ -73,7 +73,7 @@ def size_label(width, height):
     return f'{width} × {height} ({label})'
 
 
-SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for w, h in (*SIZES, *SD15_SIZES, *Z_SIZES, *FLUX_SIZES, *(size for formats in NEW_SIZES.values() for size in formats))}
+SIZE_LABELS = {f'{w} × {h}': size_label(w, h) for key in MODELS for w, h in sizes_for(key)}
 
 def identity(labels, value):
     return next(k for k,v in labels.items() if v==value)
@@ -1125,6 +1125,8 @@ class App:
         self.prompt_model=identity(MODELS,self.model.get())
         if d.get('size') in SIZE_LABELS:
             default = '{} × {}'.format(*sizes_for(self.prompt_model)[0])
+            if size_explicit is False and self.prompt_model in ('flux', 'schnell'):
+                self.format.set(default)
             self.size_explicit = bool(size_explicit) if size_explicit is not None else self.format.get() != default
         elif previous != self.prompt_model:
             self.switch_model_size(previous, self.prompt_model)
