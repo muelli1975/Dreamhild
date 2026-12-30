@@ -130,6 +130,7 @@ class RenderUpscalerSelection(unittest.TestCase):
                       'size_row', 'summary', 'apply', 'inactive_output', 'seed_button',
                       'zoom_button', 'fit_button', 'win', 'history', 'prev_button', 'next_button'):
             setattr(ui, field, Mock())
+        ui.start.cget.return_value = 'Start04.Input.Primary.TButton'
         ui.size_menu.choices = {}
         ui.results = []
         ui.preview_selection = None
