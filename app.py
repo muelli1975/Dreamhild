@@ -259,11 +259,12 @@ class App:
         header.columnconfigure(1, weight=1)
         brand = tk.Frame(header, bg=BG)
         brand.grid(row=0, column=0, sticky='w')
-        tk.Label(brand, text='Dreamhild', bg=BG, fg=GOLD_LIGHT,
-                 font=ui.heading_font(win), pady=0).pack(anchor='w')
+        title = tk.Label(brand, text='Dreamhild', bg=BG, fg=GOLD_LIGHT,
+                         font=ui.heading_font(win), pady=0)
+        title.grid(row=0, column=0, sticky='w')
         self.subtitle = tk.Label(brand, text=tr('Bildgenerierung'), bg=BG, fg=MUTED,
                                  font=ui.heading_font(win, subtitle=True), pady=0)
-        self.subtitle.pack(anchor='w')
+        self.subtitle.grid(row=0, column=1, sticky='w', padx=(px(12), 0), pady=(px(8), 0))
         # RestoRenate header sizing is local to these three menu buttons.
         ttk.Style(win).configure('Header.TMenubutton', padding=(px(9), px(5)))
         self.profilebox=ttk.Menubutton(header,text='Presets',style='Header.TMenubutton')
@@ -297,6 +298,30 @@ class App:
             language_menu.add_command(label=name, command=lambda code=code: self.change_language(code))
         self.language_button.configure(menu=language_menu)
         self.language_button.grid(row=0, column=4, padx=(0,4))
+
+        # Reserve both languages and the longest device label, including restart.
+        # Only a width change may move the description to the second row.
+        def fit_heading(event):
+            subtitle = self.subtitle
+            subtitle_font = font.Font(root=header, font=subtitle.cget('font'))
+            device = self.compute_button
+            style = device.cget('style') or 'TMenubutton'
+            face = font.Font(root=header, font=ttk.Style(header).lookup(style, 'font') or 'TkDefaultFont')
+            device_width = device.winfo_reqwidth() + max(
+                0, face.measure('Berechnung · AMD (ROCm) · experimentell ↻')
+                - face.measure(str(device.cget('text'))))
+            label = 'Bildgenerierung'
+            description = max(subtitle_font.measure(s) for s in (label, ENGLISH[label]))
+            required = (2 * int(header.cget('padx')) + title.winfo_reqwidth()
+                        + px(24) + description + 4 + device_width + self.profilebox.winfo_reqwidth()
+                        + self.language_button.winfo_reqwidth() + 12)
+            stacked = event.width < required
+            if stacked != bool(int(subtitle.grid_info()['row'])):
+                subtitle.grid_configure(row=int(stacked), column=0 if stacked else 1,
+                                        padx=(0 if stacked else px(12), 0),
+                                        pady=(0 if stacked else px(8), 0))
+
+        header.bind('<Configure>', fit_heading, add='+')
         self.controls.append((self.language_button, 'normal'))
         footer = tk.Frame(win, bg=PANEL, padx=12, pady=3 if compact else 7)
         footer_padding = (3, 3) if compact else (9, 8)
