@@ -99,10 +99,12 @@ def check(h,result,windows,proc,out,name,press,app):
         result['menus'].append([n,i[2],rect(i[-1])])
         esc()
         if not u.IsWindowVisible(h):return
+    from ui_results import required_dialogs
+    required = required_dialogs(result['lang'])
     result['dialogs']=[]
     for i in buttons:
-        label=i[1].lower().strip()
-        if not any(s in label for s in ('prompt-assist','modelle vorab','pre-download','preload model','warteschlange','queue …','tonoptionen','audio options','diagnose','diagnostics')):continue
+        label = i[1].strip().casefold()
+        if label not in required and not any(s in label for s in ('pre-download','preload model','warteschlange','queue …','tonoptionen','audio options','diagnose','diagnostics')):continue
         if not click(i[2]):continue
         time.sleep(.75)
         dlgs=[j for j in windows(proc.pid) if j[0]!=h and j[1]]
@@ -112,6 +114,8 @@ def check(h,result,windows,proc,out,name,press,app):
             snap('dlg'+str(len(result['dialogs'])))
             press(dh,27)
             time.sleep(.45)
+            if label in required and u.GetForegroundWindow() != h:
+                raise AssertionError(f'Focus did not return after closing {i[1]}')
             result['dialogs'].append([i[1],caption,bounds,not u.IsWindowVisible(dh)])
             if u.IsWindowVisible(dh):break
     if u.GetForegroundWindow()==h and app in ('Freeda','AnaChroma','StereoFine') and fields:
