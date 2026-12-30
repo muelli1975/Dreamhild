@@ -1,0 +1,16 @@
+{
+  "app": "Dreamhild",
+  "run": 52831938222,
+  "exe_sha256": "35f984116211af221b2a7dedd6091404ea9d251873ef3025e1dc6f4357987549",
+  "archive_sha256": "b7077513311d8b9e3a87b30c9b6b844e2a6990e8263811b86035e8a2432dbbe3",
+  "seconds": [
+    2.375,
+    1.344,
+    1.625,
+    1.5,
+    1.734,
+    1.656
+  ],
+  "mode": "probe",
+  "workflow_commit": "d50c8bdf18cf80aa6612188d8a1332f003abc100"
+}
