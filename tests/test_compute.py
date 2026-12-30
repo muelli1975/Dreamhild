@@ -1,8 +1,9 @@
+from contextlib import nullcontext
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 
 import storage
@@ -12,7 +13,7 @@ from preload_models import inspect_files
 from storage import AMD, CPU, NVIDIA, RUNTIMES, Store, runtime_root
 
 
-class ComputeTests(TestCase):
+class ComputeTests(OfflineTestCase):
     def test_processing_keys_never_override_shared_editors(self):
         for saved in (None, 'bad', {'gpu':1}, {'other':{}}):
             self.assertEqual(processing_settings({'processing_by_compute':saved}), {})
@@ -36,6 +37,8 @@ class ComputeTests(TestCase):
     def test_amd_probe_precedes_checkpoint_and_cannot_silently_run_on_cpu(self):
         app=Mock(amd_verified=False)
         store=Store(Mock(),Event())
+        # prepare() starts the transfer queue before probing the actual device.
+        store.queue_missing=Mock(side_effect=lambda keys, approved: nullcontext())
         store.runtime=Mock()
         store.ensure=Mock(return_value=[Path('checkpoint')])
         store.command=Mock(side_effect=RuntimeError('No AMD device'))
@@ -47,6 +50,8 @@ class ComputeTests(TestCase):
         store.command.side_effect=None
         for _ in range(2):
             App.prepare(app,store,keys)
+        self.assertEqual(store.queue_missing.call_count,3)
+        self.assertEqual(store.ensure.call_count,2)
         self.assertEqual(store.command.call_count,2)
         self.assertTrue(app.amd_verified)
         self.assertIn('torch.version.hip',store.command.call_args.args[0][-1])

@@ -1,4 +1,5 @@
-import unittest
+from offline import OfflineTestCase
+from embeddings import OPTIONS, active
 from urllib.parse import urlsplit
 from prompting import NEGATIVE, POSITIVE
 from dreamhild_workflows import DISTILLED, MODELS, base_graph, sizes_for
@@ -6,7 +7,7 @@ from seeds import png_values
 import json
 
 
-class Prompts(unittest.TestCase):
+class Prompts(OfflineTestCase):
     def test_defaults_cover_all_checkpoints(self):
         self.assertEqual(set(POSITIVE),set(MODELS))
         self.assertEqual(set(NEGATIVE),set(MODELS))
@@ -108,7 +109,6 @@ class Prompts(unittest.TestCase):
 
     def test_examples_are_complete_and_reach_the_graph(self):
         from prompting import EXAMPLES
-        from embeddings import OPTIONS, active
         from storage import CAT
         from dreamhild_workflows import sizes_for
         self.assertEqual(EXAMPLES.keys(),MODELS.keys())

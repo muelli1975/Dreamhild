@@ -2,13 +2,13 @@ import os
 from pathlib import Path
 import tempfile
 import time
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 
 import technical_logs as logs
 
 
-class TechnicalLogs(unittest.TestCase):
+class TechnicalLogs(OfflineTestCase):
     def test_rotation_and_retention_only_apply_to_named_logs(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(logs, 'MAX_LOG_BYTES', 12):
             root = Path(folder)

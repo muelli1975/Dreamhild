@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import threading
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch, Mock
 
 from PIL import Image, PngImagePlugin
@@ -19,7 +19,7 @@ def node(kind,**inputs):
     return {'class_type':kind,'inputs':inputs}
 
 
-class ComfyPNG(unittest.TestCase):
+class ComfyPNG(OfflineTestCase):
     def test_base_roundtrip(self):
         with TemporaryDirectory() as folder:
             path=Path(folder)/'base.png'
@@ -126,9 +126,8 @@ class ComfyPNG(unittest.TestCase):
                 '2':node('Seed (rgthree)',seed=['2',0]),'3':node('ConditioningConcat',conditioning_to=['3',0])}
         self.assertEqual(png_values({'prompt':json.dumps(cyclic)}),{})
 
+    @patch('language._current', 'de')
     def test_vosr_progress_and_native_metadata(self):
-        from language import configure_language
-        configure_language('de')
         engine=Engine()
         engine.process=Mock()
         engine.process.poll.return_value=None

@@ -1,13 +1,13 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+from offline import OfflineTestCase
 
 from PIL import Image, PngImagePlugin
 
 from image_export import FORMATS, export_copy
 
 
-class ImageExportTest(unittest.TestCase):
+class ImageExportTest(OfflineTestCase):
     def test_profiles_copy_and_privacy(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

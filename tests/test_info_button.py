@@ -5,20 +5,20 @@ from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import ttk
 import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
+from tk_helpers import destroy_root
 
-from PIL import Image
+from PIL import ImageGrab
 
 from app import App
 
 
 @unittest.skipUnless(sys.platform == 'win32', 'Checks the Windows symbol font and rendering')
-class InfoButton(unittest.TestCase):
+class InfoButton(OfflineTestCase):
     def test_symbol_at_desktop_scales(self):
-        from ui_review import snapshot
-
         self.enterContext(patch('language._current', 'de'))
-        for scale in (1, 1.5):
+        for scale in (1, 1.25, 1.5):
             with self.subTest(scale=scale), TemporaryDirectory() as tmp, patch('app.ROOT', Path(tmp)):
                 window = tk.Tk()
                 try:
@@ -34,13 +34,9 @@ class InfoButton(unittest.TestCase):
                     def measure(button_style, state, threshold):
                         button.configure(style=button_style, state=state)
                         window.update()
-                        path = Path(tmp)/'window.png'
-                        snapshot(window, path)
-                        x = button.winfo_rootx() - window.winfo_rootx()
-                        y = button.winfo_rooty() - window.winfo_rooty()
+                        x, y = button.winfo_rootx(), button.winfo_rooty()
                         w, h = button.winfo_width(), button.winfo_height()
-                        with Image.open(path) as image:
-                            inside = image.crop((x+2, y+2, x+w-2, y+h-2)).convert('L')
+                        inside = ImageGrab.grab((x+2, y+2, x+w-2, y+h-2), all_screens=True).convert('L')
                         box = inside.point(lambda v: 255 if v >= threshold else 0).getbbox()
                         self.assertIsNotNone(box, (button_style, state, scale))
                         l, t, r, b = box
@@ -59,4 +55,4 @@ class InfoButton(unittest.TestCase):
                         self.assertLessEqual(abs(top-bottom), 2 * scale)
                         self.assertEqual(button.winfo_height(), app.zoom_button.winfo_height())
                 finally:
-                    window.destroy()
+                    destroy_root(window)

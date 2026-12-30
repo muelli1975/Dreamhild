@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 import tempfile
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 
 from PIL import Image, PngImagePlugin
@@ -10,8 +10,9 @@ from image_info import image_information
 from dreamhild_workflows import signature_graph
 
 
-class ImageInformation(unittest.TestCase):
+class ImageInformation(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / 'selected.png'

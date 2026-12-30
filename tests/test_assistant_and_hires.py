@@ -1,4 +1,5 @@
-import unittest
+from offline import OfflineTestCase
+from app import App
 import io
 import json
 from threading import Event
@@ -13,7 +14,7 @@ from dreamhild_workflows import (MODELS, BASE, LATENT, SD15_LATENT, SD15_PIXEL, 
 from test_workflows import FILES, RECIPE
 
 
-class TestUpdates(unittest.TestCase):
+class TestUpdates(OfflineTestCase):
     def test_chat_does_not_replace_or_inject_tags(self):
         for editor,draft in [
             ('', 'score_9, score_8_up\nBREAK\na red violin'),
@@ -132,7 +133,6 @@ class TestUpdates(unittest.TestCase):
 
     def test_editor_translation_only_applies_successful_unchanged_source(self):
         from prompt_assistant import PromptAssistant, EditorTranslation
-        from app import App
         original = 'Nebel'
         app = Mock()
         app.prompt.get.return_value = original

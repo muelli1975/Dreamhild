@@ -1,0 +1,5 @@
+"""Use the same test helper imports for dotted test names and discover -s tests."""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -1,4 +1,4 @@
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 
 from app import App
@@ -8,7 +8,7 @@ from preload_models import IMAGE_GROUPS
 from prompt_snippets import CATALOG, SOURCES, insertion
 
 
-class Snippets(unittest.TestCase):
+class Snippets(OfflineTestCase):
     def test_family_catalog_and_provenance(self):
         self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image'} | {'Allgemein'})
         self.assertEqual(next(iter(CATALOG)), 'Allgemein')

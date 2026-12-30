@@ -2,19 +2,21 @@
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-import unittest
+from offline import OfflineTestCase
+from tk_helpers import destroy_root
 
 ROOT = Path(__file__).resolve().parents[1]
 ADAPTER = ROOT / "."
 
 
-class StandardTests(unittest.TestCase):
+class StandardTests(OfflineTestCase):
     def test_pinned_adapters(self):
         for name, digest in {'ui_standard.py': '5aeaf97b04792eaa8c488896a72ed0bf83e30b5fb949f42875e19babbf65548b'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
     def setUp(self):
+        super().setUp()
         if self._testMethodName == "test_pinned_adapters":
             return
         try:
@@ -53,7 +55,7 @@ class StandardTests(unittest.TestCase):
             root = self.tk.Tk()
         except self.tk.TclError as exc:
             self.skipTest(str(exc))
-        self.addCleanup(root.destroy)
+        self.addCleanup(destroy_root, root)
         self.errors = []
         root.report_callback_exception = lambda *args: self.errors.append(args)
         self.ui.install(root)

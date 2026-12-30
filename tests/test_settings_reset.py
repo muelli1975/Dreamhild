@@ -1,14 +1,14 @@
 """A confirmed reset removes the stored session even when the assistant is open."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 
 import app
 from prompt_assistant import PromptAssistant
 
 
-class ResetTest(unittest.TestCase):
+class ResetTest(OfflineTestCase):
     def test_reset_and_cancel_with_or_without_assistant(self):
         for approved in (False, True):
             for opened in (False, True):

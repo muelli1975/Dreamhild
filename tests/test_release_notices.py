@@ -1,12 +1,12 @@
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock
 
 from release_notices import collect_installed_notices, notice_file
 
 
-class ReleaseNotices(TestCase):
+class ReleaseNotices(OfflineTestCase):
     def test_notice_paths(self):
         for path in ('demo.dist-info/LICENSE', 'demo.dist-info/licenses/NOTICE',
                      'demo.dist-info/licenses/special.txt', 'demo/LICENSE.md',

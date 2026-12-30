@@ -5,7 +5,9 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
+from tk_helpers import destroy_root
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -19,11 +21,11 @@ def right(widget):
 
 
 @unittest.skipUnless(sys.platform in ('win32', 'darwin') or os.getenv('DISPLAY'), 'GUI display required')
-class SidebarLayoutTest(unittest.TestCase):
+class SidebarLayoutTest(OfflineTestCase):
     def test_sidebar_edges_and_scroll_transition(self):
-        with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)):
+        with TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)), patch('language._current', 'de'):
             win = tk.Tk()
-            self.addCleanup(win.destroy)
+            self.addCleanup(destroy_root, win)
             if scale := os.getenv('DREAMHILD_TEST_DPI'):
                 win.tk.call('tk', 'scaling', float(scale) / 72)
             app = App(win)

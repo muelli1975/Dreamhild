@@ -6,8 +6,9 @@ from tempfile import TemporaryDirectory
 from threading import Event
 import tkinter as tk
 from types import SimpleNamespace
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
+from tk_helpers import destroy_root
 
 import app
 from builtin_presets import BUILTIN_PRESETS
@@ -19,8 +20,9 @@ from preset_files import change_file, load_files
 from upscale_sizes import SHORT
 
 
-class RenderUpscalerSelection(unittest.TestCase):
+class RenderUpscalerSelection(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
@@ -162,7 +164,7 @@ class RenderUpscalerSelection(unittest.TestCase):
             window = tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
-        self.addCleanup(window.destroy)
+        self.addCleanup(destroy_root, window)
         with (patch('app.ROOT', self.root), patch('prompt_assistant.ROOT', self.root), patch('language._current', 'de'),
               patch('app.supported_upscalers', return_value=UPSCALERS)):
             ui = app.App(window)

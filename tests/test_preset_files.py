@@ -3,7 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
-import unittest
+from offline import OfflineTestCase
 
 from unittest.mock import patch
 from preset_files import change_file, load_files
@@ -16,7 +16,7 @@ from dreamhild_workflows import (
 from prompting import START_PROMPT
 
 
-class PresetFilesTest(unittest.TestCase):
+class PresetFilesTest(OfflineTestCase):
     def test_standard_preset_and_saved_fairy_prompt(self):
         self.assertEqual(tuple(BUILTIN_PROMPTS), ('Fee im nächtlichen Wald', 'Fuchsfrau'))
         self.assertEqual(BUILTIN_PROMPTS['Fee im nächtlichen Wald'], {'prompt': START_PROMPT, 'negative': ''})

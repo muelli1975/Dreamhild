@@ -3,8 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import ttk
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
+from tk_helpers import destroy_root
 
 from PIL import Image
 from app import App
@@ -13,13 +14,13 @@ from dreamhild_workflows import SIGNATURE, SD15_PIXEL
 from test_groups import make_base, make_variant
 
 
-class ComparisonSource(unittest.TestCase):
+class ComparisonSource(OfflineTestCase):
     def test_select_independent_images_and_preserve_layout(self):
         try:
             window = tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
-        self.addCleanup(window.destroy)
+        self.addCleanup(destroy_root, window)
         with (TemporaryDirectory() as temp, patch('app.ROOT', Path(temp)),
               patch('prompt_assistant.ROOT', Path(temp)), patch('language._current', 'de')):
             app = App(window)

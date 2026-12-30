@@ -1,9 +1,9 @@
-import unittest
+from offline import OfflineTestCase
 from dreamhild_workflows import MODELS, sizes_for, PROCEDURES, output_graph
 from upscale_sizes import CHOICES, FULL_HD, QHD, UHD, UHD_8K, LONG, SHORT, available, upscale_size
 
 
-class UpscaleSizeTest(unittest.TestCase):
+class UpscaleSizeTest(OfflineTestCase):
     def test_all_formats(self):
         for key in MODELS:
             for w,h in sizes_for(key):

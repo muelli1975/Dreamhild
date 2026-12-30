@@ -1,12 +1,12 @@
 """Cursor-relative placement, independent of the menu width."""
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 
 from model_hints import DESCRIPTIONS, position_tooltip
 from upscalers import GROUPS, UPSCALERS
 
 
-class UpscalerHints(unittest.TestCase):
+class UpscalerHints(OfflineTestCase):
     def test_every_choice_has_a_distinct_bilingual_hint(self):
         keys = [key for _, group in GROUPS for key in group] + ['lanczos']
         self.assertCountEqual(keys, list(UPSCALERS))
@@ -23,7 +23,7 @@ class UpscalerHints(unittest.TestCase):
 
 
 
-class TooltipPlacement(unittest.TestCase):
+class TooltipPlacement(OfflineTestCase):
     def test_pointer_and_monitor_edges(self):
         for area, pointer, position in (
             ((0, 0, 1024, 768), (25, 30), (39, 48)),

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 
 from PIL import Image, PngImagePlugin
@@ -34,8 +34,9 @@ def make_variant(base, **options):
     return save_png(source,base.parent,dict(source=base.name,**options),(128,96))
 
 
-class ResultGroups(unittest.TestCase):
+class ResultGroups(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)

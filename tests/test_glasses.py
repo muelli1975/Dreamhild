@@ -2,7 +2,8 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+from offline import OfflineTestCase
+from app import App
 
 from PIL import Image, PngImagePlugin
 
@@ -13,8 +14,9 @@ from seeds import png_values
 from storage import CAT
 
 
-class Glasses(unittest.TestCase):
+class Glasses(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         self.files = {k:Path(CAT[k][0]['path']).name for k in ('glasses','dmd')}
         self.files['checkpoint'] = Path(CAT['illsemi'][0]['path']).name
         w,h = sizes_for('illsemi')[0]
@@ -71,7 +73,6 @@ class Glasses(unittest.TestCase):
         self.assertNotIn('9',plain)
 
     def test_comfy_base_roundtrip(self):
-        from app import App
 
         graph=base_graph(self.recipe,self.files)
         with TemporaryDirectory() as folder:

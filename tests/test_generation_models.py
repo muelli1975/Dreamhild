@@ -1,7 +1,7 @@
 """Contract checks for the native ComfyUI workflows."""
 import json
 from pathlib import Path
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock
 from threading import Event
 
@@ -14,7 +14,7 @@ from results import checkpoint_key
 from seeds import png_values
 from storage import CAT
 
-class GenerationModels(TestCase):
+class GenerationModels(OfflineTestCase):
     def test_exact_catalog_and_pinned_bundles(self):
         self.assertEqual(len(MODELS),25)
         self.assertEqual(len(IMAGE_GROUPS),8)

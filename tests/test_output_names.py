@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 
 from PIL import Image
@@ -12,8 +12,9 @@ from dreamhild_workflows import (SIGNATURE, LATENT, LATENT_TWO_PASS, MODELS, PRO
 from output_names import MODEL_NAMES, UPSCALER_NAMES, save_png, variant_label
 
 
-class OutputNames(unittest.TestCase):
+class OutputNames(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name) / 'output'

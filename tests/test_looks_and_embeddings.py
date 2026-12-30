@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 from types import SimpleNamespace
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import Mock
 
 from PIL import Image, PngImagePlugin
@@ -14,7 +14,7 @@ from prompting import NEGATIVE
 from storage import CAT, RES, Cancelled
 
 
-class EmbeddingTests(unittest.TestCase):
+class EmbeddingTests(OfflineTestCase):
     def test_hover_leave_only_dismisses_outside_the_picker_and_button(self):
         picker=EmbeddingPicker.__new__(EmbeddingPicker)
         picker.app=Mock()
@@ -93,7 +93,7 @@ class EmbeddingTests(unittest.TestCase):
         self.assertEqual(CAT['dream_checkpoint']+CAT['BadDream']+CAT['UnrealisticDream'],CAT['dream'])
 
 
-class LookTests(unittest.TestCase):
+class LookTests(OfflineTestCase):
     def test_catalog(self):
         self.assertEqual(len(catalog()),50)
         image = Image.new('RGB',(16,16),(80,140,188))

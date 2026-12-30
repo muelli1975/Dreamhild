@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from offline import OfflineTestCase
+from app import App
 
 from PIL import Image, PngImagePlugin
 
@@ -23,7 +25,7 @@ def recipe(key, **overrides):
     return dict(model=key, width=768, height=512, seed=42, positive='a lantern',
                 negative='watermark', **overrides)
 
-class LCMWorkflowTests(unittest.TestCase):
+class LCMWorkflowTests(OfflineTestCase):
     def assert_lcm(self, graph, slot, steps, denoise):
         self.assertEqual(graph['80']['inputs'], dict(model=['1',0],lora_name=LORA,strength_model=1.0))
         self.assertEqual(graph['81']['inputs'], dict(model=['80',0],sampling='lcm',zsnr=False))
@@ -33,7 +35,6 @@ class LCMWorkflowTests(unittest.TestCase):
                          (steps,1.0,'lcm','sgm_uniform',denoise))
 
     def test_tooltips_describe_effect_without_cfg(self):
-        from app import App
         from unittest.mock import Mock, patch
         app = App.__new__(App)
         app.format = Mock()

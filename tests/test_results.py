@@ -1,14 +1,14 @@
 import json
 from pathlib import Path
 import tempfile
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 from PIL import Image, PngImagePlugin
 from results import read_base, ResultImageCache, SettingsOnly
 from preview import viewport
 
 
-class PreviewTests(unittest.TestCase):
+class PreviewTests(OfflineTestCase):
     def test_small_images_fit_at_native_size_but_allow_manual_zoom(self):
         for zoom,expected in [(1,(160,96)),(2,(320,192))]:
             box,size=viewport((160,96),(800,600),False,(.5,.5),zoom)
@@ -34,7 +34,7 @@ class PreviewTests(unittest.TestCase):
                 read_base(path)
             self.assertEqual(result.exception.values,{})
 
-class ResultCacheTests(unittest.TestCase):
+class ResultCacheTests(OfflineTestCase):
     def test_return_to_variant_and_replace_or_remove_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = [Path(tmp) / name for name in ('a.png', 'b.png')]

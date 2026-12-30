@@ -1,5 +1,5 @@
 """Grouping must change the presentation, never the saved workflows."""
-import unittest
+from offline import OfflineTestCase
 from dreamhild_workflows import (
     SIGNATURE, ULTIMATE, DISTILLED, LATENT, LATENT_TWO_PASS, LCM_BASE, LCM_LATENT, LCM_PIXEL,
     METHOD_NAMES, MODELS, PROCEDURES,
@@ -8,7 +8,7 @@ from dreamhild_workflows import (
 from language import ENGLISH
 
 
-class MethodGroups(unittest.TestCase):
+class MethodGroups(OfflineTestCase):
     def test_exact_menu_groups(self):
         for key in MODELS:
             with self.subTest(key=key):

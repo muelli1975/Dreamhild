@@ -1,52 +1,41 @@
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 import tempfile
-from threading import Event, Thread
+from threading import Event
 import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
+from tk_helpers import destroy_root
 
 import language
 from preload_models import ModelDownloads
 import storage
 
 
-class TransferTests(unittest.TestCase):
+class TransferTests(OfflineTestCase):
     def test_request_overlaps_local_verification(self):
-        # Dispose of Tk images from the GUI tests on the thread that owns Tcl
-        # before creating the HTTP and transfer threads.
-        import gc
-        gc.collect()
-        received = Event()
-        checking = Event()
+        received, checking = Event(), Event()
         payload = b'transfer payload'
-        class Server(BaseHTTPRequestHandler):
-            def do_GET(self):
-                received.set()
-                if not checking.wait(10):
-                    self.send_error(500)
-                    return
-                self.send_response(200)
-                self.send_header('Content-Length', str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
 
-            def log_message(self, *_):
-                pass
+        def respond(request, **kwargs):
+            self.assertEqual(request.full_url, 'https://fixture.invalid/model')
+            received.set()
+            self.assertTrue(checking.wait(10))
+            response = BytesIO(payload)
+            response.status = 200
+            return response
 
-        with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(('127.0.0.1', 0), Server) as server:
-            Thread(target=server.serve_forever, daemon=True).start()
-            self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as temp, patch.object(storage, 'urlopen', side_effect=respond) as get:
             root = Path(temp)
             existing = root/'existing.bin'
             existing.write_bytes(b'local file')
             digest = lambda data: hashlib.sha256(data).hexdigest()
             specs = [dict(path=existing.name, size=10, sha256=digest(existing.read_bytes())),
                      dict(path='missing.bin', size=len(payload), sha256=digest(payload),
-                          url=f'http://127.0.0.1:{server.server_port}/model')]
+                          url='https://fixture.invalid/model')]
             with patch.object(storage, 'ROOT', root), patch.dict(storage.CAT, test=specs):
                 store = storage.Store(lambda _: None, Event())
                 verify = store.verify
@@ -59,7 +48,7 @@ class TransferTests(unittest.TestCase):
                     with store.queue_missing(['test'], {'missing.bin': len(payload)}):
                         self.assertEqual(store.ensure('test'), [existing, root/'missing.bin'])
                 self.assertEqual((root/'missing.bin').read_bytes(), payload)
-            server.shutdown()
+            get.assert_called_once()
 
     def test_consent_survives_queue_shutdown(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -85,6 +74,7 @@ class TransferTests(unittest.TestCase):
             self.assertEqual(budgets, [{}])
             self.assertIsNone(store.budget)
 
+    @patch('language._current', 'de')
     def test_progress_geometry(self):
         root = tk.Tk()
         try:
@@ -114,4 +104,4 @@ class TransferTests(unittest.TestCase):
                     self.assertTrue(dl.cancel.is_set())
                     w.destroy()
         finally:
-            root.destroy()
+            destroy_root(root)

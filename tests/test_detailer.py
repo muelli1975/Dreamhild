@@ -1,4 +1,4 @@
-from unittest import TestCase
+from offline import OfflineTestCase
 from dreamhild_workflows import (BASE_METHODS, SIGNATURE, DETAIL_MODELS, LATENT_METHODS, LATENT_TWO_PASS, LCM_METHODS,
                                  PROCEDURES, SD15_PIXEL, methods_for, output_graph,
                                  ordinary_method, sizes_for)
@@ -10,7 +10,7 @@ FILES = dict(checkpoint='test.safetensors', glasses='glasses', ultra='up', siax=
              detail_sam='sam_vit_b_01ec64.pth', detail_foot='foot_yolov8x_v2.pt')
 
 
-class Detailer(TestCase):
+class Detailer(OfflineTestCase):
     def test_seedvr_large_encode_with_and_without_foot_redraw(self):
         files = dict(FILES, seed_vae='seed-vae', seed_model='3b', seed_model7='7b')
         for choice in ('seedvr', 'seedvr7'):

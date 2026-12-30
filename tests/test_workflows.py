@@ -3,6 +3,8 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from offline import OfflineTestCase
+from app import App
 from unittest.mock import patch
 import storage
 from dreamhild_workflows import ULTIMATE, base_graph, output_graph, target_size
@@ -10,7 +12,7 @@ from dreamhild_workflows import ULTIMATE, base_graph, output_graph, target_size
 RECIPE = dict(model='pony', seed=0, positive='watchmaker', negative='watermark', width=1216, height=832)
 FILES = dict(checkpoint='Pony.safetensors',ultra='4x-UltraSharp.pth',seed_model='seed.safetensors',seed_vae='vae.safetensors')
 
-class Workflows(unittest.TestCase):
+class Workflows(OfflineTestCase):
     def assert_connected(self,g):
         visited=set()
         def visit(k):
@@ -46,7 +48,6 @@ class Workflows(unittest.TestCase):
                     self.assertFalse(any(n['class_type']=='KSampler' for n in graph.values()))
 
     def test_ultimate_all_checkpoints_and_output_sizes(self):
-        from app import App
         from dreamhild_workflows import DISTILLED, MODELS, SD15, sizes_for
         from output_names import variant_label
         from results import saved_variant

@@ -1,13 +1,15 @@
 from queue import Queue
 from threading import Event
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 from PIL import Image
 from app import App, EVENT_DRAIN_SECONDS
+import language
 
 
-class SeriesPreview(TestCase):
+class SeriesPreview(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         self.ui=Mock(events=Queue(),follow_latest=True,closing=False,busy=False,cancel=Event(),
                      pending_preview=None,preview_selection=None,preview_after=0.0)
         self.ui.events.put(('next_image',None))
@@ -81,10 +83,13 @@ class SeriesPreview(TestCase):
         self.ui.events.put(('preview',('late',(1216,832))))
         self.ui.events.put(('base',('picture.png',{},0.3)))
         self.ui.events.put(('done','Gestoppt'))
-        with patch.object(self.ui.result_images,'read',return_value=Image.new('RGB',(16,16))):
+        with (patch.object(self.ui.result_images,'read',return_value=Image.new('RGB',(16,16))),
+              patch('app.ui.action') as action):
             self.drain(12)
+        action.assert_called_once_with(self.ui.start, 'start')
+        self.ui.start.configure.assert_called_with(text='Start', state='normal')
         self.ui.accept_base.assert_called_once()
         self.ui.canvas.set_images.assert_not_called()
         self.ui.progress.set.assert_called_once_with(0)
         self.assertFalse(self.ui.busy)
-        self.assertEqual(self.ui.status.set.call_args.args[0],'Gestoppt')
+        self.ui.status.set.assert_called_with('Stopped' if language._current == 'en' else 'Gestoppt')

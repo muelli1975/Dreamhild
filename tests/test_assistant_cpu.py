@@ -3,7 +3,7 @@ import io
 import json
 from pathlib import Path
 from threading import Event
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 
 from assistant_backend import AssistantRuntime, PROMPT_STYLE, compact_history, complete, review_scene
@@ -15,8 +15,9 @@ def server_process():
     return proc
 
 
-class RuntimeTests(unittest.TestCase):
+class RuntimeTests(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         self.runtime = AssistantRuntime()
         self.server = Path('llama-server.exe')
         self.model = Path('Qwen.gguf')
@@ -93,7 +94,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(args[args.index('-ngl')+1],'auto')
 
 
-class RequestTests(unittest.TestCase):
+class RequestTests(OfflineTestCase):
     def test_only_exact_duplicates_omitted_from_request(self):
         rows = [dict(index=i,title='Bild',prompt=f'The train leaves the station at {i}.') for i in (1,2)]
         body = 'Introduction.\n\n'+'\n\n'.join(f"{r['index']}. Bild\n{r['prompt']}" for r in rows)

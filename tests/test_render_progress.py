@@ -5,7 +5,7 @@ import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 from urllib.error import URLError
 
@@ -15,7 +15,7 @@ import websocket
 from engine import Engine, stage_label
 
 
-class RenderProgress(TestCase):
+class RenderProgress(OfflineTestCase):
     def test_upscale_phase_names_follow_the_executing_model(self):
         from storage import CAT
         from upscalers import UPSCALERS
@@ -79,8 +79,10 @@ class RenderProgress(TestCase):
         Image.new('RGB', (16, 8)).save(frame, format='PNG')
         preview_frame = struct.pack('>II', 1, 2) + frame.getvalue()
 
-        for timeout in (TimeoutError(), URLError(TimeoutError())):
-            with self.subTest(timeout=type(timeout).__name__), TemporaryDirectory() as folder:
+        from itertools import product
+        for lang, timeout in product(('de', 'en'), (TimeoutError(), URLError(TimeoutError()))):
+            with (self.subTest(language=lang, timeout=type(timeout).__name__),
+                  patch('language._current', lang), TemporaryDirectory() as folder):
                 engine = Engine()
                 engine.tempout = Path(folder)
                 source = engine.tempout / 'result.png'
@@ -119,10 +121,9 @@ class RenderProgress(TestCase):
                     out, _ = engine.render(graph, {'checkpoint': 'Pony Realism'}, folder,
                                            status, preview, Event())
                 self.assertEqual(out, 'result.png')
-                self.assertTrue(any('Schritt 10 von 30' in c.args[0]
-                                    for c in status.call_args_list))
-                self.assertTrue(any('Schritt 30 von 30' in c.args[0]
-                                    for c in status.call_args_list))
+                for value in (10, 30):
+                    text = f'Schritt {value} von 30' if lang == 'de' else f'step {value} of 30'
+                    self.assertTrue(any(text in c.args[0] for c in status.call_args_list), text)
                 preview.assert_called_once()
                 self.assertEqual(preview.call_args.args[0].size, (16, 8))
                 socket.close.assert_called_once()

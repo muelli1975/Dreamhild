@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tkinter as tk
 import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,8 +11,9 @@ sys.path.insert(0, str(ROOT / '.'))
 import app_dialogs as dialogs
 
 
-class DialogTest(unittest.TestCase):
+class DialogTest(OfflineTestCase):
     def setUp(self):
+        super().setUp()
         try:
             self.window = tk.Tk()
         except tk.TclError as exc:

@@ -2,14 +2,14 @@
 import ast
 from pathlib import Path
 from string import Formatter
-import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
 
 from language import ENGLISH
 from prompt_assistant import ASSISTANT_ROLE, USER_ROLE, draft_count, speaker_label
 
 
-class Translations(unittest.TestCase):
+class Translations(OfflineTestCase):
     def test_chat_labels_and_counts(self):
         for code, user, one, several in [('de','Anfrage','1 Entwurf','2 Entwürfe'),
                                           ('en','Request','1 draft','2 drafts')]:

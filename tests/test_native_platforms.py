@@ -2,14 +2,14 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock, patch
 from platform_runtime import (NVIDIA, AMD, CPU, MPS, device_config, device_type,
                               compute_probe, python_path, supported_models, supported_upscalers)
 from dreamhild_workflows import DISTILLED, MODELS, UPSCALERS
 import storage
 
-class NativePlatforms(TestCase):
+class NativePlatforms(OfflineTestCase):
     def test_device_contracts(self):
         for platform, expected, default in [('windows', {NVIDIA, AMD, CPU}, NVIDIA),
                                              ('linux', {CPU}, CPU),

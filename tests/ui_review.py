@@ -3,7 +3,7 @@ import ctypes as c
 from ctypes import wintypes as W
 import time,os
 from PIL import ImageGrab,ImageChops
-u=c.windll.user32
+u=c.windll.user32 if os.name == "nt" else None
 def box(h):
     r=W.RECT()
     if c.windll.dwmapi.DwmGetWindowAttribute(h,9,c.byref(r),c.sizeof(r)):
@@ -127,3 +127,22 @@ def check(h,result,windows,proc,out,name,press,app):
         u.ShowWindow(h,9)
         time.sleep(.45)
         result['restored']=box(h)
+
+if __name__ == '__main__':
+    import argparse
+    from pathlib import Path
+    import sys
+    import unittest
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from test_audit_controls import AuditControls
+
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--method-menu-only', action='store_const', dest='case', const='test_method_and_output_menus')
+    group.add_argument('--preset-menu-only', action='store_const', dest='case', const='test_preset_menu')
+    AuditControls.captures = Path('work/ui')
+    AuditControls.captures.mkdir(parents=True, exist_ok=True)
+    case = parser.parse_args().case or 'test_assistant_fields'
+    result = unittest.TextTestRunner(verbosity=2).run(AuditControls(case))
+    sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)

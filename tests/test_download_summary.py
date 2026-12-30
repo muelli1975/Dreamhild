@@ -1,8 +1,19 @@
 """Regression checks for localized transfer totals and explicit consent."""
+import sys
+from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 import unittest
+from offline import OfflineTestCase
 from unittest.mock import patch
+from tk_helpers import destroy_root
+
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import download_view as view
+from theme import apply_theme
 
 
 def assert_dark_caption(window):
@@ -95,133 +106,129 @@ def check_preload_rows(dialog):
     settle()
 
 
-def check_dialogs(view):
-    class DownloadTest(unittest.TestCase):
-        @unittest.skipUnless(__import__('sys').platform == 'win32', 'native Windows caption')
-        def test_native_download_caption(self):
-            from titlebar import install_tk_titlebars
-            root = tk.Tk()
-            self.addCleanup(root.destroy)
-            install_tk_titlebars(root)
-            root.update()
-            def drive(dialog, window):
-                assert_dark_caption(dialog)
-                dialog.cancel()
-            with patch.object(view.DownloadDialog, 'wait_window', drive):
-                self.assertFalse(view.confirm(root, [('Model', 2000)], 'de'))
+class DownloadTest(OfflineTestCase):
+    @unittest.skipUnless(sys.platform == 'win32', 'native Windows caption')
+    def test_native_download_caption(self):
+        from titlebar import install_tk_titlebars
+        root = tk.Tk()
+        self.addCleanup(destroy_root, root)
+        install_tk_titlebars(root)
+        root.update()
+        def drive(dialog, window):
+            assert_dark_caption(dialog)
+            dialog.cancel()
+        with patch.object(view.DownloadDialog, 'wait_window', drive):
+            self.assertFalse(view.confirm(root, [('Model', 2000)], 'de'))
 
-        def test_preload_file_row_transitions(self):
-            import language
-            from theme import apply_theme
-            root = tk.Tk()
-            self.addCleanup(root.destroy)
-            apply_theme(root)
-            root.update()
-            for lang in ('de', 'en'):
-                language.configure_language(lang)
-                from types import SimpleNamespace
-                import preload_models as pre
-                import storage
-                gui = SimpleNamespace(win=root, available_models=pre.MODELS, available_upscalers=pre.UPSCALERS,
-                                      assistant_device='CPU', active_compute=storage.CPU, runtime_key=storage.RUNTIMES[storage.CPU],
-                                      language=lang, assistant_bundle=lambda key: 'assistant' if key=='qwen' else 'assistant_'+key)
-                dialog = pre.PreloadDialog(gui, lambda *args: None)
-                try:
-                    check_preload_rows(dialog)
-                finally:
-                    dialog.destroy()
+    @patch('language._current', 'de')
+    def test_preload_file_row_transitions(self):
+        import language
+        root = tk.Tk()
+        self.addCleanup(destroy_root, root)
+        apply_theme(root)
+        root.update()
+        for lang in ('de', 'en'):
+            language.configure_language(lang)
+            from types import SimpleNamespace
+            import preload_models as pre
+            import storage
+            gui = SimpleNamespace(win=root, available_models=pre.MODELS, available_upscalers=pre.UPSCALERS,
+                                  assistant_device='CPU', active_compute=storage.CPU, runtime_key=storage.RUNTIMES[storage.CPU],
+                                  language=lang, assistant_bundle=lambda key: 'assistant' if key=='qwen' else 'assistant_'+key)
+            dialog = pre.PreloadDialog(gui, lambda *args: None)
+            try:
+                check_preload_rows(dialog)
+            finally:
+                dialog.destroy()
 
-        def test_amounts(self):
-            self.assertEqual(view.format_size(999, 'de'), '999 Byte')
-            self.assertEqual(view.format_size(1000, 'de'), '1,0 kB')
-            self.assertEqual(view.format_size(1_000_000, 'en'), '1.0 MB')
-            rows = [('Qwen', 2707513696), ('llama.cpp', 377856069), ('CUDA', 391443627)]
-            self.assertEqual(view.summary(rows, 'de'), '3,5 GB')
-            self.assertEqual(view.summary([('runtime', None)], 'de'), 'Noch unbekannt')
-            self.assertEqual(view.summary([('model', 1200000), ('runtime', None)], 'en'),
-                             '1.2 MB + 1 component of unknown size')
+    def test_amounts(self):
+        self.assertEqual(view.format_size(999, 'de'), '999 Byte')
+        self.assertEqual(view.format_size(1000, 'de'), '1,0 kB')
+        self.assertEqual(view.format_size(1_000_000, 'en'), '1.0 MB')
+        rows = [('Qwen', 2707513696), ('llama.cpp', 377856069), ('CUDA', 391443627)]
+        self.assertEqual(view.summary(rows, 'de'), '3,5 GB')
+        self.assertEqual(view.summary([('runtime', None)], 'de'), 'Noch unbekannt')
+        self.assertEqual(view.summary([('model', 1200000), ('runtime', None)], 'en'),
+                         '1.2 MB + 1 component of unknown size')
 
-        def test_dialog_actions(self):
-            root = tk.Tk()
-            self.addCleanup(root.destroy)
-            root.update()
-            for lang in ('de', 'en'):
-                for rows in ([], [('Runtime', None), ('Model', 1200000)]):
-                    for approve in (True, False):
-                        def drive(dialog, window):
-                            actions = dialog.initial_focus.master
-                            accept, cancel = actions.winfo_children()
-                            expected = (('Herunterladen und starten', 'Download and start') if rows else
-                                        ('Einrichten und starten', 'Set up and start'))
-                            self.assertEqual(accept.cget('text'), expected[lang == 'en'])
-                            self.assertIsInstance(cancel, ttk.Button)
-                            (accept if approve else cancel).invoke()
-                        with patch.object(view.DownloadDialog, 'wait_window', drive):
-                            self.assertEqual(view.confirm(root, rows, lang), approve)
-        def test_scrollbar_only_for_overflow_and_amounts_align(self):
-            root = tk.Tk()
-            self.addCleanup(root.destroy)
-            root.geometry('470x400')
-            short = [('Modell', 6938040682), ('Laufzeit', 2054382457), ('Entpacker', 600064)]
-            for lang in ('de', 'en'):
-                panel = view.DownloadList(root, lang)
-                panel.pack(fill='x')
-                for rows, overflow in ((short, False), (short * 7, True), (short[:1], False), ([],False)):
+    def test_dialog_actions(self):
+        root = tk.Tk()
+        self.addCleanup(destroy_root, root)
+        root.update()
+        for lang in ('de', 'en'):
+            for rows in ([], [('Runtime', None), ('Model', 1200000)]):
+                for approve in (True, False):
+                    def drive(dialog, window):
+                        cancel = dialog.initial_focus
+                        accept, = [w for w in cancel.master.winfo_children() if w is not cancel]
+                        self.assertEqual(cancel.cget('text'), 'Abbrechen' if lang == 'de' else 'Cancel')
+                        dialog.update_idletasks()
+                        self.assertLess(cancel.winfo_rootx(), accept.winfo_rootx())
+                        expected = (('Herunterladen und starten', 'Download and start') if rows else
+                                    ('Einrichten und starten', 'Set up and start'))
+                        self.assertEqual(accept.cget('text'), expected[lang == 'en'])
+                        self.assertIsInstance(cancel, ttk.Button)
+                        (accept if approve else cancel).invoke()
+                    with patch.object(view.DownloadDialog, 'wait_window', drive):
+                        self.assertEqual(view.confirm(root, rows, lang), approve)
+
+    def test_scrollbar_only_for_overflow_and_amounts_align(self):
+        root = tk.Tk()
+        self.addCleanup(destroy_root, root)
+        root.geometry('470x400')
+        short = [('Modell', 6938040682), ('Laufzeit', 2054382457), ('Entpacker', 600064)]
+        for lang in ('de', 'en'):
+            panel = view.DownloadList(root, lang)
+            panel.pack(fill='x')
+            for rows, overflow in ((short, False), (short * 7, True), (short[:1], False), ([],False)):
+                panel.update_rows(rows)
+                root.update()
+                self.assertEqual(bool(panel.bar.winfo_ismapped()), overflow)
+                if overflow:
+                    self.assertEqual(panel.bar.winfo_rootx() + panel.bar.winfo_width(),
+                                     panel.canvas.winfo_rootx() + panel.canvas.winfo_width())
+                else:
+                    self.assertEqual(panel.canvas.yview(), (0.0, 1.0))
+                heading = panel.column.winfo_children()[-1]
+                right = heading.winfo_rootx() + heading.winfo_width()
+                self.assertEqual(panel.total.winfo_rootx() + panel.total.winfo_width(), right)
+                for number in panel.canvas.find_withtag('amount'):
+                    self.assertEqual(panel.canvas.winfo_rootx() + panel.canvas.coords(number)[0], right)
+            panel.destroy()
+
+    def test_wrapped_names_and_fixed_total(self):
+        root = tk.Tk()
+        self.addCleanup(destroy_root, root)
+        rows = [('Gemeinsame Laufzeit · ' + 'checkpoint-extension_1234567890' * 4, None)]
+        rows.extend((f'Component {i}', 1500000+i) for i in range(26))
+        for language in ('de', 'en'):
+            for scale in (1.0, 1.5, 2.0):
+                root.tk.call('tk', 'scaling', scale)
+                for width in (410, 650):
+                    root.geometry(f'{width}x420')
+                    panel = view.DownloadList(root, language)
+                    panel.pack(fill='x')
                     panel.update_rows(rows)
                     root.update()
-                    self.assertEqual(bool(panel.bar.winfo_ismapped()), overflow)
-                    if overflow:
-                        self.assertEqual(panel.bar.winfo_rootx() + panel.bar.winfo_width(),
-                                         panel.canvas.winfo_rootx() + panel.canvas.winfo_width())
-                    else:
-                        self.assertEqual(panel.canvas.yview(), (0.0, 1.0))
-                    heading = panel.column.winfo_children()[-1]
-                    right = heading.winfo_rootx() + heading.winfo_width()
-                    self.assertEqual(panel.total.winfo_rootx() + panel.total.winfo_width(), right)
-                    for number in panel.canvas.find_withtag('amount'):
-                        self.assertEqual(panel.canvas.winfo_rootx() + panel.canvas.coords(number)[0], right)
-                panel.destroy()
-
-        def test_wrapped_names_and_fixed_total(self):
-            root = tk.Tk()
-            self.addCleanup(root.destroy)
-            rows = [('Gemeinsame Laufzeit · ' + 'checkpoint-extension_1234567890' * 4, None)]
-            rows.extend((f'Component {i}', 1500000+i) for i in range(26))
-            for language in ('de', 'en'):
-                for scale in (1.0, 1.5, 2.0):
-                    root.tk.call('tk', 'scaling', scale)
-                    for width in (410, 650):
-                        root.geometry(f'{width}x420')
-                        panel = view.DownloadList(root, language)
-                        panel.pack(fill='x')
-                        panel.update_rows(rows)
-                        root.update()
-                        names, amounts = [panel.canvas.find_withtag(t) for t in ('name','amount')]
-                        self.assertEqual(len(names),len(rows))
-                        self.assertEqual(len(amounts),len(rows))
-                        for name, amount in zip(names,amounts):
-                            left = panel.canvas.bbox(name)
-                            right = panel.canvas.bbox(amount)
-                            self.assertGreaterEqual(left[0],0)
-                            self.assertLess(left[2], right[0])
-                            self.assertLessEqual(right[2],panel.canvas.winfo_width())
-                        first = panel.canvas.bbox(names[0])
-                        self.assertGreater(first[3]-first[1],panel.face.metrics('linespace'))
-                        y = panel.total.winfo_rooty()
-                        panel.canvas.yview_moveto(1)
-                        root.update()
-                        self.assertLess(panel.canvas.canvasy(0),panel.canvas.bbox(names[-1])[3])
-                        self.assertGreaterEqual(panel.canvas.canvasy(panel.canvas.winfo_height()),panel.canvas.bbox(names[-1])[3])
-                        self.assertEqual(panel.total.winfo_rooty(),y)
-                        self.assertLessEqual(y+panel.total.winfo_height(),root.winfo_rooty()+root.winfo_height())
-                        panel.destroy()
-
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(DownloadTest)
-    return unittest.TextTestRunner().run(suite).wasSuccessful()
+                    names, amounts = [panel.canvas.find_withtag(t) for t in ('name','amount')]
+                    self.assertEqual(len(names),len(rows))
+                    self.assertEqual(len(amounts),len(rows))
+                    for name, amount in zip(names,amounts):
+                        left = panel.canvas.bbox(name)
+                        right = panel.canvas.bbox(amount)
+                        self.assertGreaterEqual(left[0],0)
+                        self.assertLess(left[2], right[0])
+                        self.assertLessEqual(right[2],panel.canvas.winfo_width())
+                    first = panel.canvas.bbox(names[0])
+                    self.assertGreater(first[3]-first[1],panel.face.metrics('linespace'))
+                    y = panel.total.winfo_rooty()
+                    panel.canvas.yview_moveto(1)
+                    root.update()
+                    self.assertLess(panel.canvas.canvasy(0),panel.canvas.bbox(names[-1])[3])
+                    self.assertGreaterEqual(panel.canvas.canvasy(panel.canvas.winfo_height()),panel.canvas.bbox(names[-1])[3])
+                    self.assertEqual(panel.total.winfo_rooty(),y)
+                    self.assertLessEqual(y+panel.total.winfo_height(),root.winfo_rooty()+root.winfo_height())
+                    panel.destroy()
 
 if __name__ == '__main__':
-    from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    import download_view
-    sys.exit(0 if check_dialogs(download_view) else 1)
+    unittest.main()

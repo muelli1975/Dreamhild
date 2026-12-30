@@ -1,12 +1,12 @@
 from types import SimpleNamespace
-from unittest import TestCase
+from offline import OfflineTestCase
 from unittest.mock import Mock
 
 from app import App
 from theme import bind_editor_focus
 
 
-class EditorFocus(TestCase):
+class EditorFocus(OfflineTestCase):
     def test_clicking_an_editor_does_not_clear_stale_windows_focus(self):
         window, positive, negative = Mock(), Mock(), Mock()
         positive.cget.return_value = negative.cget.return_value = 'normal'

@@ -1,6 +1,8 @@
 """Keep the F1 guide focused on controls in both interface languages."""
 from pathlib import Path
-import unittest
+from offline import OfflineTestCase
+from unittest.mock import patch
+from tk_helpers import destroy_root
 
 from controls_help import GUIDE_COLUMNS
 from language import ENGLISH
@@ -70,7 +72,7 @@ def check_opening(window, icon_path):
     assert [pixels(window, i) for i in (0, 1)] == first_icons, 'Icon changed after opening'
 
 
-class ControlsHelp(unittest.TestCase):
+class ControlsHelp(OfflineTestCase):
     def test_shared_help_text_matches_resto_renate_17_verbatim(self):
         # RestoRenate v1.7: look_controls.GUIDE_COLUMNS and language.ENGLISH.
         # The two applications share these functions; wording is not independent.
@@ -147,6 +149,7 @@ class ControlsHelp(unittest.TestCase):
                         self.assertIn(key, ENGLISH)
                     self.assertIn(action, ENGLISH)
 
+    @patch('language._current', 'de')
     def test_guide_rows_fit_after_resizing(self):
         import tkinter as tk
         from controls_help import controls_dialog, GuidePanels
@@ -156,7 +159,7 @@ class ControlsHelp(unittest.TestCase):
             root = tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
-        self.addCleanup(root.destroy)
+        self.addCleanup(destroy_root, root)
         for language in ('de', 'en'):
             configure_language(language)
             dialog = controls_dialog(root)
@@ -189,4 +192,3 @@ class ControlsHelp(unittest.TestCase):
                 root.update_idletasks()
                 self.assertGreaterEqual(panels.canvas.yview()[1], .99)
             dialog.destroy()
-        configure_language('de')
