@@ -30,6 +30,7 @@ class RenderUpscalerSelection(OfflineTestCase):
         self.base_path.touch()
 
         ui = self.ui = app.App.__new__(app.App)
+        ui.px = lambda value: value  # The headless fixture uses logical pixels at 100%.
         tcl = tk.Tcl()
         for field in ('model', 'profile', 'format', 'method', 'height', 'side_pixels', 'up', 'final_up',
                       'count', 'seed'):
