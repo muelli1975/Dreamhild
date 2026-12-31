@@ -95,7 +95,8 @@ class GuidePanels(tk.Frame):
                     index = min(range(columns), key=heights.__getitem__)
                     groups[index].append((heading, entries))
                     heights[index] += len(entries) + 2
-        row_padding = max(2, round(self.bold.metrics('linespace') / 5))
+        self.row_height = self.px(30)
+        row_padding = max(self.px(ui.GAP_LABEL), (self.row_height - self.bold.metrics('linespace')) // 2)
         for index, sections in enumerate(groups):
             panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=self.px(ui.INSET), pady=self.px(ui.HALF_CONTROL))
             panel.columnconfigure(1, weight=1)
@@ -106,18 +107,20 @@ class GuidePanels(tk.Frame):
             for heading, entries in sections:
                 if row:
                     tk.Frame(panel, bg=BORDER, height=1).grid(row=row, column=0, columnspan=2,
-                                                               sticky='ew', pady=(7, 6))
+                                                               sticky='ew', pady=(self.px(ui.GAP_CONTROL), self.px(ui.GAP_CONTROL) - 1))
                     row += 1
-                title = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, font=self.bold)
-                title.grid(row=row, column=0, columnspan=2, sticky='w', pady=(3, 6))
+                panel.rowconfigure(row, minsize=self.px(28) + self.px(ui.GAP_LABEL))
+                title = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, font=self.bold, padx=0, pady=0, anchor='w', justify='left')
+                title.grid(row=row, column=0, columnspan=2, sticky='w', pady=(0, self.px(ui.GAP_LABEL)))
                 self.labels.append((title, heading))
                 row += 1
                 for key, action in entries:
+                    panel.rowconfigure(row, minsize=self.row_height)
                     shortcut = tk.Label(panel, bg=SECONDARY_BG, fg=GOLD_LIGHT, font=self.bold, justify='right',
-                                        padx=0, borderwidth=0, highlightthickness=0)
+                                        padx=0, pady=0, borderwidth=0, highlightthickness=0)
                     shortcut.grid(row=row, column=0, sticky='ne', padx=(0, self.px(ui.GAP_CONTROL)), pady=row_padding)
                     description = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, justify='left',
-                                           padx=0, borderwidth=0, highlightthickness=0)
+                                           padx=0, pady=0, borderwidth=0, highlightthickness=0)
                     description.grid(row=row, column=1, sticky='nw', padx=(self.px(ui.GAP_CONTROL), 0), pady=row_padding)
                     self.labels.extend(((shortcut, key), (description, action)))
                     self.rows.append((shortcut, description))
@@ -133,13 +136,19 @@ class GuidePanels(tk.Frame):
         columns = 3 if logical >= 1250 else 2 if logical >= 820 else 1
         if columns != self.columns:
             self.build_columns(columns)
-        width = max(60, (canvas_width - self.px(10) * (columns - 1)) // columns - self.px(20))
-        keys = min(self.px(176), int(width * .40))
+        width = max(60, (canvas_width - 2 * self.px(ui.HALF_CONTROL) * (columns - 1)) // columns
+                    - 2 * self.px(ui.INSET))
+        available = width - 2 * self.px(ui.GAP_CONTROL) - 2
         for panel in self.panels:
-            panel.columnconfigure(0, minsize=keys)
-        for key, action in self.rows:
-            key.configure(wraplength=max(24, keys - self.px(10)))
-            action.configure(wraplength=max(30, width - keys - self.px(18)))
+            rows = [(key, action) for key, action in self.rows if key.master is panel]
+            natural = max((self.bold.measure(key.cget('text')) for key, _ in rows), default=0)
+            keys = min(natural, int(available * .44))
+            for key, action in rows:
+                key.configure(wraplength=max(24, keys))
+                action.configure(wraplength=max(30, available - keys))
+        for label, _ in self.labels:
+            if int(label.grid_info()['columnspan']) == 2:
+                label.configure(wraplength=max(30, width - 4))
         self.canvas.itemconfigure(self.window_item, width=canvas_width)
         self.schedule_scroll()
 
@@ -179,10 +188,11 @@ def controls_dialog(parent):
     heading_font.configure(size=17, weight='bold')
     dialog.heading_font = heading_font
     heading = tk.Label(dialog, fg=GOLD_LIGHT, bg=PANEL_BG, font=heading_font)
-    heading.pack(anchor='w', padx=ui.INSET, pady=(ui.GAP_CONTROL, ui.GAP_LABEL))
-    close_button = DialogButton(dialog, command=dialog.destroy)
-    close_button.pack(side='bottom', pady=(ui.GAP_LABEL, ui.GAP_CONTROL))
     panels = GuidePanels(dialog)
+    px = panels.px
+    heading.pack(anchor='w', padx=px(ui.INSET), pady=(px(ui.INSET), px(ui.GAP_CONTROL)))
+    close_button = DialogButton(dialog, command=dialog.destroy)
+    close_button.pack(side='bottom', pady=(px(ui.GAP_LABEL), px(ui.GAP_CONTROL)))
     panels.pack(fill='both', expand=True, padx=panels.px(ui.INSET))
 
     dialog.title(tr('Bedienhilfe'))

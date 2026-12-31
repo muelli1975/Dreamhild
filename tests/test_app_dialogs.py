@@ -70,6 +70,28 @@ class DialogTest(OfflineTestCase):
                     button.destroy()
                 other.destroy()
 
+    def test_prompt_names_at_desktop_scales(self):
+        name = 'Abendlicht über dem Fluss – Variante Étoile ' * 3
+        for dpi in (96, 120, 144):
+            self.window.tk.call('tk', 'scaling', dpi / 72)
+            dialogs.ui.control_fonts(self.window)
+            for code, label in [('de', 'Name für den Prompt'), ('en', 'Prompt name')]:
+                def inspect(dialog):
+                    field = dialog.entry
+                    dialog.update()
+                    self.assertIs(dialog.initial_focus, field)
+                    self.assertGreaterEqual(field.winfo_width(), min(dialog.winfo_pixels('300p'),
+                                                                    dialog.winfo_screenwidth() - 70))
+                    self.assertGreaterEqual(field.winfo_height(), dialog.winfo_pixels('21p'))
+                    self.assertLessEqual(field.winfo_width(), dialog.winfo_width())
+                    field.insert(0, name)
+                    field.focus_force()
+                    dialog.update()
+                    print('PROMPT FIELD', code, dpi, field.winfo_width(), field.winfo_height())
+                    field.event_generate('<Return>')
+                with self.drive(inspect):
+                    self.assertEqual(dialogs.askstring('Prompt', label, parent=self.window, language=code), name)
+
     def test_name_and_escape(self):
         for save in (True, False):
             def action(dialog):

@@ -122,6 +122,44 @@ def scrolled(win):
     canvas.destroy()
 
 
+def check_help(root):
+    import ui_standard
+    from language import configure_language
+    from controls_help import GuidePanels
+    for dpi in (96, 120, 144):
+        root.tk.call('tk', 'scaling', dpi / 72)
+        ui_standard.control_fonts(root)
+        for language in ('de', 'en'):
+            configure_language(language)
+            dialog = tk.Toplevel(root)
+            guide = GuidePanels(dialog)
+            guide.pack(fill='both', expand=True)
+            dialog.maxsize(2400, 1800)
+            dialog.geometry(f'{guide.px(1016)}x{guide.px(580)}+0+0')
+            root.update()
+            # Reproduce the old Tk layout using the actual desktop font and label insets.
+            line = guide.bold.metrics('linespace')
+            old = tk.Label(dialog, text='F1', font=guide.bold, padx=0, borderwidth=0, highlightthickness=0)
+            previous = old.winfo_reqheight() + 2 * max(2, round(line / 5))
+            old.destroy()
+            assert guide.columns == 2 and guide.rows
+            pitches = []
+            for key, action in guide.rows:
+                assert key.winfo_rooty() == action.winfo_rooty()
+                assert key.winfo_rootx() + key.winfo_width() + guide.px(16) - 1 <= action.winfo_rootx()
+                assert action.winfo_rootx() + action.winfo_width() <= guide.canvas.winfo_rootx() + guide.canvas.winfo_width()
+                row = key.grid_info()['row']
+                pitch = key.master.grid_bbox(0, row, 1, row)[3]
+                pitches.append(pitch)
+                assert pitch >= guide.px(30)
+                for label in (key, action):
+                    assert label.winfo_height() >= label.winfo_reqheight()
+            print('F1 METRICS', dpi, language, 'font', line, 'previous', previous,
+                  'new', min(pitches), 'rows', len(pitches), 'wrapped', sum(p > guide.px(30) for p in pitches))
+            assert abs(min(pitches) - 30 * dpi / 96) <= 1
+            dialog.destroy()
+
+
 win=tk.Tk()
 win.geometry("800x600+0+0")
 try:
@@ -131,6 +169,7 @@ try:
             for compact in (False,True):
                 exercise(win,label,compact)
         scrolled(win)
+    check_help(win)
 finally:
     win.destroy()
 print("CHECKBOX PASS 12 field cases, 120 focus positions")

@@ -82,10 +82,15 @@ class ActionDialog(simpledialog.Dialog):
             view.insert('1.0', self.message)
             view.configure(state='disabled')
         if self.has_entry:
-            self.entry = tk.Entry(master, background=SURFACE, foreground=TEXT, insertbackground=TEXT,
+            # Geometry in pixels, independent of Tk's default 20-character Entry.
+            field = tk.Frame(master, background=SURFACE, width=width)
+            field.pack(fill='x', padx=ui.INSET, pady=(0, ui.HALF_CONTROL))
+            field.pack_propagate(False)
+            self.entry = tk.Entry(field, background=SURFACE, foreground=TEXT, insertbackground=TEXT,
                                   highlightbackground='#333333', highlightcolor=GOLD, highlightthickness=1,
                                   relief='flat', font='TkDefaultFont')
-            self.entry.pack(fill='x', padx=ui.INSET, pady=(0, ui.HALF_CONTROL), ipady=3)
+            field.configure(height=max(self.winfo_pixels('21p'), self.entry.winfo_reqheight() + 6))
+            self.entry.pack(fill='both', expand=True)
             return self.entry
 
     def buttonbox(self):
