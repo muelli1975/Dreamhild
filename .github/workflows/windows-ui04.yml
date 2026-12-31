@@ -71,6 +71,17 @@ jobs:
         if (Test-Path "$dir/error.txt") { Get-Content "$dir/error.txt"; throw 'Queue display failed' }
         if ($process.ExitCode -ne 0 -or -not (Test-Path "$dir/result.json")) { throw 'Missing queue test results' }
         Get-Content "$dir/result.json"
+    - name: Compare idle CPU, memory, dialog and resize response on the same desktop
+      if: always() && hashFiles('ui-package/build.json') != '' && env.BUILD_MODE == 'regular'
+      env:
+        UI05_REUSE: '1'
+      shell: pwsh
+      run: |
+        curl.exe -fsSL --retry 3 "https://github.com/muelli1975/Dreamhild/releases/download/v1.2/Dreamhild_1.2_Windows_x64.zip" -o reference.zip
+        if ($LASTEXITCODE -ne 0) { throw 'Reference download failed' }
+        python -m pip install psutil==7.0.0
+        if ($LASTEXITCODE -ne 0) { throw 'Resource monitor unavailable' }
+        python tests/ui_resources.py Dreamhild 1.3
     - uses: actions/upload-artifact@v4
       with:
         name: Dreamhild-1.3-Windows-UI-Checks-${{ env.BUILD_MODE }}
