@@ -9,7 +9,7 @@ import time
 
 MAX_LOG_BYTES = 2 * 1024 * 1024
 BACKUP_COUNT = 2
-MAX_LOG_AGE = 30 * 24 * 60 * 60
+MAX_LOG_AGE = 24 * 60 * 60
 TECHNICAL_LOG_NAMES = ('application.log', 'backend.log', 'setup.log', 'launcher_error.log', 'prompt-assistant.log')
 _log_lock = Lock()
 
@@ -33,6 +33,8 @@ def _is_utf8_continuation(byte):
 
 def prepare_technical_logs(folder):
     """Apply startup retention to the app's own logs and their two backups."""
+    if folder.is_symlink() or getattr(folder, "is_junction", lambda: False)():
+        return
     cutoff = time.time() - MAX_LOG_AGE
     with _log_lock:
         for name in TECHNICAL_LOG_NAMES:
