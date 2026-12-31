@@ -183,7 +183,7 @@ def checkbox(parent, text, variable, command=None):
     return _CheckBox(parent, text=text, variable=variable, command=command,
                            bg_color=PANEL_BG, fg_color=GOLD, hover_color=GOLD_LIGHT,
                            border_color='#757575', checkmark_color=TEXT, text_color=TEXT,
-                           text_color_disabled=DISABLED, corner_radius=4, font=('Segoe UI', 13))
+                           text_color_disabled=DISABLED, height=28, checkbox_width=24, checkbox_height=24, corner_radius=2, font=('Segoe UI', 13))
 
 
 def set_control_state(widget, state):
@@ -199,46 +199,7 @@ def set_control_state(widget, state):
 
 
 def attach_tooltip(widget, text, *, wrap_to_screen=False):
-    """Use the delayed tooltip treatment from StereoFine."""
-    pending = None
-    window = None
-
-    def hide(_event=None):
-        nonlocal pending, window
-        if pending is not None:
-            widget.after_cancel(pending)
-            pending = None
-        if window is not None:
-            window.destroy()
-            window = None
-
-    def show():
-        nonlocal pending, window
-        pending = None
-        message = text()
-        if not message:
-            return
-        window = tk.Toplevel(widget)
-        window.withdraw()
-        window.overrideredirect(True)
-        tk.Label(window, text=message, justify='left', bg=PANEL_BG, fg=TEXT, padx=10, pady=8,
-                 wraplength=max(1, widget.winfo_screenwidth() - 30) if wrap_to_screen else 0).pack()
-        window.update_idletasks()
-        x = min(widget.winfo_rootx(), widget.winfo_screenwidth() - window.winfo_reqwidth())
-        y = widget.winfo_rooty() + widget.winfo_height() + 6
-        if y + window.winfo_reqheight() > widget.winfo_screenheight():
-            y = widget.winfo_rooty() - window.winfo_reqheight() - 6
-        window.geometry(f'+{max(0, x)}+{max(0, y)}')
-        window.deiconify()
-
-    def enter(_event=None):
-        nonlocal pending
-        hide()
-        pending = widget.after(550, show)
-
-    widget.bind('<Enter>', enter, add='+')
-    for event in ('<Leave>', '<ButtonPress>', '<Unmap>', '<Destroy>'):
-        widget.bind(event, hide, add='+')
+    return ui_standard.ControlHint(widget, text).hide
 
 
 def apply_theme(window):

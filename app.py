@@ -228,6 +228,7 @@ class App:
         # it on first use otherwise invalidates every mapped ttk widget.
         dialog_style(win, None)
         windows_dpi.scale_controls(win)
+        ui.field_metrics(win, input_menus=True)
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
         self.summary=tk.StringVar()
@@ -308,6 +309,8 @@ class App:
         for code, name in LANGUAGES.items():
             language_menu.add_command(label=name, command=lambda code=code: self.change_language(code))
         self.language_button.configure(menu=language_menu)
+        ui.field_width(self.language_button, 96, LANGUAGES.values())
+        ui.language_ticks(self.language_button, language_menu, tuple(LANGUAGES.values()))
         self.language_button.grid(row=0, column=4, padx=(0,4))
 
         # Reserve both languages and the longest device label, including restart.
@@ -515,6 +518,7 @@ class App:
         validate=win.register(lambda text:not text or text in VARIANT_COUNTS)
         self.countbox=ttk.Spinbox(counts,from_=1,to=MAX_VARIANTS,textvariable=self.count,width=4,
                                   validate='key',validatecommand=(validate,'%P'))
+        ui.field_width(self.countbox, 64, ("100",))
         self.countbox.pack(side='left')
         label(counts,'1–100',muted=True).pack(side='left',padx=(6,0))
         self.countbox.bind('<FocusOut>',self.finish_count)
@@ -523,6 +527,7 @@ class App:
         seed_fields.grid(row=2,column=1,sticky='ew',pady=(4,0))
         label(base_fields,'Seed').grid(row=2,column=0,sticky='w',pady=(4,0))
         entry=ttk.Entry(seed_fields,textvariable=self.seed,width=1,style='Seed.TEntry')
+        ui.field_width(entry, 168, ("18446744073709551615",))
         entry.pack(side='left',fill='x',expand=True,padx=(0,4))
         attach_tooltip(entry,lambda:tr('Leer lassen für zufällige Seeds. Bei festem Seed zählt jede Variante um eins weiter.'))
         self.clear_seed=button(seed_fields,tr('Leeren'),lambda:self.seed.set(''),lock=False)

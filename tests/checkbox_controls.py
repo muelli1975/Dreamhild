@@ -48,6 +48,9 @@ def exercise(win, label, compact):
     field,box = check._text_label,check._canvas
     def geometry():
         return [(w.winfo_width(),w.winfo_height()) for w in (frame,check,field,box)]
+    side = 17 if compact else 24
+    assert check.cget("corner_radius") == 2
+    assert check.cget("checkbox_width") == check.cget("checkbox_height") == side
     initial = geometry()
     assert field.winfo_reqwidth() <= field.winfo_width(), (label,initial)
     assert before.tk_focusNext() is field and after.tk_focusPrev() is field, "hidden tab target"

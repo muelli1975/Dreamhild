@@ -271,7 +271,7 @@ class QueuePromptHint:
             self.dismiss()
             if row:
                 self.row = row
-                self.timer = self.tree.after(450,self.show)
+                self.timer = self.tree.after(500,self.show)
 
     def dismiss(self, _event=None):
         self.row = None
@@ -300,12 +300,12 @@ class QueuePromptHint:
         popup.withdraw()
         popup.overrideredirect(True)
         popup.attributes('-topmost',True)
-        canvas = self.viewport = tk.Canvas(popup, bg=PANEL_BG, highlightthickness=1,
-                                           highlightbackground=BORDER, borderwidth=0, yscrollincrement=16)
+        canvas = self.viewport = tk.Canvas(popup, bg="#303030", highlightthickness=1,
+                                           highlightbackground="#858585", borderwidth=0, yscrollincrement=16)
         canvas.pack(fill='both', expand=True)
         width = max(1,min(self.tree.winfo_pixels('300p'),right-left-24))
         label = tk.Label(canvas, text=self.prompts[self.row], wraplength=width, justify='left',
-                         bg=PANEL_BG, fg=TEXT, padx=8, pady=5)
+                         bg="#303030", fg=TEXT, padx=10, pady=7, font=("Segoe UI", -self.tree.winfo_pixels("9p")))
         canvas.create_window(0,0,window=label,anchor='nw')
         w,h = label.winfo_reqwidth(),label.winfo_reqheight()
         below,above = bottom-py-18,py-top-12
