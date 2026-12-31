@@ -327,7 +327,19 @@ def check_queue_display(app):
             ctypes.windll.dwmapi.DwmFlush()
             shot = ImageGrab.grab((x, y, x+w, y+h)).convert('RGB')
             shot.save(folder/f'{name}-{state}.png')
-            assert sum(shot.getpixel((i, 0)) == rgb for i in range(w)) > w*.75, (name, state)
+            # Standard buttons have a continuous 2 px hover and a tiled
+            # 3-on/2-off, 1 px keyboard stroke. Exclude the two corners.
+            xs = range(2, w-2)
+            assert w > 20 and h > 10
+            if state == 'Hover':
+                assert all(shot.getpixel((i,j)) == rgb for i in xs for j in (0,1)), (name, state)
+                assert all(shot.getpixel((i,2)) == (40,40,40) for i in xs), (name, state)
+            else:
+                assert dialog.focus_get() is button, (name, dialog.focus_get())
+                expected = [rgb if i%5<3 else (24,24,24) for i in xs]
+                actual = [shot.getpixel((i,0)) for i in xs]
+                assert actual == expected, (name, state, actual[:15])
+                assert all(shot.getpixel((i,1)) == (24,24,24) for i in xs), (name, state)
         user.SetCursorPos(x+w//2, y+h//2)
         border('Hover', (156, 124, 56))
         user.SetCursorPos(dialog.winfo_rootx()+4, dialog.winfo_rooty()+4)

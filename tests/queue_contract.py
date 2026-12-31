@@ -29,6 +29,17 @@ def main():
         context.enter_context(patch("app_dialogs.ActionDialog.wait_window",
                                     side_effect=AssertionError("Unexpected modal dialog")))
         (root/"settings.json").write_text(json.dumps(dict(compute=storage.CPU,language="de")))
+        if "--display" in sys.argv:
+            folder = root/"work/queue-display"
+            folder.mkdir(parents=True)
+            sys.argv.append("--queue-display-check")
+            win = tk.Tk()
+            win.withdraw()
+            app.run_window(win)
+            if (folder/"error.txt").exists():
+                raise AssertionError((folder/"error.txt").read_text(encoding="utf-8"))
+            print("OFFLINE_DISPLAY",json.loads((folder/"result.json").read_text(encoding="utf-8")))
+            return
         folder = root/"work/queue-check"
         folder.mkdir(parents=True)
         win = tk.Tk()

@@ -98,6 +98,10 @@ jobs:
       if: contains(github.event.head_commit.message, '[queue-test]')
       timeout-minutes: 5
       run: python tests/queue_contract.py
+    - name: Exercise queue display and actual dialog frames before packaging
+      if: contains(github.event.head_commit.message, '[queue-test]')
+      timeout-minutes: 5
+      run: python tests/queue_contract.py --display
     - name: Check both languages, every supported model, method and saved size
       if: always() && contains(github.event.head_commit.message, '[forms-test]')
       shell: pwsh
