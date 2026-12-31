@@ -127,6 +127,17 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
             time.sleep(.55)
             check(visible(active), 'cascade did not stay open')
             while active:
+                if mode == 'keys' and len(active)>1:
+                    m = active[-1]
+                    last = api.GetMenuItemCount(m)-1
+                    # Windows menus can leave the first item highlighted on End.
+                    # Traverse the menu by arrow without invoking a command.
+                    for _ in range(last+1):
+                        if marked(m)==[last]:
+                            break
+                        key(0x28)  # Down
+                    print('NATIVE KEY LAST',dpi,lang,len(active),item(m,last),last,marked(m),flush=True)
+                    check(visible(active) and marked(m)==[last], 'last row not accessible by keyboard')
                 if mode == 'mouse' and len(active)>1:
                     m = active[-1]
                     last = api.GetMenuItemCount(m)-1
