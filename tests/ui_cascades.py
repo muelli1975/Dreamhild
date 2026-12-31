@@ -19,6 +19,9 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
     api.GetMenuItemRect.argtypes = [W.HWND, W.HMENU, W.UINT, C.POINTER(W.RECT)]
     api.GetMenuItemCount.argtypes = [W.HMENU]
     api.SendMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+    api.GetMenuState.argtypes = [W.HMENU,W.UINT,W.UINT]
+    api.GetMenuState.restype = W.UINT
+    overflow = []
     dpi, lang = row['dpi'], row['language']
     chain = [3,0,0] if app == 'Dreamhild' else [0,0]
     results = row['cascades'] = []
@@ -49,9 +52,15 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
         check(api.GetMenuItemRect(None, menu, index, C.byref(r)), ('entry', index))
         return ((r.left+r.right)//2, (r.top+r.bottom)//2)
 
+    def marked(menu):
+        return [i for i in range(api.GetMenuItemCount(menu))
+                if api.GetMenuState(menu,i,0x400) & 0x80]  # by position, MF_HILITE
+
     def key(vk):
-        api.keybd_event(vk,0,0,0)
-        api.keybd_event(vk,0,2,0)
+        flags = 0 if vk == 0x1b else 1
+        scan = api.MapVirtualKeyW(vk,0)
+        api.keybd_event(vk,scan,flags,0)
+        api.keybd_event(vk,scan,flags|2,0)
         time.sleep(.09)
 
     def visible(active):
@@ -68,8 +77,8 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
         results.append([mode,len(active),index,a,b,gap,api.GetMenuItemCount(target)])
         print('CASCADE', json.dumps([app,dpi,lang,*results[-1]]), flush=True)
         check(gap <= 0 and max(a[1],b[1]) < min(a[3],b[3]), 'gap or disconnected menus')
-        check(b[0] >= screen[0] and b[1] >= screen[1] and b[2] <= screen[2] and b[3] <= screen[3],
-              'submenu outside work area')
+        if not (b[0] >= screen[0] and b[1] >= screen[1] and b[2] <= screen[2] and b[3] <= screen[3]):
+            overflow.append((mode,len(active),b,screen))
         active.append(target)
         if mode == 'mouse':
             # Cross the shared edge along the selected parent row, then move inside the child.
@@ -102,19 +111,35 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
                 if mode == 'mouse':
                     api.SetCursorPos(*item(active[-1],index))
                 else:
-                    key(0x24)  # Home
-                    for _ in range(index):
-                        key(0x28)
-                    key(0x27)  # Right
+                    # A native popup may already have its first selectable row highlighted.
+                    # Disabled commands and separators do not always consume a key.
+                    menu = active[-1]
+                    for _ in range(api.GetMenuItemCount(menu)+1):
+                        if marked(menu)==[index]:
+                            break
+                        key(0x28)  # Down
+                    print('NATIVE SELECTION',len(active),index,marked(menu),menus(),flush=True)
+                    check(marked(menu)==[index], 'keyboard did not reach the cascade')
+                    if target not in menus():
+                        key(0x27)  # Right
                 level(active,target,index,mode)
             time.sleep(.55)
             check(visible(active), 'cascade did not stay open')
             while active:
+                if mode == 'mouse' and len(active)>1:
+                    m = active[-1]
+                    last = api.GetMenuItemCount(m)-1
+                    point = item(m,last)
+                    api.SetCursorPos(*point)
+                    time.sleep(.14)
+                    print('NATIVE LAST',dpi,lang,len(active),point,last,marked(m),screen,flush=True)
+                    check(marked(m)==[last], 'last row not accessible by mouse')
                 key(0x1b)
                 active.pop()
                 wait(lambda: visible(active))
             wait(lambda: focused(hwnd))
         check(len(results)==2*len(chain), 'missing levels')
+        check(not overflow, ('submenu outside work area',overflow))
     finally:
         for _ in range(len(chain)+1):
             if not menus():
