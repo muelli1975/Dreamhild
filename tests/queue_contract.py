@@ -58,6 +58,8 @@ def main():
             assert size==(192,128)
             image = Image.new("RGB",size,"#274658")
             image.paste("#fbc641",(20,20,90,60))
+            # Make the pixels unique per seed, independent of the PNG metadata.
+            image.putpixel((0, 0), (recipe["seed"] // 256, recipe["seed"] % 256, 91))
             meta = PngImagePlugin.PngInfo()
             meta.add_text("prompt",json.dumps(graph))
             image.save(source,pnginfo=meta)
@@ -76,6 +78,13 @@ def main():
             raise AssertionError((folder/"error.txt").read_text(encoding="utf-8"))
         result = json.loads((folder/"result.json").read_text(encoding="utf-8"))
         assert len(result["outputs"])==4
+        outputs = sorted((folder / "output").glob("*.png"))
+        assert len(outputs) == 4
+        for path, (seed, _, _) in zip(outputs, result["outputs"], strict=True):
+            with Image.open(path) as image:
+                assert image.getpixel((0, 0)) == (seed // 256, seed % 256, 91), path
+                assert image.getpixel((20, 20)) == (251, 198, 65), path
+                assert image.getpixel((191, 127)) == (39, 70, 88), path
         print("OFFLINE_QUEUE",result)
 
 
