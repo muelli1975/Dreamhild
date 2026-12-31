@@ -42,6 +42,27 @@ PICKER = {'DepthTricia': ('Einzelbild auswählen','Choose a single image'),
           'Wigglinde': ('SBS-Bild auswählen','Choose SBS image')}
 
 
+def button_position(image, bounds):
+    """Match the full border at the required size, within the expected control group."""
+    from itertools import groupby
+    x, y, w, h = bounds
+    edge = (51, 51, 51)
+    hits = []
+    left, right = max(0, x-48), min(image.width, x+w+48)
+    for top in range(max(0, y-2*h), min(image.height-h+1, y+2*h+1)):
+        start = left
+        for color, pixels in groupby(image.getpixel((col, top))[:3] for col in range(left, right)):
+            count = sum(1 for _ in pixels)
+            if color == edge and count == w:
+                if (all(image.getpixel((col, top+h-1))[:3] == edge for col in range(start, start+w))
+                    and all(image.getpixel((col, line))[:3] == edge
+                            for col in (start, start+w-1) for line in range(top, top+h))):
+                    hits.append((start, top))
+            start += count
+    require(len(hits) == 1, f"Expected one complete {bounds} button border, found {hits}")
+    return hits[0]
+
+
 def focused(hwnd):
     s = sample(hwnd,time.monotonic())
     return all(s[k] for k in ('foreground','focus','enabled','responded','active')) and s['delay'] <= .35
@@ -76,7 +97,12 @@ def interact(row, proc, name):
     if APP in PICKER:
         expected[('Auswählen','Choose')[index]] = PICKER[APP][index]
     require(buttons and buttons.keys()==expected.keys(),'incomplete scenario')
+    u.SetCursorPos(4,4)
+    time.sleep(.3)
+    client = ImageGrab.grab(bbox=(origin.x,origin.y,origin.x+cr.right,origin.y+cr.bottom))
     for label, (x,y,w,t) in buttons.items():
+        x,y = button_position(client, (x,y,w,t))
+        row.setdefault('button_bounds', {})[label] = [x,y,w,t]
         caption = expected[label]
         x += origin.x
         y += origin.y

@@ -15,6 +15,7 @@ from PIL import Image, ImageGrab, ImageStat
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import App
+import ui_standard as ui
 from builtin_presets import preset_key
 import upscale_sizes
 from dreamhild_workflows import SIGNATURE, ULTIMATE, BASE_METHODS, DISTILLED, LATENT_TWO_PASS, METHOD_NAMES, PROCEDURES, SIZES, method_groups
@@ -488,7 +489,7 @@ def case_layout(ctx):
         assert app.start.winfo_ismapped() and not app.scaling.winfo_ismapped()
         assert app.start.cget('text')=='Start'
         assert app.prev_button.winfo_rootx() < app.next_button.winfo_rootx()
-        assert app.apply.winfo_rootx() == app.next_button.winfo_rootx() + app.next_button.winfo_width() + 4
+        assert app.apply.winfo_rootx() == app.next_button.winfo_rootx() + app.next_button.winfo_width() + app.px(ui.GAP_CONTROL)
         assert app.apply.winfo_rooty() == app.next_button.winfo_rooty()
         assert app.apply.winfo_rootx() + app.apply.winfo_width() <= app.navigation.winfo_rootx() + app.navigation.winfo_width()
         empty_geometry[width,height]=panel_geometry()

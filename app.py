@@ -149,7 +149,7 @@ class App:
     def __init__(self, win):
         self.win=win
         windows_dpi.sync_dpi(win)
-        px = windows_dpi.pixels(win)
+        self.px = px = windows_dpi.pixels(win)
         ui.install(win, starts=("Append.Input.TButton",))
         self.settings=load_json(ROOT/'settings.json',{})
         if not isinstance(self.settings,dict):
@@ -266,7 +266,7 @@ class App:
         win.bind('<Next>', lambda event: self.browse(event,1))
         win.bind('<F1>', lambda _: self.help())
         compact = min(win.maxsize()[1], win.winfo_screenheight()) < px(860)
-        header = tk.Frame(win, bg=BG, padx=ui.INSET, pady=2 if compact else 4)
+        header = tk.Frame(win, bg=BG, padx=self.px(ui.INSET), pady=2 if compact else 4)
         header.pack(fill='x')
         header.columnconfigure(1, weight=1)
         brand = tk.Frame(header, bg=BG)
@@ -280,11 +280,11 @@ class App:
         # RestoRenate header sizing is local to these three menu buttons.
         ttk.Style(win).configure('Header.TMenubutton', padding=(px(9), px(5)))
         self.profilebox=ttk.Menubutton(header,text='Presets',style='Header.TMenubutton')
-        self.profilebox.grid(row=0,column=3,padx=(0, ui.GAP_CONTROL))
+        self.profilebox.grid(row=0,column=3,padx=(0, self.px(ui.GAP_CONTROL)))
         options=dict(tearoff=False,background=SECONDARY_BG,foreground=TEXT,
                      activebackground=HOVER_BG,activeforeground=TEXT,disabledforeground=DISABLED)
         self.compute_button=ttk.Menubutton(header,style='Header.TMenubutton')
-        self.compute_button.grid(row=0,column=2,padx=(0, ui.GAP_CONTROL))
+        self.compute_button.grid(row=0,column=2,padx=(0, self.px(ui.GAP_CONTROL)))
         self.compute_menu=tk.Menu(self.compute_button,**options)
         for key in COMPUTE_DEVICES:
             self.compute_menu.add_radiobutton(variable=self.compute,value=key,command=self.choose_compute)
@@ -311,7 +311,7 @@ class App:
         self.language_button.configure(menu=language_menu)
         ui.field_width(self.language_button, 96, LANGUAGES.values())
         ui.language_ticks(self.language_button, language_menu, tuple(LANGUAGES.values()))
-        self.language_button.grid(row=0, column=4, padx=(0, ui.GAP_CONTROL))
+        self.language_button.grid(row=0, column=4, padx=(0, self.px(ui.GAP_CONTROL)))
 
         # Reserve both languages and the longest device label, including restart.
         # Only a width change may move the description to the second row.
@@ -328,7 +328,7 @@ class App:
             description = max(subtitle_font.measure(s) for s in (label, ENGLISH[label]))
             required = (2 * int(header.cget('padx')) + title.winfo_reqwidth()
                         + px(24) + description + 4 + device_width + self.profilebox.winfo_reqwidth()
-                        + self.language_button.winfo_reqwidth() + 3 * ui.GAP_CONTROL)
+                        + self.language_button.winfo_reqwidth() + 3 * self.px(ui.GAP_CONTROL))
             stacked = event.width < required
             if stacked != bool(int(subtitle.grid_info()['row'])):
                 subtitle.grid_configure(row=int(stacked), column=0 if stacked else 1,
@@ -337,26 +337,26 @@ class App:
 
         header.bind('<Configure>', fit_heading, add='+')
         self.controls.append((self.language_button, 'normal'))
-        footer = tk.Frame(win, bg=PANEL, padx=ui.INSET, pady=ui.HALF_CONTROL if compact else ui.GAP_CONTROL)
-        footer_padding = (ui.HALF_CONTROL,) * 2 if compact else (ui.GAP_CONTROL,) * 2
-        footer.pack(side='bottom', fill='x', padx=ui.INSET, pady=footer_padding)
+        footer = tk.Frame(win, bg=PANEL, padx=self.px(ui.INSET), pady=self.px(ui.HALF_CONTROL) if compact else self.px(ui.GAP_CONTROL))
+        footer_padding = (self.px(ui.HALF_CONTROL),) * 2 if compact else (self.px(ui.GAP_CONTROL),) * 2
+        footer.pack(side='bottom', fill='x', padx=self.px(ui.INSET), pady=footer_padding)
         footer.columnconfigure(1, weight=1)
-        footer.columnconfigure(0, minsize=px(112) + 8)
+        footer.columnconfigure(0, minsize=px(112) + self.px(ui.GAP_CONTROL))
         footer.rowconfigure(0, minsize=px(28))
         button(footer, tr('F1 · Bedienhilfe'), self.help, lock=False).grid(
-            row=0, column=0, padx=(0, ui.GAP_CONTROL), sticky='nsew')
+            row=0, column=0, padx=(0, self.px(ui.GAP_CONTROL)), sticky='nsew')
         tk.Label(footer, textvariable=self.footer_status, bg=PANEL, fg=TEXT, anchor='w', width=1).grid(row=0, column=1, sticky='ew')
         self.elapsed=tk.StringVar()
         tk.Label(footer,textvariable=self.elapsed,bg=PANEL,fg=MUTED,anchor='e').grid(row=0,column=2,sticky='e')
         self.progress = ProgressTrack(footer, PANEL, GOLD, BORDER)
-        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        self.progress.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
 
-        body_padding, panel_gap, preview_padding = ui.INSET, ui.GAP_SECTION, ui.INSET
+        body_padding, panel_gap, preview_padding = self.px(ui.INSET), self.px(ui.GAP_SECTION), self.px(ui.INSET)
         body = tk.Frame(win, bg=BG, padx=body_padding)
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        sidebar = tk.Frame(body, bg=PANEL, padx=ui.INSET, pady=ui.HALF_CONTROL if compact else ui.GAP_CONTROL)
+        sidebar = tk.Frame(body, bg=PANEL, padx=self.px(ui.INSET), pady=self.px(ui.HALF_CONTROL) if compact else self.px(ui.GAP_CONTROL))
         sidebar.grid(row=0,column=0,sticky='ns',padx=(0,panel_gap))
         sidebar.rowconfigure(1, weight=1)
         for row in (0, 2):
@@ -437,12 +437,12 @@ class App:
             return widget
 
         head = ttk.Frame(form)
-        head.grid(row=0,column=0,sticky='ew',pady=(0, ui.GAP_LABEL))
+        head.grid(row=0,column=0,sticky='ew',pady=(0, self.px(ui.GAP_LABEL)))
         label(head,tr('Modell'),True).pack(side='left')
         self.preload_button=button(head,tr('Modelle vorab laden …'),self.downloads,lock=False)
         self.preload_button.pack(side='right')
         self.defaults_button=button(head,tr('Auf Modellvorgabe zurücksetzen'),self.reset_model)
-        self.defaults_button.pack(side='right',padx=(ui.GAP_CONTROL, ui.GAP_CONTROL))
+        self.defaults_button.pack(side='right',padx=(self.px(ui.GAP_CONTROL), self.px(ui.GAP_CONTROL)))
         attach_tooltip(self.defaults_button,lambda:tr(
             'Ersetzt beide Promptfelder und setzt Grundgröße, Variantenanzahl und Seed zurück.\nAuch Verfahren, Upscaler und Zielgröße werden zurückgesetzt.'))
         model_area=ttk.Frame(form)
@@ -450,7 +450,7 @@ class App:
         model_area.columnconfigure(0,weight=1)
         self.embeddings=EmbeddingPicker(model_area,self)
         self.glasses_row=tk.Frame(model_area,bg=PANEL)
-        self.glasses_row.grid(row=1,column=1,sticky='e',pady=(ui.GAP_LABEL, 0),padx=(ui.GAP_CONTROL, 0))
+        self.glasses_row.grid(row=1,column=1,sticky='e',pady=(self.px(ui.GAP_LABEL), 0),padx=(self.px(ui.GAP_CONTROL), 0))
         self.glasses_check=checkbox(self.glasses_row,tr('3D-Brille'),self.glasses)
         self.glasses_check.pack()
         self.glasses_hint=ModelHints(self.glasses_row,lambda:'glasses',lambda:self.language,
@@ -471,7 +471,7 @@ class App:
         self.model_hints = ModelHints(self.modelbox, self.model.get, lambda: self.language)
         self.model_hints.bind_menu(self.model_menu)
         prompt_head = ttk.Frame(form)
-        prompt_head.grid(row=2,column=0,sticky='ew',pady=(ui.GAP_CONTROL, ui.GAP_LABEL))
+        prompt_head.grid(row=2,column=0,sticky='ew',pady=(self.px(ui.GAP_CONTROL), self.px(ui.GAP_LABEL)))
         prompt_head.columnconfigure(2,weight=1)
         self.prompt_tabs = {}
         for column,tab in enumerate(('Positiv','Negativ'),1):
@@ -491,8 +491,8 @@ class App:
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
         self.fill_profile_menu()
-        self.prompts_button.grid(row=0,column=0,padx=(0, ui.GAP_LABEL),sticky='w')
-        button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0, ui.GAP_LABEL))
+        self.prompts_button.grid(row=0,column=0,padx=(0, self.px(ui.GAP_LABEL)),sticky='w')
+        button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0, self.px(ui.GAP_LABEL)))
         editor = ttk.Frame(form)
         editor.grid(row=3,column=0,sticky='nsew')
         editor.rowconfigure(0,weight=1)
@@ -502,7 +502,7 @@ class App:
         self.switch_prompt()
 
         base_fields = ttk.Frame(form)
-        base_fields.grid(row=4,column=0,sticky='ew',pady=(ui.GAP_CONTROL, 0))
+        base_fields.grid(row=4,column=0,sticky='ew',pady=(self.px(ui.GAP_CONTROL), 0))
         # Give simple settings the same label column in both sections.
         base_fields.columnconfigure(0, minsize=label_width)
         base_fields.columnconfigure(1, weight=1)
@@ -513,30 +513,30 @@ class App:
         self.formatbox.bind('<<ComboboxSelected>>',self.select_size)
         self.formatbox.grid(row=0,column=1,sticky='w')
         counts=ttk.Frame(base_fields)
-        counts.grid(row=1,column=1,sticky='w',pady=(ui.GAP_LABEL, 0))
-        label(base_fields,tr('Varianten pro Bild')).grid(row=1,column=0,sticky='w',pady=(ui.GAP_LABEL, 0))
+        counts.grid(row=1,column=1,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
+        label(base_fields,tr('Varianten pro Bild')).grid(row=1,column=0,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
         validate=win.register(lambda text:not text or text in VARIANT_COUNTS)
         self.countbox=ttk.Spinbox(counts,from_=1,to=MAX_VARIANTS,textvariable=self.count,width=4,
                                   validate='key',validatecommand=(validate,'%P'))
         ui.field_width(self.countbox, 64, ("100",))
         self.countbox.pack(side='left')
-        label(counts,'1–100',muted=True).pack(side='left',padx=(ui.GAP_CONTROL, 0))
+        label(counts,'1–100',muted=True).pack(side='left',padx=(self.px(ui.GAP_CONTROL), 0))
         self.countbox.bind('<FocusOut>',self.finish_count)
         self.countbox.bind('<Return>',self.finish_count)
         seed_fields=ttk.Frame(base_fields)
-        seed_fields.grid(row=2,column=1,sticky='ew',pady=(ui.GAP_LABEL, 0))
-        label(base_fields,'Seed').grid(row=2,column=0,sticky='w',pady=(ui.GAP_LABEL, 0))
+        seed_fields.grid(row=2,column=1,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
+        label(base_fields,'Seed').grid(row=2,column=0,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
         entry=ttk.Entry(seed_fields,textvariable=self.seed,width=1,style='Seed.TEntry')
         ui.field_width(entry, 168, ("18446744073709551615",))
-        entry.pack(side='left',fill='x',expand=True,padx=(0, ui.GAP_LABEL))
+        entry.pack(side='left',fill='x',expand=True,padx=(0, self.px(ui.GAP_LABEL)))
         attach_tooltip(entry,lambda:tr('Leer lassen für zufällige Seeds. Bei festem Seed zählt jede Variante um eins weiter.'))
         self.clear_seed=button(seed_fields,tr('Leeren'),lambda:self.seed.set(''),lock=False)
         self.clear_seed.pack(side='right')
         self.seed_button=button(base_fields,tr('Letzten übernehmen'),self.reuse_seed,lock=False)
-        self.seed_button.grid(row=3,column=1,sticky='w',pady=(ui.GAP_LABEL, 0))
+        self.seed_button.grid(row=3,column=1,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
 
-        ttk.Separator(form).grid(row=5,column=0,sticky='ew',pady=(ui.GAP_CONTROL, ui.GAP_LABEL))
-        label(form,tr('Ausgabe'),True).grid(row=6,column=0,sticky='w',pady=(0, ui.GAP_LABEL))
+        ttk.Separator(form).grid(row=5,column=0,sticky='ew',pady=(self.px(ui.GAP_CONTROL), self.px(ui.GAP_LABEL)))
+        label(form,tr('Ausgabe'),True).grid(row=6,column=0,sticky='w',pady=(0, self.px(ui.GAP_LABEL)))
         method_row = ttk.Frame(form)
         method_row.grid(row=7, column=0, sticky='ew')
         method_row.columnconfigure(0, minsize=label_width)
@@ -559,14 +559,14 @@ class App:
         self.method_hints = ModelHints(self.methodbox,self.method.get,lambda:self.language,self.method_hint)
         self.method_hints.bind_menu(self.method_menu)
         self.detail_check = checkbox(method_row,tr('Gesichter und Hände verfeinern'),self.detail)
-        self.detail_check.grid(row=1,column=1,sticky='w',pady=(ui.GAP_LABEL, 0))
+        self.detail_check.grid(row=1,column=1,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
         self.feet_check = checkbox(method_row,tr('Füße verfeinern'),self.feet)
-        self.feet_check.grid(row=2,column=1,sticky='w',pady=(ui.GAP_LABEL, 0))
+        self.feet_check.grid(row=2,column=1,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
         self.controls.extend(((self.detail_check,'normal'), (self.feet_check,'normal')))
         self.detail_hint = ModelHints(self.detail_check, lambda:'detail', lambda:self.language, self.detail_tooltip)
         self.feet_hint = ModelHints(self.feet_check, lambda:'feet', lambda:self.language, self.detail_tooltip)
         self.scaling = scaling = ttk.Frame(form)
-        scaling.grid(row=8,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        scaling.grid(row=8,column=0,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
         scaling.columnconfigure(0,minsize=label_width)
         scaling.columnconfigure(1,weight=1,minsize=scaler_width)
         self.up_label = label(scaling,'Upscaler')
@@ -574,7 +574,7 @@ class App:
         self.final_label = label(scaling,tr('Ausgabe-Upscaler'))
         self.final_label.grid(row=1,column=0,sticky='w')
         self.height_label_widget = label(scaling,tr('Zielgröße'))
-        self.height_label_widget.grid(row=2,column=0,sticky='w',pady=(ui.GAP_LABEL, 0))
+        self.height_label_widget.grid(row=2,column=0,sticky='w',pady=(self.px(ui.GAP_LABEL), 0))
         self.inactive_output = tk.StringVar(self.win)
 
         def scaler_control(row, variable):
@@ -591,7 +591,7 @@ class App:
         self.final_box,self.final_menu,self.final_hints=scaler_control(1,self.final_up)
         self.fill_upscale_menu()
         self.size_row = ttk.Frame(scaling)
-        self.size_row.grid(row=2,column=1,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        self.size_row.grid(row=2,column=1,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
         self.size_row.columnconfigure(0,weight=1)
         self.size_button = ttk.Menubutton(self.size_row,style='Target.TCombobox')
         self.size_button.grid(row=0,column=0,sticky='ew')
@@ -600,35 +600,35 @@ class App:
         self.size_hints = ModelHints(self.size_button,self.height.get,lambda:self.language,self.height_hint)
         self.size_hints.bind_menu(self.size_menu)
         self.side_entry = ttk.Entry(self.size_row,textvariable=self.side_pixels,width=6)
-        self.side_entry.grid(row=0,column=1,sticky='ns',padx=(ui.GAP_CONTROL, 0))
+        self.side_entry.grid(row=0,column=1,sticky='ns',padx=(self.px(ui.GAP_CONTROL), 0))
         self.side_unit = ttk.Label(self.size_row,text='px')
-        self.side_unit.grid(row=0,column=2,padx=(ui.GAP_LABEL, 0))
+        self.side_unit.grid(row=0,column=2,padx=(self.px(ui.GAP_LABEL), 0))
         self.controls.extend(((self.side_entry,'normal'),(self.size_button,'normal')))
 
         actions = ttk.Frame(sidebar)
-        actions.grid(row=3,column=0,columnspan=2,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        actions.grid(row=3,column=0,columnspan=2,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
         actions.columnconfigure(0,weight=1)
-        ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0, ui.GAP_LABEL))
+        ttk.Label(actions,textvariable=self.summary,foreground=MUTED).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0, self.px(ui.GAP_LABEL)))
         self.start = button(actions,tr('Start'),self.start_clicked,primary=True,lock=False)
         ui.action(self.start, "start")
         self.start.grid(row=1,column=0,sticky='ew')
         self.soft_stop=button(actions,tr('Nach Bild pausieren'),self.stop_after_current,lock=False)
-        self.soft_stop.grid(row=1,column=1,sticky='ew',padx=(ui.GAP_CONTROL, 0))
+        self.soft_stop.grid(row=1,column=1,sticky='ew',padx=(self.px(ui.GAP_CONTROL), 0))
         self.soft_stop.state(['disabled'])
         self.append_feedback_timer = None
         self.append_button = button(actions,tr('Auftrag anhängen'),
                                     lambda: self.submit(self.single_upscale(), append=True),lock=False)
         self.append_button.configure(style='Append.Input.TButton')
-        self.append_button.grid(row=2,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        self.append_button.grid(row=2,column=0,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
         self.append_button.state(['disabled'])
         self.queue_button = button(actions,tr('Warteschlange …'),self.open_queue,lock=False)
-        self.queue_button.grid(row=2,column=1,sticky='ew',padx=(ui.GAP_CONTROL, 0),pady=(ui.GAP_LABEL, 0))
-        right = tk.Frame(body,bg=PANEL,padx=preview_padding,pady=ui.GAP_CONTROL)
+        self.queue_button.grid(row=2,column=1,sticky='ew',padx=(self.px(ui.GAP_CONTROL), 0),pady=(self.px(ui.GAP_LABEL), 0))
+        right = tk.Frame(body,bg=PANEL,padx=preview_padding,pady=self.px(ui.GAP_CONTROL))
         right.grid(row=0,column=1,sticky='nsew')
         right.columnconfigure(0,weight=1)
         right.rowconfigure(1,weight=1)
         view_head = ttk.Frame(right)
-        view_head.grid(row=0,column=0,sticky='ew',pady=(0, ui.GAP_LABEL))
+        view_head.grid(row=0,column=0,sticky='ew',pady=(0, self.px(ui.GAP_LABEL)))
         view_labels = ttk.Frame(view_head)
         view_labels.grid(row=0,column=0,sticky='ew')
         self.view_title = label(view_labels,tr('Vorschau'),True)
@@ -662,37 +662,37 @@ class App:
         image_actions.grid(row=0,column=1,sticky='e')
         self.compare_title = label(image_actions, '', muted=True)
         self.compare_title.configure(anchor='e')
-        self.compare_title.grid(row=0, column=0, sticky='e', padx=(0, ui.GAP_CONTROL))
+        self.compare_title.grid(row=0, column=0, sticky='e', padx=(0, self.px(ui.GAP_CONTROL)))
         caption_font = font.nametofont('TkDefaultFont', root=win)
         captions = ('Base', 'Variante', ENGLISH['Variante'], 'LUT-Vorschau', ENGLISH['LUT-Vorschau'])
-        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + ui.GAP_CONTROL
+        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + self.px(ui.GAP_CONTROL)
         image_actions.columnconfigure(0, minsize=caption_width)
         self.open_image_button=button(image_actions,tr('Bild öffnen …'),self.open_base)
         self.open_image_button.grid(row=0,column=1)
         self.png_settings_button=button(image_actions,tr('Einstellungen aus PNG …'),self.import_png_settings,lock=False)
-        self.png_settings_button.grid(row=0,column=2,padx=(ui.GAP_CONTROL, 0))
+        self.png_settings_button.grid(row=0,column=2,padx=(self.px(ui.GAP_CONTROL), 0))
         attach_tooltip(self.png_settings_button,lambda:tr('Prompt, Seed, Modell und weitere gespeicherte Einstellungen zur Übernahme auswählen.'))
         self.export_button = button(view_head,tr('Kopie exportieren …'),self.export_copy,lock=False)
-        self.export_button.grid(row=0,column=2,sticky='e',padx=(ui.GAP_CONTROL, 0))
+        self.export_button.grid(row=0,column=2,sticky='e',padx=(self.px(ui.GAP_CONTROL), 0))
         attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
         def fit_image_actions(_event=None):
-            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + ui.GAP_CONTROL
+            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + self.px(ui.GAP_CONTROL)
             compact = view_head.winfo_width() < required
             if int(image_actions.grid_info()['row']) != int(compact):
                 image_actions.grid_configure(row=int(compact),column=0 if compact else 1,
-                                             columnspan=3 if compact else 1,pady=(ui.GAP_LABEL if compact else 0, 0))
+                                             columnspan=3 if compact else 1,pady=(self.px(ui.GAP_LABEL) if compact else 0, 0))
         view_head.bind('<Configure>',fit_image_actions)
         image_actions.bind('<Configure>',fit_image_actions)
         view_labels.bind('<Configure>',fit_image_actions)
         self.canvas = Comparison(right,self.fit_view)
         self.canvas.grid(row=1,column=0,sticky='nsew')
         self.navigation = nav = ttk.Frame(right)
-        nav.grid(row=2,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        nav.grid(row=2,column=0,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
         nav.columnconfigure(3,weight=1)
         self.prev_button = button(nav,tr('Zurück'),lambda:self.move_result(-1),lock=False)
-        self.prev_button.grid(row=0,column=0,padx=(0, ui.GAP_CONTROL))
+        self.prev_button.grid(row=0,column=0,padx=(0, self.px(ui.GAP_CONTROL)))
         self.next_button = button(nav,tr('Weiter'),lambda:self.move_result(1),lock=False)
-        self.next_button.grid(row=0,column=1,padx=(0, ui.GAP_CONTROL))
+        self.next_button.grid(row=0,column=1,padx=(0, self.px(ui.GAP_CONTROL)))
         self.apply = button(nav,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
         # Reserve the longest localized caption, including five-digit output dimensions.
         button_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TButton', 'font'))
@@ -704,7 +704,7 @@ class App:
         self.apply.grid(row=0,column=2,sticky='w')
         attach_tooltip(self.apply,self.variant_hint)
         tools = ttk.Frame(nav)
-        tools.grid(row=0,column=3,sticky='ew',padx=(ui.GAP_CONTROL, 0))
+        tools.grid(row=0,column=3,sticky='ew',padx=(self.px(ui.GAP_CONTROL), 0))
         tools.columnconfigure(0,weight=1)
         self.history = ResultCombobox(tools)
         self.history.grid(row=0,column=0,sticky='ew')
@@ -713,36 +713,36 @@ class App:
                        wrap_to_screen=True)
         self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
         self.info_button.configure(style='ResultInfo.Input.TButton')
-        self.info_button.grid(row=0,column=1,padx=(ui.GAP_CONTROL, 0))
+        self.info_button.grid(row=0,column=1,padx=(self.px(ui.GAP_CONTROL), 0))
         attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
-        self.zoom_button.grid(row=0,column=2,padx=(ui.GAP_CONTROL, 0))
+        self.zoom_button.grid(row=0,column=2,padx=(self.px(ui.GAP_CONTROL), 0))
         self.fit_button = button(tools,tr('Einpassen'),self.fit_view,lock=False)
-        self.fit_button.grid(row=0,column=3,padx=(ui.GAP_CONTROL, 0))
+        self.fit_button.grid(row=0,column=3,padx=(self.px(ui.GAP_CONTROL), 0))
         def browsing_width():
-            return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 2 * ui.GAP_CONTROL
+            return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 2 * self.px(ui.GAP_CONTROL)
 
         def fit_navigation(_event=None):
             if self.closing:
                 return
-            compact = nav.winfo_width() < browsing_width() + ui.GAP_CONTROL + tools.winfo_reqwidth()
+            compact = nav.winfo_width() < browsing_width() + self.px(ui.GAP_CONTROL) + tools.winfo_reqwidth()
             if tools.grid_info()['row'] != int(compact):
                 tools.grid_configure(row=int(compact),column=0 if compact else 3,
                                      columnspan=4 if compact else 1,sticky='ew',
-                                     padx=(0 if compact else ui.GAP_CONTROL, 0),pady=(ui.GAP_LABEL if compact else 0, 0))
+                                     padx=(0 if compact else self.px(ui.GAP_CONTROL), 0),pady=(self.px(ui.GAP_LABEL) if compact else 0, 0))
 
         nav.bind('<Configure>',fit_navigation)
         self.fit_navigation = fit_navigation
         self.detail_line = ttk.Label(right,textvariable=self.caption,foreground=MUTED,anchor='w',width=1)
-        self.detail_line.grid(row=3,column=0,sticky='ew',pady=(ui.GAP_LABEL, ui.GAP_LABEL))
+        self.detail_line.grid(row=3,column=0,sticky='ew',pady=(self.px(ui.GAP_LABEL), self.px(ui.GAP_LABEL)))
         dest = ttk.Frame(form)
-        dest.grid(row=9,column=0,sticky='ew',pady=(ui.GAP_CONTROL, 0))
+        dest.grid(row=9,column=0,sticky='ew',pady=(self.px(ui.GAP_CONTROL), 0))
         dest.columnconfigure(0,weight=1)
         label(dest,tr('Ausgabeordner'),True).grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry',takefocus=False).grid(row=1,column=0,sticky='ew')
-        button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(ui.GAP_CONTROL, 0))
+        button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(self.px(ui.GAP_CONTROL), 0))
         self.look_controls=LookControls(self,right,options)
-        self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
+        self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
         for v in (self.height,self.side_pixels,self.method,self.format,self.detail,self.feet):v.trace_add('write',lambda *_:self.refresh())
         self.seed.trace_add('write',lambda *_:self.update_seed_controls())
         self.count.trace_add('write',lambda *_:self.update_seed_controls())
@@ -776,7 +776,7 @@ class App:
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
-                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + ui.GAP_CONTROL)
+                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + self.px(ui.GAP_CONTROL))
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(px(MIN_WINDOW_WIDTH), required), win.winfo_screenwidth() - px(40))
             if minimum != win.minsize()[0]:
@@ -1798,14 +1798,14 @@ class App:
         set_program_icon(dialog)
         dialog.title(tr('Einstellungen aus PNG …')+' · '+path.name)
         dialog.transient(self.win)
-        panel=tk.Frame(dialog,bg=PANEL,padx=ui.INSET,pady=ui.INSET)
+        panel=tk.Frame(dialog,bg=PANEL,padx=self.px(ui.INSET),pady=self.px(ui.INSET))
         panel.pack(fill='both',expand=True)
         checks={}
         def option(key,label):
             var=tk.BooleanVar(dialog,value=True)
             checks[key]=var
             box=checkbox(panel,label,var)
-            box.pack(anchor='w',pady=ui.HALF_CONTROL)
+            box.pack(anchor='w',pady=self.px(ui.HALF_CONTROL))
             return box
         if model and model not in self.available_models:
             model = None
@@ -1819,7 +1819,7 @@ class App:
             details = [f'{key}: {value[:180]}' for key,value in forge.items()]
             tk.Label(panel,text=tr('In der PNG dokumentiert'),bg=PANEL,fg=MUTED).pack(anchor='w')
             row=ttk.Frame(panel)
-            row.pack(fill='x',pady=ui.HALF_CONTROL)
+            row.pack(fill='x',pady=self.px(ui.HALF_CONTROL))
             field=tk.Text(row,bg=SECONDARY_BG,fg=TEXT,relief='flat',height=min(4,len(details)),width=60,wrap='word')
             scroll=ttk.Scrollbar(row,command=field.yview)
             scroll.pack(side='right',fill='y')
@@ -1867,7 +1867,7 @@ class App:
             option(key,tr(label) if text else tr('{} · leer',tr(label)))
             if text:
                 row=ttk.Frame(panel)
-                row.pack(fill='both',expand=True,pady=ui.HALF_CONTROL)
+                row.pack(fill='both',expand=True,pady=self.px(ui.HALF_CONTROL))
                 field=tk.Text(row,bg=SECONDARY_BG,fg=TEXT,relief='flat',bd=0,highlightthickness=0,
                               padx=8,pady=4,font=('Segoe UI',10),height=6 if key=='positive' else 4,
                               width=68,wrap='word')
@@ -1910,10 +1910,10 @@ class App:
                 self.status.set(tr('Einstellungen übernommen · {}',path.name))
             dialog.destroy()
         actions=tk.Frame(panel,bg=PANEL)
-        actions.pack(fill='x',pady=(ui.GAP_CONTROL, 0))
+        actions.pack(fill='x',pady=(self.px(ui.GAP_CONTROL), 0))
         if checks:
             DialogButton(actions,text=tr('Übernehmen'),command=apply,style='Input.TButton').pack(side='right')
-        DialogButton(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=ui.HALF_CONTROL)
+        DialogButton(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=self.px(ui.HALF_CONTROL))
         dialog.bind('<Escape>',lambda _:dialog.destroy())
         dialog.update_idletasks()
         dialog.deiconify()
@@ -2212,7 +2212,7 @@ class App:
                 control.grid()
         for control in (self.final_label,self.final_box):
             if separate_output:
-                control.grid(pady=(ui.GAP_LABEL, 0) if ordinary in (SD15_PIXEL, ULTIMATE, PROCEDURES[2]) else (0, 0))
+                control.grid(pady=(self.px(ui.GAP_LABEL), 0) if ordinary in (SD15_PIXEL, ULTIMATE, PROCEDURES[2]) else (0, 0))
             else:
                 control.grid_remove()
         self.height_label_widget.grid()
