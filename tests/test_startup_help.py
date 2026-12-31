@@ -3,6 +3,9 @@ from contextlib import contextmanager
 import cProfile
 import customtkinter as ctk
 from pathlib import Path
+from time import perf_counter
+from tkinter import ttk
+import ui_standard as ui
 import pstats
 import sys
 from tempfile import TemporaryDirectory
@@ -31,6 +34,18 @@ def profile_stage(stage):
 @skipUnless(sys.platform == 'win32', 'Windows opening and first F1')
 class FirstHelp(OfflineTestCase):
     def test_start_then_open_close_twice(self):
+        self.open_window(False)
+
+    def test_resolve_button_styles_before_mapping(self):
+        self.open_window(True)
+
+    def test_warm_normal(self):
+        self.open_window(False)
+
+    def test_warm_prepared(self):
+        self.open_window(True)
+
+    def open_window(self, early):
         folder = Path(self.enterContext(TemporaryDirectory()))
         for target in ('app.ROOT', 'prompt_assistant.ROOT'):
             self.enterContext(patch(target, folder))
@@ -52,6 +67,7 @@ class FirstHelp(OfflineTestCase):
             return token
         self.enterContext(patch.object(tk.Variable, 'trace_add', track))
         errors = []
+        started = perf_counter()
         with profile_stage('window'):
             root = tk.Tk()
             check_disposal(self, root)
@@ -71,12 +87,28 @@ class FirstHelp(OfflineTestCase):
             set_program_icon(root)
             app = App(root)
         with profile_stage('paint'):
+            if early:
+                style = ttk.Style(root)
+                for name in ('TButton', 'Input.TButton', 'Input.Primary.TButton', 'Append.Input.TButton',
+                             'ResultInfo.Input.TButton', 'Prompt.Input.TMenubutton'):
+                    ui._button_style(root, style, name, name.endswith('TMenubutton'))
             root.update_idletasks()
+            drawn = perf_counter()
+            late = []
+            watch = root.bind('<<ThemeChanged>>', lambda e: late.append(str(e.widget)), add='+')
             root.deiconify()
             root.update()
             root.update_idletasks()
+            mapped = perf_counter()
             root.attributes('-alpha', 1)
             root.update()
+            visible = perf_counter()
+            root.unbind('<<ThemeChanged>>', watch)
+            print('OPENING', 'early' if early else 'normal', 'updates', len(late),
+                  'before_map_ms', round(1000*(drawn-started)),
+                  'map_ms', round(1000*(mapped-drawn)),
+                  'show_ms', round(1000*(visible-mapped)),
+                  'total_ms', round(1000*(visible-started)))
         initial = root.geometry()
         # Changes to a global ttk style notify even the main window. A
         # dialog opening must not force the main form to redraw its theme.
