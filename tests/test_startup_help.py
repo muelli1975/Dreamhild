@@ -53,6 +53,10 @@ class FirstHelp(OfflineTestCase):
             root.attributes('-alpha', 1)
             root.update()
         initial = root.geometry()
+        # Changes to a global ttk style notify even the main window. A
+        # dialog opening must not force the main form to redraw its theme.
+        redraws = []
+        root.bind('<<ThemeChanged>>', lambda e: redraws.append(str(e.widget)), add='+')
         sizes = []
         for stage in ('first_f1', 'second_f1'):
             with profile_stage(stage):
@@ -61,6 +65,7 @@ class FirstHelp(OfflineTestCase):
             dialog = app.controls_help
             self.assertTrue(dialog.winfo_viewable())
             self.assertEqual(dialog.attributes('-alpha'), 1.0)
+            self.assertEqual(redraws, [])
             sizes.append((dialog.winfo_width(), dialog.winfo_height()))
             dialog.event_generate('<Escape>')
             root.update()

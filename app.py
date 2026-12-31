@@ -1,7 +1,7 @@
 """Dreamhild – portable Windows front end."""
 import ui_standard as ui
 import windows_dpi
-from dialog_buttons import DialogButton
+from dialog_buttons import DialogButton, dialog_style
 import download_view
 from language import ENGLISH, LANGUAGES, configure_language, lut_label, relabel_controls, tr
 from contextlib import contextmanager
@@ -216,6 +216,9 @@ class App:
                 self._program_icon = ImageTk.PhotoImage(source, master=win)
             win.iconphoto(True, self._program_icon)
         apply_theme(win)
+        # Define the F1 action style before the main form is drawn. Defining
+        # it on first use otherwise invalidates every mapped ttk widget.
+        dialog_style(win, None)
         windows_dpi.scale_controls(win)
         install_tk_titlebars(win)
         self.status=tk.StringVar(value=tr('Bereit'))
