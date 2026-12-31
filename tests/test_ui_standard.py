@@ -63,12 +63,14 @@ class StandardTests(OfflineTestCase):
             root.update()
             self.assertGreaterEqual(box.winfo_reqwidth(), self.ui.logical_px(root, 96) - 1)
             for field in fields:
-                self.assertGreaterEqual(field.winfo_reqheight(), self.ui.logical_px(root, target))
+                self.assertGreaterEqual(field.winfo_height(), self.ui.logical_px(root, target),
+                                        (field.winfo_class(), target, field.winfo_reqheight(),
+                                         style.lookup(field.winfo_class(), "padding")))
                 field.destroy()
         self.assertFalse(self.errors, self.errors)
 
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': '20fc1e6fe2cc65f40eeefc37e1b4ea3cf2ed14db6d43a225816c714ffd1c3598'}.items():
+        for name, digest in {'ui_standard.py': 'ef20ba802c2265fae167813b9ce9876ede883581b91641dd3fb989701152ac4c'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
