@@ -169,7 +169,7 @@ class ControlsHelp(OfflineTestCase):
             view = panels.canvas
             lowest = max(label.winfo_rooty() + label.winfo_height() for label, _ in panels.labels)
             assert view.winfo_rooty() + view.winfo_height() - lowest <= panels.px(18)
-            assert all(int(key.grid_info()['pady']) >= 2 for key, _ in panels.rows)
+            assert all(min(map(int, key.tk.splitlist(key.grid_info()['pady']))) >= 2 for key, _ in panels.rows)
             if view.winfo_height() >= panels.body.winfo_reqheight() and panels.columns == 2:
                 assert dialog.winfo_width() <= panels.px(1040) + 1
 
@@ -183,7 +183,7 @@ class ControlsHelp(OfflineTestCase):
                 self.assertEqual(len(panels.panels), columns)
                 for key, action in panels.rows:
                     self.assertGreaterEqual(action.winfo_rootx() - key.winfo_rootx() - key.winfo_width(), panels.px(9))
-                    self.assertGreaterEqual(int(key.grid_info()['pady']), 1)
+                    self.assertGreaterEqual(min(map(int, key.tk.splitlist(key.grid_info()['pady']))), 1)
                     self.assertLessEqual(key.winfo_rootx() + key.winfo_width(), action.winfo_rootx())
                     self.assertLessEqual(action.winfo_rootx() + action.winfo_width(),
                                          panels.canvas.winfo_rootx() + panels.canvas.winfo_width())

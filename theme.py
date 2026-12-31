@@ -19,7 +19,6 @@ DISABLED = '#727272'
 GOLD = '#9c7c38'
 GOLD_LIGHT = '#c6a95e'
 DIALOG_PADDING = 10
-PREVIEW_BG = '#000000'
 
 
 def fit_result_name(title, measure, width):

@@ -96,7 +96,14 @@ class GuidePanels(tk.Frame):
                     groups[index].append((heading, entries))
                     heights[index] += len(entries) + 2
         self.row_height = self.px(30)
-        row_padding = max(self.px(ui.GAP_LABEL), (self.row_height - self.bold.metrics('linespace')) // 2)
+        self.text_font = font.nametofont('TkDefaultFont')
+        ascent = max(f.metrics('ascent') for f in (self.bold, self.text_font))
+        descent = max(f.metrics('descent') for f in (self.bold, self.text_font))
+        base = max(self.px(ui.GAP_LABEL), (self.row_height - ascent - descent) // 2)
+
+        def padding(face):
+            return (base + ascent - face.metrics('ascent'), base + descent - face.metrics('descent'))
+
         for index, sections in enumerate(groups):
             panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=self.px(ui.INSET), pady=self.px(ui.HALF_CONTROL))
             panel.columnconfigure(1, weight=1)
@@ -118,10 +125,10 @@ class GuidePanels(tk.Frame):
                     panel.rowconfigure(row, minsize=self.row_height)
                     shortcut = tk.Label(panel, bg=SECONDARY_BG, fg=GOLD_LIGHT, font=self.bold, justify='right',
                                         padx=0, pady=0, borderwidth=0, highlightthickness=0)
-                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, self.px(ui.GAP_CONTROL)), pady=row_padding)
+                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, self.px(ui.GAP_CONTROL)), pady=padding(self.bold))
                     description = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, justify='left',
                                            padx=0, pady=0, borderwidth=0, highlightthickness=0)
-                    description.grid(row=row, column=1, sticky='nw', padx=(self.px(ui.GAP_CONTROL), 0), pady=row_padding)
+                    description.grid(row=row, column=1, sticky='nw', padx=(self.px(ui.GAP_CONTROL), 0), pady=padding(self.text_font))
                     self.labels.extend(((shortcut, key), (description, action)))
                     self.rows.append((shortcut, description))
                     row += 1

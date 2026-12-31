@@ -229,6 +229,8 @@ def read_group(path, *, selected_source=None):
 def open_image(path):
     """Recognize saved series first. All other supported images are pixel inputs."""
     with Image.open(path) as source:
+        if source.format in ('AVIF', 'WEBP', 'GIF', 'PNG') and getattr(source, 'n_frames', 1) != 1:
+            raise ValueError('Ein Einzelbild wählen. / Select a still image.')
         if path.suffix.lower() == '.png':
             try:
                 group = read_group(path, selected_source=source)
@@ -236,6 +238,8 @@ def open_image(path):
                 group = None
             if group and group.base and (not group.selected or group.variants[group.selected-1][0][1].get('method') != 'view'):
                 return group
+        if source.mode.startswith('I;16'):
+            source = source.convert('I').point(lambda value: value * (1.0 / 257) + 0.5).convert('L')
         image = ImageOps.exif_transpose(source).convert('RGB')
     recipe = dict(width=image.width, height=image.height)
     return ImageGroup((path, recipe, None), image, [], 0, None)

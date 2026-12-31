@@ -1504,7 +1504,7 @@ class App:
         if self.busy:
             return
         fn = filedialog.askopenfilename(title=tr('Bild öffnen'), initialdir=self.settings.get('input_folder',str(ROOT/'output')),
-                                        parent=self.win, filetypes=[(tr('Bilddateien'), '*.png *.jpg *.jpeg *.webp *.tif *.tiff *.bmp')])
+                                        parent=self.win, filetypes=[(tr('Bilddateien'), '*.png *.jpg *.jpeg *.webp *.avif *.tif *.tiff *.bmp')])
         if not fn:
             return
         path = Path(fn)

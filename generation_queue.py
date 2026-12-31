@@ -10,7 +10,7 @@ from language import tr
 from windows_dpi import pixels
 from model_hints import pointer_work_area
 from titlebar import bind_dialog_caption, restyle_tk_titlebar, set_program_icon
-from theme import APP_BG, BORDER, DIALOG_PADDING, HOVER_BG, PANEL_BG, SECONDARY_BG, TEXT, fit_result_name
+from theme import APP_BG, BORDER, DIALOG_PADDING, HOVER_BG, SECONDARY_BG, TEXT, fit_result_name
 
 
 def style_table_headings(tree):

@@ -145,7 +145,8 @@ def check_help(root):
             assert guide.columns == 2 and guide.rows
             pitches = []
             for key, action in guide.rows:
-                assert key.winfo_rooty() == action.winfo_rooty()
+                assert key.winfo_rooty() + guide.bold.metrics('ascent') == (
+                    action.winfo_rooty() + guide.text_font.metrics('ascent'))
                 assert key.winfo_rootx() + key.winfo_width() + guide.px(16) - 1 <= action.winfo_rootx()
                 assert action.winfo_rootx() + action.winfo_width() <= guide.canvas.winfo_rootx() + guide.canvas.winfo_width()
                 row = key.grid_info()['row']
