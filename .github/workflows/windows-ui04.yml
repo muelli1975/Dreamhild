@@ -45,7 +45,7 @@ jobs:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         persist-credentials: false
-    - uses: muelli1975/StereoFine/.github/actions/package-navigation@ec5c0c049ee1dbefdb45056fcd85e750ec6f7dee
+    - uses: muelli1975/StereoFine/.github/actions/package-navigation@94e73c8a0d3099b235ebd4b08b4648f9ae6300d4
       with:
         token: ${{ github.token }}
     - name: Measure Escape to foreground and focus return in the verified regular EXE
