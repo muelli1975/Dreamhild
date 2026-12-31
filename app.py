@@ -395,7 +395,10 @@ class App:
             content_width = scroll.winfo_width()
             content_height = max(height, available)
             scroll.configure(scrollregion=(0, 0, content_width, content_height))
-            scroll.itemconfigure(window, width=content_width, height=content_height)
+            # Zero lets Tk track the form's natural height during overflow.
+            # A fixed height would suppress Configure on later content changes
+            # (for example a model with fewer options at 150 percent).
+            scroll.itemconfigure(window, width=content_width, height=0 if needs_scroll else available)
             if needs_scroll:
                 bar.grid(row=1,column=1,sticky='ns')
             else:
