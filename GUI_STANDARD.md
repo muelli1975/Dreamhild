@@ -27,6 +27,8 @@ Das Formular berücksichtigt die zusätzlichen Skalierungszeilen vor dem Anzeige
 
 Alle Maße sind logische Pixel. Das Kästchen und seine Beschriftung bilden ein Tabziel. Die Leertaste schaltet den Wert. Bei Tab und Umschalt+Tab verborgene und gesperrte Optionen überspringen. `tests/checkbox_controls.py` prüft die gezeichneten Zustände, unveränderte Maße und das automatische Nachführen der scrollbaren Liste bei drei Skalierungen.
 
+Beim erneuten Öffnen eines Dialogs darf eine weitere Taste den bereits eingerichteten Stil im selben Tk-Thema nicht neu konfigurieren. Die Maße, die Schriften und die sichtbaren Zustände müssen sich mit denen der ersten Taste decken.
+
 ## Wartung
 
 Die lokalen Module [ui_standard.py](ui_standard.py) ermöglichen den Offline-Betrieb. [Die gemeinsamen Tests](tests/test_ui_standard.py) prüfen den festgelegten Quellstand und die Interaktion mit Tk. Für die grafischen Tests wird eine aktive Anzeige benötigt.
