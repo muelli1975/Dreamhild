@@ -50,7 +50,7 @@ def check_table_pixels(queue):
             assert (shade,)*3 in colors and max(min(c) for c in colors) > 160, (index, shade)
 
 
-def check_package(app, labels, count=20):
+def check_package(app, labels, count=20, *, backend="ComfyUI / Photon V1 / CPU"):
     win = app.win
     application = sys.modules[type(app).__module__]
     folder = ROOT / 'work/queue-check'
@@ -228,7 +228,7 @@ def check_package(app, labels, count=20):
             assert not app.waiting and queue.list.set(str(id(app.series)), 'state') == 'Abbruch läuft …'
             wait(lambda: not app.busy, 20)
         assert not queue.list.get_children() and len(list(output.glob('*.png'))) == 2*count
-        report = dict(backend='ComfyUI / Photon V1 / CPU',size=[192,128],steps=20,
+        report = dict(backend=backend,size=[192,128],steps=20,
                       first_series_completed_at_append=when_appended,paused_after=len(paused_at),
                       outputs=sorted(rows))
         (folder/'result.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
