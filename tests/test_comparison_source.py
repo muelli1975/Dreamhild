@@ -9,6 +9,7 @@ from tk_helpers import destroy_root
 
 from PIL import Image
 from app import App
+import ui_standard as ui
 from language import tr
 from dreamhild_workflows import SIGNATURE, SD15_PIXEL
 from test_groups import make_base, make_variant
@@ -60,7 +61,7 @@ class ComparisonSource(OfflineTestCase):
                         caption = app.compare_title
                         self.assertEqual(caption.cget('text'), tr('LUT-Vorschau' if active else 'Variante'))
                         opener = app.open_image_button
-                        self.assertEqual(caption.winfo_rootx() + caption.winfo_width() + 6, opener.winfo_rootx())
+                        self.assertEqual(caption.winfo_rootx() + caption.winfo_width() + ui.GAP_CONTROL, opener.winfo_rootx())
                         self.assertLess(abs((caption.winfo_rooty()+caption.winfo_height()/2)
                                             - (opener.winfo_rooty()+opener.winfo_height()/2)), 2)
                         self.assertGreaterEqual(caption.winfo_rootx(), app.canvas.winfo_rootx())

@@ -328,7 +328,7 @@ class App:
             description = max(subtitle_font.measure(s) for s in (label, ENGLISH[label]))
             required = (2 * int(header.cget('padx')) + title.winfo_reqwidth()
                         + px(24) + description + 4 + device_width + self.profilebox.winfo_reqwidth()
-                        + self.language_button.winfo_reqwidth() + 12)
+                        + self.language_button.winfo_reqwidth() + 3 * ui.GAP_CONTROL)
             stacked = event.width < required
             if stacked != bool(int(subtitle.grid_info()['row'])):
                 subtitle.grid_configure(row=int(stacked), column=0 if stacked else 1,
@@ -665,18 +665,18 @@ class App:
         self.compare_title.grid(row=0, column=0, sticky='e', padx=(0, ui.GAP_CONTROL))
         caption_font = font.nametofont('TkDefaultFont', root=win)
         captions = ('Base', 'Variante', ENGLISH['Variante'], 'LUT-Vorschau', ENGLISH['LUT-Vorschau'])
-        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + 6
+        caption_width = max(caption_font.measure(text) for text in captions) + self.compare_title.winfo_reqwidth() + ui.GAP_CONTROL
         image_actions.columnconfigure(0, minsize=caption_width)
         self.open_image_button=button(image_actions,tr('Bild öffnen …'),self.open_base)
         self.open_image_button.grid(row=0,column=1)
         self.png_settings_button=button(image_actions,tr('Einstellungen aus PNG …'),self.import_png_settings,lock=False)
-        self.png_settings_button.grid(row=0,column=2,padx=(ui.GAP_LABEL, 0))
+        self.png_settings_button.grid(row=0,column=2,padx=(ui.GAP_CONTROL, 0))
         attach_tooltip(self.png_settings_button,lambda:tr('Prompt, Seed, Modell und weitere gespeicherte Einstellungen zur Übernahme auswählen.'))
         self.export_button = button(view_head,tr('Kopie exportieren …'),self.export_copy,lock=False)
-        self.export_button.grid(row=0,column=2,sticky='e',padx=(ui.GAP_LABEL, 0))
+        self.export_button.grid(row=0,column=2,sticky='e',padx=(ui.GAP_CONTROL, 0))
         attach_tooltip(self.export_button,lambda:tr('Das ausgewählte gespeicherte Bild in voller Auflösung exportieren.'))
         def fit_image_actions(_event=None):
-            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4
+            required = view_labels.winfo_reqwidth() + image_actions.winfo_reqwidth() + self.export_button.winfo_reqwidth() + ui.GAP_CONTROL
             compact = view_head.winfo_width() < required
             if int(image_actions.grid_info()['row']) != int(compact):
                 image_actions.grid_configure(row=int(compact),column=0 if compact else 1,
@@ -690,9 +690,9 @@ class App:
         nav.grid(row=2,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
         nav.columnconfigure(3,weight=1)
         self.prev_button = button(nav,tr('Zurück'),lambda:self.move_result(-1),lock=False)
-        self.prev_button.grid(row=0,column=0,padx=(0, ui.GAP_LABEL))
+        self.prev_button.grid(row=0,column=0,padx=(0, ui.GAP_CONTROL))
         self.next_button = button(nav,tr('Weiter'),lambda:self.move_result(1),lock=False)
-        self.next_button.grid(row=0,column=1,padx=(0, ui.GAP_LABEL))
+        self.next_button.grid(row=0,column=1,padx=(0, ui.GAP_CONTROL))
         self.apply = button(nav,tr('Variante berechnen'),lambda:self.submit(True),lock=False)
         # Reserve the longest localized caption, including five-digit output dimensions.
         button_font = font.Font(root=win, font=ttk.Style(win).lookup('Input.TButton', 'font'))
@@ -713,19 +713,19 @@ class App:
                        wrap_to_screen=True)
         self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
         self.info_button.configure(style='ResultInfo.Input.TButton')
-        self.info_button.grid(row=0,column=1,padx=(ui.GAP_LABEL, 0))
+        self.info_button.grid(row=0,column=1,padx=(ui.GAP_CONTROL, 0))
         attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
         self.zoom_button.grid(row=0,column=2,padx=(ui.GAP_CONTROL, 0))
         self.fit_button = button(tools,tr('Einpassen'),self.fit_view,lock=False)
-        self.fit_button.grid(row=0,column=3,padx=(ui.GAP_LABEL, 0))
+        self.fit_button.grid(row=0,column=3,padx=(ui.GAP_CONTROL, 0))
         def browsing_width():
-            return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 8
+            return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 2 * ui.GAP_CONTROL
 
         def fit_navigation(_event=None):
             if self.closing:
                 return
-            compact = nav.winfo_width() < browsing_width() + 6 + tools.winfo_reqwidth()
+            compact = nav.winfo_width() < browsing_width() + ui.GAP_CONTROL + tools.winfo_reqwidth()
             if tools.grid_info()['row'] != int(compact):
                 tools.grid_configure(row=int(compact),column=0 if compact else 3,
                                      columnspan=4 if compact else 1,sticky='ew',
@@ -740,7 +740,7 @@ class App:
         dest.columnconfigure(0,weight=1)
         label(dest,tr('Ausgabeordner'),True).grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Entry(dest,textvariable=self.destination,state='readonly',width=1,style='Path.TEntry',takefocus=False).grid(row=1,column=0,sticky='ew')
-        button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(ui.GAP_LABEL, 0))
+        button(dest,tr('Auswählen …'),self.select_output).grid(row=1,column=1,padx=(ui.GAP_CONTROL, 0))
         self.look_controls=LookControls(self,right,options)
         self.look_controls.frame.grid(row=5,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
         for v in (self.height,self.side_pixels,self.method,self.format,self.detail,self.feet):v.trace_add('write',lambda *_:self.refresh())
@@ -776,7 +776,7 @@ class App:
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
-                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + 4)
+                          image_actions.winfo_reqwidth(), view_labels.winfo_reqwidth() + self.export_button.winfo_reqwidth() + ui.GAP_CONTROL)
             required = sidebar.winfo_reqwidth() + panel_gap + 2 * (body_padding + preview_padding) + preview
             minimum = min(max(px(MIN_WINDOW_WIDTH), required), win.winfo_screenwidth() - px(40))
             if minimum != win.minsize()[0]:
