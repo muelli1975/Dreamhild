@@ -1,4 +1,5 @@
 """Optional negative embeddings. The editable prompt is the source of truth."""
+import ui_standard as ui
 import re
 import tkinter as tk
 from tkinter import ttk
@@ -75,7 +76,7 @@ class EmbeddingPicker:
         self.popup=None
         self.leave_job=None
         self.button=ttk.Button(parent,style='Input.TButton',command=self.open)
-        self.button.grid(row=1,column=0,sticky='ew',pady=(4,0))
+        self.button.grid(row=1,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
         self.hint=ModelHints(self.button,lambda:app.prompt_model,lambda:app.language,picker_hint)
         self.button.bind('<Enter>',self.cancel_leave,add='+')
         self.button.bind('<Leave>',self.schedule_leave,add='+')
@@ -114,7 +115,7 @@ class EmbeddingPicker:
         for name in names:
             var=self.variables[name]=tk.BooleanVar(win)
             row=tk.Frame(win,bg=PANEL_BG)
-            row.pack(fill='x',padx=9,pady=4)
+            row.pack(fill='x',padx=ui.GAP_CONTROL,pady=ui.HALF_CONTROL)
             item=checkbox(row,LABELS.get(name,name),var,lambda n=name:self.change(n))
             set_control_state(item,'normal')
             item.pack(fill='x')

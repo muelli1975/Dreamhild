@@ -1,4 +1,5 @@
 """Browse the bundled Fooocus templates and apply them to editable prompts."""
+import ui_standard as ui
 from dialog_buttons import DialogButton
 from functools import lru_cache
 import json
@@ -35,7 +36,7 @@ class StyleDialog(tk.Toplevel):
         self.positive_field = positive_field
         self.negative_field = negative_field
         self.use_negative = use_negative
-        panel = ttk.Frame(self, padding=12)
+        panel = ttk.Frame(self, padding=ui.INSET)
         panel.pack(fill='both', expand=True)
         panel.columnconfigure(0, weight=1)
         panel.columnconfigure(2, weight=2)
@@ -45,7 +46,7 @@ class StyleDialog(tk.Toplevel):
         self.query = tk.StringVar(self)
         search = ttk.Entry(panel, textvariable=self.query)
         ttk.Label(panel, text=tr('Suche')).grid(row=0, column=0, sticky='w')
-        search.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(3, 5))
+        search.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(ui.GAP_LABEL, ui.GAP_LABEL))
         self.names = tk.Listbox(panel, width=0, height=8, exportselection=False, activestyle='dotbox',
                                 bg=SECONDARY_BG, fg=TEXT, selectbackground=HOVER_BG,
                                 selectforeground=GOLD_LIGHT, highlightcolor=GOLD_LIGHT,
@@ -57,11 +58,11 @@ class StyleDialog(tk.Toplevel):
         self.previews = []
         for row, label in ((1, 'Positiv'), (3, 'Negativ')):
             tk.Label(panel, text=tr(label), font=('Segoe UI', 10, 'bold'), bg=PANEL_BG,
-                     fg=GOLD_LIGHT).grid(row=row, column=2, sticky='w', padx=(12, 0))
+                     fg=GOLD_LIGHT).grid(row=row, column=2, sticky='w', padx=(ui.INSET, 0))
             preview = tk.Text(panel, width=24, height=4, wrap='word', bg=SECONDARY_BG,
                               fg=TEXT, relief='flat', padx=6, pady=4, font='TkDefaultFont',
                               selectbackground=HOVER_BG, selectforeground=TEXT, state='disabled')
-            preview.grid(row=row+1, column=2, sticky='nsew', padx=(12, 0))
+            preview.grid(row=row+1, column=2, sticky='nsew', padx=(ui.INSET, 0))
             scroll = ttk.Scrollbar(panel, command=preview.yview)
             scroll.grid(row=row+1, column=3, sticky='ns')
             preview.configure(yscrollcommand=scroll.set)
@@ -70,11 +71,11 @@ class StyleDialog(tk.Toplevel):
 
         if not use_negative:
             ttk.Label(panel, text=tr('Dieses Modell verwendet nur den positiven Prompt.'),
-                      wraplength=310).grid(row=5, column=2, sticky='w', padx=(12, 0), pady=(4, 0))
+                      wraplength=310).grid(row=5, column=2, sticky='w', padx=(ui.INSET, 0), pady=(ui.GAP_LABEL, 0))
         buttons = ttk.Frame(panel)
-        buttons.grid(row=6, column=0, columnspan=4, sticky='e', pady=(10, 0))
+        buttons.grid(row=6, column=0, columnspan=4, sticky='e', pady=(ui.GAP_CONTROL, 0))
         self.cancel_button = DialogButton(buttons, text=tr('Abbrechen'), command=self.destroy)
-        self.cancel_button.pack(side='left', padx=(0, 6))
+        self.cancel_button.pack(side='left', padx=(0, ui.GAP_CONTROL))
         self.apply_button = DialogButton(buttons, text=tr('Stil übernehmen'), command=self.apply)
         self.apply_button.pack(side='left')
         self.names.bind('<<ListboxSelect>>', self.show_selected)

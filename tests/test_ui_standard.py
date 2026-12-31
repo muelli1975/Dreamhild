@@ -10,6 +10,12 @@ ADAPTER = ROOT / "."
 
 
 class StandardTests(OfflineTestCase):
+    def test_spacing_roles(self):
+        ui = self.ui
+        self.assertEqual((ui.GAP_LABEL, ui.GAP_CONTROL, ui.INSET, ui.GAP_SECTION), (4, 8, 12, 16))
+        self.assertEqual(2 * ui.HALF_CONTROL, ui.GAP_CONTROL)
+        self.assertEqual(2 * ui.HALF_SECTION, ui.GAP_SECTION)
+
     def test_control_hints_and_escape(self):
         root = self.window()
         field = self.ttk.Entry(root)
@@ -70,7 +76,7 @@ class StandardTests(OfflineTestCase):
         self.assertFalse(self.errors, self.errors)
 
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': 'ef20ba802c2265fae167813b9ce9876ede883581b91641dd3fb989701152ac4c'}.items():
+        for name, digest in {'ui_standard.py': '1737cb1e6feca5ace8be4eb90d29a47b6cbba65b3ac1b0e220842bf2d313aaf4'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 

@@ -1,4 +1,5 @@
 """RestoRenate's responsive F1 guide with Dreamhild's actions."""
+import ui_standard as ui
 from dialog_buttons import DialogButton
 from titlebar import bind_dialog_caption
 from language import tr
@@ -96,10 +97,10 @@ class GuidePanels(tk.Frame):
                     heights[index] += len(entries) + 2
         row_padding = max(2, round(self.bold.metrics('linespace') / 5))
         for index, sections in enumerate(groups):
-            panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=self.px(10), pady=self.px(6))
+            panel = tk.Frame(self.body, bg=SECONDARY_BG, padx=self.px(ui.INSET), pady=self.px(ui.HALF_CONTROL))
             panel.columnconfigure(1, weight=1)
             panel.grid(row=0, column=index, sticky='nsew',
-                       padx=(self.px(5) if index else 0, self.px(5) if index + 1 < columns else 0))
+                       padx=(self.px(ui.HALF_CONTROL) if index else 0, self.px(ui.HALF_CONTROL) if index + 1 < columns else 0))
             self.panels.append(panel)
             row = 0
             for heading, entries in sections:
@@ -114,10 +115,10 @@ class GuidePanels(tk.Frame):
                 for key, action in entries:
                     shortcut = tk.Label(panel, bg=SECONDARY_BG, fg=GOLD_LIGHT, font=self.bold, justify='right',
                                         padx=0, borderwidth=0, highlightthickness=0)
-                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, self.px(9)), pady=row_padding)
+                    shortcut.grid(row=row, column=0, sticky='ne', padx=(0, self.px(ui.GAP_CONTROL)), pady=row_padding)
                     description = tk.Label(panel, bg=SECONDARY_BG, fg=TEXT, justify='left',
                                            padx=0, borderwidth=0, highlightthickness=0)
-                    description.grid(row=row, column=1, sticky='nw', padx=(self.px(9), 0), pady=row_padding)
+                    description.grid(row=row, column=1, sticky='nw', padx=(self.px(ui.GAP_CONTROL), 0), pady=row_padding)
                     self.labels.extend(((shortcut, key), (description, action)))
                     self.rows.append((shortcut, description))
                     row += 1
@@ -178,11 +179,11 @@ def controls_dialog(parent):
     heading_font.configure(size=17, weight='bold')
     dialog.heading_font = heading_font
     heading = tk.Label(dialog, fg=GOLD_LIGHT, bg=PANEL_BG, font=heading_font)
-    heading.pack(anchor='w', padx=16, pady=(10, 6))
+    heading.pack(anchor='w', padx=ui.INSET, pady=(ui.GAP_CONTROL, ui.GAP_LABEL))
     close_button = DialogButton(dialog, command=dialog.destroy)
-    close_button.pack(side='bottom', pady=(6, 10))
+    close_button.pack(side='bottom', pady=(ui.GAP_LABEL, ui.GAP_CONTROL))
     panels = GuidePanels(dialog)
-    panels.pack(fill='both', expand=True, padx=panels.px(16))
+    panels.pack(fill='both', expand=True, padx=panels.px(ui.INSET))
 
     dialog.title(tr('Bedienhilfe'))
     heading.configure(text=tr('Bedienhilfe'))

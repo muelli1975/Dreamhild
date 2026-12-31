@@ -1,4 +1,5 @@
 """A queued series owns its render parameters and progress until completion."""
+import ui_standard as ui
 from dataclasses import dataclass, field
 from typing import Callable
 import tkinter as tk
@@ -102,9 +103,9 @@ class QueueWindow:
         bar.grid(row=0, column=1, sticky='ns')
         self.list.configure(yscrollcommand=bar.set)
         self.remove = DialogButton(frame, text=tr('Auftrag entfernen'), command=self.remove_selected)
-        self.remove.grid(row=1, column=0, sticky='w', pady=(8,0))
+        self.remove.grid(row=1, column=0, sticky='w', pady=(ui.GAP_CONTROL, 0))
         self.close = DialogButton(frame, text=tr('Schließen'), command=self.window.withdraw)
-        self.close.grid(row=1, column=1, sticky='e', pady=(8,0))
+        self.close.grid(row=1, column=1, sticky='e', pady=(ui.GAP_CONTROL, 0))
         self.list.bind('<<TreeviewSelect>>', lambda _: self.update_remove())
         self.window.bind('<Escape>', lambda _: self.window.withdraw())
         self.window.protocol('WM_DELETE_WINDOW', self.window.withdraw)

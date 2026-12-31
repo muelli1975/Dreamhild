@@ -1,4 +1,5 @@
 """Model selection and independent model downloads, following RestoRenate and Scalerina."""
+import ui_standard as ui
 from dialog_buttons import DialogButton
 import download_view
 from language import tr
@@ -215,18 +216,18 @@ class PreloadDialog(tk.Toplevel):
         # Reserve the status and action rows even on short screens or at high DPI.
         viewport = tk.Frame(self,bg=APP_BG)
         top_gap = 5 if compact else 12
-        viewport.pack(fill='both',expand=True,padx=14,pady=(top_gap,0))
+        viewport.pack(fill='both',expand=True,padx=ui.INSET,pady=(top_gap,0))
         self.list_canvas = canvas = tk.Canvas(viewport,bg=APP_BG,highlightthickness=0,bd=0)
         canvas.pack(side='left',fill='both',expand=True)
         body=tk.Frame(canvas,bg=APP_BG)
         canvas.create_window(0,0,window=body,anchor='nw')
-        self.images=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
-        self.upscalers=tk.Frame(body,bg=PANEL_BG,padx=12,pady=5 if compact else 8)
-        self.images.grid(row=0,column=0,padx=(0,8),sticky='nsew')
+        self.images=tk.Frame(body,bg=PANEL_BG,padx=ui.INSET,pady=5 if compact else 8)
+        self.upscalers=tk.Frame(body,bg=PANEL_BG,padx=ui.INSET,pady=5 if compact else 8)
+        self.images.grid(row=0,column=0,padx=(0, ui.GAP_CONTROL),sticky='nsew')
         self.upscalers.grid(row=0,column=1,sticky='nsew')
 
         def heading(panel,title):
-            ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(0,4))
+            ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(0, ui.GAP_LABEL))
 
         license_rows = []
         option_rows = []
@@ -292,7 +293,7 @@ class PreloadDialog(tk.Toplevel):
         columns.pack(fill='both', expand=True)
         self.model_columns = tuple(tk.Frame(columns, bg=PANEL_BG) for _ in range(2))
         first, second = self.model_columns
-        first.grid(row=0, column=0, sticky='nw', padx=(0,12))
+        first.grid(row=0, column=0, sticky='nw', padx=(0, ui.INSET))
         second.grid(row=0, column=1, sticky='nw')
         groups(first, IMAGE_GROUPS[:4])
         groups(second, IMAGE_GROUPS[4:])
@@ -306,15 +307,15 @@ class PreloadDialog(tk.Toplevel):
         self.shared_runtime=tk.StringVar(self)
         shared=tk.Label(second,textvariable=self.shared_runtime,bg=PANEL_BG,fg=MUTED,
                         padx=0,anchor='w')
-        shared.pack(anchor='w',pady=(2,0))
+        shared.pack(anchor='w',pady=(ui.GAP_LABEL, 0))
         # Reserve the wider of the installed and download states before the first map.
         measure=font.Font(root=self,font=shared.cget('font')).measure
         states=(tr('Vorhanden'),amount(999_900_000),amount(1_000_000_000))
         self.shared_runtime.set(max(map(self.runtime_text,states),key=measure))
-        footer=tk.Frame(self,bg=APP_BG,padx=14,pady=5 if compact else 10)
+        footer=tk.Frame(self,bg=APP_BG,padx=ui.INSET,pady=5 if compact else 10)
         footer.pack(fill='x')
         self.download_list = download_view.PreloadDownloadList(footer, app.language)
-        self.download_list.pack(fill='x', pady=(0, 3))
+        self.download_list.pack(fill='x', pady=(0, ui.GAP_LABEL))
         self.total=tk.StringVar(self)
         self.runtime=tk.StringVar(self)
         for variable in (self.total,self.runtime):
@@ -325,11 +326,11 @@ class PreloadDialog(tk.Toplevel):
         actions=tk.Frame(footer,bg=APP_BG)
         actions.pack(fill='x')
         DialogButton(actions,text=tr('Alle auswählen'),command=lambda:self.select_all(True)).pack(side='left')
-        DialogButton(actions,text=tr('Auswahl leeren'),command=lambda:self.select_all(False)).pack(side='left',padx=6)
+        DialogButton(actions,text=tr('Auswahl leeren'),command=lambda:self.select_all(False)).pack(side='left',padx=ui.HALF_CONTROL)
         cancel=DialogButton(actions,text=tr('Abbrechen'),command=self.destroy)
         self.submit=DialogButton(actions,text=tr('Vorab laden'),style='Primary.TButton',command=self.apply)
         self.submit.pack(side='right')
-        cancel.pack(side='right',padx=6)
+        cancel.pack(side='right',padx=ui.HALF_CONTROL)
         self.bind('<Escape>',lambda _:self.destroy())
         self.update_idletasks()
         limit = bottom-top-64-footer.winfo_reqheight()-top_gap
@@ -339,7 +340,7 @@ class PreloadDialog(tk.Toplevel):
         if body.winfo_reqwidth() + scrollbar_width > usable_width:
             self.images.configure(padx=4)
             self.upscalers.configure(padx=4)
-            first.grid_configure(padx=(0,6))
+            first.grid_configure(padx=(0, ui.GAP_CONTROL))
             for note in self.notes.values():
                 note.configure(padx=2)
             # Let the runtime summary wrap within the model column.
@@ -379,12 +380,12 @@ class PreloadDialog(tk.Toplevel):
             for control, note in license_rows:
                 panel = control.master.master
                 if control.winfo_reqwidth()+note.winfo_reqwidth()+6 <= widths[panel]:
-                    note.pack_configure(padx=(6,0))
+                    note.pack_configure(padx=(ui.GAP_CONTROL, 0))
                 else:
                     control.pack_configure(side='top',anchor='w')
                     indent = control.cget('checkbox_width') + 6
                     note.configure(anchor='w',justify='left',padx=0)
-                    note.pack_configure(side='top',anchor='w',padx=(indent,0),pady=(0,2))
+                    note.pack_configure(side='top',anchor='w',padx=(indent,0),pady=(0, ui.GAP_LABEL))
             self.update_idletasks()
             shared.configure(wraplength=second.winfo_reqwidth())
             columns.grid_columnconfigure(1,minsize=second.winfo_reqwidth())
@@ -571,22 +572,22 @@ class ModelDownloads:
         win.resizable(False, False)
         win.protocol('WM_DELETE_WINDOW',self.dismiss)
         win.bind('<Escape>',lambda _:self.dismiss())
-        panel=tk.Frame(win,bg=PANEL_BG,padx=12,pady=10)
+        panel=tk.Frame(win,bg=PANEL_BG,padx=ui.INSET,pady=ui.GAP_CONTROL)
         panel.pack(fill='both',expand=True)
         panel.configure(width=max(410, font.nametofont('TkDefaultFont').measure('0'*48)) + 24)
         panel.columnconfigure(0, minsize=max(410, font.nametofont('TkDefaultFont').measure('0'*48)))
         self.title=ProgressText(panel,bg=PANEL_BG,fg=TEXT)
         self.title.grid(row=0,column=0,sticky='ew')
         self.bar=ProgressTrack(panel,PANEL_BG,GOLD,BORDER)
-        self.bar.grid(row=1,column=0,sticky='ew',pady=6)
+        self.bar.grid(row=1,column=0,sticky='ew',pady=ui.HALF_CONTROL)
         self.detail=ProgressText(panel,bg=PANEL_BG,fg=MUTED)
         self.detail.grid(row=2,column=0,sticky='ew')
         actions=tk.Frame(win,bg=APP_BG)
-        actions.pack(fill='x',pady=(8,0))
+        actions.pack(fill='x',pady=(ui.GAP_CONTROL, 0))
         self.hide=DialogButton(actions,text=tr('Ausblenden'),command=self.dismiss)
         self.hide.pack(side='left')
         self.stop=DialogButton(actions,text=tr('Abbrechen'),command=self.abort)
-        self.stop.pack(side='right',padx=6)
+        self.stop.pack(side='right',padx=ui.HALF_CONTROL)
         win.update_idletasks()
         win.deiconify()
         self.app.preload_button.configure(text=tr('Modelldownloads …'))

@@ -125,9 +125,9 @@ class PromptAssistant(tk.Toplevel):
         body.columnconfigure(0, weight=1)
         body.rowconfigure(1, weight=1)
         options = ttk.Frame(body)
-        options.grid(row=0,column=0,sticky='ew',pady=(0,6))
+        options.grid(row=0,column=0,sticky='ew',pady=(0, ui.GAP_LABEL))
         options.columnconfigure(1,weight=1)
-        ttk.Label(options,text=tr('Sprachmodell')).grid(row=0,column=0,sticky='w',padx=(0,5))
+        ttk.Label(options,text=tr('Sprachmodell')).grid(row=0,column=0,sticky='w',padx=(0, ui.GAP_CONTROL))
         self.model_label = tk.StringVar(self)
         self.model_button=ttk.Menubutton(options,textvariable=self.model_label,
                                          style='Input.TMenubutton')
@@ -137,10 +137,10 @@ class PromptAssistant(tk.Toplevel):
                                 activeforeground=TEXT)
         self.model_button.configure(menu=self.model_menu)
         self.update_model_label()
-        ttk.Label(options, text=tr('Systemprompt')).grid(row=1, column=0, sticky='w', padx=(0,5), pady=(4,0))
+        ttk.Label(options, text=tr('Systemprompt')).grid(row=1, column=0, sticky='w', padx=(0, ui.GAP_CONTROL), pady=(ui.GAP_LABEL, 0))
         self.system_label = tk.StringVar(self)
         self.system_button = ttk.Menubutton(options, textvariable=self.system_label, style='Input.TMenubutton')
-        self.system_button.grid(row=1, column=1, columnspan=3, sticky='ew', pady=(4,0))
+        self.system_button.grid(row=1, column=1, columnspan=3, sticky='ew', pady=(ui.GAP_LABEL, 0))
         self.system_choice = tk.BooleanVar(self, value=self.app.use_system_prompt)
         self.system_menu = SelectionMenu(self.system_button, self.system_choice, tearoff=False, postcommand=self.build_system_menu,
                                    background=SECONDARY_BG, foreground=TEXT, activebackground=HOVER_BG,
@@ -162,7 +162,7 @@ class PromptAssistant(tk.Toplevel):
         self.chat_scroll = text_scrollbar(self.chat, command=self.scroll_chat)
         self.chat.configure(state='disabled')
         message_bar = ttk.Frame(body)
-        message_bar.grid(row=3,column=0,sticky='ew',pady=(6,3))
+        message_bar.grid(row=3,column=0,sticky='ew',pady=(ui.GAP_LABEL, ui.GAP_LABEL))
         self.message_label = tk.Label(message_bar, text=tr('Nachricht'), bg=PANEL_BG, fg=TEXT,
                                       font=('Segoe UI',10,'bold'), anchor='w')
         self.message_label.pack(side='left')
@@ -183,30 +183,30 @@ class PromptAssistant(tk.Toplevel):
             self.entry.bind(f'<Shift-{key}>', newline + '\nbreak')
             self.entry.bind(f'<Control-{key}>', lambda _: 'break')
         actions = ttk.Frame(body)
-        actions.grid(row=5,column=0,sticky='ew',pady=4)
+        actions.grid(row=5,column=0,sticky='ew',pady=ui.HALF_CONTROL)
         self.status = tk.StringVar()
         status_label = ttk.Label(actions,textvariable=self.status,foreground=MUTED,width=1,anchor='w')
         self.send_button=DialogButton(actions,text=tr('Senden'),command=self.send)
         self.send_button.pack(side='right')
         self.cancel_button=DialogButton(actions,text=tr('Abbrechen'),command=self.cancel.set,state='disabled')
-        self.cancel_button.pack(side='right',padx=5)
+        self.cancel_button.pack(side='right',padx=ui.GAP_CONTROL)
         status_label.pack(side='left',fill='x',expand=True)
         footer=ttk.Frame(body)
         self.draft_actions = footer
-        footer.grid(row=2,column=0,sticky='ew',pady=(4,0))
+        footer.grid(row=2,column=0,sticky='ew',pady=(ui.GAP_LABEL, 0))
         self.select_button = DialogButton(footer,text=tr('Neue markieren'),style='Input.TButton',width=-1,
                                         command=lambda:self.set_selection(set(self.latest)))
         self.clear_button = DialogButton(footer,text=tr('Auswahl aufheben'),style='Input.TButton',width=-1,
                                        command=lambda:self.set_selection(set()))
         self.generate_button = DialogButton(footer,style='Input.TButton',width=-1,command=self.generate)
         footer.columnconfigure(2,weight=1)
-        self.select_button.grid(row=0,column=0,sticky='w',padx=(0,4))
+        self.select_button.grid(row=0,column=0,sticky='w',padx=(0, ui.GAP_LABEL))
         self.clear_button.grid(row=0,column=1,sticky='w')
         self.generate_button.grid(row=0,column=2,sticky='e')
         footer.bind('<Configure>', self.layout_actions)
         toolbar = ttk.Frame(body)
-        toolbar.grid(row=6, column=0, sticky='ew', pady=(3,0))
-        ttk.Label(options,text=tr('Gerät')).grid(row=0,column=2,padx=(12,5))
+        toolbar.grid(row=6, column=0, sticky='ew', pady=(ui.GAP_LABEL, 0))
+        ttk.Label(options,text=tr('Gerät')).grid(row=0,column=2,padx=(ui.INSET, ui.GAP_CONTROL))
         devices = ('NVIDIA (CUDA)','CPU') if app.has_cuda else ('CPU',)
         self.device_box = ttk.Combobox(options,textvariable=app.assistant_device_label,
                                        values=devices,width=14,state='readonly')
@@ -415,10 +415,10 @@ class PromptAssistant(tk.Toplevel):
         editing = self.edit_index == index
         DialogButton(row,text=tr('Fertig' if editing else 'Bearbeiten'),
                    command=lambda:self.edit_draft(None if editing else index),
-                   style='Input.TButton').pack(side='left',padx=(8,0))
+                   style='Input.TButton').pack(side='left',padx=(ui.GAP_CONTROL, 0))
         use = DialogButton(row, text=tr('Prompt übernehmen'), style='Input.TButton',
                          command=lambda: self.accept(index))
-        use.pack(side='left', padx=(5,0))
+        use.pack(side='left', padx=(ui.GAP_CONTROL, 0))
         self.draft_controls[index] = (value, use)
         self.chat.mark_set(f'draft_{index}','end-1c')
         self.chat.mark_gravity(f'draft_{index}','left')

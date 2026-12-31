@@ -1,4 +1,5 @@
 """Transient LUT preview and output controls for the comparison pane."""
+import ui_standard as ui
 import tkinter as tk
 from tkinter import font, ttk
 
@@ -41,9 +42,9 @@ class LookControls:
         row = self.toggles = tk.Frame(frame, bg=PANEL_BG)
         row.grid(row=0, column=0, sticky='w')
         self.check = checkbox(row, tr('LUT anwenden'), variable=self.enabled, command=self.toggle_changed)
-        self.check.grid(row=0, column=0, sticky='w', padx=(0, 5))
+        self.check.grid(row=0, column=0, sticky='w', padx=(0, ui.GAP_CONTROL))
         self.keep_check = checkbox(row, tr('Beibehalten'), variable=self.keep, command=self.toggle_keep)
-        self.keep_check.grid(row=0, column=1, sticky='w', padx=(0, 5))
+        self.keep_check.grid(row=0, column=1, sticky='w', padx=(0, ui.GAP_CONTROL))
         attach_tooltip(self.keep_check, lambda: tr('LUT und Stärke für weitere Bilder übernehmen.'))
         row = self.settings = tk.Frame(frame, bg=PANEL_BG)
         row.grid(row=0, column=1, sticky='ew')
@@ -52,7 +53,7 @@ class LookControls:
         self.menu_colors = menu_colors
         # Keep the field's minimum size independent of the selected preset.
         self.picker = tk.Frame(row, bg=PANEL_BG)
-        self.picker.grid(row=0, column=2, sticky='ew', padx=(0, 6))
+        self.picker.grid(row=0, column=2, sticky='ew', padx=(0, ui.GAP_CONTROL))
         self.picker.pack_propagate(False)
         self.choose = ttk.Menubutton(self.picker, style='Input.TMenubutton')
         self.choose.pack(fill='both', expand=True)
@@ -65,7 +66,7 @@ class LookControls:
         self.slider.grid(row=0, column=3, sticky='ew')
         self.value = ctk.CTkLabel(row, width=36, height=20, fg_color=PANEL_BG, anchor='e',
                                   text_color=TEXT, font=('Segoe UI', 13))
-        self.value.grid(row=0, column=4, padx=(2, 6))
+        self.value.grid(row=0, column=4, padx=(2, ui.GAP_CONTROL))
         self.save_button = ttk.Button(frame, text=tr('Variante mit LUT speichern'),
                                        command=app.create_lut_variant, style='Input.TButton')
         self.save_button.grid(row=0, column=2, sticky='e')
@@ -120,11 +121,11 @@ class LookControls:
             return
         self._layout = layout
         self.settings.grid_configure(row=int(compact), column=0 if compact else 1,
-                                     columnspan=3 if compact else 1, pady=(4 if compact else 0,0))
+                                     columnspan=3 if compact else 1, pady=(ui.GAP_LABEL if compact else 0, 0))
         below = split and not side
         self.save_button.grid_configure(row=1+int(compact) if below else 0,
                                         column=0 if below else 2, columnspan=3 if below else 1,
-                                        pady=(4 if below else 0,0))
+                                        pady=(ui.GAP_LABEL if below else 0, 0))
 
     def look(self):
         return Look(self.key.get(), round(self.strength.get()))
