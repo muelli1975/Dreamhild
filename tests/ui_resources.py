@@ -47,7 +47,15 @@ def benchmark(binary, dpi=96, fresh=False):
         process = psutil.Process(proc.pid)
         hwnd,title,_ = wait(lambda: next((w for w in windows(proc.pid) if APP in w[1]),None),40)
         state = sample(hwnd,start)
-        assert monitor(hwnd) == dpi and u.GetDpiForWindow(hwnd)==dpi
+        desktop,window=monitor(hwnd),u.GetDpiForWindow(hwnd)
+        print("DPI", title, dpi, desktop, window,flush=True)
+        assert desktop==dpi, (title,dpi,desktop,window)
+        if window!=dpi and binary!=exe and fresh and dpi!=96:
+            # Never present a system-DPI legacy window as a matched measurement.
+            # Repeat both programs at native 96 dpi later in this sequence.
+            print("INCOMPARABLE",title,dpi,window,flush=True)
+            return dict(title=title,skipped=True,requested=dpi,observed=window)
+        assert window==dpi, (title,dpi,desktop,window)
         assert all(state[field] for field in ("foreground","active","focus","enabled","responded")),state
         time.sleep(3)
         assert u.GetForegroundWindow()==hwnd
@@ -137,6 +145,11 @@ if replay:
                 measurement=benchmark(binary,dpi,fresh=True)
                 results["rounds"].append(dict(name=label,observation=measurement))
                 (out/"repeat.json").write_text(json.dumps(results,indent=2))
+        assert len(results["rounds"])==12
+        for label in ("released","candidate"):
+            matched=[m["observation"] for m in results["rounds"] if m["name"]==label
+                     and m["observation"].get("dpi")==96]
+            assert len(matched)==3 and all(len(r["dialogs"])==6 for r in matched)
     finally:
         scale(96)
 else:
