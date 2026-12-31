@@ -4,14 +4,55 @@ from ctypes import wintypes as W
 import json
 import time
 
-# Centers in client pixels, based on the six DE/EN probe runs per app.
-BUTTONS = {
-    'Dreamhild': {96: (60,172), 120: (67,194), 144: (72,225)},
-    'RestoRenate': {96: (60,542), 120: (67,613), 144: (72,730)},
-}
+# The prompt menu and assistant share one row. Locate it using the assistant's
+# measured border so compact spacing changes do not target the method selector.
+def prompt_point(row):
+    # ui_regular has already matched all expected captions for the language.
+    bounds, = (box for name, box in row['button_bounds'].items() if name.startswith('Prompt'))
+    _, top, _, height = bounds
+    return {96: 60, 120: 67, 144: 72}[row['dpi']], top + height//2
 
 
 def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
+    row['cascades'] = []
+    traverse(app, pid, hwnd, origin, screen, row, wait, focused, row['cascades'])
+    # Expose the prompt at the right edge without changing the window size,
+    # the working area, the scale or the package. Restore even on failure.
+    api = C.WinDLL('user32', use_last_error=True)
+    api.SetWindowPos.argtypes = [W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT]
+    api.GetWindowRect.argtypes = [W.HWND, C.POINTER(W.RECT)]
+    api.ClientToScreen.argtypes = [W.HWND, C.POINTER(W.POINT)]
+    bounds = W.RECT()
+    if not api.GetWindowRect(hwnd, C.byref(bounds)):
+        raise C.WinError(C.get_last_error())
+
+    def move(left):
+        if not api.SetWindowPos(hwnd, None, left, bounds.top, 0, 0, 0x0015):
+            raise C.WinError(C.get_last_error())
+        expected = origin.x + left - bounds.left
+
+        def position():
+            point = W.POINT()
+            if not api.ClientToScreen(hwnd, C.byref(point)):
+                raise C.WinError(C.get_last_error())
+            if (point.x, point.y) == (expected, origin.y) and focused(hwnd):
+                return point
+
+        return wait(position)
+
+    left = row['left_cascades'] = []
+    try:
+        moved = move(screen[2] - round(190 * row['dpi']/96))
+        traverse(app, pid, hwnd, moved, screen, row, wait, focused, left)
+        for mode in ('mouse', 'keys'):
+            if not any(r[0] == mode and r[4][0] < r[3][0] for r in left):
+                raise AssertionError(('missing left-opening menu', mode, left))
+        print('LEFT CASCADE', json.dumps([app, row['dpi'], row['language'], left]), flush=True)
+    finally:
+        move(bounds.left)
+
+
+def traverse(app, pid, hwnd, origin, screen, row, wait, focused, results):
     api = C.WinDLL('user32', use_last_error=True)
     api.SendMessageW.restype = C.c_ssize_t
     api.GetSubMenu.restype = W.HMENU
@@ -24,7 +65,6 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
     overflow = []
     dpi, lang = row['dpi'], row['language']
     chain = [3,0,0] if app == 'Dreamhild' else [0,0]
-    results = row['cascades'] = []
 
     def check(ok, detail):
         if not ok:
@@ -96,7 +136,7 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
 
     try:
         for mode in ('mouse','keys'):
-            x,y = BUTTONS[app][dpi]
+            x,y = prompt_point(row)
             check(focused(hwnd) and not menus(), 'not at main window')
             api.SetCursorPos(origin.x+x,origin.y+y)
             time.sleep(.1)
