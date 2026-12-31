@@ -195,7 +195,7 @@ class StandardTests(OfflineTestCase):
         top = self.tk.Toplevel(root)
         top.geometry("+40+40")
         hits = []
-        for source in ("", "Primary.TButton", "Dialog.TButton"):
+        for source in ("Input.TButton", "", "Primary.TButton", "Dialog.TButton"):
             button = buttons.DialogButton(top, text="Übernehmen", style=source,
                                           command=lambda: hits.append(1))
             top.withdraw()
