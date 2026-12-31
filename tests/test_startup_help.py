@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from app import App, set_program_icon
 from offline import OfflineTestCase
-from tk_helpers import destroy_root
+from tk_helpers import check_disposal, destroy_root
 
 
 @contextmanager
@@ -39,6 +39,7 @@ class FirstHelp(OfflineTestCase):
         errors = []
         with profile_stage('window'):
             root = tk.Tk()
+            check_disposal(self, root)
             self.addCleanup(destroy_root, root)
             root.report_callback_exception = lambda _, ex, tb: errors.append(ex)
             root.withdraw()

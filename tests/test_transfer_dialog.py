@@ -8,7 +8,7 @@ from tkinter import ttk
 from types import SimpleNamespace
 from offline import OfflineTestCase
 from unittest.mock import patch
-from tk_helpers import destroy_root
+from tk_helpers import check_disposal, destroy_root
 
 import language
 from preload_models import ModelDownloads
@@ -77,6 +77,7 @@ class TransferTests(OfflineTestCase):
     @patch('language._current', 'de')
     def test_progress_geometry(self):
         root = tk.Tk()
+        check_disposal(self, root)
         try:
             for locale in ('de', 'en'):
                 language.configure_language(locale)
