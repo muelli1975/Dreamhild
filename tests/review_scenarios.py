@@ -1230,11 +1230,29 @@ def case_preload(ctx):
     shared={p:n for key in ('runtime','z','zanime') for p,n in dialog.plans[key].items()}
     assert len(shared)<sum(len(dialog.plans[key]) for key in ('runtime','z','zanime'))
     assert view.format_size(sum(shared.values()), 'de') in dialog.download_list.total.cget('text')
+    # The fourth transfer row borrows space from the catalogue. When the
+    # vertical bar appears, only the last column lends it its exact width.
+    win.update_idletasks()
+    bar=dialog.download_list.catalog_bar
+    def layout():
+        gutter=bar.winfo_width() if bar.winfo_ismapped() else 0
+        return (*geometry()[:2],dialog.upscalers.winfo_width()+gutter,
+                dialog.upscalers.winfo_rootx(),dialog.submit.winfo_rooty())
+    before_all=layout()
+    assert before_all[:2]==initial[:2],(before_all,initial)
     dialog.select_all(True)
     win.update_idletasks()
-    assert geometry()==initial
+    assert layout()==before_all,(layout(),before_all,geometry(),initial)
+    assert bool(bar.winfo_ismapped())==(dialog.list_canvas.yview()[1]<1)
+    if bar.winfo_ismapped():
+        dialog.list_canvas.yview_moveto(1)
+        win.update_idletasks()
+        assert dialog.list_canvas.yview()[1]>=.999 and layout()==before_all
+        dialog.list_canvas.yview_moveto(0)
     assert dialog.submit.instate(['!disabled']) and 'GB' in dialog.download_list.total.cget('text')
     dialog.select_all(False)
+    win.update_idletasks()
+    assert geometry()==initial,(initial,geometry())
     assert dialog.submit.instate(['disabled'])
     for key in (*BUNDLED_UPSCALERS,'dream'):
         dialog.values[key].set(True)
