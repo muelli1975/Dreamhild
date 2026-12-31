@@ -104,7 +104,14 @@ jobs:
       shell: powershell
     - run: python -m pip install -r requirements-build.txt
     - name: Verify the offline guards and source dialogs before instrumentation
-      run: python -m unittest discover -s tests -v
+      shell: pwsh
+      run: |
+        $log = Join-Path $env:RUNNER_TEMP 'dreamhild-unittest.log'
+        python -m unittest discover -s tests -v 2>&1 | Tee-Object -FilePath $log
+        if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed' }
+        if (Select-String -Path $log -Quiet -SimpleMatch 'Exception in Tkinter callback') {
+          throw 'Tk reported an unhandled callback exception during the tests'
+        }
     - if: env.BUILD_MODE == 'probe'
       run: python tests/ui_prepare.py ui_standard.py
       name: Include opt-in measurement in the test build
@@ -177,7 +184,7 @@ jobs:
         archive: 'ui-package/*.zip'
 
   forms:
-    if: github.event.repository.private == false && (contains(github.event.head_commit.message, '[scenario-test]') || contains(github.event.head_commit.message, '[forms-test]') || contains(github.event.head_commit.message, '[queue-test]'))
+    if: github.event.repository.private == false && (contains(github.event.head_commit.message, '[scenario-test]') || contains(github.event.head_commit.message, '[forms-test]') || contains(github.event.head_commit.message, '[queue-test]') || contains(github.event.head_commit.message, '[source-test]'))
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -190,6 +197,16 @@ jobs:
     - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       shell: powershell
     - run: python -m pip install -r requirements-build.txt
+    - name: Repeat the complete Windows source suite without repackaging
+      if: contains(github.event.head_commit.message, '[source-test]')
+      shell: pwsh
+      run: |
+        $log = Join-Path $env:RUNNER_TEMP 'dreamhild-unittest.log'
+        python -m unittest discover -s tests -v 2>&1 | Tee-Object -FilePath $log
+        if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed' }
+        if (Select-String -Path $log -Quiet -SimpleMatch 'Exception in Tkinter callback') {
+          throw 'Tk reported an unhandled callback exception during the tests'
+        }
     - name: Verify the checkbox and label, Tab, Space and disabled checkmarks
       run: python tests/checkbox_controls.py
     - name: Run recovered desktop scenarios in separate offline profiles

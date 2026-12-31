@@ -169,6 +169,8 @@ class RenderUpscalerSelection(OfflineTestCase):
               patch('app.supported_upscalers', return_value=UPSCALERS)):
             ui = app.App(window)
             self.addCleanup(ui.engine.stop)
+            # This test destroys the window directly, outside App.finish_close.
+            self.addCleanup(setattr, ui, 'closing', True)
             ui.restore(dict(BUILTIN_PRESETS['Standard'], height='4320 px Höhe'))
             from test_groups import make_base
             base = make_base(self.root, key='jug')

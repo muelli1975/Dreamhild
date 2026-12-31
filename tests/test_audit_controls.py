@@ -34,6 +34,8 @@ class AuditControls(OfflineTestCase):
         change_file(self.root/'presets', 'Defekt', {'method': []}, existing=False)
         self.enterContext(patch('language._current', 'de'))
         self.ui = App(self.window)
+        # Match App.finish_close before Tk destroys the first child.
+        self.addCleanup(setattr, self.ui, 'closing', True)
 
     def choose(self, menu, key):
         widget, index = menu.choices[key]
