@@ -1,6 +1,7 @@
 """Observe the first and repeated F1 journey, isolated from package timing gates."""
 from contextlib import contextmanager
 import cProfile
+import customtkinter as ctk
 from pathlib import Path
 import pstats
 import sys
@@ -36,22 +37,33 @@ class FirstHelp(OfflineTestCase):
         self.enterContext(patch('language._current', 'de'))
         self.enterContext(patch('app_dialogs.ActionDialog.wait_window',
                                 side_effect=AssertionError('Unexpected modal dialog')))
-        # Tcl retains callbacks registered on variables even after destroying
-        # the window. Track only this fixture's registrations and remove them
-        # after the measured interactions, before disposing of its interpreter.
+        # Widget destructors own their traces. Release only the remaining
+        # application callbacks after destroy(), while Tcl is still alive.
+        traces = []
         add_trace = tk.Variable.trace_add
-        def unregister(variable, mode, token):
-            if any(name == token for _,name in variable.trace_info()):
-                variable.trace_remove(mode, token)
+        def unregister():
+            while traces:
+                variable, mode, token = traces.pop()
+                if any(name == token for _,name in variable.trace_info()):
+                    variable.trace_remove(mode, token)
         def track(variable, mode, callback):
             token = add_trace(variable, mode, callback)
-            self.addCleanup(unregister, variable, mode, token)
+            traces.append((variable, mode, token))
             return token
         self.enterContext(patch.object(tk.Variable, 'trace_add', track))
         errors = []
         with profile_stage('window'):
             root = tk.Tk()
             check_disposal(self, root)
+            # A plain tk.Tk with CTk checkboxes does not unregister itself
+            # from the process-wide CTk application and scaling registries.
+            # Isolate them as in a fresh executable. Restore all previous state.
+            for registry, attrs in (
+                    (ctk.AppearanceModeTracker, dict(app_list=[], callback_list=[])),
+                    (ctk.ScalingTracker, dict(window_widgets_dict={}, window_dpi_scaling_dict={}))):
+                for key, value in dict(attrs, update_loop_running=False).items():
+                    self.enterContext(patch.object(registry, key, value))
+            self.addCleanup(unregister)
             self.addCleanup(destroy_root, root)
             root.report_callback_exception = lambda _, ex, tb: errors.append(ex)
             root.withdraw()
