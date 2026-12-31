@@ -34,6 +34,52 @@ jobs:
     - uses: muelli1975/StereoFine/.github/actions/package-navigation@0439d881fc5f8c8fe6c15ae178dea31f6728a474
       with:
         token: ${{ github.token }}
+  preload-cost:
+    if: github.event.repository.private == false && contains(github.event.head_commit.message, '[preload-test]')
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        repository: muelli1975/StereoFine
+        ref: ec5c0c049ee1dbefdb45056fcd85e750ec6f7dee
+        path: qa-tools
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /tests/preload_cost.py
+          /tests/packaged_modules.py
+          /tests/package_sources.py
+          /tests/prompt_navigation.py
+          /tests/navigation_scales.py
+          /tests/keyboard_navigation.py
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      with:
+        python-version: 3.12.10
+    - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      shell: powershell
+    - run: python -m pip install PyInstaller==6.22.2 Pillow==11.3.0 numpy==2.4.1 websocket-client==1.8.0 truststore==0.10.4 customtkinter==5.2.2 langdetect==1.0.9
+    - name: Authenticate both original Windows archives
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NOTE: ${{ github.event.head_commit.message }}
+        PREDECESSOR: '{"version":"1.2","commit":"218c447fb9580f6189c3442baab1d34ae75f7b3c","files":[["Dreamhild_1.2_Windows_x64.zip","3135a6b9baf8134b0ef46e4b6e116a529c493aec51217a8fa6309002aeb5c1cb"]]}'
+      shell: pwsh
+      run: |
+        $env:NOTE = $env:NOTE.Replace('[preload-test]', '[response-test]')
+        python qa-tools/tests/package_sources.py
+        if ($LASTEXITCODE) { throw 'Missing package evidence' }
+        Move-Item current ui-package
+    - name: Compare unmodified EXEs and profile their dialog construction separately
+      env:
+        PYTHONUTF8: '1'
+      run: python -B -u qa-tools/tests/preload_cost.py
   package-inventory:
     if: github.event.repository.private == false && contains(github.event.head_commit.message, '[inventory-test]')
     runs-on: ubuntu-24.04
