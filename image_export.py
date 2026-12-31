@@ -8,9 +8,9 @@ from tempfile import NamedTemporaryFile
 from PIL import Image, ImageCms
 
 FORMATS = {
-    'PNG': ('.png', {}),
     'JPEG 90 · 4:4:4': ('.jpg', dict(quality=90, subsampling=0)),
     'JPEG 95 · 4:4:4': ('.jpg', dict(quality=95, subsampling=0)),
+    'PNG': ('.png', {}),
     'TIFF': ('.tif', dict(compression='tiff_lzw')),
     'AVIF': ('.avif', dict(quality=60, subsampling='4:4:4', speed=6, codec='aom')),
     'WebP Standard': ('.webp', dict(quality=75, method=4, alpha_quality=100)),

@@ -8,6 +8,10 @@ from image_export import FORMATS, export_copy
 
 
 class ImageExportTest(OfflineTestCase):
+    def test_profile_order(self):
+        self.assertEqual(list(FORMATS), ['JPEG 90 · 4:4:4', 'JPEG 95 · 4:4:4',
+            'PNG', 'TIFF', 'AVIF', 'WebP Standard', 'WebP verlustfrei'])
+
     def test_profiles_copy_and_privacy(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
