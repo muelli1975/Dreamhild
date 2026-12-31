@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from ui_display import scale, u
 from offline import OfflineTestCase
 from tk_helpers import destroy_root
 from app import App, AMD, CPU
@@ -42,13 +43,14 @@ class FormSweep(OfflineTestCase):
         errors = []
         win.report_callback_exception = lambda _,ex,tb: errors.append(ex)
         win.withdraw()
-        win.tk.call('tk','scaling',dpi/72)
         app = App(win)
+        self.assertEqual(win._display_dpi, dpi)
         app.active_compute = AMD
         app.compute.set(CPU)
         app.update_compute_label()
         win.deiconify()
         win.update()
+        self.assertEqual(u.GetDpiForWindow(win.winfo_id()), dpi)
         panel = app.soft_stop.master.master
         canvas = next(w for w in panel.winfo_children() if isinstance(w,tk.Canvas))
         bar = next(w for w in panel.winfo_children() if isinstance(w,ttk.Scrollbar))
@@ -93,4 +95,8 @@ class FormSweep(OfflineTestCase):
 
 if __name__ == "__main__":
     dpi = int(sys.argv.pop(1))
-    unittest.main()
+    try:
+        print("SET_DISPLAY", dpi, scale(dpi), flush=True)
+        unittest.main()
+    finally:
+        scale(96)
