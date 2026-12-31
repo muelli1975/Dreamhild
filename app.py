@@ -2870,6 +2870,7 @@ def run_window(win):
     if '--queue-package-check' in sys.argv:
         from queue_package_check import check_package
         win.after(250,lambda: check_package(app, SIZE_LABELS, 2 if '--short-series' in sys.argv else 20))
+    failures = []
     if '--smoke-test' in sys.argv:
         def smoke():
             # Exercise the actual packaged controls, including the language menu.
@@ -2879,7 +2880,7 @@ def run_window(win):
                 assert str(button.cget('style')) == 'Header.TMenubutton'
                 assert button.winfo_width() >= button.winfo_reqwidth()
             for left, right in zip(buttons, buttons[1:]):
-                assert right.winfo_x() - left.winfo_x() - left.winfo_width() == 4
+                assert right.winfo_x() - left.winfo_x() - left.winfo_width() == app.px(ui.GAP_CONTROL)
             languages = win.nametowidget(str(app.language_button.cget('menu')))
             for option in ('background', 'foreground', 'activebackground', 'activeforeground'):
                 assert str(languages.cget(option)) == str(app.compute_menu.cget(option))
@@ -2943,8 +2944,16 @@ def run_window(win):
             (ROOT/'work').mkdir(exist_ok=True)
             (ROOT/'work/smoke-ok').write_text(VERSION)
             app.close()
-        win.after(250,smoke)
+        # Tk normally logs callback exceptions and keeps waiting for input.
+        # Fail an unattended package check immediately, including nested callbacks.
+        def smoke_failure(kind, value, tb):
+            failures.append(value.with_traceback(tb))
+            win.quit()
+        win.report_callback_exception = smoke_failure
+        win.after(250, smoke)
     win.mainloop()
+    if failures:
+        raise failures[0]
     return app.restart_requested
 
 
@@ -2956,6 +2965,8 @@ if __name__=='__main__':
             main()
         except Exception:
             TechnicalLog(ROOT/'logs/launcher_error.log').write(traceback.format_exc())
+            if '--smoke-test' in sys.argv:
+                raise
             owner = tk._default_root
             if owner is None:
                 owner = tk.Tk()

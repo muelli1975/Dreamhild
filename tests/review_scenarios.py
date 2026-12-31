@@ -597,9 +597,9 @@ def case_fields(ctx):
     for button in header_buttons:
         assert str(button.cget('style')) == 'Header.TMenubutton'
         check_menu_text(button, button.cget('text'))
-    assert tuple(int(str(x)) for x in win.tk.splitlist(style.lookup('Header.TMenubutton','padding'))) == (9,5)
+    assert tuple(int(str(x)) for x in win.tk.splitlist(style.lookup('Header.TMenubutton','padding'))) == (app.px(9), app.px(5))
     for left, right in zip(header_buttons, header_buttons[1:]):
-        assert right.winfo_x() - left.winfo_x() - left.winfo_width() == 4
+        assert right.winfo_x() - left.winfo_x() - left.winfo_width() == app.px(ui.GAP_CONTROL)
     assert int(style.lookup('Prompt.Input.TMenubutton','width')) == 0
     assert as_font(style.lookup('Input.TMenubutton','font'))['weight'] == 'normal'
     assert as_font(app.prompt.cget('font'))==as_font(('Segoe UI',10))
