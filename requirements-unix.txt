@@ -4,3 +4,8 @@ websocket-client==1.8.0
 truststore==0.10.4
 customtkinter==5.2.2
 langdetect==1.0.9
+
+# Runtime dependencies verified in both Linux and macOS packages.
+darkdetect==0.8.0
+packaging==26.4
+six==1.17.0

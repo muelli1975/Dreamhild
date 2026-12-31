@@ -19,12 +19,16 @@ def exercise(win, label, compact):
     frame.pack()
     before = ttk.Button(frame,text="1")
     before.pack()
+    hidden = tk.Frame(frame)
+    theme.checkbox(hidden,label,tk.BooleanVar(win)).pack()
     var = tk.BooleanVar(win)
     events = []
     check = theme.checkbox(frame,label,var,lambda: events.append(var.get()))
     if compact:
         check.configure(height=18,checkbox_width=17,checkbox_height=17)
     check.pack()
+    other = tk.Frame(frame)
+    theme.checkbox(other,label,tk.BooleanVar(win)).pack()
     after = ttk.Button(frame,text="2")
     after.pack()
     win.update()
@@ -33,7 +37,7 @@ def exercise(win, label, compact):
         return [(w.winfo_width(),w.winfo_height()) for w in (frame,check,field,box)]
     initial = geometry()
     assert field.winfo_reqwidth() <= field.winfo_width(), (label,initial)
-    assert before.tk_focusNext() is field and after.tk_focusPrev() is field
+    assert before.tk_focusNext() is field and after.tk_focusPrev() is field, "hidden tab target"
     before.focus_force()
     win.update()
     before.event_generate("<Tab>")

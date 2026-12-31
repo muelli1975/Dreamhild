@@ -13,6 +13,20 @@ Maßgeblich ist der [gemeinsame Gestaltungs- und Bedienstandard 0.9](docs/Gestal
 
 Das Formular berücksichtigt die zusätzlichen Skalierungszeilen vor dem Anzeigen. „Auftrag anhängen“ übernimmt die Startfarben. „✓ Angehängt“ bleibt eine vorübergehende Bestätigung. Prompt, Assistenz und Warteschlange bleiben getrennt.
 
+## Zuständigkeiten bei der Bedienung
+
+`app.py` steuert die Aufträge und Sperren. `theme.py` liefert den Innenabstand 9 × 5 der Standardschaltflächen und 5 × 2 bei Eingabezeilen. Beim Einblenden zeichnet `ui_standard.py` die Schaltflächen. `Standard04Keys` behandelt Leertaste, Eingabe und Eingabe am Nummernblock vor der Klassenbindung. Gedrückthalten darf die Aktion nur einmal auslösen.
+
+| Element | Aktion und Maße | Ausnahme |
+| --- | --- | --- |
+| Start oder Abbrechen | `start_clicked`, Rollenwechsel über `ui.action` | Dieselbe Position auch beim Skalieren. Unzulässige Aufträge bleiben gesperrt |
+| Auftrag anhängen | `submit` mit `append=True`, 4 Pixel unter Start | `Append.Input.TButton` bleibt eine primäre Aktion. Nur bei laufender Serie ohne Abbruch. Bestätigung mit derselben Kante wie bei Start |
+| Warteschlange | Kopfzeilen dienen nur der Beschriftung | Keine Sortierung und kein Hover am Kopf. Auswahl, Ziehen der Spaltengrenze und vollständigen Prompt im Tooltip getrennt prüfen |
+| Modellliste | Regulär 24 × 24, bei knappem Platz 17 × 17 in einer 18 Pixel hohen Zeile | Kompakte Maße nur in `preload_models.py`. Die Einrückung folgt der aktuellen Breite des Kästchens |
+| Dialogaktion | `DialogButton` mit Rückgabewert für genau diesen Dialog | Ein lokaler Abbruch darf keinen Hintergrundauftrag beenden |
+
+Alle Maße sind logische Pixel. Das Kästchen und seine Beschriftung bilden ein Tabziel. Die Leertaste schaltet den Wert. Bei Tab und Umschalt+Tab verborgene und gesperrte Optionen überspringen. `tests/checkbox_controls.py` prüft die gezeichneten Zustände, unveränderte Maße und das automatische Nachführen der scrollbaren Liste bei drei Skalierungen.
+
 ## Wartung
 
 Die lokalen Module [ui_standard.py](ui_standard.py) ermöglichen den Offline-Betrieb. [Die gemeinsamen Tests](tests/test_ui_standard.py) prüfen den festgelegten Quellstand und die Interaktion mit Tk. Für die grafischen Tests wird eine aktive Anzeige benötigt.

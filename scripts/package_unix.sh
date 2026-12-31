@@ -31,6 +31,7 @@ printf '%s  %s\n' "$python_sha" "$stage/python.tar.gz" | shasum -a 256 -c -
 tar -xzf "$stage/python.tar.gz" -C "$root/runtime"
 python="$root/runtime/python/bin/python3.12"
 "$python" -I -m pip --isolated --disable-pip-version-check install --no-cache-dir --only-binary=:all: --no-binary=langdetect --index-url https://pypi.org/simple -r requirements-unix.txt
+"$python" -I -B -m pip --isolated --disable-pip-version-check check
 "$python" -I -c 'import tkinter, customtkinter, numpy, websocket, langdetect; from PIL import Image'
 comfy_commit=$("$python" -I -c 'import ast; from pathlib import Path; print(next(ast.literal_eval(n.value) for n in ast.parse(Path("platform_runtime.py").read_bytes()).body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "COMFY_COMMIT" for t in n.targets)))')
 git init --quiet "$stage/comfy"

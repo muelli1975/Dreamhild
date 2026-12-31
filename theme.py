@@ -105,7 +105,7 @@ class _CheckBox(ctk.CTkCheckBox):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         label = self._text_label
-        label.configure(takefocus=self.register(lambda _: int(self._state == 'normal')))
+        label.configure(takefocus=self.register(lambda _: int(self.winfo_viewable() and self._state == 'normal')))
         label.bind('<FocusIn>', self._focus_in)
         label.bind('<FocusOut>', self._focus_out)
         label.bind('<KeyPress-space>', self._press_space)
@@ -245,18 +245,11 @@ def apply_theme(window):
     style.theme_use('clam')
     style.configure('.', background=APP_BG, foreground=TEXT, font='TkDefaultFont',
                     bordercolor=BORDER, darkcolor=BORDER, lightcolor=BORDER)
-    style.configure('TButton', background=SECONDARY_BG, foreground=TEXT, padding=(9, 5), focusthickness=1,
-                    focuscolor=GOLD_LIGHT)
-    style.map('TButton', background=[('disabled', SECONDARY_BG), ('active', HOVER_BG)],
-              foreground=[('disabled', DISABLED)], bordercolor=[('disabled', BORDER), ('active', GOLD)],
-              darkcolor=[('disabled', BORDER), ('active', GOLD)], lightcolor=[('disabled', BORDER), ('active', GOLD)])
-    style.configure('Primary.TButton', background=SECONDARY_BG, foreground=GOLD_LIGHT,
-                    bordercolor=GOLD, darkcolor=GOLD, lightcolor=GOLD)
-    style.map('Primary.TButton', background=[('disabled', SECONDARY_BG), ('active', GOLD_LIGHT)],
-              foreground=[('disabled', DISABLED), ('active', APP_BG)],
-              bordercolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
-              darkcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)],
-              lightcolor=[('disabled', BORDER), ('active', GOLD_LIGHT)])
+    # Dialogs query the disabled text before Map. The shared adapter draws
+    # mapped button edges, hover and keyboard focus.
+    style.configure('TButton', background=SECONDARY_BG, foreground=TEXT, padding=(9, 5))
+    style.map('TButton', foreground=[('disabled', DISABLED)])
+    style.configure('Primary.TButton', foreground=GOLD_LIGHT)
     style.configure('TMenubutton', background=SECONDARY_BG, foreground=TEXT, arrowcolor=GOLD_LIGHT)
     style.map('TMenubutton', background=[('active', HOVER_BG)], foreground=[('disabled', DISABLED)],
               bordercolor=[('active', GOLD)])
@@ -329,7 +322,7 @@ def apply_theme(window):
               darkcolor=[('disabled',BORDER),('selected',GOLD)])
 
     # Colour only the outer edge. Keep the existing padding, hover and disabled states.
-    for role in ('TButton', 'Primary.TButton', 'TMenubutton', 'TEntry',
+    for role in ('TMenubutton', 'TEntry',
                  'TSpinbox', 'TCombobox', 'Mode.TRadiobutton'):
         edge = style.map(role, 'bordercolor')
         style.map(role, bordercolor=[('focus', '!disabled', '!active', GOLD_LIGHT), *edge])
@@ -337,7 +330,7 @@ def apply_theme(window):
             for option in ('lightcolor', 'darkcolor'):
                 bevel = style.map(role, option)
                 style.map(role, **{option: [('focus', '!disabled', style.lookup(role, option)), *bevel]})
-        if role.endswith(('TButton', 'TMenubutton')):
+        if role == 'TMenubutton':
             # Hide the dotted inner mark without changing the size of the widget.
             style.map(role, focuscolor=[('focus', '!disabled', '!active',
                                           style.lookup(role, 'background', ('focus',)))])
