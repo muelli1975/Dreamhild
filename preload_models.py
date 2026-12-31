@@ -331,10 +331,6 @@ class PreloadDialog(tk.Toplevel):
         self.submit.pack(side='right')
         cancel.pack(side='right',padx=6)
         self.bind('<Escape>',lambda _:self.destroy())
-        for button in actions.winfo_children():
-            if isinstance(button, ttk.Button):
-                for key in ('<Return>', '<KP_Enter>'):
-                    button.bind(key, download_view.activate_button)
         self.update_idletasks()
         limit = bottom-top-64-footer.winfo_reqheight()-top_gap
         bar = ttk.Scrollbar(viewport, orient='vertical', command=canvas.yview)
