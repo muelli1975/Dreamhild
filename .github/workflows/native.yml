@@ -1,7 +1,5 @@
 name: Dreamhild 1.0 native packages
 on:
-  push:
-    branches: [release/native-1.0]
   workflow_dispatch:
 permissions:
   contents: read
