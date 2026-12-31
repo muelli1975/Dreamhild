@@ -175,6 +175,8 @@ def check(h,result,windows,proc,out,name,press,app):
         u.mouse_event(2,0,0,0,0)
         time.sleep(.07)
         u.mouse_event(4,0,0,0,0)
+        # A licence tooltip may otherwise open beneath the stationary pointer.
+        u.SetCursorPos(4,4)
         while not (dlg:=single_dialog()):
             if time.monotonic()-started>2:
                 raise TimeoutError(f'no dialog after first click: {label}')

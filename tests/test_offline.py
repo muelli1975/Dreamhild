@@ -15,3 +15,11 @@ class OfflineGuardTests(TestCase):
                 with offline(), ThreadPoolExecutor(max_workers=1) as pool:
                     pool.submit(urlopen, 'https://fixture.invalid/model')
             transport.assert_not_called()
+
+    def test_worker_cannot_silently_launch_subprocess(self):
+        import subprocess
+        with patch('subprocess.Popen') as launch:
+            with self.assertRaisesRegex(AssertionError, '1 blocked'):
+                with offline(), ThreadPoolExecutor(max_workers=1) as pool:
+                    pool.submit(subprocess.Popen, ['offline-fixture'])
+            launch.assert_not_called()
