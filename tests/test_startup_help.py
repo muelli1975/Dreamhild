@@ -34,18 +34,38 @@ def profile_stage(stage):
 @skipUnless(sys.platform == 'win32', 'Windows opening and first F1')
 class FirstHelp(OfflineTestCase):
     def test_start_then_open_close_twice(self):
-        self.open_window(False)
+        self.open_window(True)
 
     def test_resolve_button_styles_before_mapping(self):
-        self.open_window(True)
+        self.open_window(True, wide=True)
 
     def test_warm_normal(self):
-        self.open_window(False)
-
-    def test_warm_prepared(self):
         self.open_window(True)
 
-    def open_window(self, early):
+    def test_warm_prepared(self):
+        self.open_window(True, wide=True)
+
+    def open_window(self, early, wide=False):
+        if wide:
+            # Measure the cost of repeated 10px image draws without changing
+            # the stock element minimum, its border or the pattern phase.
+            tile = ui._tile
+            create = ttk.Style.element_create
+            def expanded(master, spec):
+                src = tile(master,spec)
+                dest = tk.PhotoImage(master=master,width=124,height=34)
+                for x,a,w in ((0,0,2),(2,2,120),(12,122,2)):
+                    for y,b,height in ((0,0,2),(2,2,30),(12,32,2)):
+                        dest.tk.call(str(dest),'copy',str(src),'-from',x,y,
+                                     min(x+min(w,10),14),min(y+min(height,10),14),
+                                     '-to',a,b,a+w,b+height)
+                return dest
+            def fixed(style, name, kind, *args, **kwargs):
+                if kind=='image' and name.startswith('Standard04.') and args[0].width()==124:
+                    kwargs.update(width=14,height=14)
+                return create(style,name,kind,*args,**kwargs)
+            self.enterContext(patch.object(ui,'_tile',expanded))
+            self.enterContext(patch.object(ttk.Style,'element_create',fixed))
         folder = Path(self.enterContext(TemporaryDirectory()))
         for target in ('app.ROOT', 'prompt_assistant.ROOT'):
             self.enterContext(patch(target, folder))
@@ -104,11 +124,12 @@ class FirstHelp(OfflineTestCase):
             root.update()
             visible = perf_counter()
             root.unbind('<<ThemeChanged>>', watch)
-            print('OPENING', 'early' if early else 'normal', 'updates', len(late),
+            print('OPENING', 'wide' if wide else 'normal', 'updates', len(late),
                   'before_map_ms', round(1000*(drawn-started)),
                   'map_ms', round(1000*(mapped-drawn)),
                   'show_ms', round(1000*(visible-mapped)),
-                  'total_ms', round(1000*(visible-started)))
+                  'total_ms', round(1000*(visible-started)),
+                  'layout',root.geometry(),app.start.winfo_geometry(),app.append_button.winfo_geometry())
         initial = root.geometry()
         # Changes to a global ttk style notify even the main window. A
         # dialog opening must not force the main form to redraw its theme.
