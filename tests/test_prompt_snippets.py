@@ -9,6 +9,35 @@ from prompt_snippets import CATALOG, SOURCES, insertion
 
 
 class Snippets(OfflineTestCase):
+    def test_prompt_uses_side_only_when_needed_and_keeps_native_grab(self):
+        app = Mock()
+        app.px = lambda n: round(1.5 * n)
+        button = app.prompts_button
+        button.instate.return_value = False
+        button.winfo_rootx.return_value = 66
+        button.winfo_rooty.return_value = 264
+        button.winfo_height.return_value = 38
+        button.winfo_width.return_value = 93
+        app.prompts_menu.winfo_reqwidth.return_value = 304
+        group = Mock()
+        app.snippet_groups = {'Allgemein': group}
+        group.index.return_value = 23
+        group.tk.getboolean.return_value = False
+        with patch("app.ui.hint_area", return_value=(0, 0, 1920, 1020)):
+            self.assertEqual(App._fit_prompt_menu(app, None), 'break')
+            app.prompts_menu.tk_popup.assert_called_once_with(159, 231)
+            group.entryconfigure.assert_not_called()
+            self.assertEqual(button.state.call_args.args, (['!pressed'],))
+            button.winfo_rooty.return_value = 190
+            self.assertIsNone(App._fit_prompt_menu(app, None))
+            button.winfo_rooty.return_value = 500
+            self.assertIsNone(App._fit_prompt_menu(app, None))
+            self.assertEqual(group.entryconfigure.call_args.kwargs, {'columnbreak': True})
+            button.instate.return_value = True
+            button.winfo_rooty.return_value = 264
+            self.assertIsNone(App._fit_prompt_menu(app, None))
+            app.prompts_menu.tk_popup.assert_called_once()
+
     def test_family_catalog_and_provenance(self):
         self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image'} | {'Allgemein'})
         self.assertEqual(next(iter(CATALOG)), 'Allgemein')

@@ -77,6 +77,7 @@ def check_prompt(app, pid, hwnd, origin, screen, row, wait, focused):
         results.append([mode,len(active),index,a,b,gap,api.GetMenuItemCount(target)])
         print('CASCADE', json.dumps([app,dpi,lang,*results[-1]]), flush=True)
         check(gap <= 0 and max(a[1],b[1]) < min(a[3],b[3]), 'gap or disconnected menus')
+        check(gap >= -round(8*dpi/96), 'submenu obscures parent entries')
         if not (b[0] >= screen[0] and b[1] >= screen[1] and b[2] <= screen[2] and b[3] <= screen[3]):
             overflow.append((mode,len(active),b,screen))
         active.append(target)

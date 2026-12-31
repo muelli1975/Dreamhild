@@ -490,6 +490,9 @@ class App:
         self.examples_menu=tk.Menu(self.prompts_menu,**options)
         self.delete_prompt_menu=tk.Menu(self.prompts_menu,**options)
         self.prompts_button.configure(menu=self.prompts_menu)
+        if sys.platform == 'win32':
+            for trigger in ('<Button-1>', '<space>', '<<Invoke>>'):
+                self.prompts_button.bind(trigger, self._fit_prompt_menu, add='+')
         self.fill_profile_menu()
         self.prompts_button.grid(row=0,column=0,padx=(0, self.px(ui.GAP_LABEL)),sticky='w')
         button(prompt_head,tr('Prompt-Assistenz …'),self.open_assistant,lock=False).grid(row=0,column=3,padx=(0, self.px(ui.GAP_LABEL)))
@@ -928,21 +931,38 @@ class App:
     def prompt_reset_label(self):
         return tr('Prompt zurücksetzen') if self.prompt_model in DISTILLED else tr('Beide Prompts zurücksetzen')
 
-    def update_prompt_menu(self):
-        # Native Windows cascades may extend below the taskbar even if the
-        # first menu fits. Keep the same entries and hit targets, and only
-        # wrap at the existing section boundary when space is tight.
+    def _fit_prompt_menu(self, event):
+        """Keep Win32 cascades clear of the taskbar without covering other entries."""
+        button = self.prompts_button
+        if button.instate(['disabled']):
+            return
         group = self.snippet_groups['Allgemein']
-        if group.windowing_system == 'win32':
-            button = self.prompts_button
-            x, y = button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()
-            bottom = ui.hint_area(button, x, y)[3]
-            # Three rows precede the cascade. Allow 20 logical px per
-            # command, half a row for each of the two dividers and a frame.
-            required = self.px((group.index('end') + 3) * 20 + 6)
-            wrap = y + required > bottom
-            if group.tk.getboolean(group.entrycget(tr('Negativ'), 'columnbreak')) != wrap:
-                group.entryconfigure(tr('Negativ'), columnbreak=wrap)
+        x, y = button.winfo_rootx(), button.winfo_rooty()
+        _, top, right, bottom = ui.hint_area(button, x, y)
+        # Three entries before Textbausteine, two half-row dividers in
+        # Allgemein. Allow 20 logical px per command plus the native frame.
+        required = self.px((group.index('end') + 3) * 20 + 6)
+        anchor = bottom - required
+        # Prefer Tk's normal position below the button. When only a few
+        # rows are missing, anchor beside it, with the pointer still outside
+        # the popup. Native Tk continues to handle all menu interaction.
+        side = x + button.winfo_width()
+        below = y + button.winfo_height()
+        beside = (max(top, y - self.px(72)) <= anchor < below
+                  and side + self.prompts_menu.winfo_reqwidth() + self.px(20) <= right)
+        wrap = anchor < below and not beside
+        if group.tk.getboolean(group.entrycget(tr('Negativ'), 'columnbreak')) != wrap:
+            group.entryconfigure(tr('Negativ'), columnbreak=wrap)
+        if beside:
+            button.state(['pressed'])
+            try:
+                self.prompts_menu.tk_popup(side, anchor)
+            finally:
+                if button.winfo_exists():
+                    button.state(['!pressed'])
+            return 'break'
+
+    def update_prompt_menu(self):
         key=self.prompt_model
         changed=(self.prompt.get('1.0','end-1c')!=POSITIVE[key] or
                  (key not in DISTILLED and self.negative.get('1.0','end-1c')!=NEGATIVE[key]))
