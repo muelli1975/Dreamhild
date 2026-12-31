@@ -13,6 +13,34 @@ from seeds import png_values
 from storage import ROOT, CPU
 
 
+def check_start_surface(button, state):
+    # The tiled element paints both the face and the outline. The old clam
+    # border maps did not describe the pixels of the visible button.
+    style = ttk.Style(button)
+    name = str(button.cget("style"))
+    assert style.layout(name)[0][0] == "Standard04.start", (name, style.layout(name))
+    fill, line, ink = {
+        "normal": ("#181818","#9c7c38","#c6a95e"),
+        "focus": ("#181818","#c6a95e","#c6a95e"),
+        "hot": ("#c6a95e","#c6a95e","#111111"),
+        "disabled": ("#181818","#333333","#727272"),
+    }[state]
+    assert style.lookup(name,"foreground",button.state()) == ink
+    button.update_idletasks()
+    left, top = button.winfo_rootx(), button.winfo_rooty()
+    width, height = button.winfo_width(),button.winfo_height()
+    rgb = lambda color: tuple(bytes.fromhex(color[1:]))
+    for _ in range(25):
+        sleep(.025)
+        frame = ImageGrab.grab((left,top,left+width,top+height)).convert("RGB")
+        edge = [frame.getpixel((x,0)) for x in range(width)]
+        if (edge.count(rgb(line)) >= width//3 and
+                frame.getpixel((4,height//2)) == rgb(fill) and
+                (state != "focus" or rgb(fill) in edge)):
+            return fill,ink,line
+    raise AssertionError((name, state, button.state(), set(edge), frame.getpixel((4,height//2))))
+
+
 def check_table_pixels(queue):
     tree = queue.list
     # Tk layout can finish before DWM has composited the newly mapped/moved
@@ -132,15 +160,10 @@ def check_package(app, labels, count=20, *, backend="ComfyUI / Photon V1 / CPU")
         assert app.append_button.cget('text') == tr('✓ Angehängt')
         assert app.append_button.instate(['!disabled']) and app.append_button.winfo_width() == before
         button = app.append_button
-        style = ttk.Style(win)
-        def append_palette(states):
-            return tuple(style.lookup(str(button.cget('style')), option, states) for option in
-                         ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor', 'focuscolor'))
         button.event_generate('<Leave>')
         win.update_idletasks()
         assert button.instate(['selected', '!active'])
-        assert append_palette(button.state()) == append_palette(('active',))
-        assert append_palette(button.state())[:2] == ('#c6a95e', '#111111')
+        check_start_surface(button, 'hot')
         assert len(app.waiting) == 1 and app.waiting[0].total == count
         assert app.start.cget('text') == tr('Alles abbrechen')
         when_appended = app.series.completed
@@ -349,35 +372,24 @@ def check_queue_display(app):
         win.geometry('+5+30')
         app.change_language('de')
         settle()
-        # Keep the ordinary label and disabled appearance, with Start's full enabled border.
-        style = ttk.Style(win)
-        def palette(name, states):
-            return tuple(style.lookup(name, option, states) for option in
-                         ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor'))
-        append = app.append_button
-        role = str(append.cget('style'))
-        for state in ((), ('focus',)):
-            assert palette(role, state)[:2] == palette('Input.TButton', state)[:2]
-            assert palette(role, state)[2:] == palette(str(app.start.cget('style')), state)[2:]
-        for state in (('disabled',), ('disabled','active'), ('disabled','focus')):
-            assert palette(role, state) == palette('Input.TButton', state)
         user.SetCursorPos(4,4)
         settle(.05)
-        for button in (app.start, append):
+        for button in (app.start, app.append_button):
             disabled = button.instate(['disabled'])
             try:
-                button.state(['!disabled'])
+                button.state(['disabled'])
+                check_start_surface(button, 'disabled')
+                button.state(['!disabled','!active','!focus'])
+                check_start_surface(button, 'normal')
+                button.state(['focus','!user1'])
+                check_start_surface(button, 'focus')
                 button.event_generate('<Enter>', x=8, y=8)
-                win.update_idletasks()
                 assert button.instate(['active'])
-                active = palette(str(button.cget('style')), button.state())
-                assert active == palette('Input.Primary.TButton', button.state())
-                assert active[:2] == ('#c6a95e','#111111')
+                active = check_start_surface(button, 'hot')
                 button.event_generate('<Leave>')
                 assert button.instate(['!active'])
             finally:
-                if disabled:
-                    button.state(['disabled'])
+                button.state(['!focus','disabled' if disabled else '!disabled'])
         def find_paths(parent):
             for control in parent.winfo_children():
                 if isinstance(control, ttk.Entry) and control.cget('style') == 'Path.TEntry':

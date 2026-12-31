@@ -262,12 +262,3 @@ def apply_theme(window):
             # Hide the dotted inner mark without changing the size of the widget.
             style.map(role, focuscolor=[('focus', '!disabled', '!active',
                                           style.lookup(role, 'background', ('focus',)))])
-
-    # Match Start's full border while retaining the ordinary text colour.
-    style.configure('Append.Input.TButton', bordercolor=GOLD, lightcolor=GOLD, darkcolor=GOLD)
-    append_map = style.map('Primary.TButton')
-    # Hold the hover palette for the confirmation without forcing the pointer state.
-    for option in ('background', 'foreground', 'bordercolor', 'darkcolor', 'lightcolor', 'focuscolor'):
-        hover = style.lookup('Primary.TButton', option, ('active',))
-        append_map[option].insert(0, ('selected', hover))
-    style.map('Append.Input.TButton', **append_map)
