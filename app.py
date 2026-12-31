@@ -1431,7 +1431,7 @@ class App:
 
     def select_output(self):
         if self.busy and not self.series:return
-        directory=filedialog.askdirectory(title=tr('Ausgabeordner wählen'),initialdir=self.output)
+        directory=filedialog.askdirectory(title=tr('Ausgabeordner auswählen'),initialdir=self.output)
         if directory:self.output=Path(directory);self.destination.set(str(self.output));self.persist()
 
     def show_image_information(self):

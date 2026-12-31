@@ -100,7 +100,7 @@
   "Ausgabe  {} × {} px": "Output  {} × {} px",
   "Ausgabe-Einstellungen auf das angezeigte Grundbild anwenden. Prompt und Seed stammen aus diesem Bild.": "Apply the output settings to the displayed base image using its saved prompt and seed.",
   "Ausgabeordner": "Output folder",
-  "Ausgabeordner wählen": "Choose output folder",
+  "Ausgabeordner auswählen": "Choose output folder",
   "Ausschneiden": "Cut",
   "Auswahl aufheben": "Clear selection",
   "Auswahl generieren ({})": "Generate selected ({})",
