@@ -34,6 +34,13 @@ jobs:
     - uses: muelli1975/StereoFine/.github/actions/package-navigation@ec5c0c049ee1dbefdb45056fcd85e750ec6f7dee
       with:
         token: ${{ github.token }}
+    - name: Measure Escape to foreground and focus return in the verified regular EXE
+      shell: pwsh
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        Move-Item -LiteralPath ui-unpacked -Destination module-check
+        python -u tests/ui_regular.py Dreamhild 1.3
   preload-cost:
     if: github.event.repository.private == false && contains(github.event.head_commit.message, '[preload-test]')
     runs-on: windows-2022
