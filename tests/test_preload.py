@@ -11,6 +11,36 @@ from seeds import MAX_SEED, parse_seed, seed_from_metadata, variation_seeds
 
 
 class Preloads(OfflineTestCase):
+    def test_scan_only_writes_changed_choices_and_respects_user_input(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from tkinter import Tcl, BooleanVar
+        from preload_models import PreloadDialog
+        root = Tcl()
+        changes = []
+        values = {}
+        for name in ('missing', 'present', 'chosen', 'bundled', 'stale'):
+            value = BooleanVar(root, name in ('chosen', 'stale'))
+            value.trace_add('write', lambda *args, k=name: changes.append((k, values[k].get())))
+            values[name] = value
+        dialog = SimpleNamespace(timer=None, values=values, plans={}, errors={},
+                                 app=SimpleNamespace(runtime_key='runtime'),
+                                 touched={'chosen', 'bundled'}, bundled_controls={'bundled': Mock()},
+                                 update_total=Mock(), after=Mock(), poll=Mock())
+        with patch('preload_models.Thread'):
+            PreloadDialog.scan(dialog)
+        self.assertEqual(changes, [('stale', False)])
+        for name in values:
+            pending = {} if name in ('present', 'bundled') else {'file': 5}
+            dialog.queue.put(('plan', (name, pending)))
+        dialog.queue.put(('done', None))
+        with patch('preload_models.set_control_state') as state:
+            PreloadDialog.poll(dialog)
+            state.assert_called_once_with(dialog.bundled_controls['bundled'], 'disabled')
+        self.assertEqual(changes, [('stale', False), ('present', True), ('bundled', True)])
+        self.assertTrue(values['chosen'].get())
+        self.assertIsNone(dialog.timer)
+
     def test_decimal_download_units(self):
         from preload_models import amount
         for size, expected in ((0, '0 Byte'), (999, '999 Byte'), (1000, '1.0 kB'),

@@ -440,7 +440,9 @@ class PreloadDialog(tk.Toplevel):
         self.errors.clear()
         keys=tuple(self.values)
         for k in keys:
-            if k not in self.touched:self.values[k].set(False)
+            # Writing the same BooleanVar redraws the whole checkbox.
+            if k not in self.touched and self.values[k].get():
+                self.values[k].set(False)
         self.update_total()
         Thread(target=scan_models,args=((self.app.runtime_key,*keys),cancel,events),daemon=True).start()
         self.timer=self.after(50,self.poll)
@@ -463,10 +465,10 @@ class PreloadDialog(tk.Toplevel):
                         self.shared_runtime.set(self.runtime_text(size))
                     if k in self.bundled_controls:
                         set_control_state(self.bundled_controls[k], 'disabled' if not missing else 'normal')
-                        if not missing:
-                            self.values[k].set(True)
-                    if k in self.values and k not in self.touched:
-                        self.values[k].set(not missing)
+                    installed = k in self.bundled_controls and not missing
+                    if k in self.values and (installed or k not in self.touched):
+                        if self.values[k].get() != (not missing):
+                            self.values[k].set(not missing)
                 elif kind=='error':
                     k,msg=data
                     self.errors[k]=msg
