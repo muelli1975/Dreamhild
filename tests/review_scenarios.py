@@ -89,7 +89,7 @@ def check_menu_text(box, name):
         probe.destroy()
 
 
-def check_method_menu(app, win, sizes, folder):
+def check_method_menu(app, win, sizes, folder, size_index=None):
     from dreamhild_workflows import DETAIL_MODELS, MODELS, LCM_PIXEL, LCM_METHODS, target_size
     from language import tr
     from theme import GOLD
@@ -99,7 +99,9 @@ def check_method_menu(app, win, sizes, folder):
     original_geometry = win.geometry()
     for lang in ('de', 'en'):
         app.change_language(lang)
-        for width, height, name in (sizes[0],sizes[-1]):
+        selected_sizes = (sizes[0], sizes[-1]) if size_index is None else (sizes[size_index],)
+        for width, height, name in selected_sizes:
+            print("METHODS", lang, width, height, flush=True)
             win.geometry(f'{width}x{height}+0+0')
             win.update()
             opener, importer = app.open_image_button, app.png_settings_button
@@ -318,13 +320,13 @@ def prepare(win,app,root):
     return locals()
 
 
-def case_methods(ctx):
+def case_methods(ctx, size_index=None):
     app=ctx['app']
     folder=ctx['folder']
     sizes=ctx['sizes']
     temp=ctx['root']
     win=ctx['win']
-    check_method_menu(app,win,sizes,folder)
+    check_method_menu(app,win,sizes,folder,size_index)
     original = app.state()
     menu, index = app.profile_menu.choices[preset_key('StereoFine')]
     menu.invoke(index)
@@ -441,11 +443,14 @@ def case_reset(ctx):
         app.profile_menu.invoke('end')
     assert app.restart_requested and not settings.exists() and not session.exists()
     win = tk.Tk()
+    errors = []
+    win.report_callback_exception = lambda _, error, tb: errors.append(error)
     fresh = App(win)
     assert fresh.state() == BUILTIN_PRESETS['Standard']
     assert fresh.active_compute == DEFAULT_COMPUTE and fresh.look_controls.look().strength == 100
     assert 'processing_by_compute' not in fresh.settings
     fresh.close()
+    assert not errors, errors
 
 
 def case_layout(ctx):
@@ -2745,14 +2750,18 @@ def run(name):
         try:
             app=App(win)
             app.change_language('de')
-            CASES[name](prepare(win,app,root))
-            assert not errors,errors
+            ctx = prepare(win,app,root)
+            if name in ("methods-wide", "methods-compact"):
+                case_methods(ctx, 0 if name=="methods-wide" else -1)
+            else:
+                CASES[name](ctx)
         finally:
             try:
                 destroy_root(win)
             except tk.TclError as exc:
                 if 'application has been destroyed' not in str(exc):
                     raise
+        assert not errors,errors
     print('SCENARIO PASSED',name,flush=True)
 
 
@@ -2760,7 +2769,11 @@ if __name__=='__main__':
     if sys.argv[1]=="--all":
         import subprocess
         failures=[]
-        for name in CASES:
+        # Bound each geometry separately. Both include both languages,
+        # every model and method, and the return to the original settings.
+        names = [part for case in CASES for part in (
+            ("methods-wide", "methods-compact") if case=="methods" else (case,))]
+        for name in names:
             print("::group::Scenario", name, flush=True)
             try:
                 subprocess.run([sys.executable,"-u",__file__,name],timeout=85,check=True)
@@ -2771,4 +2784,9 @@ if __name__=='__main__':
         if failures:
             raise SystemExit("Failed scenarios: "+", ".join(failures))
     else:
-        run(sys.argv[1])
+        import faulthandler
+        faulthandler.dump_traceback_later(75)
+        try:
+            run(sys.argv[1])
+        finally:
+            faulthandler.cancel_dump_traceback_later()

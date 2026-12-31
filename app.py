@@ -707,6 +707,8 @@ class App:
             return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 8
 
         def fit_navigation(_event=None):
+            if self.closing:
+                return
             compact = nav.winfo_width() < browsing_width() + 6 + tools.winfo_reqwidth()
             if tools.grid_info()['row'] != int(compact):
                 tools.grid_configure(row=int(compact),column=0 if compact else 3,
@@ -753,6 +755,8 @@ class App:
         # RestoRenate 1.5 reserves the complete LUT row, with the save button
         # allowed below it. Keep the compact layout available on small displays.
         def fit_minimum_width(_event=None):
+            if self.closing:
+                return
             look = self.look_controls
             preview = max(look.toggles.winfo_reqwidth() + look.settings.winfo_reqwidth(),
                           look.save_button.winfo_reqwidth(), browsing_width(), tools.winfo_reqwidth(),
@@ -2775,6 +2779,9 @@ class App:
         if not self.restart_requested:
             self.persist()
         self.engine.stop()
+        # Destruction can flush queued Configure and idle callbacks after
+        # a sibling has already gone away, including on an immediate restart.
+        self.closing = True
         self.win.destroy()
 
 def main():
