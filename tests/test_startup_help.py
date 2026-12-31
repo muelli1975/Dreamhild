@@ -36,6 +36,18 @@ class FirstHelp(OfflineTestCase):
         self.enterContext(patch('language._current', 'de'))
         self.enterContext(patch('app_dialogs.ActionDialog.wait_window',
                                 side_effect=AssertionError('Unexpected modal dialog')))
+        # Tcl retains callbacks registered on variables even after destroying
+        # the window. Track only this fixture's registrations and remove them
+        # after the measured interactions, before disposing of its interpreter.
+        add_trace = tk.Variable.trace_add
+        def unregister(variable, mode, token):
+            if any(name == token for _,name in variable.trace_info()):
+                variable.trace_remove(mode, token)
+        def track(variable, mode, callback):
+            token = add_trace(variable, mode, callback)
+            self.addCleanup(unregister, variable, mode, token)
+            return token
+        self.enterContext(patch.object(tk.Variable, 'trace_add', track))
         errors = []
         with profile_stage('window'):
             root = tk.Tk()

@@ -150,6 +150,16 @@ if replay:
             matched=[m["observation"] for m in results["rounds"] if m["name"]==label
                      and m["observation"].get("dpi")==96]
             assert len(matched)==3 and all(len(r["dialogs"])==6 for r in matched)
+            assert all(r["fresh"] and r["first"]["responded"] and
+                       r["first"]["foreground"] and r["first"]["focus"] for r in matched)
+            summary = dict(name=label, dpi=96, samples=len(matched),
+                           visible_ms=round(1000*median(r["first"]["at"] for r in matched)),
+                           ready_ms=round(1000*median(r["first"]["ready"] for r in matched)),
+                           first_help_ms=round(1000*median(r["dialogs"][0] for r in matched)),
+                           reopen_ms=round(1000*median(t for r in matched for t in r["dialogs"][1:])))
+            print("MATCHED",json.dumps(summary),flush=True)
+            results.setdefault("matched",[]).append(summary)
+        (out/"repeat.json").write_text(json.dumps(results,indent=2))
     finally:
         scale(96)
 else:
