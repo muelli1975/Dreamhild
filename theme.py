@@ -183,7 +183,6 @@ def apply_theme(window):
     for input_style in ('Input.TButton', 'Input.Primary.TButton', 'Input.TMenubutton'):
         style.configure(input_style, padding=(5, 2))
     style.configure('Prompt.Input.TMenubutton', width=0, padding=(2, 2))
-    style.configure('ModelReset.Input.TButton', foreground=GOLD_LIGHT)
     info_font = ('Segoe UI Symbol', 16)
     # Match the neighbouring input buttons' height, allowing for the symbol font's line spacing.
     row_font = font.Font(root=window, font=style.lookup('Input.TButton', 'font'))

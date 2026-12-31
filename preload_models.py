@@ -229,6 +229,7 @@ class PreloadDialog(tk.Toplevel):
             ttk.Label(panel,text=tr(title),background=PANEL_BG).pack(anchor='w',pady=(0,4))
 
         license_rows = []
+        option_rows = []
 
         def options(panel,keys):
             for key in keys:
@@ -238,6 +239,7 @@ class PreloadDialog(tk.Toplevel):
                 row=tk.Frame(panel,bg=PANEL_BG)
                 spacing=2 if panel is self.upscalers else 5
                 row.pack(fill='x',pady=(0,0 if compact else spacing))
+                option_rows.append((row, spacing))
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))
                 if compact:
@@ -398,6 +400,16 @@ class PreloadDialog(tk.Toplevel):
             canvas.configure(xscrollcommand=horizontal.set)
             limit -= horizontal.winfo_reqheight()
             usable_width -= scrollbar_width
+        # Reclaim only the necessary gaps before adding vertical scrolling.
+        # Leave text, licence links, checkbox sizes and the fixed footer intact.
+        if not compact and height > limit:
+            for reduction in range(1, 6):
+                for row, spacing in option_rows:
+                    row.pack_configure(pady=(0,max(0,spacing-reduction)))
+                self.update_idletasks()
+                width,height=body.winfo_reqwidth(),body.winfo_reqheight()
+                if height <= limit:
+                    break
         canvas.configure(width=min(width,max(1,usable_width)),height=min(height,max(1,limit)),
                          scrollregion=(0,0,width,height))
         bar.pack(side='right',fill='y')

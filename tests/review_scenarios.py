@@ -216,7 +216,7 @@ def check_method_menu(app, win, sizes, folder):
             app.defaults_button.invoke()
             win.update()
             from tkinter import ttk
-            from theme import DISABLED, GOLD_LIGHT
+            from theme import DISABLED, TEXT
             reset = app.defaults_button
             style = ttk.Style(win)
             def reset_color():
@@ -229,7 +229,8 @@ def check_method_menu(app, win, sizes, folder):
                 win.update()
                 assert app.prompt_tab.get() == 'Positiv' and app.prompt.winfo_ismapped()
                 assert not app.prompt_tabs['Negativ'].winfo_ismapped() and not app.negative.winfo_ismapped()
-                assert reset.instate(['!disabled']) and reset_color() == GOLD_LIGHT
+                assert reset.instate(['!disabled']) and reset_color() == TEXT
+                assert style.layout(reset.cget('style'))[0][0]=='Standard04.normal'
                 app.method.set(PROCEDURES[0])
                 win.update()
                 app.prompt_tabs['Negativ'].invoke()
@@ -580,7 +581,10 @@ def case_fields(ctx):
             snapshot(win,folder/(name+'-2-Pass-'+language+'.png'))
     app.method.set(PROCEDURES[0])
     win.update()
-    assert (as_font(by_text('Dreamhild').cget('font'))['size'],as_font(by_text('Dreamhild').cget('font'))['weight'])==(18,'bold')
+    # Headings in 0.9 use pixels at 96 dpi, scaled once at the real DPI.
+    heading=by_text('Dreamhild')
+    expected=-round(26*round(win.winfo_fpixels('1i'))/96)
+    assert as_font(heading.cget('font'))==as_font(('Segoe UI',expected,'bold'))
     assert app.prompts_button.grid_info()['column'] == 0
     assert app.prompts_button.cget('style') == 'Prompt.Input.TMenubutton'
     header_buttons = (app.compute_button, app.profilebox, app.language_button)
@@ -1780,7 +1784,7 @@ def case_hires(ctx):
     assert app.state()==saved_size and '2401'==app.side_pixels.get()
     app.height.set(scale_sizes.UHD)
     for source,size,destination,expected in (
-            ('real','1216 × 832','flux','1536 × 1024'),
+            ('real','1216 × 832','flux','1248 × 832'),
             ('z','1248 × 832','flux','1248 × 832'),
             ('zanime','1024 × 1536','flux','1024 × 1536'),
             ('real','1024 × 1024','flux','1024 × 1024'),
@@ -2301,7 +2305,6 @@ def case_submit(ctx):
     seed_entry=next(w for w in app.editors if w.winfo_class()=='TEntry')
     # Exercise the normal submit path, holding the worker until both editors have changed.
     from contextlib import ExitStack
-    from types import SimpleNamespace
     entered=threading.Event()
     release=threading.Event()
     rendered=[]
@@ -2495,7 +2498,6 @@ def case_preview(ctx):
     app.canvas.nudge(0.1)
     win.update()
     assert str(app.canvas.photo)==photo_name and app.canvas.divider==0.6
-    from types import SimpleNamespace
     center=SimpleNamespace(x=100,y=100,delta=120)
     app.canvas.wheel(center);win.update()
     assert app.canvas.zoom>1

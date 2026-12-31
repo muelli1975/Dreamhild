@@ -428,7 +428,6 @@ class App:
         self.preload_button=button(head,tr('Modelle vorab laden …'),self.downloads,lock=False)
         self.preload_button.pack(side='right')
         self.defaults_button=button(head,tr('Auf Modellvorgabe zurücksetzen'),self.reset_model)
-        self.defaults_button.configure(style='ModelReset.Input.TButton')
         self.defaults_button.pack(side='right',padx=(5,5))
         attach_tooltip(self.defaults_button,lambda:tr(
             'Ersetzt beide Promptfelder und setzt Grundgröße, Variantenanzahl und Seed zurück.\nAuch Verfahren, Upscaler und Zielgröße werden zurückgesetzt.'))
