@@ -929,6 +929,20 @@ class App:
         return tr('Prompt zurücksetzen') if self.prompt_model in DISTILLED else tr('Beide Prompts zurücksetzen')
 
     def update_prompt_menu(self):
+        # Native Windows cascades may extend below the taskbar even if the
+        # first menu fits. Keep the same entries and hit targets, and only
+        # wrap at the existing section boundary when space is tight.
+        group = self.snippet_groups['Allgemein']
+        if group.windowing_system == 'win32':
+            button = self.prompts_button
+            x, y = button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()
+            bottom = ui.hint_area(button, x, y)[3]
+            # Three rows precede the cascade. Allow 20 logical px per
+            # command, half a row for each of the two dividers and a frame.
+            required = self.px((group.index('end') + 3) * 20 + 6)
+            wrap = y + required > bottom
+            if group.tk.getboolean(group.entrycget(tr('Negativ'), 'columnbreak')) != wrap:
+                group.entryconfigure(tr('Negativ'), columnbreak=wrap)
         key=self.prompt_model
         changed=(self.prompt.get('1.0','end-1c')!=POSITIVE[key] or
                  (key not in DISTILLED and self.negative.get('1.0','end-1c')!=NEGATIVE[key]))
