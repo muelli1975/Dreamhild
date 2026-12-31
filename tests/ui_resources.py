@@ -146,6 +146,16 @@ if replay:
                 results["rounds"].append(dict(name=label,observation=measurement))
                 (out/"repeat.json").write_text(json.dumps(results,indent=2))
         assert len(results["rounds"])==12
+        # The historical version can only be matched at 96 DPI. Retain all
+        # scaled runs of the candidate as mandatory first-use measurements.
+        current = [m["observation"] for m in results["rounds"] if m["name"] == "candidate"]
+        assert [m["dpi"] for m in current] == [144, 120, 96, 96, 144, 96]
+        for sample_row in current:
+            first = sample_row["first"]
+            assert sample_row["fresh"] and sample_row["exe"] == sha
+            assert first["responded"] and first["foreground"] and first["focus"]
+            assert 0 < first["at"] <= first["ready"]
+            assert len(sample_row["dialogs"]) == len(sample_row["close"]) == 6
         for label in ("released","candidate"):
             matched=[m["observation"] for m in results["rounds"] if m["name"]==label
                      and m["observation"].get("dpi")==96]
