@@ -55,7 +55,7 @@ class OfflineReference(unittest.TestCase):
             self.assertIn(token, data.decode("utf-8"))
         module = (root / "ui_standard.py").read_bytes().replace(b"\r\n", b"\n")
         self.assertEqual(sha256(module).hexdigest(),
-                         "5aeaf97b04792eaa8c488896a72ed0bf83e30b5fb949f42875e19babbf65548b")
+                         "59b4b9c5203484a9ede7cd1bbc5a7e5fca381a1ee34f6428eb8ed954ae07e46b")
 
 
 class RequiredActions(unittest.TestCase):

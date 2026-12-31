@@ -11,7 +11,7 @@ ADAPTER = ROOT / "."
 
 class StandardTests(OfflineTestCase):
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': '5aeaf97b04792eaa8c488896a72ed0bf83e30b5fb949f42875e19babbf65548b'}.items():
+        for name, digest in {'ui_standard.py': '59b4b9c5203484a9ede7cd1bbc5a7e5fca381a1ee34f6428eb8ed954ae07e46b'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
@@ -60,6 +60,34 @@ class StandardTests(OfflineTestCase):
         root.report_callback_exception = lambda *args: self.errors.append(args)
         self.ui.install(root)
         return root
+
+    def test_button_tiles_repeat_the_original_edges_exactly(self):
+        root = self.window()
+
+        def original(pos, length):
+            if pos < 2:
+                return pos
+            if pos >= length - 2:
+                return 14 - (length - pos)
+            return 2 + (pos - 2) % 10
+
+        for role in ("normal", "danger", "start"):
+            for state in ({}, {"hover": True}, {"focus": True}, {"disabled": True}):
+                spec = self.ui.colors(role, **state)
+                fill, line, _, width, dashed = spec
+                img = self.ui._tile(root, spec)
+                w, h = img.width(), img.height()
+                self.assertEqual((w, h), (124, 34) if root.tk.call(
+                    "tk", "windowingsystem") == "win32" else (14, 14))
+                for y in range(h):
+                    j = original(y, h)
+                    for x in range(w):
+                        i = original(x, w)
+                        horizontal = min(j, 13 - j) < width and (not dashed or i % 5 < 3)
+                        vertical = min(i, 13 - i) < width and (not dashed or j % 5 < 3)
+                        expected = line if horizontal or vertical else fill
+                        self.assertEqual("#%02x%02x%02x" % img.get(x, y), expected,
+                                         (role, state, x, y))
 
     def test_header_pixels_and_control_fonts(self):
         root = self.window()

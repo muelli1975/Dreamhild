@@ -40,13 +40,19 @@ def draw_tick(img, size, ink):
 def _tile(master, spec):
     # Two fixed pixels of padding, with tiled edges. Never draw two focus rings.
     fill, line, _, width, dashed = spec
-    img = tk.PhotoImage(master=master, width=14, height=14)
-    img.put(fill, to=(0, 0, 14, 14))
-    for i in range(14):
-        if not dashed or i % 5 < 3:
-            for x in (0, 14 - width):
-                img.put(line, to=(x, i, x + width, i + 1))
-                img.put(line, to=(i, x, i + 1, x + width))
+    # On Windows, painting many tiny images dominates the first redraw.
+    # Repeat the same 10px inner tile, retaining the fixed 2px corners.
+    w, h = (124, 34) if master.tk.call("tk", "windowingsystem") == "win32" else (14, 14)
+    img = tk.PhotoImage(master=master, width=w, height=h)
+    img.put(fill, to=(0, 0, w, h))
+    for x in range(0, w, 5 if dashed else w):
+        end = min(w, x + 3) if dashed else w
+        for y in (0, h - width):
+            img.put(line, to=(x, y, end, y + width))
+    for y in range(0, h, 5 if dashed else h):
+        end = min(h, y + 3) if dashed else h
+        for x in (0, w - width):
+            img.put(line, to=(x, y, x + width, end))
     return img
 
 
@@ -60,7 +66,8 @@ def _button_style(root, style, name, menu):
         root._ui_images.extend((normal, off, hot, ring))
         style.element_create(element, "image", normal, ("disabled", off),
                              ("active", hot), ("pressed", hot), ("selected", hot),
-                             ("focus", "!user1", ring), border=2, sticky="nswe")
+                             ("focus", "!user1", ring), border=2, sticky="nswe",
+                             width=14, height=14)
     if style.layout(name)[0][0] == element:
         return
     children = [("Button.label", {"sticky": "nswe"})]
@@ -145,6 +152,23 @@ def _fit_popup(event):
         box.configure(style=original)
     shift = max(0, box.winfo_rootx() + box.winfo_width() + extra - box.winfo_screenwidth())
     ttk.Style(box).configure(original, postoffset=(-min(extra, shift), 0, extra, 0))
+
+
+def prepare_buttons(root):
+    """Resolve the main form's styles before mapping triggers a global redraw."""
+    style = ttk.Style(root)
+    pending = root.winfo_children()
+    while pending:
+        widget = pending.pop()
+        if isinstance(widget, (tk.Menu, tk.Toplevel)):
+            continue
+        if isinstance(widget, (ttk.Button, ttk.Menubutton)):
+            name = widget.cget("style") or widget.winfo_class()
+            menu = isinstance(widget, ttk.Menubutton)
+            if not menu or name.startswith("Prompt."):
+                _button_style(root, style, name, menu)
+        else:
+            pending.extend(widget.winfo_children())
 
 
 def _ready(event):

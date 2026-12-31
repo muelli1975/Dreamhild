@@ -798,6 +798,8 @@ class App:
         win.after_idle(fit_minimum_width)
         self.win.protocol('WM_DELETE_WINDOW',self.close)
         self.win.after(70,self.drain)
+        if sys.platform == "win32":
+            ui.prepare_buttons(win)
 
     def populate_methods(self,key):
         methods = methods_for(key)
