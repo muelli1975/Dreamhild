@@ -31,7 +31,7 @@ class RenderUpscalerSelection(OfflineTestCase):
 
         ui = self.ui = app.App.__new__(app.App)
         tcl = tk.Tcl()
-        for field in ('model', 'format', 'method', 'height', 'side_pixels', 'up', 'final_up',
+        for field in ('model', 'profile', 'format', 'method', 'height', 'side_pixels', 'up', 'final_up',
                       'count', 'seed'):
             setattr(ui, field, tk.StringVar(tcl))
         for field in ('detail', 'feet', 'glasses'):
@@ -204,6 +204,32 @@ class RenderUpscalerSelection(OfflineTestCase):
             self.assertEqual(ui.profile.get(), 'custom:old')
             settings = json.loads((self.root / 'settings.json').read_text(encoding='utf-8'))
             self.assertEqual(settings['preset_selection'], 'custom:old')
+
+    def test_released_latent_presets_retain_both_choices_and_name(self):
+        ui = self.ui
+        ui.defaults_button = Mock()
+        name = app.preset_key('saved', custom=True)
+        for method in (app.LATENT, app.LATENT_TWO_PASS, app.TURBO):
+            with self.subTest(method=method):
+                original = dict(BUILTIN_PRESETS['Standard'], method=method, height='4320 px Höhe',
+                                up=UPSCALERS['seedvr'], final_up=UPSCALERS['seedvr'],
+                                hires_up=UPSCALERS['clear'])
+                change_file(self.root, 'saved', original, existing=True)
+                ui.presets = load_files(self.root)
+                ui.profile.set(name)
+                self.check_submission(ui.presets['saved'], reuse=False,
+                                      expected_primary=False, expected_final=True)
+                self.assertEqual((ui.up.get(), ui.final_up.get()),
+                                 (UPSCALERS['clear'], UPSCALERS['seedvr']))
+                ui.match_preset()
+                self.assertEqual(ui.profile.get(), name)
+                ui.up.set(UPSCALERS['ultra'])
+                ui.match_preset()
+                self.assertNotEqual(ui.profile.get(), name)
+                self.assertEqual(ui.presets['saved'], original)
+                self.assertEqual(load_files(self.root)['saved'], original)
+                conflict = dict(original, up=UPSCALERS['ultra'])
+                self.assertEqual(app.upscaler_roles(conflict), conflict)
 
     def test_existing_resize_preset_then_submit_ultimate(self):
         ui = self.ui

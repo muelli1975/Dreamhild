@@ -85,6 +85,14 @@ def upscaler_roles(settings):
     # Older resize-only presets stored their visible output scaler in "up".
     if settings and settings.get('method') == PROCEDURES[1] and 'up' in settings and 'hires_up' not in settings:
         return dict(settings, hires_up=UPSCALERS['ultra'], final_up=settings['up'])
+    # Released 1.0 saved the output choice twice for these latent methods.
+    # Preserve the separate Hires choice in memory without changing the file.
+    if (settings and settings.get('method') in (LATENT, LATENT_TWO_PASS, TURBO)
+            and 'hires_up' in settings and 'final_up' in settings
+            and settings.get('up') == settings['final_up']):
+        normalized = settings.copy()
+        normalized['up'] = normalized.pop('hires_up')
+        return normalized
     return settings
 
 
