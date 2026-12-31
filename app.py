@@ -570,6 +570,16 @@ class App:
         self.feet_hint = ModelHints(self.feet_check, lambda:'feet', lambda:self.language, self.detail_tooltip)
         self.scaling = scaling = ttk.Frame(form)
         scaling.grid(row=8,column=0,sticky='ew',pady=(self.px(ui.GAP_LABEL), 0))
+        # The canvas fixes the form's actual height. Its requested height
+        # can change later, after Tk has laid out the nested method rows.
+        # Observe those rows even when neither the form nor canvas resizes.
+        def section_changed(event):
+            if event.widget.winfo_exists() and form.winfo_ismapped():
+                fit_sidebar()
+
+        for section in (method_row, scaling):
+            for event in ('<Configure>', '<Map>', '<Unmap>'):
+                section.bind(event, section_changed, add='+')
         scaling.columnconfigure(0,minsize=label_width)
         scaling.columnconfigure(1,weight=1,minsize=scaler_width)
         self.up_label = label(scaling,'Upscaler')

@@ -76,7 +76,13 @@ class FormSweep(OfflineTestCase):
                         self.assertTrue(inside(win,w),(case,rectangle(win),str(w),rectangle(w)))
                     self.assertGreaterEqual(app.compute_button.winfo_width(),app.compute_button.winfo_reqwidth(),case)
                     heights.append((form.winfo_reqheight(), key, method, canvas.winfo_height()))
-                    self.assertEqual(bool(bar.winfo_ismapped()),form.winfo_reqheight()>canvas.winfo_height(),case)
+                    required, available = form.winfo_reqheight(), canvas.winfo_height()
+                    region = tuple(map(int, canvas.tk.splitlist(canvas.cget('scrollregion'))))
+                    metrics = case, required, available, region
+                    self.assertEqual(bool(bar.winfo_ismapped()), required > available, metrics)
+                    self.assertEqual(region[3], max(required, available), metrics)
+                    if key == 'pony' and method == 'Hochskalieren und verfeinern':
+                        print("PONY_SCROLL", metrics, bool(bar.winfo_ismapped()), flush=True)
                     app.prompt.focus_force()
                     win.update()
                     self.assertTrue(inside(canvas,app.prompt),(case, rectangle(canvas),rectangle(app.prompt)))
