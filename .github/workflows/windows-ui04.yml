@@ -48,7 +48,7 @@ jobs:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: muelli1975/StereoFine
-        ref: ec5c0c049ee1dbefdb45056fcd85e750ec6f7dee
+        ref: 77ad4975183d1b4f90b9ebf5bba65af975a50979
         path: qa-tools
         persist-credentials: false
         sparse-checkout-cone-mode: false
@@ -72,14 +72,28 @@ jobs:
         PREDECESSOR: '{"version":"1.2","commit":"218c447fb9580f6189c3442baab1d34ae75f7b3c","files":[["Dreamhild_1.2_Windows_x64.zip","3135a6b9baf8134b0ef46e4b6e116a529c493aec51217a8fa6309002aeb5c1cb"]]}'
       shell: pwsh
       run: |
+        if ($env:NOTE.Contains('[dialog-base]')) {
+          if ($env:NOTE -notmatch '\[dialog-base\] (\d+) ([a-f0-9]{64}) (\d+)\b') { throw 'Missing comparison archive' }
+          $base = "[startup-test] $($Matches[1]) $($Matches[2]) [artifact-id] $($Matches[3])"
+          $env:NOTE = $env:NOTE.Replace('[preload-test]', '[startup-test]')
+          python qa-tools/tests/package_sources.py --startup
+          if ($LASTEXITCODE) { throw 'Missing candidate' }
+          Move-Item ui-package verified-candidate
+          $env:NOTE = $base
+          python qa-tools/tests/package_sources.py --startup
+          if ($LASTEXITCODE) { throw 'Missing baseline' }
+          Move-Item ui-package reference-package
+          Move-Item verified-candidate ui-package
+          exit 0
+        }
         $env:NOTE = $env:NOTE.Replace('[preload-test]', '[response-test]')
         python qa-tools/tests/package_sources.py
         if ($LASTEXITCODE) { throw 'Missing package evidence' }
         Move-Item current ui-package
-    - name: Compare unmodified EXEs and profile their dialog construction separately
+    - name: Compare unmodified EXEs and report model dialog latency
       env:
         PYTHONUTF8: '1'
-      run: python -B -u qa-tools/tests/preload_cost.py
+      run: python -B -u qa-tools/tests/preload_cost.py ${{ contains(github.event.head_commit.message, '[dialog-base]') && '--pair' || '' }}
   package-inventory:
     if: github.event.repository.private == false && contains(github.event.head_commit.message, '[inventory-test]')
     runs-on: ubuntu-24.04
