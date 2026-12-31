@@ -3,6 +3,7 @@ from __future__ import annotations
 from cpu_threads import THREAD_VARIABLES, choose_cpu_threads, cpu_thread_override
 from language import tr
 from export_metadata import editable_workflow
+from functools import cached_property
 import io
 import json
 import os
@@ -103,9 +104,14 @@ class Engine:
         self.process = None
         self.signature = None
         self.definitions = {}
-        self.http = request.build_opener(request.ProxyHandler({}))
         self.input = ROOT/'work/input'
         self.tempout = ROOT/'work/render'
+
+    @cached_property
+    def http(self):
+        # Building urllib's default handlers reads the Windows certificate
+        # store. Only the rendering worker needs this local server client.
+        return request.build_opener(request.ProxyHandler({}))
 
     def stop(self):
         if self.process and self.process.poll() is None:
