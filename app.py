@@ -938,7 +938,7 @@ class App:
             return
         group = self.snippet_groups['Allgemein']
         x, y = button.winfo_rootx(), button.winfo_rooty()
-        _, top, right, bottom = ui.hint_area(button, x, y)
+        left, top, right, bottom = ui.hint_area(button, x, y)
         # Three entries before Textbausteine, two half-row dividers in
         # Allgemein. Allow 20 logical px per command plus the native frame.
         required = self.px((group.index('end') + 3) * 20 + 6)
@@ -947,9 +947,15 @@ class App:
         # rows are missing, anchor beside it, with the pointer still outside
         # the popup. Native Tk continues to handle all menu interaction.
         side = x + button.winfo_width()
+        width = self.prompts_menu.winfo_reqwidth()
+        margin = self.px(20)
+        # Near the right edge, try the other side before splitting the group.
+        # A child of the first column can cover the second column on Win32.
+        if side + width + margin > right:
+            side = x - width
         below = y + button.winfo_height()
         beside = (max(top, y - self.px(72)) <= anchor < below
-                  and side + self.prompts_menu.winfo_reqwidth() + self.px(20) <= right)
+                  and left <= side and side + width <= right)
         wrap = anchor < below and not beside
         if group.tk.getboolean(group.entrycget(tr('Negativ'), 'columnbreak')) != wrap:
             group.entryconfigure(tr('Negativ'), columnbreak=wrap)

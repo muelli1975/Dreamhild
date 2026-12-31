@@ -38,6 +38,30 @@ class Snippets(OfflineTestCase):
             self.assertIsNone(App._fit_prompt_menu(app, None))
             app.prompts_menu.tk_popup.assert_called_once()
 
+    def test_prompt_at_right_edge_keeps_general_group_in_one_column(self):
+        app = Mock()
+        app.px = lambda n: round(1.5 * n)
+        button = app.prompts_button
+        button.instate.return_value = False
+        button.winfo_rooty.return_value = 264
+        button.winfo_height.return_value = 38
+        button.winfo_width.return_value = 108
+        group = Mock()
+        app.snippet_groups = {'Allgemein': group}
+        group.index.return_value = 23
+        for left, width in ((0, 304), (-1920, 298)):
+            with self.subTest(left=left), patch("app.ui.hint_area", return_value=(left, 0, left+1920, 1020)):
+                x = left + 1680
+                button.winfo_rootx.return_value = x
+                app.prompts_menu.winfo_reqwidth.return_value = width
+                app.prompts_menu.tk_popup.reset_mock()
+                group.tk.getboolean.return_value = True
+                group.entryconfigure.reset_mock()
+                self.assertEqual(App._fit_prompt_menu(app, None), 'break')
+                app.prompts_menu.tk_popup.assert_called_once_with(x-width, 231)
+                self.assertEqual(group.entryconfigure.call_args.kwargs, {'columnbreak': False})
+                self.assertEqual(button.state.call_args.args, (['!pressed'],))
+
     def test_family_catalog_and_provenance(self):
         self.assertEqual(set(CATALOG), {name for name, _ in IMAGE_GROUPS} - {'Qwen-Image', 'FLUX', 'Z-Image'} | {'Allgemein'})
         self.assertEqual(next(iter(CATALOG)), 'Allgemein')
