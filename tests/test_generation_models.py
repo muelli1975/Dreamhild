@@ -71,7 +71,7 @@ class GenerationModels(OfflineTestCase):
         self.assertIsNone(checkpoint_key('PonyRealism_v2.3_VAE.safetensors'))
         self.assertEqual(NOTES['ponyultra'], 'FAIPL · Pony-Basis')
         self.assertTrue(MODEL_PAGES['ponyultra'].endswith('modelVersionId=1920896'))
-        self.assertEqual(MODEL_NAMES['ponyultra'], 'PonyRealism-V23ULTRA')
+        self.assertEqual(MODEL_NAMES['ponyultra'], 'PonyRealism')
         self.assertEqual(methods_for('ponyultra'), (*PROCEDURES, LATENT, LATENT_TWO_PASS, ULTIMATE, TURBO_BASE, TURBO))
         from contextlib import nullcontext
         store = Mock()

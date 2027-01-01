@@ -26,7 +26,7 @@ class RenderProgress(OfflineTestCase):
                     continue
                 graph = {'20': {'class_type': 'UpscaleModelLoader', 'inputs': {'model_name': path.name}},
                          '21': {'class_type': 'ImageUpscaleWithModel', 'inputs': {'upscale_model': ['20', 0]}}}
-                for lang, expected in [('de', f'Bild wird mit {label} hochskaliert'), ('en', f'Upscaling with {label}')]:
+                for lang, expected in [('de', f'Bild wird mit {label} skaliert'), ('en', f'Resizing image with {label}')]:
                     with self.subTest(key=key, lang=lang), patch('language._current', lang):
                         self.assertEqual(stage_label('21', graph['21'], {}, graph), expected)
 
@@ -61,7 +61,7 @@ class RenderProgress(OfflineTestCase):
             Image.new('RGB', (8, 8)).save(engine.tempout/'sample.png')
             status = Mock()
             engine.render(graph, {}, folder, status, Mock(), Event())
-            status.assert_any_call('Bild wird hochskaliert · Kachel 1 von 3', 100 / 3)
+            status.assert_any_call('Bild wird skaliert · Kachel 1 von 3', 100 / 3)
             status.assert_any_call('Kachel 2 von 2 wird verfeinert', 50)
             status.assert_any_call('Kachel 2 von 2 · Schritt 1 von 2', 75)
             status.assert_any_call('Bild wird kachelweise kodiert · Kachel 2 von 8', 25)

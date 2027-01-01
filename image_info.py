@@ -77,7 +77,7 @@ def _details(metadata):
                 steps = schedule.get('steps')
         fields = []
         if type(steps) is int:
-            fields.append(tr('{} Schritte', steps))
+            fields.append(tr('1 Schritt') if steps == 1 else tr('{} Schritte', steps))
         if type(denoise) in (float, int) and 0 <= denoise <= 1:
             fields.append(tr('Denoise {},{}', *f'{denoise:.2f}'.split('.')))
         width, height = inputs.get('tile_width'), inputs.get('tile_height')

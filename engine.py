@@ -35,8 +35,8 @@ STAGES = {
     'SaveImage': 'Bild wird gespeichert',
     'VAEDecode': 'Bild wird dekodiert', 'VAEDecodeTiled': 'Bild wird kachelweise dekodiert',
     'VAEEncode': 'Bild wird kodiert', 'VAEEncodeTiled': 'Bild wird kachelweise kodiert',
-    'SeedVR2Preprocess': 'Bild wird für SeedVR2 vorbereitet',
-    'SeedVR2PostProcessing': 'Hochskalierung wird abgeschlossen',
+    'SeedVR2Preprocess': 'Skalierung wird vorbereitet',
+    'SeedVR2PostProcessing': 'Skalierung wird abgeschlossen',
     'UpscaleModelLoader': 'Upscaler wird geladen', 'VOSR2ModelLoader': 'Upscaler wird geladen',
 }
 
@@ -53,8 +53,8 @@ def linked_upscaler(node, graph):
     link = node.get('inputs', {}).get('upscale_model')
     if link and graph:
         filename = graph[link[0]]['inputs']['model_name']
-        return tr('Bild wird mit {} hochskaliert', CLASSIC_MODEL_NAMES.get(filename, Path(filename).stem))
-    return tr('Bild wird hochskaliert')
+        return tr('Bild wird mit {} skaliert', CLASSIC_MODEL_NAMES.get(filename, Path(filename).stem))
+    return tr('Bild wird skaliert')
 
 
 def stage_label(node_id, node, recipe, graph=None):
@@ -63,7 +63,7 @@ def stage_label(node_id, node, recipe, graph=None):
         return linked_upscaler(node, graph)
     if kind in ('VOSR2Upscale', 'DreamhildKandinskySR'):
         key = 'vosr' if kind == 'VOSR2Upscale' else 'kandinsky'
-        return tr('Bild wird mit {} hochskaliert', UPSCALERS[key])
+        return tr('Bild wird mit {} skaliert', UPSCALERS[key])
     if kind == 'UltralyticsDetectorProvider':
         label = {'detect-face': 'Gesichtsdetektor wird geladen', 'detect-hand': 'Handdetektor wird geladen',
                  'detect-foot': 'Fußdetektor wird geladen'}.get(node_id)
@@ -79,7 +79,7 @@ def stage_label(node_id, node, recipe, graph=None):
     if kind in SAMPLERS:
         positive = node.get('inputs', {}).get('positive')
         if graph and positive and graph.get(positive[0], {}).get('class_type') == 'SeedVR2Conditioning':
-            return tr('Bild wird mit {} hochskaliert', 'SeedVR2')
+            return tr('Bild wird mit {} skaliert', 'SeedVR2')
         if graph and node_id in ('16', '19') and graph.get('18', {}).get('class_type') == 'LatentUpscale' and graph.get('19', {}).get('class_type') == 'KSampler':
             return tr('Verfeinerung im Latentraum · Durchgang {} von 2', 1 if node_id == '16' else 2)
         return tr('Bild wird generiert' if node_id == '6' else 'Bilddetails werden verfeinert')

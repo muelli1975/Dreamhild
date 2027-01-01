@@ -284,7 +284,8 @@ class StandardTests(OfflineTestCase):
         style.theme_use("clam")
         bar = self.ttk.Scrollbar(root)
         bar.set(.2, .5)
-        symbol = self.ttk.Button(root, text="ⓘ")
+        icon = self.ui.tick(root, True, 18)
+        symbol = self.ttk.Button(root, image=icon)
         bar.pack()
         symbol.pack()
         root.update()
@@ -305,7 +306,7 @@ class StandardTests(OfflineTestCase):
             symbol.state([state])
             root.update()
             self.assertEqual(size, (bar.winfo_reqwidth(), bar.winfo_reqheight(), symbol.winfo_geometry()))
-        self.assertEqual(symbol.cget("text"), "ⓘ")
+        self.assertEqual(str(symbol.tk.splitlist(symbol.cget("image"))[0]), str(icon))
         self.assertFalse(self.errors, self.errors)
 
     def test_wheel_has_one_recipient(self):

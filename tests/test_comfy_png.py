@@ -156,5 +156,5 @@ class ComfyPNG(OfflineTestCase):
                 self.assertEqual(set(saved.text),{'prompt','workflow'})
             extra=engine.api.call_args_list[0].args[1]['extra_data']['extra_pnginfo']
             self.assertEqual(extra,{'workflow':editable_workflow(graph,engine.definitions,'sea.png')})
-            self.assertEqual(messages[:4],['Bild wird mit VOSR 2.0 hochskaliert','Bild wird mit VOSR 2.0 hochskaliert · Kachel 1 von 2',
+            self.assertEqual(messages[:4],['Bild wird mit VOSR 2.0 skaliert','Bild wird mit VOSR 2.0 skaliert · Kachel 1 von 2',
                                            'Bild wird dekodiert','Farben werden angeglichen'])

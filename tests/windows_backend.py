@@ -135,7 +135,7 @@ def check_classic_hires(store,event,report):
             assert any(title.startswith(tr('Kachel {} von {} · Schritt {:g} von {:g}',1,1,1,1).split('1')[0])
                        and percent == 100 for title,percent in nodes),nodes
             from upscalers import UPSCALERS
-            final_title = tr('Bild wird mit {} hochskaliert', UPSCALERS[final])
+            final_title = tr('Bild wird mit {} skaliert', UPSCALERS[final])
             assert any(title.startswith(final_title) and percent is not None for title,percent in nodes),nodes
             assert any(title == tr('Bild wird gespeichert') and percent is None for title,percent in nodes),nodes
             print('Observed Comfy sampler, Ultimate SD Upscale, upscaler and save node events.')

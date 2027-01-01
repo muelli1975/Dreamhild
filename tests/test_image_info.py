@@ -39,6 +39,15 @@ class ImageInformation(OfflineTestCase):
         with patch('language._current', 'en'):
             self.assertIn('Tile pass · 20 steps · Denoise 0.20', image_information(self.path))
 
+    def test_sampler_step_count_in_both_languages(self):
+        for steps in (0, 1, 2):
+            self.save({'1': dict(class_type='KSampler', inputs=dict(steps=steps)),
+                       '2': dict(class_type='SaveImage', inputs=dict(images=['1', 0]))})
+            for code, unit in (('de', 'Schritt' if steps == 1 else 'Schritte'),
+                               ('en', 'step' if steps == 1 else 'steps')):
+                with self.subTest(code=code, steps=steps), patch('language._current', code):
+                    self.assertIn(f'Sampler · {steps} {unit}', image_information(self.path).splitlines())
+
     def test_plain_image_shows_only_file_facts(self):
         Image.new('RGB', (20, 10)).save(self.path)
         with patch('language._current', 'de'):

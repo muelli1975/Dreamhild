@@ -81,6 +81,36 @@ def identity(labels, value):
 OUTPUT_KEYS = ('detail', 'feet', 'method', 'height', 'side_pixels', 'up', 'final_up', 'hires_up')
 
 
+def info_symbol(size, color):
+    """Render the two circles and rounded stem in our fixed SVG for Tk 8.6."""
+    from xml.etree import ElementTree
+    from PIL import ImageDraw
+
+    svg = ElementTree.parse(RES / 'assets/info.svg').getroot()
+    ring, dot, stem = svg
+    factor = 8 * size / float(svg.get('width'))
+    mask = Image.new('L', (size * 8, size * 8))
+    draw = ImageDraw.Draw(mask)
+
+    def coordinates(node, *names):
+        return [float(node.attrib[name]) * factor for name in names]
+
+    for circle in (ring, dot):
+        x, y, radius = coordinates(circle, 'cx', 'cy', 'r')
+        stroke = float(circle.get('stroke-width', 0)) * factor
+        radius += stroke / 2
+        bounds = (round(x-radius), round(y-radius), round(x+radius)-1, round(y+radius)-1)
+        if stroke:
+            draw.ellipse(bounds, outline=255, width=round(stroke))
+        else:
+            draw.ellipse(bounds, fill=255)
+    x, y, width, height, radius = coordinates(stem, 'x', 'y', 'width', 'height', 'rx')
+    draw.rounded_rectangle((round(x), round(y), round(x+width)-1, round(y+height)-1), radius, fill=255)
+    image = Image.new('RGBA', (size, size), color)
+    image.putalpha(mask.resize(image.size, Image.Resampling.LANCZOS))
+    return image
+
+
 def upscaler_roles(settings):
     # Older resize-only presets stored their visible output scaler in "up".
     if settings and settings.get('method') == PROCEDURES[1] and 'up' in settings and 'hires_up' not in settings:
@@ -727,9 +757,12 @@ class App:
         self.history.bind('<<ComboboxSelected>>',self.select_variant,add='+')
         attach_tooltip(self.history, lambda: self.history.title if self.history.get() != self.history.title else '',
                        wrap_to_screen=True)
-        self.info_button = button(tools,'ⓘ',self.show_image_information,lock=False)
-        self.info_button.configure(style='ResultInfo.Input.TButton')
-        self.info_button.grid(row=0,column=1,padx=(self.px(ui.GAP_CONTROL), 0))
+        self.info_button = button(tools, '', self.show_image_information, lock=False)
+        self.info_icons = tuple(ImageTk.PhotoImage(info_symbol(self.px(18), color), master=tools)
+                                for color in (TEXT, DISABLED))
+        self.info_button.configure(style='ResultInfo.Input.TButton',
+                                   image=(self.info_icons[0], 'disabled', self.info_icons[1]))
+        self.info_button.grid(row=0, column=1, sticky='ns', padx=(self.px(ui.GAP_CONTROL), 0))
         attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
         self.zoom_button.grid(row=0,column=2,padx=(self.px(ui.GAP_CONTROL), 0))
@@ -1888,7 +1921,7 @@ class App:
                              for spec in CAT.get(key,[]) if '/upscale_models/' in spec['path'])), None)
             height = next((label for label,px in sizes.FIXED_HEIGHTS.items() if px==values.get('output_height')), None)
             source = values['source_image']
-            tk.Label(panel,text=tr('Nur Hochskalierung dokumentiert. Generierungsdaten können in der Eingabedatei „{}“ stehen.',source[:150]),
+            tk.Label(panel,text=tr('Nur Skalierung dokumentiert. Generierungsdaten können in der Eingabedatei „{}“ stehen.',source[:150]),
                      bg=PANEL,fg=MUTED,wraplength=480,justify='left').pack(anchor='w')
             if name:
                 option('upscale',tr('Skalieren')+' · '+name)

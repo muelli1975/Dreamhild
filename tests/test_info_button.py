@@ -3,7 +3,6 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import tkinter as tk
-from tkinter import ttk
 import unittest
 from offline import OfflineTestCase
 from unittest.mock import patch
@@ -11,10 +10,26 @@ from tk_helpers import destroy_root
 
 from PIL import ImageGrab
 
-from app import App
+from app import App, info_symbol
+from theme import TEXT, DISABLED
 
 
-@unittest.skipUnless(sys.platform == 'win32', 'Checks the Windows symbol font and rendering')
+class InfoGeometry(OfflineTestCase):
+    def test_ring_and_stem_scale_together_and_only_the_color_changes(self):
+        for size in (18, 22, 23, 27, 36):
+            active, disabled = (info_symbol(size, ink) for ink in (TEXT, DISABLED))
+            self.assertEqual(active.size, (size, size))
+            self.assertNotEqual(active.tobytes(), disabled.tobytes())
+            alpha = active.getchannel('A')
+            self.assertEqual(alpha.tobytes(), disabled.getchannel('A').tobytes())
+            mid = size // 2
+            for y in (1, round(size * .28), round(size * .60), size - 2):
+                self.assertGreater(alpha.getpixel((mid, y)), 100)
+            self.assertLess(alpha.getpixel((size // 4, mid)), 15)
+            self.assertLess(alpha.getpixel((0, 0)), 15)
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'Checks the Windows button rendering')
 class InfoButton(OfflineTestCase):
     def test_symbol_at_desktop_scales(self):
         self.enterContext(patch('language._current', 'de'))
@@ -22,33 +37,29 @@ class InfoButton(OfflineTestCase):
             with self.subTest(scale=scale), TemporaryDirectory() as tmp, patch('app.ROOT', Path(tmp)):
                 window = tk.Tk()
                 try:
+                    window._display_dpi = round(96 * scale)
                     window.tk.call('tk', 'scaling', scale * 96 / 72)
                     app = App(window)
                     window.geometry("1100x720+0+0")
                     window.update()
                     button = app.info_button
-                    style = ttk.Style(window)
-                    style.configure('Previous.Input.TButton', font=('Segoe UI Symbol', 12),
-                                    anchor='center', padding=(5, 0))
+                    self.assertEqual(button.cget('text'), '')
 
-                    def measure(button_style, state, threshold):
-                        button.configure(style=button_style, state=state)
+                    def measure(state, threshold):
+                        button.configure(state=state)
                         window.update()
                         x, y = button.winfo_rootx(), button.winfo_rooty()
                         w, h = button.winfo_width(), button.winfo_height()
                         inside = ImageGrab.grab((x+2, y+2, x+w-2, y+h-2), all_screens=True).convert('L')
                         box = inside.point(lambda v: 255 if v >= threshold else 0).getbbox()
-                        self.assertIsNotNone(box, (button_style, state, scale))
+                        self.assertIsNotNone(box, (button.cget('style'), state, scale))
                         l, t, r, b = box
                         return r-l, b-t, (l+2, t+2, w-r-2, h-b-2)
 
                     for state, threshold in [('normal', 110), ('disabled', 66)]:
-                        old_w, old_h, _ = measure('Previous.Input.TButton', state, threshold)
-                        w, h, margins = measure('ResultInfo.Input.TButton', state, threshold)
-                        print(f'Info {scale:.0%} {state}: {old_w}x{old_h} -> {w}x{h}, margins {margins}, '
-                              f'button heights {button.winfo_height()}/{app.zoom_button.winfo_height()}', flush=True)
-                        self.assertGreaterEqual(w, old_w * 1.2)
-                        self.assertGreaterEqual(h, old_h * 1.2)
+                        w, h, margins = measure(state, threshold)
+                        for extent in (w, h):
+                            self.assertLessEqual(abs(extent-round(18*scale)), 2)
                         self.assertGreaterEqual(min(margins), 2)
                         left, top, right, bottom = margins
                         self.assertLessEqual(abs(left-right), 2 * scale)

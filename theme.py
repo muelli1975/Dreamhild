@@ -1,7 +1,7 @@
 """Stereo-Tools colors and TransCora widget states for the photo app."""
 from language import tr
 import tkinter as tk
-from tkinter import font, ttk
+from tkinter import ttk
 import ui_standard
 
 
@@ -218,17 +218,7 @@ def apply_theme(window):
     for input_style in ('Input.TButton', 'Input.Primary.TButton', 'Input.TMenubutton'):
         style.configure(input_style, padding=(5, 2))
     style.configure('Prompt.Input.TMenubutton', width=0, padding=(2, 2))
-    info_font = ('Segoe UI Symbol', 16)
-    # Match the neighbouring input buttons' height, allowing for the symbol font's line spacing.
-    row_font = font.Font(root=window, font=style.lookup('Input.TButton', 'font'))
-    symbol_font = font.Font(root=window, font=info_font)
-    space = 4 + row_font.metrics('linespace') - symbol_font.metrics('linespace')
-    top = space // 2
-    if window.tk.call('tk', 'windowingsystem') == 'win32':
-        # The Segoe UI Symbol circle sits just below the centre of its line box.
-        top -= window.winfo_pixels('0.75p')
-    style.configure('ResultInfo.Input.TButton', font=info_font, anchor='center',
-                    padding=(5, top, 5, space - top))
+    style.configure('ResultInfo.Input.TButton', anchor='center', padding=(ui_standard.logical_px(window, 5), 0))
     style.configure('TEntry', fieldbackground=SECONDARY_BG, foreground=TEXT, insertcolor=TEXT)
     style.map('TEntry', fieldbackground=[('disabled', SECONDARY_BG), ('readonly', SECONDARY_BG)],
               foreground=[('disabled', DISABLED), ('readonly', TEXT)])

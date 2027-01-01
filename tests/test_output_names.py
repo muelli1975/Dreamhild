@@ -28,21 +28,31 @@ class OutputNames(OfflineTestCase):
     def save(self, size=(768,512), **recipe):
         return save_png(self.source, self.folder, recipe, size)
 
+    def test_model_labels_are_independent_of_checkpoint_versions(self):
+        for key, label in (('beyond', 'BeyondReality'), ('realanima', 'RealDream-Anima'),
+                           ('dream', 'DreamShaper'), ('flux3', 'FLUX.3-Klein'), ('ponyultra', 'PonyRealism')):
+            with self.subTest(key=key):
+                base = self.save(model=key)
+                self.assertTrue(base.name.endswith(f'_{label}_00_Base_768x512.png'))
+                self.assertEqual(self.save(source=base, method=SIGNATURE).name,
+                                 base.name.replace('_00_Base_', '_01_Signature_'))
+                self.assertEqual(base.read_bytes(), self.source.read_bytes())
+
     def test_series_and_new_day(self):
         first = self.save(model='dream')
-        self.assertEqual(first.name,'20261212_001_DreamShaper8_00_Base_768x512.png')
+        self.assertEqual(first.name,'20261212_001_DreamShaper_00_Base_768x512.png')
         self.assertEqual(self.save((1216,832),model='real',base_pass='dmd').name,
                          '20261212_002_RealVisXL_00_Base-DMD2_1216x832.png')
         self.assertTrue(self.save(model='dream').name.startswith('20261212_003_'))
         self.clock.today.return_value = date(2026, 12, 13)
         self.assertTrue(self.save(model='dream').name.startswith('20261213_001_'))
         hires = self.save((1536,1024),source=first.name,method=SD15_LATENT)
-        self.assertEqual(hires.name,'20261212_001_DreamShaper8_01_Hires_1536x1024.png')
+        self.assertEqual(hires.name,'20261212_001_DreamShaper_01_Hires_1536x1024.png')
         self.assertEqual(self.save((3240,2160),source=first.name,method=SIGNATURE).name,
-                         '20261212_001_DreamShaper8_02_Signature_3240x2160.png')
+                         '20261212_001_DreamShaper_02_Signature_3240x2160.png')
         scaled = self.save((3240,2160),original_base=first.name,source=hires.name,
                            method=PROCEDURES[1],upscaler='ultra')
-        self.assertEqual(scaled.name,'20261212_001_DreamShaper8_03_UltraSharp-4x_3240x2160.png')
+        self.assertEqual(scaled.name,'20261212_001_DreamShaper_03_UltraSharp-4x_3240x2160.png')
         self.assertEqual(first.read_bytes(),self.source.read_bytes())
         self.assertTrue(all(path.suffix=='.png' for path in self.folder.iterdir()))
 
@@ -130,7 +140,7 @@ class OutputNames(OfflineTestCase):
         with patch.object(Path,'mkdir',pending):
             with self.assertRaises(PermissionError):
                 self.save(model='dream')
-        self.assertEqual(self.save(model='dream').name,'20261212_002_DreamShaper8_00_Base_768x512.png')
+        self.assertEqual(self.save(model='dream').name,'20261212_002_DreamShaper_00_Base_768x512.png')
 
     def test_failed_copy_leaves_no_output(self):
         with patch('output_names.shutil.copyfile', side_effect=OSError('full')):

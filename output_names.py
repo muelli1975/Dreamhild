@@ -11,12 +11,12 @@ from language import lut_label
 from dreamhild_workflows import BASE_METHODS, SIGNATURE, ULTIMATE, LATENT, LATENT_TWO_PASS, PROCEDURES, SD15_LATENT, SD15_PIXEL, TURBO, LCM_LATENT, LCM_PIXEL
 
 MODEL_NAMES = {
-    'realanima':'RealDream-Anima-V5', 'beyond':'BeyondReality-3.0-FP8',
-    'flux3':'FLUX3-Klein', 'qwen2512':'Qwen-Image-2512', 'anima':'Anima-Turbo',
+    'realanima':'RealDream-Anima', 'beyond':'BeyondReality',
+    'flux3':'FLUX.3-Klein', 'qwen2512':'Qwen-Image-2512', 'anima':'Anima-Turbo',
     'dreamxl': 'DreamShaperXL', 
     'perfect': 'PerfectDeliberate', 'cyberxl': 'CyberRealisticXL', 'ponysemi': 'CyberRealistic-Pony-Semi',
-    'ponyultra': 'PonyRealism-V23ULTRA',
-    'dream': 'DreamShaper8', 'photon': 'Photon', 'rev': 'ReVAnimated',
+    'ponyultra': 'PonyRealism',
+    'dream': 'DreamShaper', 'photon': 'Photon', 'rev': 'ReVAnimated',
     'cyber': 'CyberRealistic', 'real': 'RealVisXL',
     'jug': 'JuggernautXL', 'art': 'ArtUniverse',
     'night': 'NightVisionXL', 'illsemi': 'CyberIllustrious-Semi',
