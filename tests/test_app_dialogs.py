@@ -27,6 +27,15 @@ class DialogTest(OfflineTestCase):
             callback(dialog)
         return patch.object(dialogs.ActionDialog, 'wait_window', interact)
 
+    def test_every_message_sets_its_own_icon(self):
+        for show in (dialogs.showinfo, dialogs.showwarning, dialogs.showerror):
+            with self.subTest(show=show.__name__), patch.object(dialogs, 'set_program_icon') as icon:
+                def close(dialog):
+                    icon.assert_called_once_with(dialog)
+                    dialog.cancel()
+                with self.drive(close):
+                    show('Title', 'Message', parent=self.window)
+
     def test_confirm_and_cancel_in_either_language(self):
         for language, approved, cancelled in [('de','Löschen','Abbrechen'),('en','Delete','Cancel')]:
             for confirm in (True, False):

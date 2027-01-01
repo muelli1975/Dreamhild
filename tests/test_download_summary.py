@@ -169,8 +169,10 @@ class DownloadTest(OfflineTestCase):
                         self.assertEqual(accept.cget('text'), expected[lang == 'en'])
                         self.assertIsInstance(cancel, ttk.Button)
                         (accept if approve else cancel).invoke()
-                    with patch.object(view.DownloadDialog, 'wait_window', drive):
+                    with patch.object(view.DownloadDialog, 'wait_window', drive), \
+                            patch.object(view, 'set_program_icon', wraps=view.set_program_icon) as icon:
                         self.assertEqual(view.confirm(root, rows, lang), approve)
+                        icon.assert_called_once()
 
     def test_scrollbar_only_for_overflow_and_amounts_align(self):
         root = tk.Tk()

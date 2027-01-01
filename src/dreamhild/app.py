@@ -1357,7 +1357,7 @@ class App:
             return
         message = tr('Alle Programmeinstellungen sowie die Vorgaben für jedes Modell und Rechengerät werden auf die Standardwerte zurückgesetzt. Anschließend öffnet sich das Programmfenster neu.') + '\n\n' + tr('Der Chatverlauf wird gelöscht. Ungespeicherte Eingaben werden verworfen. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.')
         if not messagebox.askyesno(tr('Alle Einstellungen zurücksetzen?'), message, parent=self.win,
-                                   language=self.language, action=('Alles zurücksetzen', 'Reset all'), program_icon=True):
+                                   language=self.language, action=('Alles zurücksetzen', 'Reset all')):
             return
         try:
             (ROOT / 'chat/session.json').unlink(missing_ok=True)
@@ -1412,7 +1412,7 @@ class App:
             messagebox.showerror('Seed',tr('Der Seed muss eine ganze Zahl von 0 bis {} sein.',MAX_SEED),parent=self.win)
             return
         label='Name für den Prompt' if prompt_only else 'Name für das Preset'
-        name=(messagebox.askstring(title,tr(label),parent=self.win, language=self.language, program_icon=prompt_only) or '').strip()
+        name=(messagebox.askstring(title,tr(label),parent=self.win, language=self.language) or '').strip()
         if not name:return
         entries=self.prompt_presets if prompt_only else self.presets
         if name not in entries and reserved_name(name,prompt_only=prompt_only):
@@ -1498,7 +1498,7 @@ class App:
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             messagebox.showerror(tr('Bildinformationen'), str(exc), parent=self.win)
             return
-        messagebox.showinfo(tr('Bildinformationen'), details, parent=self.win, program_icon=True)
+        messagebox.showinfo(tr('Bildinformationen'), details, parent=self.win)
 
     def export_copy(self):
         if self.busy or not self.base or ('model' not in self.base[1] and not self.variant):
@@ -2924,6 +2924,7 @@ def main():
         while run_window(win):
             win = tk.Tk()
             win.withdraw()
+            set_program_icon(win)
             if sys.platform.startswith("linux"):
                 win.update_idletasks()
             win.attributes("-alpha", 0.0)

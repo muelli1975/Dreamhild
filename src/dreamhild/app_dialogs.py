@@ -12,11 +12,10 @@ GOLD = '#c6a95e'
 
 
 class ActionDialog(ui.DialogPlacement, simpledialog.Dialog):
-    def __init__(self, parent, title, message, action, cancel=None, *, entry=False, symbol='', program_icon=False):
+    def __init__(self, parent, title, message, action, cancel=None, *, entry=False, symbol=''):
         self.message = message
         self.action_text = action
         self.cancel_text = cancel
-        self.program_icon = program_icon
         self.has_entry = entry
         self.symbol = symbol
         self.entry = None
@@ -43,8 +42,7 @@ class ActionDialog(ui.DialogPlacement, simpledialog.Dialog):
                 tk.Misc.focus_set(origin)
 
     def body(self, master):
-        if self.program_icon:
-            set_program_icon(self)
+        set_program_icon(self)
         self.configure(background=PANEL)
         self.bind('<Map>', lambda event: restyle_tk_titlebar(self) if event.widget is self else None)
         master.configure(background=PANEL)
@@ -120,20 +118,19 @@ class ActionDialog(ui.DialogPlacement, simpledialog.Dialog):
         self.result = self.entry.get() if self.has_entry else True
 
 
-def askyesno(title, message, *, parent, language, action, program_icon=False):
+def askyesno(title, message, *, parent, language, action):
     english = language == 'en'
-    return bool(ActionDialog(parent, title, message, action[english], 'Cancel' if english else 'Abbrechen',
-                             program_icon=program_icon).result)
+    return bool(ActionDialog(parent, title, message, action[english], 'Cancel' if english else 'Abbrechen').result)
 
 
-def askstring(title, message, *, parent, language, program_icon=False):
+def askstring(title, message, *, parent, language):
     english = language == 'en'
     return ActionDialog(parent, title, message, 'Save' if english else 'Speichern',
-                        'Cancel' if english else 'Abbrechen', entry=True, program_icon=program_icon).result
+                        'Cancel' if english else 'Abbrechen', entry=True).result
 
 
-def showinfo(title, message, *, parent=None, program_icon=False):
-    ActionDialog(parent or tk._default_root, title, message, 'OK', program_icon=program_icon)
+def showinfo(title, message, *, parent=None):
+    ActionDialog(parent or tk._default_root, title, message, 'OK')
     return 'ok'
 
 

@@ -205,8 +205,7 @@ class DownloadDialog(ui.DialogPlacement, simpledialog.Dialog):
                 previous.grab_set()
 
     def body(self, master):
-        if self.rows:
-            set_program_icon(self)
+        set_program_icon(self)
         bind_dialog_caption(self)
         self.configure(background='#202020')
         master.configure(background='#202020')
