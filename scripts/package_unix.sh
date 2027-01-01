@@ -59,7 +59,7 @@ if [[ $(uname -s) == Darwin ]]; then
     cp scripts/macos/Info.plist "$bundle/"
     printf '%s\n' '#!/bin/bash' 'exec "$(dirname -- "$0")/../../../Start.sh" "$@"' > "$bundle/MacOS/Dreamhild"
     chmod +x "$bundle/MacOS/Dreamhild"
-    "$python" -I -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])' assets/dreamhild.ico "$bundle/Resources/Dreamhild.icns"
+    "$python" -I -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])' scripts/macos/dreamhild.png "$bundle/Resources/Dreamhild.icns"
     codesign --force --sign - "$root/Dreamhild.app"
 fi
 python3 scripts/portable_layout.py "$root" --install
