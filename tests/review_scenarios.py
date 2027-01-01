@@ -87,9 +87,13 @@ def check_menu_text(box, name, *, minimum_width=None):
     else:
         assert box.winfo_width() >= minimum_width, (name, box.winfo_width(), minimum_width)
         assert box.winfo_width() >= box.winfo_reqwidth()
-    probe = ttk.Menubutton(box.master, text=name, style=box.cget('style'))
+    # Clam defaults to -11 (at least eleven characters). A zero-width
+    # probe measures the label with its actual arrow, font and padding.
+    probe = ttk.Menubutton(box.master, text=name, style=box.cget('style'), width=0)
     try:
         assert box.winfo_width() >= probe.winfo_reqwidth(), (name, box.winfo_width(), probe.winfo_reqwidth())
+        if minimum_width is not None:
+            assert box.winfo_reqwidth() >= probe.winfo_reqwidth(), (name, box.winfo_reqwidth(), probe.winfo_reqwidth())
     finally:
         probe.destroy()
 
