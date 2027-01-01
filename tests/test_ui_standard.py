@@ -177,9 +177,12 @@ class StandardTests(OfflineTestCase):
 
     def test_table_selection_headings_and_scaled_rows(self):
         import sys
+        from unittest.mock import patch
         root = self.window()
         sys.path.insert(0, str(ADAPTER))
         self.addCleanup(sys.path.pop, 0)
+        # CustomTkinter probes gsettings on first import under Linux.
+        self.enterContext(patch('darkdetect.theme', return_value='Dark'))
         import theme, windows_dpi
         theme.apply_theme(root)
         style = self.ttk.Style(root)

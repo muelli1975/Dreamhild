@@ -59,6 +59,10 @@ class FormSweep(OfflineTestCase):
         for language in ('de','en'):
             app.change_language(language)
             win.update()
+            for control in (app.info_button, app.zoom_button, app.fit_button):
+                self.assertTrue(inside(win, control), (dpi, language, rectangle(control)))
+                self.assertEqual(control.winfo_height(), app.history.winfo_height())
+            self.assertEqual(app.info_icons[0].height(), round(18 * dpi / 96))
             self.assertIn('↻',app.compute_button.cget('text'))
             fixed = (win.winfo_width(), win.winfo_height())
             heights = []
@@ -69,6 +73,7 @@ class FormSweep(OfflineTestCase):
                     win.update()
                     case = (dpi,language,key,method)
                     self.assertFalse(errors,case)
+                    self.assertEqual(app.state()['model'],key,case)
                     self.assertEqual(app.state()['method'],method,case)
                     self.assertEqual(fixed,(win.winfo_width(),win.winfo_height()),case)
                     self.assertEqual(rectangle(app.start)[2:],rectangle(app.append_button)[2:],case)

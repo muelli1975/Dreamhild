@@ -765,9 +765,9 @@ class App:
         self.info_button.grid(row=0, column=1, sticky='ns', padx=(self.px(ui.GAP_CONTROL), 0))
         attach_tooltip(self.info_button,lambda:tr('Bildinformationen'))
         self.zoom_button = button(tools,'100 %',lambda:self.canvas.set_zoom(True),lock=False)
-        self.zoom_button.grid(row=0,column=2,padx=(self.px(ui.GAP_CONTROL), 0))
+        self.zoom_button.grid(row=0,column=2,sticky='ns',padx=(self.px(ui.GAP_CONTROL), 0))
         self.fit_button = button(tools,tr('Einpassen'),self.fit_view,lock=False)
-        self.fit_button.grid(row=0,column=3,padx=(self.px(ui.GAP_CONTROL), 0))
+        self.fit_button.grid(row=0,column=3,sticky='ns',padx=(self.px(ui.GAP_CONTROL), 0))
         def browsing_width():
             return sum(w.winfo_reqwidth() for w in (self.prev_button,self.next_button,self.apply)) + 2 * self.px(ui.GAP_CONTROL)
 

@@ -39,7 +39,11 @@ class InfoButton(OfflineTestCase):
                 try:
                     window._display_dpi = round(96 * scale)
                     window.tk.call('tk', 'scaling', scale * 96 / 72)
-                    app = App(window)
+                    # The desktop sweep separately verifies actual Windows DPI.
+                    # Keep sync_dpi from replacing this test's simulated scale.
+                    with patch('windows_dpi.sync_dpi'):
+                        app = App(window)
+                    self.assertEqual(window._display_dpi, round(96 * scale))
                     window.geometry("1100x720+0+0")
                     window.update()
                     button = app.info_button
@@ -65,5 +69,6 @@ class InfoButton(OfflineTestCase):
                         self.assertLessEqual(abs(left-right), 2 * scale)
                         self.assertLessEqual(abs(top-bottom), 2 * scale)
                         self.assertEqual(button.winfo_height(), app.zoom_button.winfo_height())
+                        self.assertEqual(button.winfo_height(), app.fit_button.winfo_height())
                 finally:
                     destroy_root(window)
