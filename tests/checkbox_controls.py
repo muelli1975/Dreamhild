@@ -38,7 +38,7 @@ def exercise(win, label, compact):
     events = []
     check = theme.checkbox(frame,label,var,lambda: events.append(var.get()))
     if compact:
-        check.configure(height=18,checkbox_width=17,checkbox_height=17)
+        check.configure(height=24)
     check.pack()
     other = tk.Frame(frame)
     theme.checkbox(other,label,tk.BooleanVar(win)).pack()
@@ -48,10 +48,12 @@ def exercise(win, label, compact):
     field,box = check._text_label,check._canvas
     def geometry():
         return [(w.winfo_width(),w.winfo_height()) for w in (frame,check,field,box)]
-    side = 17 if compact else 24
+    side = 24
     assert check.cget("corner_radius") == 2
     assert check.cget("checkbox_width") == check.cget("checkbox_height") == side
     initial = geometry()
+    assert box.winfo_width() == box.winfo_height() == round(check._apply_widget_scaling(side))
+    assert check.winfo_height() >= box.winfo_height()
     assert field.winfo_reqwidth() <= field.winfo_width(), (label,initial)
     assert before.tk_focusNext() is field and after.tk_focusPrev() is field, "hidden tab target"
     before.focus_force()

@@ -244,7 +244,8 @@ class PreloadDialog(tk.Toplevel):
                 value=tk.BooleanVar(self)
                 control=checkbox(row,display,value,lambda k=key:self.changed(k))
                 if compact:
-                    control.configure(height=18,checkbox_height=17,checkbox_width=17)
+                    # Tighten row spacing without reducing the standard click area.
+                    control.configure(height=24)
                 control.pack(side='left')
                 if key=='glasses':
                     attach_tooltip(control,lambda:tr('Optionale 3D-Brille für SDXL, Illustrious und Pony.'))
