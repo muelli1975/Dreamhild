@@ -2945,6 +2945,7 @@ def run_window(win):
         win.update_idletasks()
     if win.tk.call("info", "commands", str(win)):
         win.update_idletasks()
+        ui.fit_initial_position(win)
         win.attributes("-alpha", 1.0)
     if '--queue-display-check' in sys.argv:
         from queue_package_check import check_queue_display

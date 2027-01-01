@@ -76,7 +76,7 @@ class StandardTests(OfflineTestCase):
         self.assertFalse(self.errors, self.errors)
 
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': '79f278cf86dad5be193d75b4681888be9347264cf71d1db1f3bd3649760ce895'}.items():
+        for name, digest in {'ui_standard.py': 'a1e45072a0fe799a8439fb422669c1a6ae9e67c78d3075ac017d5b9a1837b507'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 

@@ -1,6 +1,6 @@
 # Dreamhild desktop conventions
 
-Before editing desktop controls, compare StereoFine's DESIGN_STANDARD_STEREOTOOLS.txt with the working RestoRenate implementation at v1.5 (theme.py, comparison.py, preload_models.py and app.py). Preserve the requested Dreamhild workflow and direct controls without a separate menu bar. Check the actual Windows build, including the compact layout, rather than relying on a screenshot of the reference app.
+Before editing desktop controls, read GUI_STANDARD.md and the pinned common standard.
 
 For model, upscaler and LUT selectors, measure the widest localized name with the actual UI font. Reserve room for the arrow, padding and adjacent controls. Avoid fixed character limits. In the Windows GUI test, check menu labels and selected text against an unconstrained control at minimum and normal sizes in both languages. Check the rendered result with long names. Upscaler hints describe suitable subjects and visual effects on generated images, using the exact model's documentation. Keep them on the selector and its menu as in RestoRenate 1.5.
 
@@ -24,7 +24,7 @@ For model examples use the user's selected sources in order. Extract the actual 
 
 ## F1 help
 
-Copy the labels and descriptions of equivalent controls verbatim from the actual RestoRenate 1.5 F1 guide (look_controls.py and language.py), in both German and English. Do not paraphrase them or add adjectives. Adapt the text only where the Dreamhild-specific functionality actually differs.
+Copy the labels and descriptions of equivalent controls verbatim from the corresponding current RestoRenate F1 guide (look_controls.py and language.py), in both German and English. Do not paraphrase them or add adjectives. Adapt the text only where the Dreamhild-specific functionality actually differs.
 
 Keep the agreed 16 shortcut and gesture entries in three sections (view and results, LUT and prompt assistant). Include shortcuts, gestures and practical consequences that the control label leaves unclear. Omit button paraphrases, model descriptions, downloads and setup. When a feature changes, review the whole guide in both languages and remove redundant entries. A new control does not automatically need an F1 entry. Use neutral descriptions in both languages. In German, use infinitives for gestures and shortcuts or describe what the program does. Avoid addressing the reader and omit everyday instructions such as how to scroll. The conversational tone of the prompt assistant applies only to its chat replies. General OS shortcuts and explanations of the queue, presets and image series belong outside F1. Discuss further explanatory topics with Christoph before adding them.
 
