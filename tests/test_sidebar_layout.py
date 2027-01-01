@@ -10,7 +10,7 @@ from unittest.mock import patch
 from tk_helpers import destroy_root
 from tempfile import TemporaryDirectory
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 
 from app import App
 from dreamhild_workflows import PROCEDURES, SD15_PIXEL

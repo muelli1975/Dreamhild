@@ -22,8 +22,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 VERSION = '1.3'
-RES = Path(__file__).resolve().parent
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else (RES.parent if RES.name == '_internal' else RES)
+from portable_paths import RES, ROOT
 PLATFORM = target_platform(RES)
 UNIX_RUNTIME = PLATFORM != 'windows'
 CAT = json.loads((RES / 'assets/downloads.json').read_text(encoding='utf-8'))

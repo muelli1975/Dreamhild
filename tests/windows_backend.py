@@ -7,7 +7,7 @@ import threading
 import time
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 from language import tr
 import storage
 from engine import Engine

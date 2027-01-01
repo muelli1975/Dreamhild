@@ -3,12 +3,13 @@ import ctypes
 import json
 import locale
 from pathlib import Path
+from portable_paths import RES
 import sys
 import tkinter as tk
 from tkinter import ttk
 
 LANGUAGES = {'de': 'Deutsch', 'en': 'English'}
-ENGLISH = json.loads((Path(__file__).parent / 'assets/english.json').read_text(encoding='utf-8'))
+ENGLISH = json.loads((RES / 'assets/english.json').read_text(encoding='utf-8'))
 GERMAN = {value: key for key, value in ENGLISH.items()}
 _current = 'de'
 

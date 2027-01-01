@@ -5,6 +5,8 @@ name: Dreamhild 1.3 Linux and macOS package checks
     - development/1.3
 permissions:
   contents: read
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   test:
     if: github.event.repository.private == false && contains(github.event.head_commit.message, '[native-ui-test]')
@@ -114,7 +116,7 @@ jobs:
         set -euo pipefail
         gui=(env)
         if [[ $RUNNER_OS == Linux ]]; then gui=(xvfb-run -a -s "-screen 0 1920x1080x24"); fi
-        cmp app.py "$ROOT_DIR/_internal/app.py"
+        cmp src/dreamhild/app.py "$ROOT_DIR/_internal/app.py"
         if ! "${gui[@]}" "$EXE" --smoke-test || [[ ! -s "$ROOT_DIR/work/smoke-ok" ]]; then tail -n 40 "$ROOT_DIR"/logs/*.log; exit 1; fi
         test "$(cat "$ROOT_DIR/work/smoke-ok")" = "$VER"
       if: always() && env.EXE != ''
@@ -126,7 +128,7 @@ jobs:
         if-no-files-found: error
         retention-days: 1
         compression-level: 0
-      if: always() && env.EXE != ''
+      if: (always() && env.EXE != '') && contains(github.event.head_commit.message, '[structure-test]') == false
     - name: Compare packaged files, installed sizes and notices
       if: contains(github.event.head_commit.message, '[contents-test]')
       uses: muelli1975/StereoFine/.github/actions/package-inventory@8180e2369f1806952baff6fad9fa3ec97eee34f4

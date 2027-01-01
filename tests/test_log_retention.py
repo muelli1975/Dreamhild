@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'src/dreamhild'))
 from technical_logs import prepare_technical_logs as expire_logs, TechnicalLog
 
 

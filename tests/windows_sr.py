@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 from app import App
 from engine import Engine
 from dreamhild_workflows import output_graph, PROCEDURES

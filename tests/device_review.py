@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tkinter as tk
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 from app import App, MODELS, PROCEDURES, UPSCALERS
 from dreamhild_workflows import LATENT
 from builtin_presets import BUILTIN_PRESETS, CPU_PRESETS, preset_key

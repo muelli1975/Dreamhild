@@ -9,6 +9,8 @@ permissions:
 concurrency:
   group: dreamhild-release-1-1
   cancel-in-progress: true
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   native:
     if: github.ref_name != 'main' || contains(github.event.head_commit.message, '[release-1.1]')
@@ -59,8 +61,8 @@ jobs:
           (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
           root="$PWD/extracted/Dreamhild portable"
           echo "PACKAGE=$root" >> "$GITHUB_ENV"
-          cmp app.py "$root/_internal/app.py"
-          cmp LICENSE "$root/LICENSE"
+          cmp src/dreamhild/app.py "$root/_internal/app.py"
+          cmp LICENSE "$root/LICENSE.txt"
           while IFS= read -r -d '' file; do
             cmp "$file" "$root/_internal/$file"
           done < <(find notices -type f -print0)

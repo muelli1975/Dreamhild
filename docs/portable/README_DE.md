@@ -1,6 +1,10 @@
-# Dreamhild 1.2
+# Dreamhild 1.3
 
-## Einrichtung
+[English](README_EN.md)
+
+Bilder lokal aus Text erzeugen, Varianten berechnen und mehrere Aufträge nacheinander bearbeiten.
+
+## Voraussetzungen und Start
 
 **Ubuntu 24.04 x86-64** · Das TAR.GZ vollständig in einen beschreibbaren Ordner entpacken und im grafischen Desktop `./Start.sh` starten. Die Bildgenerierung verwendet die CPU.
 
@@ -12,7 +16,7 @@ Unter Windows stehen im Menü **Berechnung** NVIDIA, CPU und AMD (ROCm, experime
 
 **Modelle vorab laden …** zeigt den verbleibenden Downloadumfang. Das Fenster lässt sich während der Übertragung ausblenden. Sobald die Laufzeit und das gewählte Bildmodell bereitstehen, ist die Berechnung auch offline möglich. Die verwalteten Modelle liegen im Unterordner `models`.
 
-## Bilder erzeugen und vergleichen
+## Erste Schritte
 
 1. Ein Bildmodell und ein Seitenverhältnis wählen. **Prompt → Beispiele** bietet drei Vorlagen pro Modell. Eine Auswahl übernimmt die Prompttexte. Seed und Bildgröße bleiben erhalten. FLUX, Z-Image, Qwen-Image und Anima Turbo verwenden ausschließlich den positiven Prompt. Real Dream Anima V5 unterstützt auch einen Negativprompt.
 2. **Base** erzeugt das Grundbild. Ein leeres Seed-Feld ergibt einen zufälligen Seed. Über **Start** beginnt eine neue Bildreihe.
@@ -37,7 +41,9 @@ Für SD 1.5, SDXL, Illustrious und Pony steht **Ultimate SD Upscale** zur Verfü
 
 Für SD 1.5 stehen zusätzlich **LCM · Base**, **LCM · Hires Fix · Upscaler** und **LCM · Hires Fix · Latent** zur Verfügung. LCM benötigt eine gemeinsame, automatisch abrufbare LoRA. Die Grundgenerierung nutzt sechs Schritte, die Hires-Verfeinerung in beiden Verfahren vier. Bei LCM ist der Reiter „Negativ“ ausgeblendet. Beim Wechsel zu einem Verfahren mit Negativprompt steht der eingegebene Text wieder zur Verfügung.
 
-## Prompts, Presets und Farblooks
+## Bedienung
+
+### Prompts, Presets und Farblooks
 
 Im Menü „Presets“ setzt „Alle Einstellungen zurücksetzen …“ die Programmeinstellungen und die Auswahl für sämtliche Modelle und Berechnungsgeräte zurück. Nach der Bestätigung öffnet sich das Programmfenster mit den Startvorgaben. Eigene Presets, gespeicherte Prompts, Bilder und installierte Modelle bleiben erhalten.
 
@@ -49,6 +55,32 @@ Promptvorlagen speichern die Texte, Presets zusätzlich die Generierungseinstell
 
 Unter der Vorschau einen Farblook und seine Stärke wählen. **Variante mit LUT speichern** legt das Ergebnis als zusätzliche Datei ab. **F1** zeigt die Tastenkürzel für Vorschau, Bildreihen und LUTs.
 
-## Quellen und Nutzung
+Mit „Auftrag anhängen“ die aktuellen Einstellungen für die nächste Serie festhalten. „Warteschlange …“ zeigt die Reihenfolge und den Fortschritt. Änderungen an der nächsten Eingabe wirken sich auf bereits angehängte Serien nicht aus.
 
-Dreamhilds eigener Quellcode steht unter MIT (Datei `LICENSE`); für Drittanbieter-Ressourcen gelten deren eigene Lizenzen. Die Übersicht steht in `_internal/notices/INDEX.md`, die Checkpoint- und Zusatzmodelllizenzen in `_internal/docs/model-licenses.md`. Die Downloadadressen und Prüfsummen stehen im Paket unter `_internal/assets/downloads.json`, die Quellen der Beispielprompts unter `_internal/assets/examples.json`. Angaben zu den Upscaler-Lizenzen finden sich unter `_internal/docs/upscaler-licenses.md`, LUT-Quellen unter `_internal/assets/luts/CREDITS.md` und weitere Lizenztexte unter `_internal/notices`. Für DMD2 gelten die [Bedingungen des Modellanbieters](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).
+## Eingabe und Ausgabe
+
+PNG-Dateien einer Bildreihe beisammenlassen. Zum Übernehmen von Einstellungen die PNG mit dem ursprünglichen Workflow auswählen.
+
+## Modelle und Downloads
+
+Vor dem ersten Offline-Einsatz die benötigten Modelle und Laufzeiten vollständig laden. Das Preset StereoFine verwendet CyberIllustrious Semi-Realistic 1.1.
+
+## Einstellungen und Datenablage
+
+Die persönlichen Einstellungen stehen in `settings.json`. Eigene Vorlagen liegen in `prompts/` und `presets/`. Die aktive Unterhaltung einschließlich Entwürfen und Eingabe liegt in `chat/session.json`. Zur Übernahme die frühere `chat.json` bei geschlossenem Programm dorthin kopieren. „Neuer Chat“ und das Zurücksetzen der Einstellungen verwerfen die Unterhaltung. Ältere eigene Presets mit Modellnamen anstelle von Modellschlüsseln bei Bedarf neu speichern.
+
+## Tastenkürzel
+
+Mit Tab und Umschalt+Tab zwischen den Bedienelementen wechseln. Die Leertaste schaltet das fokussierte Kontrollkästchen um. F1 öffnet die Bedienhilfe.
+
+## Fehlerbehebung
+
+Bei fehlender Ausgabe zuerst den Zielpfad und den freien Speicherplatz prüfen. Bei abgebrochenen Downloads die Modellprüfung erneut aufrufen. Laufende Aufträge und unvollständige Übertragungen erhalten.
+
+## Lizenzen und Quellen
+
+Für den eigenen Programmcode und die eigene Dokumentation gilt die [MIT-Lizenz](LICENSE.txt). Für Komponenten und Modelle Dritter gelten deren jeweilige Bedingungen.
+
+Dreamhilds eigener Quellcode steht unter MIT (Datei `LICENSE.txt`); für Drittanbieter-Ressourcen gelten deren eigene Lizenzen. Die Übersicht steht in `_internal/notices/INDEX.md`, die Checkpoint- und Zusatzmodelllizenzen in `_internal/docs/model-licenses.md`. Die Downloadadressen und Prüfsummen stehen im Paket unter `_internal/assets/downloads.json`, die Quellen der Beispielprompts unter `_internal/assets/examples.json`. Angaben zu den Upscaler-Lizenzen finden sich unter `_internal/docs/upscaler-licenses.md`, LUT-Quellen unter `_internal/assets/luts/CREDITS.md` und weitere Lizenztexte unter `_internal/notices`. Für DMD2 gelten die [Bedingungen des Modellanbieters](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).
+
+[Projektseite](https://github.com/muelli1975/Dreamhild)

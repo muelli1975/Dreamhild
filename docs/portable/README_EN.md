@@ -1,6 +1,10 @@
-# Dreamhild 1.2
+# Dreamhild 1.3
 
-## Setup
+[Deutsch](README_DE.md)
+
+Generate images locally from text, create variations and process queued jobs.
+
+## Requirements and startup
 
 **Ubuntu 24.04 x86-64** · Extract the entire TAR.GZ to a writable folder and run `./Start.sh` from a graphical desktop session. Image generation uses the CPU.
 
@@ -12,7 +16,7 @@ On Windows, under **Compute device**, choose NVIDIA, CPU or AMD (ROCm, experimen
 
 **Download models …** shows the remaining download size. You can hide the window while files download. Once the runtime and selected image model are ready, generation works offline. Managed model files are stored in the `models` subfolder.
 
-## Generate and compare images
+## First steps
 
 1. Choose an image model and aspect ratio. **Prompt → Examples** offers three templates per model. Selecting one loads its prompt text and preserves the seed and image size. FLUX, Z-Image, Qwen-Image and Anima Turbo use a positive prompt only. Real Dream Anima V5 also supports a negative prompt.
 2. Choose **Base** to generate a base image. Leave the seed empty for a random seed. Click **Start** to begin a new series.
@@ -37,7 +41,9 @@ The base image is kept for comparison. With either or both options, **Base** als
 
 SD 1.5 additionally offers **LCM · Base**, **LCM · Hires Fix · Upscaler** and **LCM · Hires Fix · Latent**. LCM uses one shared adapter, downloaded on demand. Base generation uses six steps and Hires refinement four in both workflows. LCM hides the Negative tab. Switching back to a method that uses a negative prompt restores access to the text.
 
-## Prompts, presets and colour looks
+## Controls
+
+### Prompts, presets and colour looks
 
 In the Presets menu, “Reset all settings …” restores application defaults, including settings for every model and compute device. After confirmation the window reopens with the initial settings. Custom presets, saved prompts, images and installed models are kept.
 
@@ -49,6 +55,32 @@ Prompt templates store the text. Presets also store generation settings. The sup
 
 Choose a colour look and its strength below the preview. **Save LUT variant** saves a separate file. Press **F1** for preview, series navigation and LUT shortcuts.
 
-## Sources and terms of use
+Use “Add to queue” to capture the current settings for the next series. The queue shows the order and progress. Editing the next input leaves previously queued series unchanged.
 
-Dreamhild’s own source code is MIT-licensed (file `LICENSE`); third-party resources keep their own licences. See `_internal/notices/INDEX.md` and `_internal/docs/model-licenses.md` for model and component licensing. Download URLs and checksums are listed in `_internal/assets/downloads.json` and example prompt sources in `_internal/assets/examples.json`. See `_internal/docs/upscaler-licenses.md` for upscaler licensing, `_internal/assets/luts/CREDITS.md` for LUT credits and `_internal/notices` for third-party notices. For DMD2 see the [model provider's licence](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).
+## Input and output
+
+Keep PNG files from each series together. To reuse settings, choose the PNG containing the original workflow.
+
+## Models and downloads
+
+Download the required models and runtimes before working offline. The StereoFine preset uses CyberIllustrious Semi-Realistic 1.1.
+
+## Settings and data
+
+Personal settings are stored in `settings.json`. Personal templates live in `prompts/` and `presets/`. The current conversation, drafts and input are stored in `chat/session.json`. To keep an earlier chat, close the app and copy the old `chat.json` to this path. Starting a new chat or resetting the settings discards the conversation. Recreate older custom presets that used model names instead of keys as needed.
+
+## Keyboard shortcuts
+
+Use Tab and Shift+Tab to move between controls. Space toggles a focused checkbox. F1 opens the controls guide.
+
+## Troubleshooting
+
+If output is missing, check the destination path and free space first. After an interrupted download, check model availability again. Keep unfinished jobs and partial transfers.
+
+## Licenses and sources
+
+The original program code and documentation use the [MIT license](LICENSE.txt). Third-party components and models retain their respective terms.
+
+Dreamhild’s own source code is MIT-licensed (file `LICENSE.txt`); third-party resources keep their own licences. See `_internal/notices/INDEX.md` and `_internal/docs/model-licenses.md` for model and component licensing. Download URLs and checksums are listed in `_internal/assets/downloads.json` and example prompt sources in `_internal/assets/examples.json`. See `_internal/docs/upscaler-licenses.md` for upscaler licensing, `_internal/assets/luts/CREDITS.md` for LUT credits and `_internal/notices` for third-party notices. For DMD2 see the [model provider's licence](https://github.com/tianweiy/DMD2/blob/main/LICENSE.md).
+
+[Project page](https://github.com/muelli1975/Dreamhild)

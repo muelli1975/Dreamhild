@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 from functools import lru_cache
 from pathlib import Path
+from portable_paths import RES
 import sys
 
 CAPTION_RGB = (0x20, 0x20, 0x20)
@@ -14,7 +15,7 @@ DWMWA_TRANSITIONS_FORCEDISABLED = 3
 def set_program_icon(window):
     """Give this window its own Windows caption icon before it is shown."""
     if sys.platform == 'win32':
-        window.iconbitmap(str(Path(__file__).resolve().parent / 'assets' / 'dreamhild.ico'))
+        window.iconbitmap(str(RES / 'assets' / 'dreamhild.ico'))
 
 
 @lru_cache(maxsize=1)

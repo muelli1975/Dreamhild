@@ -29,7 +29,7 @@ from theme import (APP_BG, DIALOG_PADDING, PANEL_BG, SECONDARY_BG, HOVER_BG, GOL
 
 CONSOLE_BG = '#0c0c0c'
 
-# Keep the role identifiers in chat.json independent of the displayed names.
+# Keep the role identifiers in chat/session.json independent of the displayed names.
 USER_ROLE = 'Anfrage'
 ASSISTANT_ROLE = 'Prompt-Assistent'
 
@@ -90,7 +90,7 @@ class PromptAssistant(tk.Toplevel):
         set_program_icon(self)
         self.app = app
         self.update_checkpoint(app.prompt_model)
-        self.session_path = ROOT / 'chat.json'
+        self.session_path = ROOT / 'chat/session.json'
         self.save_timer = None
         px = pixels(self)
         self.geometry(f'{px(820)}x{px(680)}')

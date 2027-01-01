@@ -26,7 +26,7 @@ if packaged:
     with offline():
         from_package()
 else:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 import windows_dpi
 import app
 from output_names import save_png

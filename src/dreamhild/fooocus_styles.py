@@ -4,6 +4,7 @@ from dialog_buttons import DialogButton
 from functools import lru_cache
 import json
 from pathlib import Path
+from portable_paths import RES
 import tkinter as tk
 from titlebar import set_program_icon
 from tkinter import ttk
@@ -15,7 +16,7 @@ from theme import BORDER, GOLD_LIGHT, HOVER_BG, PANEL_BG, SECONDARY_BG, TEXT, at
 
 @lru_cache(maxsize=1)
 def styles():
-    directory = Path(__file__).parent / 'assets' / 'fooocus'
+    directory = RES / 'assets' / 'fooocus'
     entries = []
     for path in sorted(directory.glob('sdxl_styles_*.json')):
         for entry in json.loads(path.read_text(encoding='utf-8')):

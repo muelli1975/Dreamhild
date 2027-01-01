@@ -5,6 +5,8 @@ name: Dreamhild 1.3 · Windows UI 0.5 test only
     - development/1.3
 permissions:
   contents: read
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   layout:
     if: github.event.repository.private == false && contains(github.event.head_commit.message, '[layout-test]')
@@ -172,6 +174,7 @@ jobs:
         sparse-checkout: '**/*.py'
     - run: python3 checks/tests/package_manifest.py inventory-spec.json
     - uses: actions/upload-artifact@v4
+      if: contains(github.event.head_commit.message, '[structure-test]') == false
       with:
         name: ${{ github.event.repository.name }}-Windows-inventory
         path: inventory.json.gz
@@ -187,6 +190,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+    - run: python3 tests/test_portable_layout.py -v
     - run: python3 tests/test_ui_actions.py -v
     - run: python3 tests/test_log_retention.py -v
     - uses: actions/setup-python@v5
@@ -238,14 +242,15 @@ jobs:
           throw 'Tk reported an unhandled callback exception during the tests'
         }
     - if: env.BUILD_MODE == 'probe'
-      run: python tests/ui_prepare.py ui_standard.py
+      run: python tests/ui_prepare.py src/dreamhild/ui_standard.py
       name: Include opt-in measurement in the test build
     - name: Package portable Windows x64 executable
-      run: python pack.py
+      run: python scripts/pack.py
     - run: python tests/checkbox_controls.py
     - run: python tests/ui_pack.py Dreamhild 1.3 "dist/Dreamhild_*_Windows_x64.zip" ${{ env.BUILD_MODE }}
       name: Stage Windows test archive and SHA-256
     - uses: actions/upload-artifact@v4
+      if: contains(github.event.head_commit.message, '[structure-test]') == false
       with:
         name: Dreamhild-1.3-Windows-Test-${{ env.BUILD_MODE }}
         path: ui-package/
@@ -299,7 +304,7 @@ jobs:
         if-no-files-found: error
         retention-days: 14
         compression-level: 0
-      if: always()
+      if: (always()) && contains(github.event.head_commit.message, '[structure-test]') == false
 
     - name: Compare packaged files, installed sizes and notices
       if: env.BUILD_MODE == 'regular' && contains(github.event.head_commit.message, '[contents-test]')

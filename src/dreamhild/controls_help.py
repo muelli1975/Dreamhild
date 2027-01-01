@@ -4,6 +4,7 @@ from dialog_buttons import DialogButton
 from titlebar import bind_dialog_caption
 from language import tr
 from pathlib import Path
+from portable_paths import RES
 from model_hints import pointer_work_area
 import tkinter as tk
 from tkinter import font, ttk
@@ -189,7 +190,7 @@ def controls_dialog(parent):
     dialog.attributes('-alpha', 0)
     dialog.transient(parent)
     if dialog.tk.call('tk', 'windowingsystem') == 'win32':
-        dialog.iconbitmap(str(Path(__file__).resolve().parent / 'assets/dreamhild.ico'))
+        dialog.iconbitmap(str(RES / 'assets/dreamhild.ico'))
     dialog.configure(bg=PANEL_BG)
     heading_font = font.nametofont('TkDefaultFont').copy()
     heading_font.configure(size=17, weight='bold')

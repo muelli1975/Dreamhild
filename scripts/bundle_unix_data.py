@@ -5,7 +5,7 @@ import sys
 from threading import Event
 
 source = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(source))
+sys.path.insert(0, str(source / "src/dreamhild"))
 from storage import Store, bundled_upscalers
 
 root = Path(sys.argv[1])

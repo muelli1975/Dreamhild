@@ -11,6 +11,8 @@ on:
       - '.github/workflows/windows.yml'
 permissions:
   contents: read
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   flux-schnell:
     if: contains(github.event.head_commit.message, '[test-flux-schnell]')
@@ -134,7 +136,7 @@ jobs:
           path: work/ui/*.png
           retention-days: 7
       - name: Build windowed executable
-        run: python pack.py
+        run: python scripts/pack.py
       - name: Record package identity and check with Defender if available
         shell: pwsh
         run: |

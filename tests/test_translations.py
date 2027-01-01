@@ -27,7 +27,7 @@ class Translations(OfflineTestCase):
             self.assertTrue(value.strip(),key)
 
     def test_literal_labels(self):
-        for path in Path(__file__).resolve().parents[1].glob('*.py'):
+        for path in (Path(__file__).resolve().parents[1] / 'src/dreamhild').glob('*.py'):
             for node in ast.walk(ast.parse(path.read_bytes())):
                 if (isinstance(node,ast.Call) and isinstance(node.func,ast.Name)
                         and node.func.id == 'tr' and isinstance(node.args[0],ast.Constant)):

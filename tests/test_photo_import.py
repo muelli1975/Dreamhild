@@ -18,7 +18,7 @@ class PhotoImportTests(unittest.TestCase):
             path = folder / 'test_sbs.AVIF'
             photo = Image.new('RGB', (32, 16), (40, 50, 180))
             photo.save(path, quality=60, subsampling='4:4:4')
-            self.assertTrue("*.avif" in (ROOT / "app.py").read_text(encoding="utf-8"))
+            self.assertTrue("*.avif" in (ROOT / "src/dreamhild/app.py").read_text(encoding="utf-8"))
             result = open_image(path).image
             size = result.size if isinstance(result, Image.Image) else result.shape[1::-1]
             self.assertEqual(size, (32, 16))

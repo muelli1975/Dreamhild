@@ -1,8 +1,9 @@
 """Editable model defaults and the selected, source-attributed prompt examples."""
 import json
 from pathlib import Path
+from portable_paths import RES
 
-EXAMPLES = json.loads((Path(__file__).parent / 'assets/examples.json').read_text(encoding='utf-8'))
+EXAMPLES = json.loads((RES / 'assets/examples.json').read_text(encoding='utf-8'))
 
 START_PROMPT = (
     'A breathtakingly beautiful fairy, radiating an ethereal glow, stands amidst a dense, mystical nocturnal forest. '

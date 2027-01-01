@@ -14,7 +14,8 @@ class ResetTest(OfflineTestCase):
             for opened in (False, True):
                 with self.subTest(approved=approved, opened=opened), TemporaryDirectory() as temp:
                     root = Path(temp)
-                    prefs, chat, user_prompt = (root / f for f in ('settings.json', 'chat.json', 'example.txt'))
+                    prefs, chat, user_prompt = (root / f for f in ('settings.json', 'chat/session.json', 'example.txt'))
+                    chat.parent.mkdir()
                     for path in (prefs, chat, user_prompt):
                         path.write_text('previous', encoding='utf-8')
                     gui = object.__new__(app.App)

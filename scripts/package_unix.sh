@@ -19,9 +19,9 @@ esac
 mkdir -p "$root"
 root=$(cd "$root" && pwd)
 mkdir -p "$root/_internal/tools" "$root/runtime"
-cp LICENSE Start.sh docs/portable/README_DE.md docs/portable/README_EN.md "$root/"
+cp Start.sh "$root/"
 cp -r assets vendor notices "$root/_internal/"
-cp ./*.py constraints-comfy-unix.txt "$root/_internal/"
+cp src/dreamhild/*.py constraints-comfy-unix.txt "$root/_internal/"
 mkdir -p "$root/_internal/docs"
 cp docs/model-licenses.md docs/embeddings.md docs/upscaler-licenses.md docs/generation-models.md docs/platform-compatibility.md "$root/_internal/docs/"
 stage=$(mktemp -d)
@@ -33,7 +33,7 @@ python="$root/runtime/python/bin/python3.12"
 "$python" -I -m pip --isolated --disable-pip-version-check install --no-cache-dir --only-binary=:all: --no-binary=langdetect --index-url https://pypi.org/simple -r requirements-unix.txt
 "$python" -I -B -m pip --isolated --disable-pip-version-check check
 "$python" -I -c 'import tkinter, customtkinter, numpy, websocket, langdetect; from PIL import Image'
-comfy_commit=$("$python" -I -c 'import ast; from pathlib import Path; print(next(ast.literal_eval(n.value) for n in ast.parse(Path("platform_runtime.py").read_bytes()).body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "COMFY_COMMIT" for t in n.targets)))')
+comfy_commit=$("$python" -I -c 'import ast; from pathlib import Path; print(next(ast.literal_eval(n.value) for n in ast.parse(Path("src/dreamhild/platform_runtime.py").read_bytes()).body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "COMFY_COMMIT" for t in n.targets)))')
 git init --quiet "$stage/comfy"
 git -C "$stage/comfy" fetch --quiet --depth=1 https://github.com/Comfy-Org/ComfyUI.git "$comfy_commit"
 mkdir "$root/_internal/vendor/ComfyUI"
@@ -50,7 +50,7 @@ cmake --build "$stage/llama/build" --config Release --target llama-server --para
 cp "$stage/llama/build/bin/llama-server" "$root/_internal/tools/"
 cp "$stage/llama/LICENSE" "$root/_internal/notices/llama.cpp-LICENSE.txt"
 "$root/_internal/tools/llama-server" --version
-"$python" -I release_notices.py "$root/_internal/notices/runtime"
+"$python" -I src/dreamhild/release_notices.py "$root/_internal/notices/runtime"
 "$python" -I scripts/bundle_unix_data.py "$root"
 chmod +x "$root/Start.sh"
 if [[ $(uname -s) == Darwin ]]; then
@@ -62,3 +62,4 @@ if [[ $(uname -s) == Darwin ]]; then
     "$python" -I -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])' assets/dreamhild.ico "$bundle/Resources/Dreamhild.icns"
     codesign --force --sign - "$root/Dreamhild.app"
 fi
+python3 scripts/portable_layout.py "$root" --install

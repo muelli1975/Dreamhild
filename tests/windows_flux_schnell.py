@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from PIL import Image, ImageStat
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 from app import App
 from dreamhild_workflows import base_graph
 from engine import Engine

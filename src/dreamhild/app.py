@@ -1360,7 +1360,7 @@ class App:
                                    language=self.language, action=('Alles zurücksetzen', 'Reset all'), program_icon=True):
             return
         try:
-            (ROOT / 'chat.json').unlink(missing_ok=True)
+            (ROOT / 'chat/session.json').unlink(missing_ok=True)
             (ROOT / 'settings.json').unlink(missing_ok=True)
         except OSError as exc:
             messagebox.showerror(tr('Alle Einstellungen zurücksetzen'),

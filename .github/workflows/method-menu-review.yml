@@ -6,6 +6,8 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   native-menu:
     runs-on: windows-2022

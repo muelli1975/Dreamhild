@@ -7,7 +7,7 @@ from threading import Event
 from time import monotonic
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 from app import App
 from assistant_backend import prepare_assistant, draft_announcement
 from dreamhild_workflows import MODELS

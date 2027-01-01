@@ -6,7 +6,7 @@ from offline import OfflineTestCase
 from tk_helpers import destroy_root
 
 ROOT = Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "."
+ADAPTER = ROOT / "src/dreamhild"
 
 
 class StandardTests(OfflineTestCase):

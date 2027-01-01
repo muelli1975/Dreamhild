@@ -13,7 +13,7 @@ import customtkinter as ctk
 import tkinter as tk
 from PIL import Image, ImageGrab, ImageStat
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/dreamhild'))
 from app import App
 import ui_standard as ui
 from builtin_presets import preset_key
@@ -413,7 +413,8 @@ def case_reset(ctx):
     app.settings['processing_by_compute'] = {'CPU': {'method': ULTIMATE}, 'gpu': {'method': SIGNATURE}}
     assert app.persist()
     settings = Path(temp) / 'settings.json'
-    session = Path(temp) / 'chat.json'
+    session = Path(temp) / 'chat/session.json'
+    session.parent.mkdir(exist_ok=True)
     session.write_text('{"turns":[],"messages":[],"drafts":[],"entry":"previous chat"}', encoding='utf-8')
     saved_session = session.read_bytes()
     completed = []
@@ -630,7 +631,7 @@ def case_assistant(ctx):
     win=ctx['win']
     from dreamhild_workflows import MODELS
     from storage import write_json
-    shared=ROOT/'chat.json'
+    shared=ROOT/'chat/session.json'
     write_json(shared,dict(turns=[],messages=[],drafts=[],entry='zuletzt'))
     app.open_assistant();win.update()
     assert app.assistant.winfo_exists() and not win.grab_current()
@@ -1143,9 +1144,9 @@ def case_assistant(ctx):
     app.open_assistant()
     assistant = app.assistant
     assert not assistant.entry.get('1.0','end-1c') and not assistant.turns
-    assert set(ROOT.rglob('chat*.json')) == {shared}
+    assert set((ROOT/'chat').rglob('*.json')) == {shared}
     assert not (ROOT/'chats').exists()
-    assert not (ROOT/'chat.tmp').exists()
+    assert not (shared.with_suffix('.tmp')).exists()
     saved = json.loads(shared.read_text(encoding='utf-8'))
     assert not any(saved[name] for name in ('turns','messages','drafts','entry'))
     assistant.close()

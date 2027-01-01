@@ -2,9 +2,11 @@ name: Verify and refresh Dreamhild 1.1 download dialogs
 on:
   push:
     branches: [main]
-    paths: ['download_view.py', 'progress_text.py', 'storage.py', 'tests/test_generation_models.py', 'tests/test_workflows.py', 'tests/test_transfer_dialog.py', 'app.py', 'prompt_assistant.py', 'preload_models.py', '.github/workflows/download-dialogs.yml', 'tests/ui_review.py']
+    paths: ['src/dreamhild/download_view.py', 'src/dreamhild/progress_text.py', 'src/dreamhild/storage.py', 'tests/test_generation_models.py', 'tests/test_workflows.py', 'tests/test_transfer_dialog.py', 'src/dreamhild/app.py', 'src/dreamhild/prompt_assistant.py', 'src/dreamhild/preload_models.py', '.github/workflows/download-dialogs.yml', 'tests/ui_review.py']
 permissions:
   contents: read
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   portable:
     if: contains(github.event.head_commit.message, '[download-release]')
@@ -24,7 +26,7 @@ jobs:
       - name: Check both assistant fields at compact and normal sizes
         run: python tests/ui_review.py
       - name: Package portable Windows x64 executable
-        run: python pack.py
+        run: python scripts/pack.py
       - name: Start the executable from the finished ZIP
         shell: pwsh
         run: |
@@ -111,8 +113,8 @@ jobs:
           (cd dist && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
           root="$PWD/extracted/Dreamhild portable"
           echo "PACKAGE=$root" >> "$GITHUB_ENV"
-          cmp app.py "$root/_internal/app.py"
-          cmp LICENSE "$root/LICENSE"
+          cmp src/dreamhild/app.py "$root/_internal/app.py"
+          cmp LICENSE "$root/LICENSE.txt"
           while IFS= read -r -d '' file; do
             cmp "$file" "$root/_internal/$file"
           done < <(find notices -type f -print0)

@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  PYTHONPATH: src/dreamhild
 jobs:
   portable:
     if: github.ref == 'refs/heads/main'
@@ -21,7 +23,7 @@ jobs:
       - name: Check both assistant fields at compact and normal sizes
         run: python tests/ui_review.py
       - name: Package portable Windows x64 executable
-        run: python pack.py
+        run: python scripts/pack.py
       - name: Start the executable from the finished ZIP
         shell: pwsh
         run: |
