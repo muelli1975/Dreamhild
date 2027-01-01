@@ -536,10 +536,15 @@ def check_queue_display(app):
         cx = win.winfo_rootx() + win.winfo_width()//2
         cy = win.winfo_rooty() + win.winfo_height()//2
         l,t,r,b = pointer_work_area(win,cx,cy)
-        w,h = queue.window.winfo_width(),queue.window.winfo_height()
-        target_x = max(l,min(cx-w//2,r-w-16))
-        target_y = max(t,min(cy-h//2,b-h-48))
-        assert abs(queue.window.winfo_rootx()-target_x)<24 and abs(queue.window.winfo_rooty()-target_y)<56
+        def verify_centered(dialog):
+            w,h = dialog.winfo_width(),dialog.winfo_height()
+            target_x = max(l,min(cx-w//2,r-w-16))
+            target_y = max(t,min(cy-h//2,b-h-48))
+            x,y = dialog.winfo_rootx(),dialog.winfo_rooty()
+            assert abs(x-target_x)<24 and abs(y-target_y)<56, (
+                dialog.title(), (x,y), (target_x,target_y), (w,h), (cx,cy))
+            return w,h
+        w,h = verify_centered(queue.window)
         queue.window.geometry('700x310+25+65')
         settle()
         remembered = queue.window.geometry()
@@ -556,7 +561,7 @@ def check_queue_display(app):
         queue_times['reopen_and_close'] = round((monotonic()-started)*1000, 1)
         app.queue_button.invoke()
         settle()
-        assert queue.window.geometry() == remembered
+        assert queue.window.geometry() == remembered, (remembered, queue.window.geometry())
         queue.window.geometry(f'{w}x{h}')
         settle()
         queue.window.geometry(f'+{max(10,win.winfo_rootx()+win.winfo_width()-queue.window.winfo_width()-8)}+{win.winfo_rooty()+35}')
@@ -567,11 +572,19 @@ def check_queue_display(app):
 
         app.open_assistant()
         settle()
+        verify_centered(app.assistant)
         reference_margins = content_margins(app.assistant.chat.master.master)
         queue_margins = content_margins(tree.master.master)
         assert reference_margins == queue_margins == (10, 10, 10, 10), (reference_margins, queue_margins)
         check_tab_navigation(app.assistant.entry)
         check_prompt_mark(app.assistant)
+        app.assistant.geometry('720x530+45+85')
+        settle()
+        previous = app.assistant.geometry()
+        app.assistant.close()
+        app.open_assistant()
+        settle()
+        assert app.assistant.geometry() == previous, (previous, app.assistant.geometry())
         app.assistant.close()
         check_tab_navigation(app.prompt)
         colors['queue'] = capture_caption(queue.window,'Warteschlange-Titelleiste.png')

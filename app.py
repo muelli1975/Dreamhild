@@ -1191,7 +1191,8 @@ class App:
     def open_assistant(self):
         assistant = self.get_assistant()
         if assistant.state() == 'withdrawn':
-            ui.place_dialog(assistant, 'assistant', assistant.initial_size if assistant.winfo_width() <= 1 else None)
+            ui.place_dialog(assistant, 'assistant', assistant.initial_size)
+            assistant.initial_size = None
         assistant.deiconify()
         assistant.lift()
         if assistant.focus_lastfor() is assistant:

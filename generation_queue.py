@@ -129,7 +129,9 @@ class QueueWindow:
         # Finish that paint while transparent, including after a previous withdraw.
         window.attributes('-alpha', 0.0)
         window.update_idletasks()
-        ui.place_dialog(window, 'queue', self.initial_size if window.winfo_width() <= 1 else None)
+        # A withdrawn Tk window can still report its provisional Windows size.
+        ui.place_dialog(window, 'queue', self.initial_size)
+        self.initial_size = None
         window.deiconify()
         window.update()
         if window.winfo_exists() and window.winfo_viewable():
