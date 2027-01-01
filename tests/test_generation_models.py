@@ -141,9 +141,10 @@ class GenerationModels(OfflineTestCase):
             for explicit in (False, True, None):
                 with self.subTest(model=key, size_explicit=explicit):
                     app = Mock(prompt_model=key, available_models=MODELS, available_upscalers={})
+                    app.model_available.side_effect = lambda value: value in MODELS
                     app.model.get.return_value = MODELS[key]
                     app.format.set.side_effect = lambda value: setattr(app.format.get, 'return_value', value)
-                    App.restore(app, {'model': MODELS[key], 'size': '1536 × 1024'}, size_explicit=explicit)
+                    App.restore(app, {'model': key, 'size': '1536 × 1024'}, size_explicit=explicit)
                     self.assertEqual(app.format.get(), '1248 × 832' if explicit is False else '1536 × 1024')
                     self.assertEqual(app.size_explicit, explicit is not False)
 

@@ -92,7 +92,7 @@ class FormSweep(OfflineTestCase):
                     self.assertEqual(before,[rectangle(w) for w in (win,app.compute_button,app.start,app.append_button,status,app.prompt)],case)
                 for x,y in sizes_for(key):
                     size = f"{x} × {y}"
-                    app.restore(dict(model=name, size=size, seed="215", variants=2, prompt="Flussufer"))
+                    app.restore(dict(model=key, size=size, seed="215", variants=2, prompt="Flussufer"))
                     self.assertEqual(app.state()['size'],size,(key,size))
             print("FORM_MATRIX",dpi,language,len(app.available_models),len(heights),fixed,
                   "tallest",max(heights),"scrolling",sum(h>c for h,_,_,c in heights),flush=True)

@@ -102,6 +102,41 @@ class RenderUpscalerSelection(OfflineTestCase):
         self.assertEqual('seedvr' in ui.job_keys, expected_final)
         return source
 
+    def test_preset_and_last_selection_survive_a_catalog_label_change(self):
+        ui = self.ui
+        ui.language, ui.assistant_model, ui.processing_group = 'de', 'qwen', 'gpu'
+        ui.presets, ui.settings = {}, {}
+        ui.compute = SimpleNamespace(get=lambda: app.NVIDIA)
+        ui.look_controls.look = lambda: SimpleNamespace(strength=100)
+        ui.gguf_path = ui.system_prompt_path = ''
+        ui.use_system_prompt = False
+        presets = self.root / 'presets'
+        for key, label in list(MODELS.items()):
+            with self.subTest(key=key), patch.object(app, 'ROOT', self.root):
+                ui.model.set(label)
+                state = ui.model_defaults()
+                self.assertEqual(state['model'], key)
+                ui.restore(state)
+                change_file(presets, key, ui.state(), existing=False)
+                self.assertTrue(app.App.persist(ui))
+                last = json.loads((self.root / 'settings.json').read_text(encoding='utf-8'))['last']
+                preset = load_files(presets)[key]
+                self.assertEqual(last, preset)
+                self.assertEqual(last['model'], key)
+                self.assertTrue(ui.unavailable_choice(dict(model=label)))
+                with patch.dict(MODELS, {key: label + ' new'}):
+                    for candidate in (last, preset):
+                        ui.model.set(MODELS['dream' if key == 'jug' else 'jug'])
+                        self.assertFalse(ui.unavailable_choice(candidate))
+                        ui.restore(candidate)
+                        self.assertEqual(ui.model.get(), MODELS[key])
+                        self.assertEqual(ui.prompt_model, key)
+                        self.assertEqual(ui.state(), candidate)
+                    for builtin in BUILTIN_PRESETS.values():
+                        self.assertFalse(ui.unavailable_choice(builtin))
+        for bad in (None, '', [], {}, 'invalid'):
+            self.assertTrue(ui.unavailable_choice({'model': bad}))
+
     def test_all_model_method_pairs(self):
         for model in MODELS:
             w, h = sizes_for(model)[0]
@@ -109,7 +144,7 @@ class RenderUpscalerSelection(OfflineTestCase):
                 work_w, work_h = hires_size(method, w, h)
                 for side in (min(work_w, work_h) // 2, min(work_w, work_h), min(work_w, work_h) * 2):
                     with self.subTest(model=model, method=method, side=side):
-                        preset = dict(BUILTIN_PRESETS['Standard'], model=MODELS[model], size=f'{w} × {h}',
+                        preset = dict(BUILTIN_PRESETS['Standard'], model=model, size=f'{w} × {h}',
                                       method=method, height=SHORT, side_pixels=str(side),
                                       up=UPSCALERS['clear'], final_up=UPSCALERS['seedvr'])
                         change_file(self.root, 'test', preset, existing=True)
@@ -143,7 +178,7 @@ class RenderUpscalerSelection(OfflineTestCase):
         for model in MODELS:
             for method in methods_for(model):
                 with self.subTest(model=model, method=method):
-                    ui.restore(dict(BUILTIN_PRESETS['Standard'], model=MODELS[model], method=method,
+                    ui.restore(dict(BUILTIN_PRESETS['Standard'], model=model, method=method,
                                     size='{} × {}'.format(*sizes_for(model)[0]), height='4320 px Höhe',
                                     up=UPSCALERS['clear'], final_up=UPSCALERS['seedvr']))
                     ui.upbox.reset_mock()
@@ -282,7 +317,7 @@ class RenderUpscalerSelection(OfflineTestCase):
             width, height = sizes_for(model)[0]
             for primary, label in UPSCALERS.items():
                 with self.subTest(model=model, primary=primary):
-                    preset = dict(BUILTIN_PRESETS['Standard'], model=MODELS[model], method=ULTIMATE,
+                    preset = dict(BUILTIN_PRESETS['Standard'], model=model, method=ULTIMATE,
                                   size=f'{width} × {height}', height='4×',
                                   up=label, final_up=UPSCALERS['seedvr'])
                     ui.restore(preset)

@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import App
-from dreamhild_workflows import MODELS, PROCEDURES, SD15_PIXEL
+from dreamhild_workflows import PROCEDURES, SD15_PIXEL
 
 
 def right(widget):
@@ -41,7 +41,7 @@ class SidebarLayoutTest(OfflineTestCase):
                 app.change_language(language)
                 for method in (PROCEDURES[0], SD15_PIXEL):
                     with self.subTest(language=language, method=method):
-                        app.restore(dict(model=MODELS['dream'], method=method, size='768 × 512',
+                        app.restore(dict(model='dream', method=method, size='768 × 512',
                                          height='2160 px Höhe'))
                         win.geometry('1550x1200+0+0')
                         win.update()

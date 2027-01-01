@@ -10,7 +10,7 @@ from preset_files import change_file, load_files
 from builtin_presets import (BUILTIN_PRESETS, BUILTIN_PROMPTS, CPU_PRESETS, custom_labels,
                              preset_key, reserved_name, saved_preset_key, selected_preset)
 from dreamhild_workflows import (
-    MODELS, UPSCALERS, PROCEDURES, LCM_BASE, LCM_LATENT, LATENT_TWO_PASS, base_graph, output_graph,
+    UPSCALERS, PROCEDURES, LCM_BASE, LCM_LATENT, LATENT_TWO_PASS, base_graph, output_graph,
     methods_for, selected_height, target_size, uses_upscaler,
 )
 from prompting import START_PROMPT
@@ -22,14 +22,14 @@ class PresetFilesTest(OfflineTestCase):
         self.assertEqual(BUILTIN_PROMPTS['Fee im nächtlichen Wald'], {'prompt': START_PROMPT, 'negative': ''})
         self.assertEqual(tuple(BUILTIN_PRESETS), ('Standard', *CPU_PRESETS, 'StereoFine'))
         standard = BUILTIN_PRESETS['Standard']
-        self.assertEqual(standard, dict(model=MODELS['jug'], size='1216 × 832', method=PROCEDURES[0],
+        self.assertEqual(standard, dict(model='jug', size='1216 × 832', method=PROCEDURES[0],
                                         glasses=False, height='2160 px Höhe', up=UPSCALERS['ultra'],
                                         final_up=UPSCALERS['ultra'], seed='', variants=1,
                                         prompt=START_PROMPT, negative=''))
 
     def test_stereofine_factory_preset(self):
         preset = BUILTIN_PRESETS['StereoFine']
-        self.assertEqual(preset, dict(model=MODELS['illsemi'], size='1216 × 832',
+        self.assertEqual(preset, dict(model='illsemi', size='1216 × 832',
                                       method=LATENT_TWO_PASS, glasses=True, detail=True,
                                       height='2160 px Höhe', up=UPSCALERS['ultra'],
                                       final_up=UPSCALERS['seedvr'], seed='', variants=1,
@@ -46,7 +46,7 @@ class PresetFilesTest(OfflineTestCase):
         base, hires = (BUILTIN_PRESETS[name] for name in CPU_PRESETS)
         self.assertEqual(base, dict(hires, method=LCM_BASE))
         self.assertEqual(hires['method'], LCM_LATENT)
-        self.assertEqual(base, dict(model=MODELS['dream'], size='768 × 512', glasses=False,
+        self.assertEqual(base, dict(model='dream', size='768 × 512', glasses=False,
                                     height='2160 px Höhe', up=UPSCALERS['clear'], final_up=UPSCALERS['clear'],
                                     seed='', variants=1, prompt=base['prompt'], negative=base['negative'], method=LCM_BASE))
         self.assertTrue(base['prompt'].strip())

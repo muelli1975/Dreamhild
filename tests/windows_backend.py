@@ -19,7 +19,7 @@ def generate_during_download():
     from unittest.mock import patch
     import tkinter as tk
     from app import App,SIZE_LABELS
-    from dreamhild_workflows import MODELS,SD15_SIZES
+    from dreamhild_workflows import SD15_SIZES
     release=threading.Event()
     started=threading.Event()
     block=bytes(1024*1024)
@@ -67,7 +67,7 @@ def generate_during_download():
         try:
             SD15_SIZES.append((192,128))
             with patch.dict(SIZE_LABELS,{'192 × 128':'192 × 128 (3:2)'}),patch.dict(storage.CAT,photon=[spec]):
-                app.restore(dict(model=MODELS['dream'],size='192 × 128',seed='12',prompt='a red apple'))
+                app.restore(dict(model='dream',size='192 × 128',seed='12',prompt='a red apple'))
                 app.preloader.begin(('photon',))
                 pump(started.is_set,15)
                 app.preloader.dismiss()

@@ -7,7 +7,7 @@ from tkinter import ttk, filedialog
 from unittest.mock import patch
 from PIL import Image, ImageGrab, PngImagePlugin
 
-from dreamhild_workflows import MODELS, PROCEDURES, SD15_SIZES
+from dreamhild_workflows import PROCEDURES, SD15_SIZES
 from language import tr
 from seeds import png_values
 from storage import ROOT, CPU
@@ -123,7 +123,7 @@ def check_package(app, labels, count=20, *, backend="ComfyUI / Photon V1 / CPU")
         queue.window.geometry(f'+{max(10,win.winfo_rootx()+win.winfo_width()-queue.window.winfo_width()-8)}+{win.winfo_rooty()+35}')
         win.update()
         check_table_pixels(queue)
-        app.restore(dict(model=MODELS['photon'], method=PROCEDURES[0], size=size,
+        app.restore(dict(model='photon', method=PROCEDURES[0], size=size,
                          prompt=first, negative='letters', seed='1000', variants=count))
         app.refresh()
         meta = PngImagePlugin.PngInfo()

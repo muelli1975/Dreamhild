@@ -28,7 +28,7 @@ def review(folder,index):
         assert current==app.active_compute==app.engine.compute==app.compute.get()
         assert app.runtime_key==RUNTIMES[current]
         if index==0:
-            assert app.state() == dict(app.model_defaults(), model=MODELS['jug'], size='1216 × 832',
+            assert app.state() == dict(app.model_defaults(), model='jug', size='1216 × 832',
                                        method=PROCEDURES[0], height='2160 px Höhe', seed='', prompt=START_PROMPT, negative='')
             assert app.state() == BUILTIN_PRESETS['Standard']
             menu, choice = app.profile_menu.choices[preset_key('Standard')]

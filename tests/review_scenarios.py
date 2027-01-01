@@ -115,7 +115,7 @@ def check_method_menu(app, win, sizes, folder, size_index=None):
                 importer.invoke()
                 assert choose.call_args.kwargs['title'] == tr('Einstellungen aus PNG …')
             for key, label in MODELS.items():
-                app.restore(dict(model=label,method=PROCEDURES[0]))
+                app.restore(dict(model=key,method=PROCEDURES[0]))
                 win.update()
                 menu = app.method_menu
                 detail_available = key in DETAIL_MODELS
@@ -215,7 +215,7 @@ def check_method_menu(app, win, sizes, folder, size_index=None):
                     time.sleep(.15)
                     win.update()
                     snapshot(win,folder/f'Dreamhild-method-{key}-{lang}-{width}.png')
-            app.restore(dict(model=MODELS['dream'],method=PROCEDURES[0]))
+            app.restore(dict(model='dream',method=PROCEDURES[0]))
             app.defaults_button.invoke()
             win.update()
             from tkinter import ttk
@@ -241,16 +241,16 @@ def check_method_menu(app, win, sizes, folder, size_index=None):
             reset.invoke()
             win.update()
             assert reset.instate(['disabled']) and reset_color() == DISABLED
-            app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL))
+            app.restore(dict(model='dream',method=LCM_PIXEL))
             win.update()
             assert not app.prompt_tabs['Negativ'].winfo_ismapped()
-            app.restore(dict(model=MODELS['z']))
+            app.restore(dict(model='z'))
             assert app.method.get() == PROCEDURES[0]
             assert tuple(app.method_menu.choices) == PROCEDURES[:2]
-    app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=LATENT,height='1080 px Höhe'))
+    app.restore(dict(model='jug',size='1216 × 832',method=LATENT,height='1080 px Höhe'))
     assert app.final_box.instate(['disabled']) and app.final_box.cget('text') == 'Lanczos'
     # Only the smaller source needs an output upscaler at the same target height.
-    app.restore(dict(model=MODELS['dream'],size='512 × 768',method=SD15_LATENT,height='1080 px Höhe'))
+    app.restore(dict(model='dream',size='512 × 768',method=SD15_LATENT,height='1080 px Höhe'))
     assert app.final_box.instate(['disabled'])
     with patch.object(app,'base',(None,dict(model='dream'),0)), patch.object(app,'base_image',Image.new('RGB',(768,512))):
         app.refresh()
@@ -894,7 +894,7 @@ def case_assistant(ctx):
     # A new assistant window reconstructs the session from disk after shutdown.
     assistant.shutdown()
     app.assistant = None
-    app.restore(dict(model=MODELS['z'],prompt='Shared scene'))
+    app.restore(dict(model='z',prompt='Shared scene'))
     app.open_assistant()
     assistant = app.assistant
     win.update()
@@ -1505,7 +1505,7 @@ def case_models(ctx):
                               'illsemi','ill','perfect','pony','ponysemi','ponyultra'}
     # The model's own default wins over the previous automatic size.
     previous_state, previous_explicit = app.state(), app.size_explicit
-    app.restore(dict(model=MODELS['jug'], size='1216 × 832', method=PROCEDURES[0]))
+    app.restore(dict(model='jug', size='1216 × 832', method=PROCEDURES[0]))
     def select_checkpoint(key):
         menu, index = app.model_menu.choices[MODELS[key]]
         menu.invoke(index)
@@ -1544,7 +1544,7 @@ def case_models(ctx):
             assert app.state()['prompt']==text and app.state()['negative']==negative, key
             assert app.negative.index('insert')=='1.0'
             assert app.prompt.index('insert')=='1.0'
-    app.restore({'model':MODELS['pony'], 'prompt':'old camera', 'negative':''})
+    app.restore({'model':'pony', 'prompt':'old camera', 'negative':''})
     app.prompt_tab.set('Negativ')
     app.switch_prompt()
     assert app.state()['negative']==''
@@ -1554,7 +1554,7 @@ def case_models(ctx):
     from dreamhild_workflows import methods_for, sizes_for
     from dreamhild_workflows import LATENT
     for method,expected in [(LATENT,'1824 × 1248'),(LATENT_TWO_PASS,'2432 × 1664'),(PROCEDURES[2],'direkt speichern')]:
-        app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=method,height='2160 px Höhe'))
+        app.restore(dict(model='jug',size='1216 × 832',method=method,height='2160 px Höhe'))
         win.update()
         app.methodbox.event_generate('<Enter>')
         deadline=time.monotonic()+3
@@ -1572,7 +1572,7 @@ def case_models(ctx):
     for model,method,size,expected in [('dream',SD15_LATENT,'512 × 768',1536),
             ('dream',SD15_PIXEL,'512 × 768',1536),('jug',LATENT,'1216 × 832',1248),
             ('illsemi',LATENT_TWO_PASS,'1216 × 832',1664),('jug',TURBO,'1216 × 832',1248)]:
-        app.restore(dict(model=MODELS[model],size=size,method=method,height=WORK_SIZE))
+        app.restore(dict(model=model,size=size,method=method,height=WORK_SIZE))
         win.update()
         assert tuple(app.size_menu.choices)==(*upscale_sizes.CHOICES,WORK_SIZE)
         assert app.output_height()==expected
@@ -1599,7 +1599,7 @@ def case_hires(ctx):
     from dreamhild_workflows import SIGNATURE, SD15, UPSCALERS, Z_MODELS
     original = app.state()
     from dreamhild_workflows import LCM_BASE, LCM_LATENT, LCM_PIXEL
-    app.restore(dict(model=MODELS['dream'],method=LCM_PIXEL,size='768 × 512',height='2160 px Höhe'))
+    app.restore(dict(model='dream',method=LCM_PIXEL,size='768 × 512',height='2160 px Höhe'))
     for lang in ('de','en'):
         app.change_language(lang)
         for width,height,name in (sizes[0],sizes[-1]):
@@ -1609,7 +1609,7 @@ def case_hires(ctx):
                 check_menu_text(app.methodbox, METHOD_NAMES[method])
             snapshot(win,folder/(name+'-LCM-'+lang+'.png'))
     app.change_language('de')
-    app.restore(dict(model=MODELS['dream'],method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
+    app.restore(dict(model='dream',method=SD15_PIXEL,size='768 × 512',height='2160 px Höhe'))
     for menu,key in [(app.up_menu,'remacri'),(app.final_menu,'seedvr')]:
         option,index=menu.choices[UPSCALERS[key]]
         option.invoke(index)
@@ -1709,7 +1709,7 @@ def case_hires(ctx):
     # Switching between equally structured procedures must leave the entire form still.
     import upscale_sizes as scale_sizes
     previous_geometry=win.geometry()
-    app.restore(dict(model=MODELS['jug'],size='1216 × 832',method=PROCEDURES[2],
+    app.restore(dict(model='jug',size='1216 × 832',method=PROCEDURES[2],
                      height=scale_sizes.UHD,up=UPSCALERS['ultra']))
     for lang in ('en','de'):
         app.change_language(lang)
@@ -1752,7 +1752,7 @@ def case_hires(ctx):
                 if index in (0,1,3,4):
                     snapshot(win,folder/f'Dreamhild-target-{lang}-{width}-{index}.png')
     win.geometry(previous_geometry)
-    app.restore(dict(model=MODELS['z'],size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
+    app.restore(dict(model='z',size='1920 × 1088',method=PROCEDURES[1],height='2160 px Höhe',up=UPSCALERS['vosr']))
     win.update()
     assert tuple(app.method_menu.choices) == PROCEDURES[:2]
     assert app.method_menu.index('end') == 1
@@ -1818,7 +1818,7 @@ def case_hires(ctx):
             ('real','896 × 1152','zanime','896 × 1152'),
             ('real','1216 × 832','cyber','768 × 512'),
             ('dream','512 × 768','zanime','1536 × 1024')):
-        app.restore(dict(model=MODELS[source],size=size))
+        app.restore(dict(model=source,size=size))
         menu,index=app.model_menu.choices[MODELS[destination]]
         menu.invoke(index)
         win.update()
@@ -1838,7 +1838,7 @@ def case_snippets(ctx):
                                          ('de', 'real', 'Pony', 'Positiv'),
                                          ('en', 'real', 'Anima', 'Positiv')):
         app.change_language(code)
-        app.restore(dict(model=MODELS[key], prompt='a lake', negative='rain'))
+        app.restore(dict(model=key, prompt='a lake', negative='rain'))
         app.prompt_tab.set(polarity)
         app.switch_prompt()
         field = app.negative if polarity == 'Negativ' else app.prompt
@@ -1934,7 +1934,7 @@ def case_snippets(ctx):
     for code in ('de', 'en'):
         app.change_language(code)
         for key in MODELS:
-            app.restore(dict(model=MODELS[key], prompt='a forest at dusk', negative='rain'))
+            app.restore(dict(model=key, prompt='a forest at dusk', negative='rain'))
             app.prompt_tab.set('Positiv' if key in DISTILLED else 'Negativ')
             app.switch_prompt()
             app.prompt.mark_set('insert', '1.8')
@@ -2030,7 +2030,7 @@ def case_prompts(ctx):
             assert app.method.get()==PROCEDURES[0] and app.method.get() in app.method_menu.choices
             assert app.up.get()==UPSCALERS['ultra']
             assert SIGNATURE in app.method_menu.choices
-            app.restore(dict(model=label,method=SIGNATURE,size='768 × 512'))
+            app.restore(dict(model=key,method=SIGNATURE,size='768 × 512'))
             assert app.method.get() == SIGNATURE
             first = dict(dream='NMKD 8×',photon='RealESRGAN 4×',rev='Remacri 4×',cyber='NickelbackFS 4×')[key]
             assert method_groups(key)[0][1][-1] == SIGNATURE
@@ -2058,7 +2058,7 @@ def case_prompts(ctx):
             assert not app.upbox.winfo_ismapped() and tuple(app.method_menu.choices)==tuple(m for _,group in method_groups(key) for m in group)
             assert app.model_defaults()['size']==default_size
             for size,ratio,width in [('768 × 432','16:9',3840),('432 × 768','9:16',1215)]:
-                app.restore(dict(model=label,size=size,method=SIGNATURE))
+                app.restore(dict(model=key,size=size,method=SIGNATURE))
                 win.update()
                 assert app.formatbox.get()==f'{size} ({ratio})' and f'{width} × 2160' in app.summary.get()
                 assert app.final_box.instate(['disabled'])==(ratio=='9:16')
@@ -2419,7 +2419,7 @@ def case_preview(ctx):
         win.geometry(f'{width}x{height}+0+0')
         win.update()
         empty_geometry[win.winfo_width(),win.winfo_height()]=panel_geometry()
-    app.restore({'model':MODELS['illsemi'], 'method':PROCEDURES[0], 'size':'1216 × 832'})
+    app.restore({'model':'illsemi', 'method':PROCEDURES[0], 'size':'1216 × 832'})
     # Show the same base with two selectable processing results.
     recipe = dict(width=1216,height=832,seed=12,model='illsemi')
     fixture = Image.new('RGB',(1216,832),'steelblue')
@@ -2617,12 +2617,12 @@ def case_preview(ctx):
         win.update()
         assert app.canvas.view[2]==small.size
     # Pure Upscale uses the displayed Hires result, not a resampled base.
-    app.restore(dict(model=MODELS['dream'],method=PROCEDURES[1],size='768 × 512',height='2160 px Höhe'))
+    app.restore(dict(model='dream',method=PROCEDURES[1],size='768 × 512',height='2160 px Höhe'))
     base_recipe=dict(model='dream',width=768,height=512,seed=12,subject='sky',positive='sky',negative='')
     app.accept_base((Path('base.png'),base_recipe,1),Image.new('RGB',(768,512)))
     # SD 1.5: 100% -> generate again. Keep the viewport through the latent frame and the PNG.
     with TemporaryDirectory() as temp, ExitStack() as stack:
-        app.restore(dict(model=MODELS['dream'],method=PROCEDURES[0],size='768 × 512',
+        app.restore(dict(model='dream',method=PROCEDURES[0],size='768 × 512',
                          variants=1,prompt='sky',negative=''))
         app.zoom_button.invoke()
         win.update()

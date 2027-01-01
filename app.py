@@ -1209,14 +1209,17 @@ class App:
         if self.method.get() == PROCEDURES[1]:
             # Keep "up" readable by earlier versions and preserve the separate Hires choice.
             scalers.update(up=self.final_up.get(), hires_up=self.up.get())
-        return dict(model=self.model.get(),size=self.format.get(),method=self.method.get(),glasses=self.glasses.get(),
+        return dict(model=identity(MODELS,self.model.get()),size=self.format.get(),method=self.method.get(),glasses=self.glasses.get(),
                     **({'detail': True} if self.detail.get() else {}), **({'feet': True} if self.feet.get() else {}),height=self.height.get(),**({'side_pixels':self.side_pixels.get()} if self.height.get() in sizes.CUSTOM else {}),**scalers,seed=self.seed.get(),variants=self.variant_count,prompt=self.prompt.get('1.0','end-1c'),
                     negative=self.negative.get('1.0','end-1c'))
+
+    def model_available(self, key):
+        return isinstance(key, str) and key in self.available_models
 
     def unavailable_choice(self,state):
         state = upscaler_roles(state)
         return (('method' in state and state['method'] not in METHOD_NAMES) or
-                ('model' in state and state['model'] not in self.available_models.values()) or
+                ('model' in state and not self.model_available(state['model'])) or
                 any(k in state and state[k] not in self.available_upscalers.values() for k in ('up','final_up','hires_up')))
 
     def restore(self, d, *, size_explicit=None):
@@ -1226,7 +1229,10 @@ class App:
         hires_key = 'hires_up' if d.get('method') == PROCEDURES[1] else 'up'
         if 'method' in d and d['method'] not in METHOD_NAMES:
             self.method.set(PROCEDURES[0])
-        for key,var,allowed in [('model',self.model,self.available_models.values()),('size',self.format,SIZE_LABELS),
+        model = d.get('model')
+        if self.model_available(model):
+            self.model.set(self.available_models[model])
+        for key,var,allowed in [('size',self.format,SIZE_LABELS),
                                 ('method',self.method,METHOD_NAMES),('height',self.height,(WORK_SIZE,*sizes.CHOICES)),
                                 (hires_key,self.up,self.available_upscalers.values()),
                                 ('final_up',self.final_up,self.available_upscalers.values())]:
@@ -1251,7 +1257,7 @@ class App:
     def model_defaults(self):
         key=identity(MODELS,self.model.get())
         w,h = sizes_for(key)[0]
-        return dict(model=self.model.get(),size=f'{w} × {h}',method=PROCEDURES[0],glasses=False,
+        return dict(model=key,size=f'{w} × {h}',method=PROCEDURES[0],glasses=False,
                     height='2160 px Höhe',up=UPSCALERS['ultra'],final_up=UPSCALERS['ultra'],seed='',variants=1,
                     prompt=POSITIVE[key],negative=NEGATIVE[key])
 
