@@ -48,6 +48,19 @@ jobs:
     - uses: muelli1975/StereoFine/.github/actions/package-navigation@7ba524c6f14100bba679c63d7109bf5e5b43782a
       with:
         token: ${{ github.token }}
+    - name: Load the same pinned package reader for the offline queue
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        repository: muelli1975/StereoFine
+        ref: 7ba524c6f14100bba679c63d7109bf5e5b43782a
+        path: queue-support
+        sparse-checkout: tests
+        persist-credentials: false
+    - name: Load old presets and exercise queue, PNG transfer and cancellation without inference
+      timeout-minutes: 4
+      env:
+        PYTHONUTF8: '1'
+      run: python -B -u tests/queue_contract.py --package
     - name: Measure Escape to foreground and focus return in the verified regular EXE
       shell: pwsh
       env:

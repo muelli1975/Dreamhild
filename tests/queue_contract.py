@@ -9,13 +9,66 @@ import tkinter as tk
 from unittest.mock import patch
 from PIL import Image, PngImagePlugin
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from offline import offline
+
+packaged = "--package" in sys.argv
+if packaged:
+    import hashlib
+    import os
+    if not __debug__ or os.getenv("GH_TOKEN"):
+        raise RuntimeError("Use the isolated package test desktop")
+    sys.path.insert(0, str(Path("queue-support/tests").resolve()))
+    from prompt_navigation import from_package
+    from navigation_scales import build, exe
+    assert build["app"] == "Dreamhild" and build["mode"] == "regular"
+    with exe.open("rb") as binary:
+        assert hashlib.file_digest(binary, "sha256").hexdigest() == build["exe_sha256"]
+    with offline():
+        from_package()
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import windows_dpi
 import app
 from output_names import save_png
 import queue_package_check as journey
 import storage
+
+
+def install_presets(root):
+    from builtin_presets import BUILTIN_PRESETS
+    presets = root / "presets"
+    presets.mkdir()
+    samples = {}
+    for index, method in enumerate((app.LATENT, app.LATENT_TWO_PASS, app.TURBO)):
+        # Dreamhild 1.0 recorded the final upscaler twice for these methods.
+        name = f"Übernahme {index}"
+        data = dict(BUILTIN_PRESETS["Standard"], method=method, seed=str(520 + index),
+                    variants=2, prompt="blue lake", negative="fog",
+                    hires_up=app.UPSCALERS["clear"], final_up=app.UPSCALERS["ultra"],
+                    up=app.UPSCALERS["ultra"])
+        path = presets / (name + ".json")
+        original = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+        path.write_bytes(original)
+        expected = data.copy()
+        expected["up"] = expected.pop("hires_up")
+        samples[name] = path, original, expected
+    return samples
+
+
+def check_presets(ui, root, samples):
+    for name, (path, original, expected) in samples.items():
+        key = app.preset_key(name, custom=True)
+        menu, index = ui.profile_menu.choices[key]
+        menu.invoke(index)
+        ui.win.update()
+        state = ui.state()
+        assert state == expected, [k for k in state.keys() | expected.keys()
+                                   if state.get(k) != expected.get(k)]
+        assert ui.profile.get() == key
+        saved = json.loads((root/"settings.json").read_text(encoding="utf-8"))
+        assert saved["preset_selection"] == key
+        assert path.read_bytes() == original
+        print("PRESET RESTORED", name, state["method"], state["seed"], flush=True)
 
 
 def main():
@@ -42,8 +95,15 @@ def main():
             return
         folder = root/"work/queue-check"
         folder.mkdir(parents=True)
+        if packaged:
+            assert all(Path(sys.modules[name].__file__).resolve().is_relative_to(exe.parent)
+                       for name in ("app", "storage", "queue_package_check", "output_names",
+                                    "generation_queue", "preset_files", "dreamhild_workflows"))
+            samples = install_presets(root)
         win = tk.Tk()
         ui = app.App(win)
+        if packaged:
+            check_presets(ui, root, samples)
         source = root/"generated.png"
         release = threading.Event()
         pause = ui.stop_after_current
@@ -85,6 +145,9 @@ def main():
                 assert image.getpixel((0, 0)) == (seed // 256, seed % 256, 91), path
                 assert image.getpixel((20, 20)) == (251, 198, 65), path
                 assert image.getpixel((191, 127)) == (39, 70, 88), path
+        if packaged:
+            assert all(path.read_bytes() == original for path, original, _ in samples.values())
+            print("PACKAGED QUEUE", build["run"], build["exe_sha256"], flush=True)
         print("OFFLINE_QUEUE",result)
 
 
