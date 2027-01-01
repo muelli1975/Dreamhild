@@ -40,3 +40,22 @@ class ResetTest(OfflineTestCase):
                     if opened and approved:
                         assistant.after_cancel.assert_any_call('save-after')
                         assistant.save_session.assert_not_called()
+
+    def test_resume_after_portable_folder_move(self):
+        with TemporaryDirectory() as temp:
+            initial = Path(temp) / 'Erster Ordner'
+            moved = initial.with_name('Mit Umlauten äöü')
+            session = Path('chat/session.json')
+            gui = Mock(session_path=initial / session, save_timer=None,
+                       turns=[dict(speaker='user', body='Berge')],
+                       messages=[dict(role='user', content='Berge')],
+                       drafts=[], active=[], selected=set())
+            gui.entry.get.return_value = 'Nächste Anfrage'
+            PromptAssistant.save_session(gui)
+            self.assertTrue((initial / session).is_file())
+            initial.rename(moved)
+            restored = Mock(session_path=moved / session)
+            PromptAssistant.restore_session(restored)
+            self.assertEqual(restored.messages, gui.messages)
+            self.assertEqual(restored.turns, gui.turns)
+            restored.entry.insert.assert_called_once_with('1.0', 'Nächste Anfrage')
