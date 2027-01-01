@@ -230,7 +230,7 @@ def open_image(path):
     """Recognize saved series first. All other supported images are pixel inputs."""
     with Image.open(path) as source:
         if source.format in ('AVIF', 'WEBP', 'GIF', 'PNG') and getattr(source, 'n_frames', 1) != 1:
-            raise ValueError('Ein Einzelbild wählen. / Select a still image.')
+            raise ValueError(tr('Ein Einzelbild wählen.'))
         if path.suffix.lower() == '.png':
             try:
                 group = read_group(path, selected_source=source)
