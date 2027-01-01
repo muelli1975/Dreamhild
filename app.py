@@ -1157,6 +1157,8 @@ class App:
 
     def open_assistant(self):
         assistant = self.get_assistant()
+        if assistant.state() == 'withdrawn':
+            ui.place_dialog(assistant, 'assistant', assistant.initial_size if assistant.winfo_width() <= 1 else None)
         assistant.deiconify()
         assistant.lift()
         if assistant.focus_lastfor() is assistant:
@@ -1969,6 +1971,7 @@ class App:
         DialogButton(actions,text=tr('Abbrechen'),command=dialog.destroy,style='Input.TButton').pack(side='right',padx=self.px(ui.HALF_CONTROL))
         dialog.bind('<Escape>',lambda _:dialog.destroy())
         dialog.update_idletasks()
+        ui.place_dialog(dialog, 'png')
         dialog.deiconify()
         dialog.grab_set()
         dialog.focus_set()

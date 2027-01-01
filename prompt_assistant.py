@@ -95,7 +95,7 @@ class PromptAssistant(tk.Toplevel):
         px = pixels(self)
         self.geometry(f'{px(820)}x{px(680)}')
         self.minsize(px(480), px(420))
-        ui.fit_window(self, px(820), px(680), (px(480), px(420)))
+        self.initial_size = ui.fit_window(self, px(820), px(680), (px(480), px(420))) or (px(820), px(680))
         bind_dialog_caption(self)
         self.bind('<Escape>', lambda event: self.close())
         self.transient(app.win)

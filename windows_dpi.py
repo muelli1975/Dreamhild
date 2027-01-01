@@ -40,5 +40,5 @@ def scale_controls(root):
     for name in ('Input.TButton', 'Input.Primary.TButton', 'Input.TMenubutton'):
         style.configure(name, padding=(px(5), px(2)))
     style.configure('Prompt.Input.TMenubutton', padding=(px(2), px(2)))
-    style.configure('Queue.Treeview', rowheight=px(25))
+    style.configure('Queue.Treeview', rowheight=px(24))
     style.configure('Queue.Treeview.Heading', padding=(px(4), px(5)))

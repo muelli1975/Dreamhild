@@ -420,9 +420,7 @@ class PreloadDialog(tk.Toplevel):
         self.shared_runtime.set('')
         self.update_idletasks()
         width,height = self.winfo_reqwidth(),self.winfo_reqheight()
-        x = max(left+8,min(center_x-width//2,right-width-24))
-        y = max(top+8,min(center_y-height//2,bottom-height-56))
-        self.geometry(f'+{x}+{y}')
+        ui.place_dialog(self, 'preload', (width, height))
         self.scan()
         self.deiconify()
         self.grab_set()
@@ -554,6 +552,8 @@ class ModelDownloads:
 
     def open(self):
         if self.window is not None:
+            if self.window.state() == 'withdrawn':
+                ui.place_dialog(self.window, 'downloads')
             self.window.deiconify()
             self.window.lift()
         elif self.dialog is not None and self.dialog.winfo_exists():
@@ -590,6 +590,7 @@ class ModelDownloads:
         self.stop=DialogButton(actions,text=tr('Abbrechen'),command=self.abort)
         self.stop.pack(side='right',padx=ui.HALF_CONTROL)
         win.update_idletasks()
+        ui.place_dialog(win, 'downloads')
         win.deiconify()
         self.app.preload_button.configure(text=tr('Modelldownloads …'))
         def work():

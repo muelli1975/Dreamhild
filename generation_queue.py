@@ -117,9 +117,8 @@ class QueueWindow:
         left, top, right, bottom = pointer_work_area(parent, cx, cy)
         width = min(self.window.winfo_reqwidth(), max(1, right-left-16))
         height = min(self.window.winfo_reqheight(), max(1, bottom-top-56))
-        x = max(left, min(cx-width//2, right-width-16))
-        y = max(top, min(cy-height//2, bottom-height-48))
-        self.window.geometry(f'{width}x{height}+{x}+{y}')
+        self.window.geometry(f'{width}x{height}')
+        self.initial_size = (width, height)
 
     def show(self):
         window = self.window
@@ -130,6 +129,7 @@ class QueueWindow:
         # Finish that paint while transparent, including after a previous withdraw.
         window.attributes('-alpha', 0.0)
         window.update_idletasks()
+        ui.place_dialog(window, 'queue', self.initial_size if window.winfo_width() <= 1 else None)
         window.deiconify()
         window.update()
         if window.winfo_exists() and window.winfo_viewable():

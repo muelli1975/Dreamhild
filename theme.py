@@ -265,7 +265,7 @@ def apply_theme(window):
     # TransCora's table inherits its border and header contours from clam.
     style.configure('Queue.TFrame', background=APP_BG)
     style.configure('Queue.Treeview', background=PANEL_BG, fieldbackground=PANEL_BG,
-                    foreground=TEXT, rowheight=25, font='TkDefaultFont')
+                    foreground=TEXT, rowheight=24, font='TkDefaultFont')
     style.map('Queue.Treeview', bordercolor=[('focus', BORDER)], background=[('selected', GOLD_LIGHT)],
               foreground=[('selected', APP_BG)])
     style.configure('Queue.Treeview.Heading', background=PANEL_BG, foreground=GOLD_LIGHT)

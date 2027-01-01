@@ -233,11 +233,8 @@ def controls_dialog(parent):
         if wide_height < height:
             width, height = wider, wide_height
     height = min(height, height_limit)
-    # Tk places the outer frame but measures the client area. Reserve room
-    # for the native window frame as well as respecting the monitor work area.
-    x = max(left, min(right - width - panels.px(16), cx - width // 2))
-    y = max(top, min(bottom - height - panels.px(48), cy - height // 2))
-    dialog.geometry(f'{width}x{height}+{x}+{y}')
+    dialog.geometry(f'{width}x{height}')
+    ui.place_dialog(dialog, 'help', (width, height))
     dialog.update_idletasks()
     dialog.attributes('-alpha', 1)
     dialog.focus_set()

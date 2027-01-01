@@ -189,7 +189,7 @@ class PreloadDownloadList(DownloadList):
             self._resize(desired)
 
 
-class DownloadDialog(simpledialog.Dialog):
+class DownloadDialog(ui.DialogPlacement, simpledialog.Dialog):
     def __init__(self, parent, rows, language, note=''):
         self.rows = rows
         self.language = language
