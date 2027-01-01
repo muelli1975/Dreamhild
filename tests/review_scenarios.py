@@ -77,12 +77,16 @@ def snapshot(win, dest):
         release(hwnd,screen)
 
 
-def check_menu_text(box, name):
+def check_menu_text(box, name, *, minimum_width=None):
     # A stretched button with a positive width can still truncate the label.
     # Compare against an unconstrained button using the active Windows theme.
     from tkinter import ttk
     assert box.cget('text') == name
-    assert int(str(box.cget('width')) or 0) <= 0, (name, box.cget('width'))
+    if minimum_width is None:
+        assert int(str(box.cget('width')) or 0) <= 0, (name, box.cget('width'))
+    else:
+        assert box.winfo_width() >= minimum_width, (name, box.winfo_width(), minimum_width)
+        assert box.winfo_width() >= box.winfo_reqwidth()
     probe = ttk.Menubutton(box.master, text=name, style=box.cget('style'))
     try:
         assert box.winfo_width() >= probe.winfo_reqwidth(), (name, box.winfo_width(), probe.winfo_reqwidth())
@@ -539,6 +543,7 @@ def case_fields(ctx):
         app.change_language(language)
         app.method.set(PROCEDURES[1])
         win.update()
+        check_menu_text(app.language_button, 'Deutsch' if language=='de' else 'English', minimum_width=app.px(96))
         assert app.prompt.winfo_ismapped() and app.prompt.winfo_height() >= app.prompt.winfo_reqheight()
         assert app.defaults_button.cget('text')==('Auf Modellvorgabe zurücksetzen' if language=='de' else 'Reset to model defaults')
         for action in (app.preload_button,app.defaults_button):
@@ -596,7 +601,8 @@ def case_fields(ctx):
     header_buttons = (app.compute_button, app.profilebox, app.language_button)
     for button in header_buttons:
         assert str(button.cget('style')) == 'Header.TMenubutton'
-        check_menu_text(button, button.cget('text'))
+        if button is not app.language_button:  # measured in both languages above
+            check_menu_text(button, button.cget('text'))
     assert tuple(int(str(x)) for x in win.tk.splitlist(style.lookup('Header.TMenubutton','padding'))) == (app.px(9), app.px(5))
     for left, right in zip(header_buttons, header_buttons[1:]):
         assert right.winfo_x() - left.winfo_x() - left.winfo_width() == app.px(ui.GAP_CONTROL)
@@ -1566,8 +1572,12 @@ def case_models(ctx):
         assert expected in tip.cget('text') and '3157 × 2160 px' in tip.cget('text')
         assert app.up.get() in tip.cget('text')
         app.methodbox.event_generate('<Leave>')
-        win.update()
-        assert app.method_hints.window is None
+        # Moving into the hint bridges the gap. Leaving both must dismiss it.
+        assert app.method_hints.window is popup and app.method_hints.bridge is not None
+        popup.event_generate('<Enter>')
+        assert app.method_hints.window is popup and app.method_hints.bridge is None
+        popup.event_generate('<Leave>')
+        ctx['pump_until'](lambda: app.method_hints.window is None)
     from dreamhild_workflows import WORK_SIZE, TURBO, SD15_LATENT, SD15_PIXEL
     for model,method,size,expected in [('dream',SD15_LATENT,'512 × 768',1536),
             ('dream',SD15_PIXEL,'512 × 768',1536),('jug',LATENT,'1216 × 832',1248),

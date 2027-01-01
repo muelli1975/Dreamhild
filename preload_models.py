@@ -313,7 +313,7 @@ class PreloadDialog(tk.Toplevel):
         measure=font.Font(root=self,font=shared.cget('font')).measure
         states=(tr('Vorhanden'),amount(999_900_000),amount(1_000_000_000))
         self.shared_runtime.set(max(map(self.runtime_text,states),key=measure))
-        footer=tk.Frame(self,bg=APP_BG,padx=ui.INSET,pady=5 if compact else 10)
+        footer=tk.Frame(self,bg=APP_BG,padx=ui.INSET,pady=5 if compact else ui.GAP_CONTROL)
         footer.pack(fill='x')
         self.download_list = download_view.PreloadDownloadList(footer, app.language)
         self.download_list.pack(fill='x', pady=(0, ui.GAP_LABEL))
