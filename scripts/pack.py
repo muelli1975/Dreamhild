@@ -7,7 +7,7 @@ import shutil
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "src/dreamhild"))
-from portable_layout import install
+from portable_layout import install, verify
 from threading import Event
 from storage import VERSION, Store, bundled_upscalers
 from release_notices import collect_installed_notices
@@ -30,3 +30,5 @@ with zipfile.ZipFile(dist / f'Dreamhild_{VERSION}_Windows_x64.zip', 'w', compres
     for item in sorted((dist / 'Dreamhild').rglob('*')):
         if item.is_file():
             archive.write(item, item.relative_to(dist))
+
+verify(Path(archive.filename))
