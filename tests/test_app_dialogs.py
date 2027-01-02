@@ -19,6 +19,8 @@ class DialogTest(OfflineTestCase):
         except tk.TclError as exc:
             self.skipTest(str(exc))
         self.addCleanup(self.window.destroy)
+        from titlebar import install_tk_titlebars
+        install_tk_titlebars(self.window)
         self.window.update()
 
     def drive(self, callback):
