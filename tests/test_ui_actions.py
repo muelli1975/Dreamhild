@@ -42,9 +42,9 @@ class OfflineReference(unittest.TestCase):
         from hashlib import sha1, sha256
         root = Path(__file__).resolve().parents[1]
         note = (root / "GUI_STANDARD.md").read_text(encoding="utf-8")
-        name = "docs/standards/Gestaltungs-und-Bedienstandard_0.14.md"
-        source = "https://github.com/muelli1975/StereoFine/blob/66887916737a4bec31c4d7f9ce467d41efc1aa87/" + name
-        blob = "dd369c3d0d750f880a95e8d4dff945df2dd6adb5"
+        name = "docs/standards/Gestaltungs-und-Bedienstandard_0.15.md"
+        source = "https://github.com/muelli1975/StereoFine/blob/94cf064151f10eb63538a3a21dc7093013c98895/" + name
+        blob = "ee358431c63791704d7b96478b5e6e9a035c4cc5"
         for token in ("(" + name + ")", source, blob):
             self.assertIn(token, note)
         self.assertEqual(list((root / "docs/standards").glob("Gestaltungs-und-Bedienstandard_*.md")),
@@ -58,12 +58,12 @@ class OfflineReference(unittest.TestCase):
         data = (root / name).read_bytes().replace(b"\r\n", b"\n")
         header = b"blob %d\0" % len(data)
         self.assertEqual(sha1(header + data).hexdigest(), blob)
-        for token in ("Fassung 0.14", "### Paketinhalt und Bereinigung", "### Startgeschwindigkeit und Bedienbarkeit", "### Tooltips", "#858585", "2 px Eckenradius",
+        for token in ("Fassung 0.15", "### Rückmeldung direkt am Auslöser", "### Kante einzeiliger Eingaben", "### Paketinhalt und Bereinigung", "### Startgeschwindigkeit und Bedienbarkeit", "### Tooltips", "#858585", "2 px Eckenradius",
                       "### Abbruch und Leerlauf", "96 × 28", "### Kästchen und verzweigte Listen"):
             self.assertIn(token, data.decode("utf-8"))
         module = (root / "src/dreamhild/ui_standard.py").read_bytes().replace(b"\r\n", b"\n")
         self.assertEqual(sha256(module).hexdigest(),
-                         "f40c125623c494cf38c19cc6514697f20dda717e2ff17982e580d95eac372141")
+                         "e5eed57fd6164422d138f96e28668fec53c9a3a202a7b7c64a8389558e37fc86")
 
 
 class RequiredActions(unittest.TestCase):
