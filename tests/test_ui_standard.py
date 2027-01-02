@@ -93,7 +93,7 @@ class StandardTests(OfflineTestCase):
                                      style.lookup(role, "fieldbackground", states))
 
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': 'e5eed57fd6164422d138f96e28668fec53c9a3a202a7b7c64a8389558e37fc86'}.items():
+        for name, digest in {'ui_standard.py': 'dfd3f2bc2402c94b3afcab788409e1f91682eff6b8ecd1a928956f84850a2813'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
@@ -506,6 +506,23 @@ class StandardTests(OfflineTestCase):
                 button.event_generate("<KeyRelease-%s>" % key)
                 root.update()
                 self.assertEqual(len(hits) - count, int(not disabled))
+
+    def test_rendered_choice_edges(self):
+        import sys
+        if __package__:
+            from .choice_edges import run
+        else:
+            from choice_edges import run
+        if sys.platform == "darwin":
+            self.skipTest("Native Aqua menus and screen recording permissions")
+        root = self.window()
+        paths = sys.path[:]
+        self.addCleanup(sys.path.__setitem__, slice(None), paths)
+        sys.path[:0] = [str(ROOT / "src"), str(ADAPTER)]
+        # CTk's Linux theme detection would spawn gsettings during import.
+        from unittest.mock import patch
+        with patch("darkdetect.theme", return_value="Dark"):
+            run(self, root, "dreamhild")
 
     def test_menu_edges_on_both_levels(self):
         self.assertEqual(self.ui.MENU_EDGE, "#555555")

@@ -64,7 +64,7 @@ class OfflineReference(unittest.TestCase):
             self.assertIn(token, data.decode("utf-8"))
         module = (root / "src/dreamhild/ui_standard.py").read_bytes().replace(b"\r\n", b"\n")
         self.assertEqual(sha256(module).hexdigest(),
-                         "e5eed57fd6164422d138f96e28668fec53c9a3a202a7b7c64a8389558e37fc86")
+                         "dfd3f2bc2402c94b3afcab788409e1f91682eff6b8ecd1a928956f84850a2813")
 
 
 class RequiredActions(unittest.TestCase):
