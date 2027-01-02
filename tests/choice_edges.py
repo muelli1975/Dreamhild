@@ -56,6 +56,10 @@ def check_cascade(test, root, scale):
 def run(test, root, package):
     compact = package in ("scalerina", "transcora")
     root.geometry("520x320+20+20")
+    root.update_idletasks()
+    if root.tk.call("tk", "windowingsystem") == "win32":
+        # Keep the test surface above the runner console while sampling actual pixels.
+        root.attributes("-topmost", True)
     root.lift()
     root.update()
     if package == "diadoris":
